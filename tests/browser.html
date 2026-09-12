@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SQRCTL AudioWorklet integration test</title>
+<p>Automated, silent AudioWorklet integration harness.</p>
+<pre id="result">Starting...</pre>
+<script type="module">
+import { SqrctlHost } from '../hosts/wasm/host.mjs';
+window.testResult = { status: 'running', stage: 'create host' };
+try {
+  window.testContext = new AudioContext();
+  const host = await SqrctlHost.create({context: window.testContext});
+  window.testResult.stage = 'initial transaction';
+  const patch = await (await fetch('../examples/basic.json')).json();
+  await host.request('transaction', patch);
+  let rejected = false;
+  try { await host.request('transaction', { operations: [{ op: 'node.delete', id: 'root' }] }); }
+  catch { rejected = true; }
+  if (!rejected) throw new Error('Invalid graph edit was accepted');
+  window.testResult.stage = 'start rendering';
+  const snapshot = await host.request('snapshot');
+  await host.start();
+  await new Promise(r => setTimeout(r, 180));
+  const initial = await host.stats();
+  window.testResult.stage = 'metadata without audio suspension';
+  let metadataSuspensions = 0;
+  const suspend = host.context.suspend;
+  host.context.suspend = function () { metadataSuspensions++; return suspend.call(this); };
+  try {
+    await host.request('transaction', { operations: [{ op: 'node.metadata.set', id: 'osc', key: 'org.example.editor', value: { position: [120, 80] } }] });
+    const updated = await host.request('snapshot');
+    if (updated.nodes.find(n => n.id === 'osc').metadata['org.example.editor'].position[0] !== 120)
+      throw new Error('Metadata was not persisted');
+    if (metadataSuspensions || host.context.state !== 'running') throw new Error('Metadata suspended rendering');
+  } finally { host.context.suspend = suspend; }
+  window.testResult.stage = 'parameter update';
+  if (initial.frames === 0 || initial.peak < 0.02) throw new Error(`No audio rendered: ${JSON.stringify(initial)}`);
+  await host.request('transaction', { operations: [{ op: 'parameter.set', nodeId: 'osc', portId: 'amplitude', values: [0] }] });
+  await new Promise(r => setTimeout(r, 150));
+  const muted = await host.stats();
+  window.testResult.stage = 'structural edit';
+  if (muted.peak > 0.0001) throw new Error(`Parameter update failed: ${JSON.stringify(muted)}`);
+  await host.request('transaction', { operations: [{ op: 'node.rename', id: 'osc', name: 'Live rebuild' }] });
+  if (host.context.state !== 'running') throw new Error('Host failed to resume after structural preparation');
+  await host.stop(); await host.start();
+  await new Promise(r => setTimeout(r, 40));
+  const resumed = await host.stats();
+  if (resumed.frames <= initial.frames) throw new Error('Suspend/resume stopped rendering');
+  window.testResult.stage = 'automation ownership';
+  await host.request('transaction', { operations: [{ op: 'node.create', id: 'level-lane', type: 'automation', data: {
+    target: { nodeId: 'osc', portId: 'amplitude' }, length: 4, points: [{ beat: 0, values: [.025] }]
+  } }] });
+  await host.request('transport', { action: 'play' });
+  await host.request('transaction', { operations: [{ op: 'parameter.set', nodeId: 'osc', portId: 'amplitude', values: [.1] }] });
+  await new Promise(r => setTimeout(r, 100));
+  const automated = await host.stats();
+  if (Math.abs(automated.peak - .025) > .001) throw new Error(`Automation did not own the parameter: ${JSON.stringify(automated)}`);
+  await host.request('transport', { action: 'stop' });
+  await new Promise(r => setTimeout(r, 80));
+  const manual = await host.stats();
+  if (Math.abs(manual.peak - .1) > .001) throw new Error(`Stop did not restore the manual parameter: ${JSON.stringify(manual)}`);
+  await host.close();
+  window.testResult.stage = 'eight-instrument track';
+  const trackHost = await SqrctlHost.create();
+  const trackPatch = await (await fetch('../examples/track.json')).json();
+  await trackHost.request('transaction', trackPatch);
+  await trackHost.request('transport', { action: 'play' });
+  await trackHost.start();
+  await new Promise(r => setTimeout(r, 400));
+  const track = await trackHost.stats();
+  if (track.frames === 0 || !Number.isFinite(track.peak) || track.peak < .005 || track.peak > 1)
+    throw new Error(`Track rendering failed: ${JSON.stringify(track)}`);
+  await trackHost.close();
+  window.testResult = { status: 'passed', initial, muted, resumed, automated, manual, track, metadataSuspensions, nodes: snapshot.nodes.length };
+} catch (error) { window.testResult = { status: 'failed', error: String(error), stack: error.stack }; }
+document.querySelector('#result').textContent = JSON.stringify(window.testResult, null, 2);
+</script>

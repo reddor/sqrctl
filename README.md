@@ -1,0 +1,251 @@
+# SQRCTL core
+
+A headless C++20 synth engine with native and WebAssembly targets. The shared patch is a node tree; each engine independently builds its operator call list, including implicit adds, channel instances, group bridges, and MIDI routes. JSON never enters the audio callback.
+
+This is the first implementation of [PLAN.md](PLAN.md). It provides a usable engine and host integration, with explicit limits listed below. There is no legacy patch compatibility requirement.
+
+## Build and test
+
+On Windows, portable tools can be installed under the ignored `.tools` directory. Emscripten's installer needs Python on the first run; an installed SDK supplies its own Python afterward. No machine-wide installation is made.
+
+```powershell
+.\scripts\bootstrap.ps1
+.\scripts\build.ps1 -Target all -Test
+```
+
+The Windows WASM script invokes the SDK's Python compiler entry point. Native binaries are in `build/native`; the WASM module and glue are in `build/wasm`. Bootstrap and CI pin Emscripten 4.0.23. An existing Unity WebGL Emscripten installation can also be selected with `scripts/build-wasm.ps1 -Toolchain <Emscripten-directory> -Test`; the script uses workspace-local configuration/cache and the installation's matching system libraries.
+
+With existing native tools on other systems:
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native
+ctest --test-dir build/native --output-on-failure
+```
+
+With an activated Emscripten SDK:
+
+```sh
+emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_NATIVE_HOST=OFF
+cmake --build build/wasm
+node build/wasm/sqrctl_tests.js
+```
+
+The same behavior suite runs natively and in WASM. It covers compilation, signal/MIDI behavior, state retention, protocol failure cases, replication, spectral alias rejection, envelope timing, filter response, polyphonic sequencing, and parameter automation. Allocation instrumentation checks that the tested audio callback paths allocate and free no memory. Separate checks prepare/render 32 instruments with eight held voices each and the complete automated track. Timing measurements have no machine-independent pass threshold.
+
+Additional integration checks:
+
+```sh
+node scripts/parity-test.mjs
+node scripts/parity-test.mjs examples/track.json 32
+npm install
+npx playwright install chromium
+npm run test:browser
+```
+
+The parity test compares native/WASM documents and stereo audio rendered with different callback sizes. Its default is 12,000 frames; optional patch and duration arguments exercise a complete arrangement. The browser test starts a temporary loopback HTTP server and exercises a real, silent AudioWorklet, including parameter changes, structural updates, suspend/resume, and the eight-instrument track. `SQRCTL_BROWSER` may select an installed Chromium/Edge executable; `SQRCTL_PLAYWRIGHT` may select an existing Playwright package.
+
+### Local validation, 2026-09-11
+
+- Windows native build: LLVM MinGW 23.1.1 / CMake 4.4.3; 64 behavior tests, the steady/modulated 32-instrument capacity checks, and the automated-track check passed.
+- WASM build: Unity's installed Emscripten 4.0.20-git toolchain; the same 64 tests, both capacity checks and automated-track check passed under Node 26.4.0.
+- Callback allocation/free instrumentation reported zero for all tested render paths on both targets.
+- Native/WASM parity: matching documents, zero sample difference for the 12,000-frame basic patch, and maximum absolute difference 4.47e-8 over the complete 32-second automated track (1,536,000 stereo frames). WASM used irregular callback sizes.
+- Headless Edge AudioWorklet: silent audio rendering, rejected invalid edits, parameter updates, structural replacement, suspend/resume, automation ownership and return to manual values on stop, the eight-instrument track, and metadata updates with zero AudioContext suspensions passed.
+- Three-minute sequencing regression: exact expected sample positions under both one-sample and 32-sample scheduling. Note-clock accumulation uses compensated summation.
+- Native audio device enumeration and silent playback startup/shutdown passed. Offline sequenced instrument rendering passed.
+
+There were no physical MIDI input devices connected, so physical MIDI exchange and hot-plug behavior remain unverified. Virtual MIDI routing, ownership, output dispatch, disconnection, and queue overflow are covered by the engine tests. CI workflows are provided for Windows/Linux native and Linux Emscripten/browser validation, but have not been run remotely. [DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the local benchmark results. Device deadline stress, sanitizer coverage, and broader hardware measurements remain future validation work.
+
+## Native host
+
+```powershell
+.\build\native\sqrctl.exe --patch examples/basic.json --render out.wav --seconds 2
+.\build\native\sqrctl.exe --patch examples/instrument.json --render sequence.wav --seconds 4
+.\build\native\sqrctl.exe --patch examples/track.json --render track.wav --seconds 32
+.\build\native\sqrctl.exe --devices
+.\build\native\sqrctl.exe --patch examples/basic.json --live
+.\build\native\sqrctl.exe --live --capture --audio-in 0 --audio-out 0 --midi-in 0
+.\build\native\sqrctl.exe --patch examples/basic.json --dump
+```
+
+The live host uses 48 kHz stereo device I/O; offline rendering and the core accept 8–192 kHz and up to 32 channels. Audio is handled by miniaudio. Physical MIDI uses Windows WinMM; virtual MIDI through the bus is portable. The host lists available devices and can open selected audio and MIDI devices. Selected MIDI devices register endpoint nodes owned by `native-hardware`; query a snapshot for their node IDs and connect them normally.
+
+Without `--render` or `--dump`, the host accepts one JSON request per stdin line and emits responses/events on stdout. Logs use stderr. `--live` enables audio processing; otherwise the CLI operates as a control-only engine. Closing stdin stops the host. `--run-seconds N` runs a bounded host session without stdin for integration checks.
+
+Files containing `operations` are construction batches, as in the examples. A saved snapshot has `format: 1` and is loaded as a document. Loading resets physical-device availability and assigns fresh node incarnations to reject stale performance events. Offline WAV output is interleaved IEEE float32.
+
+## Control protocol
+
+Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and optional `params`. A host assigns a session identity; client JSON cannot assert ownership of another session. Responses have the same request ID, `ok`, and either `result` or a structured `error`.
+
+```json
+{"v":1,"kind":"request","requestId":"edit-1","method":"transaction","params":{"operations":[{"op":"parameter.set","nodeId":"osc","portId":"frequency","values":[220,221]}]}}
+```
+
+| Method | Parameters / result |
+| --- | --- |
+| `hello` | Protocol, role, epoch, revision, limits |
+| `types` | Available node types and signal/MIDI ports |
+| `snapshot` | Complete serializable document |
+| `status` | Desired/active revisions, local frame position, dropped-event count |
+| `plan` | Local compilation diagnostics, including implicit add count |
+| `transaction` | `operations`, optional decimal-string `expectedRevision` |
+| `document.load` | `document` snapshot |
+| `subscribe` | `target: {kind: node/group/document, id}`, optional `recursive` |
+| `unsubscribe` | `subscriptionId` |
+| `parameter.schedule` | `nodeId`, `portId`, full-width `values`, decimal-string local `frame`; transient |
+| `transport` | `action: play/stop/panic/seek/tempo`; seek uses `beat`, tempo uses `value` |
+| `device.register` | `deviceKey`, `direction: input/output`, optional `name`, `parent`, `nodeId` for rebinding |
+| `device.unregister` | `nodeId`; owning session only |
+| `midi.send` | `nodeId`, decimal-string producer `sequence`, `events: [{data, frame?}]` |
+| `asset.put` | Immutable host-assigned `id` and mono float32 `samples` at the engine sample rate |
+
+Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `connect`, `disconnect`, `document.data`, and `transport.tempo`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
+
+Each node, including groups and device endpoints, has a persisted `metadata` object for arbitrary frontend/subscriber JSON. Supply it on `node.create`, then update individual top-level keys in ordinary transactions:
+
+```json
+{
+  "operations": [
+    {
+      "op": "node.metadata.set",
+      "id": "osc",
+      "key": "org.example.editor",
+      "value": { "position": [120, 80], "colour": "blue", "collapsed": false }
+    }
+  ]
+}
+```
+
+`node.metadata.delete` takes `id` and `key`. Setting `null` stores a JSON null; deletion is explicit and is harmless if the key is absent. A set replaces that key's entire value, preserving other keys. Use namespaced keys by convention; they are not permissions. The master orders conflicting edits, and `expectedRevision` provides an optional optimistic concurrency check. Keys contain 1–256 UTF-8 bytes; the whole serialized metadata object is limited to 64 KiB per node. Missing metadata loads as `{}`. Metadata is included in snapshots, filtered subscriptions, save/load and follower replication. It has no DSP semantics: metadata-only transactions neither rebuild/install an audio plan nor send render events, including on rendering followers and the browser host. The document revision advances even when the active render-plan revision is unchanged. Node `data` continues to hold engine-defined operator settings.
+
+Subscriptions always begin with `state.snapshot`. Later `state.changed` events contain RFC 6902 JSON patches against that exact subscription's previous document. Whole-document subscriptions receive the persisted document shape; filtered subscriptions receive `nodes`, `connections`, and external endpoint references. Group subscriptions include their target and direct children, or all descendants when recursive. Removal of the watched root emits `state.removed`.
+
+Each subscription has a consecutive delivery `sequence`; revisions may skip on filtered views. A full outbox emits `resync_required` and removes the affected session's subscriptions. Resubscribe for a fresh snapshot. The implementation uses resnapshot recovery, not an unbounded event journal. Up to 256 completed requests per session are cached for retry deduplication; retries outside that window require reconciliation.
+
+Parameter edits with unchanged channel width use a typed event path and a 3 ms smoothing time, without recompiling the active graph. Manual smoothing advances once per parameter as the engine renders, including while instrument voices are inactive; new voices inherit the current value. `parameter.schedule` changes performance state without changing the saved tree. An enabled automation lane overrides its target during transport playback. Structural edits prepare before commit and activate at a render boundary; parameter events wait for the topology they address. Tempo is shared document state; play/stop/seek and live MIDI are local performance operations relayed to the master.
+
+MIDI uses standard packed short messages: status in bits 0–7, data1 in 8–15, data2 in 16–23. Example note-on: `0x90 | (60 << 8) | (100 << 16)`. The JSON form uses an integer, not hexadecimal text. An omitted frame means the next render opportunity. Scheduled events use the receiving renderer's local frame clock; the host must map external clocks. Late events execute at the next opportunity. MIDI note-on velocity zero is note-off. Disconnect/unregister clears that source's held and scheduled notes; queue overflow has a reserved panic path. Output adapters must reset their endpoints on `midi.panic` or `resync_required`; the native adapter does this.
+
+## Embedding and replication
+
+`include/sqrctl/engine.hpp` exposes `Engine`, `Document`, and the compiler. `include/sqrctl/render.hpp` exposes the renderer without JSON or OS dependencies. The flat C API is in `include/sqrctl/c_api.h` and is also exported to WASM.
+
+Use exactly one control producer for an engine. Call `submit`/`poll`/`service` on that control thread; call `Renderer::process` on the audio thread with caller-owned planar buffers. Allocate a renderer on the heap. Stop audio before destroying the engine. `service()` reclaims retired plans and drains MIDI output. No host callback is invoked by the renderer.
+
+A master can have multiple clients and slaves. A slave sends local edit requests upstream and only updates its tree from accepted master events:
+
+```cpp
+sqrctl::Engine master({48000, false, false});
+sqrctl::Engine slave({48000, false, true});
+slave.connect_upstream();
+// A transport/in-memory link pumps these queues until idle:
+sqrctl::Json message;
+while (slave.poll_upstream(message)) master.submit("peer", message);
+while (master.poll("peer", message)) slave.receive_upstream(message);
+```
+
+Repeat that pump after changes. `master.disconnect("peer")` marks its contributed devices offline; call `slave.disconnect_upstream()` on link loss. Reconnection creates a new snapshot subscription. The internal `relay` envelope scopes each slave client beneath its transport session so one client cannot send to another client's device. MIDI output travels back to the owning client through the same relay. A simple client can instead speak directly to the master without instantiating a slave.
+
+Set `render: true` on a C++ slave to compile and render its mirrored tree locally. It never duplicates the master's external MIDI outputs. Tree replication is sufficient by itself and does not exchange call lists or DSP state. Live performance-event fan-out to additional local renderers is not implemented; their performance clocks remain independent. `asset.put` supplies assets locally to each instance; only references are replicated. Supplying a missing asset retries a rendering follower's local preparation. The C API includes upstream connect/disconnect/poll/receive calls for native or WASM state listeners.
+
+## Browser host
+
+`hosts/wasm/host.mjs` supplies a thin worker/AudioWorklet adapter:
+
+```js
+import { SqrctlHost } from './hosts/wasm/host.mjs';
+const synth = await SqrctlHost.create();
+await synth.request('transaction', patch); // { operations: [...] }
+await synth.start({ audible: true });       // call from a user gesture
+synth.addEventListener('message', event => console.log(event.detail));
+// await synth.close() when finished
+```
+
+Serve the workspace or package the module URLs equivalently. WASM must be served with `application/wasm`. This baseline does not require shared memory or cross-origin isolation. The host is silent by default; tests render without making sound. An existing AudioContext may be passed to `create`, but this initial adapter manages suspension and closes that context on `close`.
+
+JSON handling/compilation happens in the worker. The worklet receives a validated binary plan with kernel IDs and offsets. A structural edit briefly suspends the AudioContext for allocation/preparation, installs the plan, then resumes it. Parameter/MIDI events continue through a bounded runtime path while playing. Worklet buffer views are preallocated for quanta of 1–1024 frames. This is not yet an uninterrupted browser graph-editing implementation; preallocated incremental plan ingestion is future work.
+
+## DSP and sequencing
+
+The current priority is complete-track synthesis: DSP quality, many-instrument performance, and sequencing. Sample playback remains secondary. [DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the algorithms, numerical checks, benchmark procedure, and remaining work.
+
+There are 32 node types:
+
+| Function | Types |
+| --- | --- |
+| Structure | `group`, `instrument`, `group.input`, `group.output` |
+| Sources | `constant`, `oscillator` (sine/PolyBLEP saw), `pulse` (PolyBLEP), `noise`, `sample` |
+| Math and effects | `add`, `multiply`, `gain`, `clip`, `filter` (one-pole lowpass), `filter.svf` (resonant lowpass/highpass/bandpass/notch), `delay`, `feedback` |
+| Voice control | `note` (pitch/gate/velocity), `envelope` (exponential AR), `adsr` (linear stages) |
+| Channels and I/O | `channel.map`, `channel.merge`, `channel.sum`, `audio.input`, `audio.output` |
+| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `automation` |
+
+`sequencer` accepts the original numeric step format, or polyphonic notes with beat positions, durations, velocities and channels. Store the following object in its `data` and connect its MIDI `out` port to an instrument:
+
+```json
+{
+  "length": 4,
+  "notes": [
+    { "beat": 0, "duration": 2, "note": 60, "velocity": 100 },
+    { "beat": 0, "duration": 3, "note": 64, "velocity": 85 },
+    { "beat": 2, "duration": 1, "note": 67, "channel": 0 }
+  ],
+  "clips": [
+    { "beat": 0, "repeats": 4 },
+    { "beat": 24, "repeats": 2, "transpose": 12 }
+  ],
+  "songLength": 32,
+  "loop": false
+}
+```
+
+`length` is the pattern duration in beats. Each note must fit within that pattern. Clips place repeated/transposed copies on the timeline; `songLength` optionally extends its end. Without clips the pattern loops by default; with clips it plays once by default. Same-beat note-offs precede note-ons within each sequencer. Overlapping notes of the same pitch have separate identities for internal voice release. MIDI 1.0 output cannot carry those identities to external hardware.
+
+Transport timing stays in beats, including note-offs, so durations follow tempo changes. Stop and seek clear held notes. Seek skips notes that started before the seek position; note chasing is not implemented. Unchanged patterns keep their playback cursors across graph replacement. Editing a note pattern or MIDI routing currently resets held voices. Notes, clips and automation lanes live in the shared node tree and replicate normally. Recording, swing, reusable shared pattern assets, and seamless note-pattern edits remain future work.
+
+`examples/track.json` contains an eight-instrument, 64-beat arrangement at 128 BPM, including synthesized drums, shared effects, master fade, looping bass-filter and pulse-width automation, and stepped echo levels. It needs no sample assets. `node scripts/generate-track.mjs` regenerates it.
+
+### Parameter automation
+
+Create an `automation` node with the following `data`. It addresses a parameter directly and has no signal or MIDI ports:
+
+```json
+{
+  "target": { "nodeId": "bass-filter", "portId": "cutoff" },
+  "length": 16,
+  "loop": true,
+  "enabled": true,
+  "interpolation": "linear",
+  "points": [
+    { "beat": 0, "values": [450] },
+    { "beat": 8, "values": [1600] },
+    { "beat": 16, "values": [450] }
+  ]
+}
+```
+
+Points start at beat zero, have strictly increasing beat positions, and fit within `length`. Every values array must match the target parameter's channel count. `linear` interpolates each channel; `hold` keeps a point's value until the next point. A non-looping lane holds its last value. A looping lane returns to beat zero at its length; a point at the end serves as a ramp endpoint. `loop` defaults to false, `enabled` to true and interpolation to `linear`.
+
+During transport playback the lane supplies sample-accurate values, with no additional parameter smoothing. Tempo changes and seeks change its position on the beat timeline. When stopped, the renderer uses the manual parameter value, including edits or scheduled manual values made during playback. Those edits continue to update the manual state underneath automation. Lane output does not overwrite the saved parameter or generate per-sample JSON changes. Automation edits preserve held notes and evaluate the new curve at the current transport position on activation.
+
+One enabled lane may own a parameter. Its target must be an existing, mutable signal parameter with no incoming signal connection. Disabled lanes can be retained while a connection drives the input. Changing the parameter's width requires updating its lane's values in the same transaction. Deleting a target node also deletes dependent automation lanes, including lanes outside the target's subtree.
+
+Lanes currently span the timeline from beat zero, with optional looping. Automation clip placements, curved interpolation, recording, touch/latch modes and note chasing remain future work.
+
+## Compiler and current bounds
+
+The compiler follows output dependencies, eliminates group/routing wrappers, expands channels, inserts adds and MIDI fan-in routes, and folds immutable constant math. Mutable parameters remain runtime bindings. Ordinary signal inputs expand cyclically to the widest input; merging/reduction is explicit. The renderer executes operators in blocks of up to 32 samples, splitting at MIDI, parameter and sequencer event boundaries. Signals still support per-sample modulation and irregular host callbacks. Feedback retains a fixed 32-sample delay.
+
+Preparation binds parameter inputs to shared buffers and removes parameter instructions from per-voice execution. Manual smoothing and automation run once per parameter/channel per block, then all voices read those buffers. The `plan` response includes `sharedParameters`, `expandedOperators`, `renderCalls` and `automationLanes` for diagnosing the resulting workload. Timed manual updates find their parameter by stable key rather than scanning every voice.
+
+Default limits: 512 document nodes, 2048 connections, 32 channels, 2048 instructions per program, 32 instrument instances, 32 voices per instrument, 65,536 expanded voice instructions, 512 MIDI routes, 4096 scheduled live events, and 32 MiB of prepared sample/delay storage. Each of up to 64 sequencers permits 1024 source notes/steps, 256 placements and 16,384 expanded note events; the plan permits 65,536 sequence events in total. Compiled note events do not consume the live-event queue. Runtime ingestion is capped per callback. Compiler/resource failures preserve the prior master document and plan. A slave with an unsupported local plan still advances its shared tree and reports local execution failure.
+
+Automation is bounded to 128 lanes, 4096 points per lane, 16,384 points and 262,144 scalar values in total. These limits also apply when decoding and preparing a transferred render plan. There are no per-point allocations in the audio callback.
+
+The internal binary render-plan format is now version 3; rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
+
+Current boundaries: no nested instruments, zero-delay feedback, SysEx/UMP, third-party plugin hosting, automatic clock synchronization, automatic physical-device rebinding, remote audio streaming, asset transfer protocol, frontend, or WebSockets. Physical MIDI is Windows-only in the host adapter. Broader DSP coverage, tighter CPU budgets, more optimizer passes, and uninterrupted WASM structural edits remain extensions.
+
+Third-party licenses and pinned header versions are in `third_party/README.md`.

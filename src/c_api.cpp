@@ -1,0 +1,215 @@
+#include "sqrctl/c_api.h"
+#include "sqrctl/engine.hpp"
+#include <cstring>
+
+namespace {
+struct Handle {
+    sqrctl::Engine engine;
+    std::string response;
+    explicit Handle(sqrctl::EngineConfig config) : engine(config) {}
+};
+void process(sqrctl::Renderer* renderer, float* output, uint32_t channels, uint32_t frames) {
+    if (!renderer || channels > sqrctl::max_channels || frames > 8192 || (!output && frames && channels))
+        return;
+    std::array<float*, sqrctl::max_channels> buffers{};
+    for (uint32_t c = 0; c < channels; ++c)
+        buffers[c] = output ? output + c * frames : nullptr;
+    renderer->process(nullptr, 0, buffers.data(), channels, frames);
+}
+void process_io(sqrctl::Renderer* renderer, const float* input, uint32_t input_channels, float* output,
+                uint32_t channels, uint32_t frames) {
+    if (!renderer || input_channels > sqrctl::max_channels || channels > sqrctl::max_channels ||
+        frames > 8192 || (!output && frames && channels) || (!input && frames && input_channels))
+        return;
+    std::array<const float*, sqrctl::max_channels> ins{};
+    std::array<float*, sqrctl::max_channels> outs{};
+    for (uint32_t c = 0; c < input_channels; ++c)
+        ins[c] = input ? input + c * frames : nullptr;
+    for (uint32_t c = 0; c < channels; ++c)
+        outs[c] = output ? output + c * frames : nullptr;
+    renderer->process(ins.data(), input_channels, outs.data(), channels, frames);
+}
+} // namespace
+extern "C" {
+void* sqr_create(float sample_rate, int render, int follower) {
+    try {
+        return new Handle({sample_rate, render != 0, follower != 0});
+    } catch (...) {
+        return nullptr;
+    }
+}
+void sqr_destroy(void* engine) {
+    delete static_cast<Handle*>(engine);
+}
+int sqr_submit(void* engine, const char* session, const char* json) {
+    if (!engine || !session || !json)
+        return 0;
+    static_cast<Handle*>(engine)->engine.submit_text(session, json);
+    return 1;
+}
+const char* sqr_poll(void* engine, const char* session) {
+    try {
+        if (!engine || !session)
+            return nullptr;
+        auto& h = *static_cast<Handle*>(engine);
+        h.engine.service();
+        sqrctl::Json message;
+        if (!h.engine.poll(session, message))
+            return nullptr;
+        h.response = message.dump();
+        return h.response.c_str();
+    } catch (...) {
+        return nullptr;
+    }
+}
+void sqr_process(void* engine, float* output, uint32_t channels, uint32_t frames) {
+    if (engine)
+        process(static_cast<Handle*>(engine)->engine.renderer(), output, channels, frames);
+}
+void sqr_process_io(void* engine, const float* input, uint32_t input_channels, float* output,
+                    uint32_t channels, uint32_t frames) {
+    if (engine)
+        process_io(static_cast<Handle*>(engine)->engine.renderer(), input, input_channels, output, channels,
+                   frames);
+}
+int sqr_connect_upstream(void* engine) {
+    try {
+        if (!engine)
+            return 0;
+        static_cast<Handle*>(engine)->engine.connect_upstream();
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+const char* sqr_poll_upstream(void* engine) {
+    try {
+        if (!engine)
+            return nullptr;
+        auto& h = *static_cast<Handle*>(engine);
+        sqrctl::Json message;
+        if (!h.engine.poll_upstream(message))
+            return nullptr;
+        h.response = message.dump();
+        return h.response.c_str();
+    } catch (...) {
+        return nullptr;
+    }
+}
+int sqr_disconnect_upstream(void* engine) {
+    try {
+        if (!engine)
+            return 0;
+        static_cast<Handle*>(engine)->engine.disconnect_upstream();
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+int sqr_receive_upstream(void* engine, const char* json) {
+    try {
+        if (!engine || !json || std::strlen(json) > 1024 * 1024)
+            return 0;
+        auto parsed = sqrctl::Json::parse(json, [](int depth, sqrctl::Json::parse_event_t, sqrctl::Json&) {
+            if (depth > 64)
+                throw std::runtime_error("JSON nesting exceeded");
+            return true;
+        });
+        static_cast<Handle*>(engine)->engine.receive_upstream(parsed);
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+int sqr_disconnect_session(void* engine, const char* session) {
+    try {
+        if (!engine || !session)
+            return 0;
+        static_cast<Handle*>(engine)->engine.disconnect(session);
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+const uint8_t* sqr_export_plan(void* engine) {
+    try {
+        if (!engine)
+            return nullptr;
+        return static_cast<Handle*>(engine)->engine.plan_bytes().data();
+    } catch (...) {
+        return nullptr;
+    }
+}
+uint32_t sqr_plan_size(void* engine) {
+    try {
+        if (!engine)
+            return 0;
+        return uint32_t(static_cast<Handle*>(engine)->engine.plan_bytes().size());
+    } catch (...) {
+        return 0;
+    }
+}
+void* sqr_render_create(int output) {
+    try {
+        return new sqrctl::Renderer(output != 0);
+    } catch (...) {
+        return nullptr;
+    }
+}
+void sqr_render_destroy(void* renderer) {
+    delete static_cast<sqrctl::Renderer*>(renderer);
+}
+int sqr_render_install(void* renderer, const uint8_t* bytes, uint32_t count) {
+    try {
+        if (!renderer || !bytes)
+            return 0;
+        auto spec = sqrctl::decode_plan({bytes, count});
+        static_cast<sqrctl::Renderer*>(renderer)->submit(
+            std::make_unique<sqrctl::PreparedPlan>(std::move(spec)));
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+void sqr_render_process(void* renderer, float* output, uint32_t channels, uint32_t frames) {
+    process(static_cast<sqrctl::Renderer*>(renderer), output, channels, frames);
+}
+void sqr_render_process_io(void* renderer, const float* input, uint32_t input_channels, float* output,
+                           uint32_t channels, uint32_t frames) {
+    if (!renderer || input_channels > 32 || channels > 32 || frames > 8192 ||
+        (!output && frames && channels) || (!input && frames && input_channels))
+        return;
+    std::array<const float*, 32> ins{};
+    std::array<float*, 32> outs{};
+    for (uint32_t c = 0; c < input_channels; ++c)
+        ins[c] = input ? input + c * frames : nullptr;
+    for (uint32_t c = 0; c < channels; ++c)
+        outs[c] = output ? output + c * frames : nullptr;
+    static_cast<sqrctl::Renderer*>(renderer)->process(ins.data(), input_channels, outs.data(), channels,
+                                                      frames);
+}
+int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
+                     float value, uint32_t data, uint64_t revision, uint64_t barrier) {
+    if (!renderer || kind > uint32_t(sqrctl::EventKind::source_offline))
+        return 0;
+    auto* r = static_cast<sqrctl::Renderer*>(renderer);
+    if (kind == uint32_t(sqrctl::EventKind::panic)) {
+        r->panic();
+        return 1;
+    }
+    sqrctl::Event e;
+    e.kind = sqrctl::EventKind(kind);
+    e.frame = frame;
+    e.source = source;
+    e.key = key;
+    e.value = value;
+    e.data = data;
+    e.revision = revision;
+    e.barrier = barrier;
+    return r->enqueue(e);
+}
+void sqr_render_collect(void* renderer) {
+    if (renderer)
+        static_cast<sqrctl::Renderer*>(renderer)->collect();
+}
+}

@@ -1,0 +1,7 @@
+.tools/
+build*/
+out/
+*.wav
+!tests/fixtures/*.wav
+node_modules/
+*.log

@@ -1,0 +1,22 @@
+{
+  "operations": [
+    { "op": "node.create", "id": "keys", "type": "midi.input" },
+    { "op": "node.create", "id": "sequence", "type": "sequencer", "data": { "notes": [60,64,67,72,67,64,62,67], "beatsPerStep": 0.25, "gate": 0.7 } },
+    { "op": "node.create", "id": "synth", "type": "instrument", "data": { "voices": 8 } },
+    { "op": "node.create", "id": "note", "parent": "synth", "type": "note" },
+    { "op": "node.create", "id": "osc", "parent": "synth", "type": "oscillator", "parameters": { "amplitude": [0.15] } },
+    { "op": "node.create", "id": "env", "parent": "synth", "type": "envelope", "parameters": { "attack": [0.005], "release": [0.08] } },
+    { "op": "node.create", "id": "gain", "parent": "synth", "type": "gain" },
+    { "op": "node.create", "id": "send", "parent": "synth", "type": "group.output", "data": { "port": "audio" } },
+    { "op": "node.create", "id": "out", "type": "audio.output" },
+    { "op": "connect", "id": "keys", "from": "keys", "output": "out", "to": "synth", "input": "midi" },
+    { "op": "connect", "id": "sequence", "from": "sequence", "output": "out", "to": "synth", "input": "midi" },
+    { "op": "connect", "id": "pitch", "from": "note", "output": "pitch", "to": "osc", "input": "frequency" },
+    { "op": "connect", "id": "gate", "from": "note", "output": "gate", "to": "env", "input": "gate" },
+    { "op": "connect", "id": "osc-gain", "from": "osc", "output": "out", "to": "gain", "input": "in" },
+    { "op": "connect", "id": "env-gain", "from": "env", "output": "out", "to": "gain", "input": "gain" },
+    { "op": "connect", "id": "send", "from": "gain", "output": "out", "to": "send", "input": "in" },
+    { "op": "connect", "id": "out", "from": "synth", "output": "audio", "to": "out", "input": "in" }
+  ]
+}
+

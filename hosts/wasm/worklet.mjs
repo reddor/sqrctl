@@ -1,0 +1,75 @@
+import createModule from '../../build/wasm/sqrctl.mjs';
+class SqrctlProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    this.port.onmessageerror = () => this.port.postMessage({ error: 'Worklet message deserialization failed' });
+    this.channels = options.processorOptions.channels ?? 2;
+    this.inputChannels = options.processorOptions.inputChannels ?? 2;
+    this.maxFrames = 1024;
+    this.frames = 0; this.peak = 0; this.ready = false;
+    this.port.onmessage = async ({ data }) => {
+      try {
+        if (data.type === 'init') {
+          const module = new WebAssembly.Module(data.bytes);
+          this.wasm = await createModule({ instantiateWasm(imports, receive) {
+            const instance = new WebAssembly.Instance(module, imports);
+            receive(instance, module); return instance.exports;
+          } });
+          this.renderer = this.wasm._sqr_render_create(0);
+          this.output = this.wasm._malloc(this.channels * this.maxFrames * 4);
+          this.input = this.wasm._malloc(this.inputChannels * this.maxFrames * 4);
+          if (!this.renderer || !this.output || !this.input) throw new Error('Render memory capacity exceeded');
+          // Construct every buffer view before rendering, including non-128 frame quanta.
+          this.outputViews = []; this.inputViews = [];
+          for (let n = 0; n <= this.maxFrames; n++) {
+            this.outputViews[n] = Array.from({ length: this.channels }, (_, c) => this.wasm.HEAPF32.subarray(this.output / 4 + c * n, this.output / 4 + (c + 1) * n));
+            this.inputViews[n] = Array.from({ length: this.inputChannels }, (_, c) => this.wasm.HEAPF32.subarray(this.input / 4 + c * n, this.input / 4 + (c + 1) * n));
+          }
+          this.ready = true;
+        } else if (data.type === 'plan') {
+          // Host contract: the AudioContext is suspended while allocating/preparing plans.
+          const bytes = new Uint8Array(data.buffer);
+          const pointer = this.wasm._malloc(bytes.byteLength);
+          if (!pointer) throw new Error('Plan transfer capacity exceeded');
+          try {
+            this.wasm.HEAPU8.set(bytes, pointer);
+            if (!this.wasm._sqr_render_install(this.renderer, pointer, bytes.byteLength)) throw new Error('Invalid or oversized render plan');
+            this.wasm._sqr_render_process(this.renderer, this.output, this.channels, 0);
+            this.wasm._sqr_render_collect(this.renderer);
+          } finally { this.wasm._free(pointer); }
+        } else if (data.type === 'runtime') {
+          const e = data.event;
+          if (!this.wasm._sqr_render_event(this.renderer, e.kind, BigInt(e.frame), BigInt(e.source), BigInt(e.key), e.value, e.data, BigInt(e.revision), BigInt(e.barrier))) throw new Error('Render event queue full');
+        } else if (data.type === 'stats') {
+          this.port.postMessage({ id: data.id, frames: this.frames, peak: this.peak, ready: this.ready }); return;
+        } else if (data.type === 'close') {
+          this.ready = false;
+          this.wasm._sqr_render_destroy(this.renderer);
+          this.wasm._free(this.input); this.wasm._free(this.output);
+          this.renderer = this.input = this.output = 0;
+        }
+        this.port.postMessage({ id: data.id, ok: true });
+      } catch (error) { this.port.postMessage({ id: data.id, error: String(error) }); }
+    };
+  }
+  process(inputs, outputs) {
+    const destination = outputs[0];
+    if (!this.ready || !destination?.length) return true;
+    const n = destination[0].length;
+    if (n > this.maxFrames || destination.length > this.channels) return true;
+    const source = inputs[0];
+    for (let c = 0; c < this.inputChannels; c++) {
+      if (source?.[c]) this.inputViews[n][c].set(source[c]);
+      else this.inputViews[n][c].fill(0);
+    }
+    this.wasm._sqr_render_process_io(this.renderer, this.input, this.inputChannels, this.output, this.channels, n);
+    let peak = 0;
+    for (let c = 0; c < destination.length; c++) {
+      destination[c].set(this.outputViews[n][c]);
+      for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(destination[c][i]));
+    }
+    this.peak = peak; this.frames += n;
+    return true;
+  }
+}
+registerProcessor('sqrctl', SqrctlProcessor);

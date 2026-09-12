@@ -1,0 +1,839 @@
+#include "sqrctl/engine.hpp"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+
+namespace sqrctl {
+namespace {
+Json event_json(const Event& e) {
+    return {{"kind", uint32_t(e.kind)},
+            {"frame", std::to_string(e.frame)},
+            {"source", std::to_string(e.source)},
+            {"key", std::to_string(e.key)},
+            {"value", e.value},
+            {"data", e.data},
+            {"revision", std::to_string(e.revision)},
+            {"barrier", std::to_string(e.barrier)}};
+}
+std::string method(const Json& r) {
+    if (!r.is_object() || r.value("v", 0) != 1 || r.value("kind", std::string()) != "request" ||
+        !r.contains("requestId") || !r["requestId"].is_string() ||
+        r["requestId"].get<std::string>().size() > 128)
+        throw Error("invalid_message", "Expected v1 request with string requestId");
+    return r.at("method");
+}
+bool local_method(const std::string& m) {
+    return m == "hello" || m == "types" || m == "snapshot" || m == "subscribe" || m == "unsubscribe" ||
+           m == "status" || m == "plan" || m == "asset.put";
+}
+bool only_metadata_changed(const Document& before, const Document& after) {
+    auto without_metadata = [](const Document& document) {
+        auto value = document.json();
+        value.erase("revision");
+        for (auto& node : value["nodes"])
+            node.erase("metadata");
+        return value;
+    };
+    return without_metadata(before) == without_metadata(after);
+}
+} // namespace
+Engine::Engine(EngineConfig config) : config_(config) {
+    if (config.outbox_limit < 4 || config.outbox_limit > 4096)
+        throw Error("capacity", "Outbox limit must be 4..4096");
+    static std::atomic<uint64_t> counter{};
+    epoch_ = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" +
+             std::to_string(++counter);
+    if (config.render)
+        renderer_ = std::make_unique<Renderer>(!config.follower);
+    if (!config.follower)
+        prepare();
+}
+Engine::~Engine() = default;
+void Engine::send(const std::string& id, Json message) {
+    if (relay_owners_.contains(id)) {
+        const auto owner = relay_owners_.at(id);
+        send(owner.first, {{"v", 1},
+                           {"kind", "event"},
+                           {"event", "relay.event"},
+                           {"client", owner.second},
+                           {"message", std::move(message)}});
+        return;
+    }
+    auto& s = sessions_[id];
+    if (s.outbox.size() >= config_.outbox_limit) {
+        s.outbox.clear();
+        s.subscriptions.clear();
+        s.outbox.push_back(
+            {{"v", 1}, {"kind", "event"}, {"event", "resync_required"}, {"reason", "subscriber_capacity"}});
+        return;
+    }
+    s.outbox.push_back(std::move(message));
+}
+void Engine::runtime_event(Event e) {
+    if (renderer_ && !renderer_->enqueue(e))
+        throw Error("capacity", "Runtime event queue full");
+    if (!renderer_)
+        send("@runtime", {{"v", 1}, {"kind", "event"}, {"event", "runtime.event"}, {"data", event_json(e)}});
+}
+void Engine::prepare() {
+    auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_);
+    auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
+    last_plan_ = describe_plan(spec, config_.optimize);
+    plan_bytes_ = encode_plan(spec);
+    plan_dirty_ = false;
+    structure_revision_ = document_.revision;
+    if (renderer_)
+        renderer_->submit(std::move(prepared));
+    else
+        send("@runtime", {{"v", 1},
+                          {"kind", "event"},
+                          {"event", "runtime.plan"},
+                          {"revision", std::to_string(document_.revision)}});
+}
+const std::vector<uint8_t>& Engine::plan_bytes() {
+    if (plan_dirty_) {
+        auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_);
+        plan_bytes_ = encode_plan(spec);
+        plan_dirty_ = false;
+    }
+    return plan_bytes_;
+}
+void Engine::commit(Document candidate) {
+    candidate.revision = document_.revision + 1;
+    candidate.validate();
+    auto spec = compile(candidate, config_.sample_rate, config_.optimize, assets_);
+    auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
+    auto bytes = encode_plan(spec);
+    auto info = describe_plan(spec, config_.optimize);
+    document_ = std::move(candidate);
+    last_plan_ = std::move(info);
+    plan_bytes_ = std::move(bytes);
+    plan_dirty_ = false;
+    structure_revision_ = document_.revision;
+    if (renderer_)
+        renderer_->submit(std::move(prepared));
+    else
+        send("@runtime", {{"v", 1},
+                          {"kind", "event"},
+                          {"event", "runtime.plan"},
+                          {"revision", std::to_string(document_.revision)}});
+    publish();
+}
+Json Engine::projection(const Subscription& s) const {
+    if (s.target == "root" && s.recursive && !s.node_only)
+        return document_.json();
+    Json result = {{"nodes", Json::object()}, {"connections", Json::object()}, {"external", Json::object()}};
+    auto doc = document_.json();
+    std::set<std::string> selected;
+    for (const auto& n : doc["nodes"]) {
+        std::string id = n["id"];
+        if (id == s.target ||
+            (!s.node_only && (s.recursive ? document_.descendant(id, s.target) : n["parent"] == s.target))) {
+            selected.insert(id);
+            result["nodes"][id] = n;
+        }
+    }
+    for (const auto& e : doc["connections"]) {
+        std::string from = e["from"], to = e["to"];
+        if (selected.contains(from) || selected.contains(to)) {
+            result["connections"][e["id"].get<std::string>()] = e;
+            for (const auto& id : {from, to})
+                if (!selected.contains(id)) {
+                    const auto& n = document_.nodes.at(id);
+                    result["external"][id] = {
+                        {"id", id}, {"type", n.type}, {"name", n.name}, {"parent", n.parent}};
+                }
+        }
+    }
+    return result;
+}
+void Engine::publish() {
+    for (auto& [session, s] : sessions_) {
+        std::vector<std::string> remove;
+        std::vector<Json> messages;
+        for (auto& [id, sub] : s.subscriptions) {
+            if (!document_.nodes.contains(sub.target)) {
+                messages.push_back({{"v", 1},
+                                    {"kind", "event"},
+                                    {"event", "state.removed"},
+                                    {"subscriptionId", id},
+                                    {"sequence", std::to_string(++sub.sequence)},
+                                    {"epoch", config_.follower ? upstream_epoch_ : epoch_},
+                                    {"revision", std::to_string(document_.revision)}});
+                remove.push_back(id);
+                continue;
+            }
+            auto fresh = projection(sub);
+            if (fresh == sub.projection)
+                continue;
+            auto patch = Json::diff(sub.projection, fresh);
+            sub.projection = std::move(fresh);
+            messages.push_back({{"v", 1},
+                                {"kind", "event"},
+                                {"event", "state.changed"},
+                                {"subscriptionId", id},
+                                {"sequence", std::to_string(++sub.sequence)},
+                                {"epoch", config_.follower ? upstream_epoch_ : epoch_},
+                                {"revision", std::to_string(document_.revision)},
+                                {"patch", std::move(patch)}});
+        }
+        for (const auto& id : remove)
+            s.subscriptions.erase(id);
+        for (auto& m : messages)
+            send(session, std::move(m));
+    }
+}
+Json Engine::execute(const std::string& session, const Json& request) {
+    const auto m = method(request);
+    const auto& p = request.value("params", Json::object());
+    if (m == "relay") {
+        std::string client = p.at("client");
+        if (client.empty() || client.size() > 128 || client.find_first_of("/@") != std::string::npos)
+            throw Error("invalid_session", "Invalid relay client ID");
+        const auto& inner = p.at("request");
+        auto inner_method = method(inner);
+        if (inner_method == "relay" || local_method(inner_method))
+            throw Error("invalid_relay", "Only edit/device/transport requests may be relayed");
+        const auto scoped = "@relay/" + session + "/" + client;
+        if (!relay_owners_.contains(scoped) && relay_owners_.size() >= 128)
+            throw Error("capacity", "Relay session capacity exceeded");
+        relay_owners_[scoped] = {session, client};
+        sessions_.try_emplace(scoped);
+        return execute(scoped, inner);
+    }
+    if (m == "session.close") {
+        disconnect(session);
+        return Json::object();
+    }
+    if (m == "hello")
+        return {{"protocol", 1},
+                {"role", config_.follower ? "slave" : "master"},
+                {"epoch", config_.follower ? upstream_epoch_ : epoch_},
+                {"revision", std::to_string(document_.revision)},
+                {"limits",
+                 {{"nodes", 512}, {"connections", 2048}, {"channels", 32}, {"operators", max_operations}}}};
+    if (m == "types") {
+        Json result = Json::array();
+        for (const auto& [type, desc] : registry()) {
+            Json in = Json::array(), out = Json::array();
+            for (const auto& port : desc.inputs)
+                in.push_back({{"id", port.id}, {"kind", port.kind}, {"default", port.defaults}});
+            for (const auto& port : desc.outputs)
+                out.push_back({{"id", port.id}, {"kind", port.kind}});
+            result.push_back({{"type", type}, {"version", 1}, {"inputs", in}, {"outputs", out}});
+        }
+        return result;
+    }
+    if (m == "snapshot")
+        return document_.json();
+    if (m == "status")
+        return {{"revision", std::to_string(document_.revision)},
+                {"activeRevision",
+                 renderer_ ? Json(std::to_string(renderer_->active_revision())) : Json(nullptr)},
+                {"frame", renderer_ ? Json(std::to_string(renderer_->frame())) : Json(nullptr)},
+                {"droppedEvents", renderer_ ? renderer_->dropped_events() : 0},
+                {"synchronized", config_.follower ? synchronized_ : true}};
+    if (m == "plan")
+        return last_plan_;
+    if (m == "subscribe") {
+        if (sessions_.at(session).subscriptions.size() >= 64)
+            throw Error("capacity", "Subscription limit reached");
+        auto target = p.at("target");
+        std::string id = target.at("id"), kind = target.at("kind");
+        if (!document_.nodes.contains(id))
+            throw Error("not_found", "Subscription target does not exist");
+        if (kind != "node" && kind != "group" && kind != "document")
+            throw Error("invalid_target", "Unknown subscription target kind");
+        if (kind != "node" && document_.nodes.at(id).type != "group" &&
+            document_.nodes.at(id).type != "instrument")
+            throw Error("invalid_target", "Target is not a group");
+        Subscription sub;
+        sub.id = "s-" + std::to_string(++subscription_counter_);
+        sub.target = id;
+        sub.node_only = kind == "node";
+        sub.recursive = p.value("recursive", kind == "document");
+        sub.projection = projection(sub);
+        sessions_.at(session).subscriptions[sub.id] = sub;
+        send(session, {{"v", 1},
+                       {"kind", "event"},
+                       {"event", "state.snapshot"},
+                       {"subscriptionId", sub.id},
+                       {"sequence", "0"},
+                       {"epoch", config_.follower ? upstream_epoch_ : epoch_},
+                       {"revision", std::to_string(document_.revision)},
+                       {"document", sub.projection}});
+        return {{"subscriptionId", sub.id}};
+    }
+    if (m == "unsubscribe") {
+        sessions_.at(session).subscriptions.erase(p.at("subscriptionId"));
+        return Json::object();
+    }
+    if (m == "transaction") {
+        if (p.contains("expectedRevision") &&
+            std::stoull(p.at("expectedRevision").get<std::string>()) != document_.revision)
+            throw Error("conflict", "Document revision changed");
+        Document candidate = document_;
+        auto result = candidate.apply(p.at("operations"), session);
+        candidate.validate();
+        bool fast = true;
+        size_t event_count = 0;
+        for (const auto& op : p.at("operations")) {
+            if (op.at("op") == "node.metadata.set" || op.at("op") == "node.metadata.delete")
+                continue;
+            if (op.at("op") != "parameter.set") {
+                fast = false;
+                break;
+            }
+            const auto& before = document_.nodes.at(op.at("nodeId"));
+            const auto& after = candidate.nodes.at(op.at("nodeId"));
+            std::string port = op.at("portId");
+            auto ports = document_.inputs(before);
+            auto it = std::find_if(ports.begin(), ports.end(), [&](const Port& x) { return x.id == port; });
+            if (before.data.value("immutable", false) || it == ports.end() ||
+                document_.values(before, *it).size() != candidate.values(after, *it).size()) {
+                fast = false;
+                break;
+            }
+            event_count += op.at("values").size();
+        }
+        if (fast) {
+            if (event_count > 128 || (renderer_ && renderer_->event_capacity() < event_count) ||
+                (!renderer_ && sessions_["@runtime"].outbox.size() + event_count > config_.outbox_limit))
+                throw Error("capacity", "Parameter batch exceeds event capacity");
+            candidate.revision = document_.revision + 1;
+            document_ = std::move(candidate);
+            plan_dirty_ |= event_count != 0;
+            for (const auto& op : p.at("operations")) {
+                if (op.at("op") != "parameter.set")
+                    continue;
+                const auto& n = document_.nodes.at(op.at("nodeId"));
+                std::string port = op.at("portId");
+                uint32_t channel = 0;
+                for (float value : op.at("values")) {
+                    Event e;
+                    e.kind = EventKind::parameter;
+                    e.frame = renderer_ ? renderer_->frame() : 0;
+                    e.key = parameter_key(n, port, channel++);
+                    e.value = value;
+                    e.revision = document_.revision;
+                    e.barrier = structure_revision_;
+                    runtime_event(e);
+                }
+            }
+            publish();
+        } else
+            commit(std::move(candidate));
+        return {{"revision", std::to_string(document_.revision)}, {"operations", result}};
+    }
+    if (m == "parameter.schedule") {
+        const auto& n = document_.nodes.at(p.at("nodeId"));
+        const std::string port = p.at("portId");
+        auto ports = document_.inputs(n);
+        auto it = std::find_if(ports.begin(), ports.end(),
+                               [&](const Port& x) { return x.id == port && x.kind == "signal"; });
+        if (it == ports.end() || n.data.value("immutable", false))
+            throw Error("invalid_parameter", "Unknown or immutable parameter");
+        auto values = p.at("values").get<std::vector<float>>();
+        if (values.size() != document_.values(n, *it).size())
+            throw Error("invalid_channel", "Scheduled values must match parameter width");
+        const uint64_t frame = std::stoull(p.at("frame").get<std::string>());
+        if (renderer_ && (frame > renderer_->frame() + uint64_t(config_.sample_rate * 60) ||
+                          renderer_->event_capacity() < values.size()))
+            throw Error("capacity", "Scheduling horizon or queue capacity exceeded");
+        if (!renderer_ && sessions_["@runtime"].outbox.size() + values.size() > config_.outbox_limit)
+            throw Error("capacity", "Runtime bridge full");
+        for (float value : values)
+            if (!std::isfinite(value) || std::abs(value) > 1e9f)
+                throw Error("invalid_parameter", "Parameter must be finite and bounded");
+        for (uint32_t channel = 0; channel < values.size(); ++channel) {
+            Event e;
+            e.kind = EventKind::parameter;
+            e.frame = frame;
+            e.key = parameter_key(n, port, channel);
+            e.value = values[channel];
+            e.revision = document_.revision;
+            e.barrier = structure_revision_;
+            runtime_event(e);
+        }
+        return {{"scheduled", values.size()}, {"frame", std::to_string(frame)}};
+    }
+    if (m == "document.load") {
+        Document candidate = Document::from_json(p.at("document"));
+        for (auto& [id, n] : candidate.nodes)
+            if (n.type == "midi.input" || n.type == "midi.output") {
+                n.data.erase("owner");
+                n.data["available"] = false;
+            }
+        // Rebind incarnations on load, preventing queued events from targeting a new patch.
+        auto next = document_.next_id;
+        for (auto& [id, n] : candidate.nodes)
+            if (id != "root")
+                n.incarnation = next++;
+        candidate.next_id = next;
+        commit(std::move(candidate));
+        if (renderer_)
+            renderer_->panic();
+        return {{"revision", std::to_string(document_.revision)}};
+    }
+    if (m == "asset.put") {
+        std::string id = p.at("id");
+        auto samples = p.at("samples").get<std::vector<float>>();
+        if (id.empty() || id.size() > 128 || samples.empty() || samples.size() > 1024 * 1024)
+            throw Error("invalid_asset", "Invalid asset ID or sample length");
+        for (float s : samples)
+            if (!std::isfinite(s))
+                throw Error("invalid_asset", "Non-finite sample");
+        if (assets_.contains(id) && assets_.at(id) != samples)
+            throw Error("conflict", "Asset IDs are immutable");
+        size_t total = samples.size();
+        for (const auto& [name, values] : assets_)
+            if (name != id)
+                total += values.size();
+        if (total > 8 * 1024 * 1024)
+            throw Error("capacity", "Asset store full");
+        assets_[id] = std::move(samples);
+        if (config_.follower && synchronized_ && renderer_) {
+            try {
+                prepare();
+            } catch (const std::exception& error) {
+                send("@runtime", {{"v", 1},
+                                  {"kind", "event"},
+                                  {"event", "runtime.error"},
+                                  {"message", error.what()},
+                                  {"revision", std::to_string(document_.revision)}});
+            }
+        }
+        return {{"id", id}, {"samples", assets_.at(id).size()}};
+    }
+    if (m == "device.register") {
+        const std::string key = p.at("deviceKey"), direction = p.at("direction");
+        if (key.empty() || key.size() > 128 || (direction != "input" && direction != "output"))
+            throw Error("invalid_device", "Invalid device descriptor");
+        Document candidate = document_;
+        std::string id = p.value("nodeId", std::string());
+        if (id.empty()) {
+            for (const auto& [nid, n] : candidate.nodes)
+                if ((n.type == "midi.input" || n.type == "midi.output") &&
+                    n.data.value("owner", std::string()) == session &&
+                    n.data.value("deviceKey", std::string()) == key)
+                    id = nid;
+        }
+        if (id.empty()) {
+            auto incarnation = candidate.next_id++;
+            id = "device-" + std::to_string(incarnation);
+            candidate.nodes.emplace(id, Node{id, direction == "input" ? "midi.input" : "midi.output",
+                                             p.value("parent", std::string("root")), incarnation,
+                                             Json::object(), Json::object(), p.value("name", key)});
+        }
+        auto& n = candidate.nodes.at(id);
+        if (n.type != (direction == "input" ? "midi.input" : "midi.output"))
+            throw Error("invalid_device", "Endpoint direction mismatch");
+        auto owner = n.data.value("owner", std::string());
+        if (!owner.empty() && owner != session)
+            throw Error("ownership", "Device belongs to another session");
+        n.data = {{"owner", session}, {"deviceKey", key}, {"available", true}, {"format", "midi1-short"}};
+        n.name = p.value("name", key);
+        commit(std::move(candidate));
+        sessions_.at(session).last_midi_sequence.erase(id);
+        return {{"nodeId", id},
+                {"source",
+                 std::to_string(stable_key(id + ":" + std::to_string(document_.nodes.at(id).incarnation)))}};
+    }
+    if (m == "device.unregister") {
+        std::string id = p.at("nodeId");
+        auto& n = document_.nodes.at(id);
+        if (n.data.value("owner", std::string()) != session)
+            throw Error("ownership", "Device belongs to another session");
+        Document candidate = document_;
+        candidate.nodes.at(id).data["available"] = false;
+        uint64_t source = stable_key(id + ":" + std::to_string(n.incarnation));
+        commit(std::move(candidate));
+        Event e;
+        e.kind = EventKind::source_offline;
+        e.source = source;
+        runtime_event(e);
+        return Json::object();
+    }
+    if (m == "midi.send") {
+        std::string id = p.at("nodeId");
+        const auto& n = document_.nodes.at(id);
+        if (n.type != "midi.input" || n.data.value("owner", std::string()) != session ||
+            !n.data.value("available", false))
+            throw Error("ownership", "Session does not own an available MIDI input");
+        uint64_t sequence = std::stoull(p.at("sequence").get<std::string>());
+        auto& seen = sessions_.at(session).last_midi_sequence;
+        if (seen.contains(id) && sequence <= seen[id])
+            return {{"duplicate", true}};
+        const auto& batch = p.at("events");
+        if (!batch.is_array() || batch.empty() || batch.size() > 128)
+            throw Error("capacity", "MIDI batch must contain 1..128 events");
+        if (renderer_ && renderer_->event_capacity() < batch.size())
+            throw Error("capacity", "MIDI queue full");
+        if (!renderer_ && sessions_["@runtime"].outbox.size() + batch.size() > config_.outbox_limit)
+            throw Error("capacity", "Runtime bridge full");
+        std::vector<Event> events;
+        for (const auto& item : batch) {
+            Event e;
+            e.source = stable_key(id + ":" + std::to_string(n.incarnation));
+            e.data = item.at("data");
+            uint32_t status = e.data & 255;
+            if (e.data > 0xffffff || status < 0x80 || status == 0xf0 || status == 0xf7 ||
+                ((e.data >> 8) & 128) || ((e.data >> 16) & 128))
+                throw Error("invalid_midi", "Expected MIDI 1 short message with 7-bit data bytes");
+            e.frame = item.contains("frame") ? std::stoull(item.at("frame").get<std::string>())
+                                             : (renderer_ ? renderer_->frame() : 0);
+            if (renderer_ && e.frame > renderer_->frame() + uint64_t(config_.sample_rate * 60))
+                throw Error("invalid_time", "MIDI scheduling horizon exceeds 60 seconds");
+            e.barrier = structure_revision_;
+            events.push_back(e);
+        }
+        for (auto e : events)
+            runtime_event(e);
+        seen[id] = sequence;
+        return {{"accepted", events.size()}};
+    }
+    if (m == "transport") {
+        if (p.at("action") == "tempo") {
+            float tempo = p.at("value");
+            if (!std::isfinite(tempo) || tempo < 1 || tempo > 1000)
+                throw Error("invalid_tempo", "Tempo must be 1..1000");
+            if (renderer_ && !renderer_->event_capacity())
+                throw Error("capacity", "Event queue full");
+            Event e;
+            e.kind = EventKind::tempo;
+            e.value = tempo;
+            e.barrier = structure_revision_;
+            e.revision = document_.revision + 1;
+            runtime_event(e);
+            document_.transport["tempo"] = tempo;
+            ++document_.revision;
+            plan_dirty_ = true;
+            publish();
+            return {{"revision", std::to_string(document_.revision)}};
+        }
+        std::string action = p.at("action");
+        Event e;
+        e.frame = renderer_ ? renderer_->frame() : 0;
+        e.barrier = structure_revision_;
+        if (action == "play")
+            e.kind = EventKind::play;
+        else if (action == "stop")
+            e.kind = EventKind::stop;
+        else if (action == "panic") {
+            if (renderer_)
+                renderer_->panic();
+            else {
+                e.kind = EventKind::panic;
+                runtime_event(e);
+            }
+            return Json::object();
+        } else if (action == "seek") {
+            e.kind = EventKind::seek;
+            e.value = p.at("beat");
+            if (!std::isfinite(e.value) || e.value < 0 || e.value > 1e9f)
+                throw Error("invalid_time", "Invalid beat position");
+        } else if (action == "tempo") {
+            e.kind = EventKind::tempo;
+            e.value = p.at("value");
+            if (!std::isfinite(e.value) || e.value < 1 || e.value > 1000)
+                throw Error("invalid_tempo", "Tempo must be 1..1000");
+        } else
+            throw Error("unknown_action", "Unknown transport action");
+        runtime_event(e);
+        return Json::object();
+    }
+    throw Error("unknown_method", "Unknown method: " + m);
+}
+void Engine::submit(const std::string& session, const Json& request) {
+    if (!sessions_.contains(session) && sessions_.size() >= 128)
+        throw Error("capacity", "Session limit reached");
+    auto& state = sessions_[session];
+    Json response = {
+        {"v", 1},
+        {"kind", "response"},
+        {"requestId", request.is_object() ? request.value("requestId", Json(nullptr)) : Json(nullptr)}};
+    std::string id, dump;
+    try {
+        const auto m = method(request);
+        if (m == "session.close")
+            throw Error("invalid_method", "Sessions are closed by their host");
+        id = request.at("requestId");
+        dump = request.dump();
+        if (dump.size() > 1024 * 1024)
+            throw Error("capacity", "Message exceeds 1 MiB");
+        if (state.requests.contains(id)) {
+            if (state.requests.at(id).first != dump)
+                throw Error("request_id_reused", "Request ID reused with different content");
+            send(session, state.requests.at(id).second);
+            return;
+        }
+        if (config_.follower && !local_method(m)) {
+            if (!synchronized_)
+                throw Error("offline", "Slave is not synchronized with master");
+            if (relays_.size() >= 128 || upstream_outbox_.size() >= 256)
+                throw Error("capacity", "Relay queue full");
+            for (const auto& [key, relay] : relays_)
+                if (relay.first == session && relay.second.at("requestId") == id) {
+                    if (relay.second != request)
+                        throw Error("request_id_reused", "Pending request ID reused");
+                    return;
+                }
+            auto relay_id = "relay-" + std::to_string(++relay_counter_);
+            Json forwarded = {{"v", 1},
+                              {"kind", "request"},
+                              {"requestId", relay_id},
+                              {"method", "relay"},
+                              {"params", {{"client", session}, {"request", request}}}};
+            relays_[relay_id] = {session, request};
+            upstream_outbox_.push_back(std::move(forwarded));
+            return;
+        }
+        response["result"] = execute(session, request);
+        response["ok"] = true;
+    } catch (const Error& error) {
+        response["ok"] = false;
+        response["error"] = {{"code", error.code}, {"message", error.what()}};
+    } catch (const std::exception& error) {
+        response["ok"] = false;
+        response["error"] = {{"code", "invalid_request"}, {"message", error.what()}};
+    }
+    if (!id.empty() && !state.requests.contains(id)) {
+        state.requests[id] = {dump, response};
+        state.request_order.push_back(id);
+        if (state.request_order.size() > 256) {
+            state.requests.erase(state.request_order.front());
+            state.request_order.pop_front();
+        }
+    }
+    send(session, std::move(response));
+}
+void Engine::submit_text(const std::string& session, std::string_view text) noexcept {
+    try {
+        if (text.size() > 1024 * 1024)
+            throw Error("capacity", "Message exceeds 1 MiB");
+        submit(session, Json::parse(text, [](int depth, Json::parse_event_t, Json&) {
+                   if (depth > 64)
+                       throw Error("capacity", "JSON nesting exceeds 64");
+                   return true;
+               }));
+    } catch (const std::exception& e) {
+        try {
+            send(session, {{"v", 1},
+                           {"kind", "response"},
+                           {"requestId", nullptr},
+                           {"ok", false},
+                           {"error", {{"code", "invalid_json"}, {"message", e.what()}}}});
+        } catch (...) {
+        }
+    }
+}
+bool Engine::poll(const std::string& id, Json& message) {
+    auto it = sessions_.find(id);
+    if (it == sessions_.end() || it->second.outbox.empty())
+        return false;
+    message = std::move(it->second.outbox.front());
+    it->second.outbox.pop_front();
+    return true;
+}
+void Engine::service() {
+    if (!renderer_)
+        return;
+    renderer_->collect();
+    Event e;
+    for (uint32_t count = 0; count < max_events && renderer_->poll_midi(e); ++count) {
+        for (const auto& [id, n] : document_.nodes)
+            if (n.type == "midi.output" && n.data.value("available", false) &&
+                stable_key(id + ":" + std::to_string(n.incarnation)) == e.source) {
+                auto owner = n.data.value("owner", std::string());
+                if (!owner.empty())
+                    send(owner, {{"v", 1},
+                                 {"kind", "event"},
+                                 {"event", "midi.output"},
+                                 {"nodeId", id},
+                                 {"frame", std::to_string(e.frame)},
+                                 {"data", e.data}});
+            }
+    }
+    if (renderer_->poll_output_panic()) {
+        std::set<std::string> owners;
+        for (const auto& [id, node] : document_.nodes)
+            if (node.type == "midi.output" && node.data.value("available", false))
+                owners.insert(node.data.value("owner", std::string()));
+        for (const auto& owner : owners)
+            if (!owner.empty())
+                send(owner, {{"v", 1}, {"kind", "event"}, {"event", "midi.panic"}});
+    }
+    auto rev = renderer_->active_revision();
+    if (rev != last_active_revision_) {
+        last_active_revision_ = rev;
+        send("@runtime",
+             {{"v", 1}, {"kind", "event"}, {"event", "runtime.active"}, {"revision", std::to_string(rev)}});
+    }
+}
+void Engine::disconnect(const std::string& session) {
+    if (config_.follower) {
+        if (synchronized_)
+            upstream_outbox_.push_back(
+                {{"v", 1},
+                 {"kind", "request"},
+                 {"requestId", "close-" + std::to_string(++relay_counter_)},
+                 {"method", "relay"},
+                 {"params",
+                  {{"client", session},
+                   {"request",
+                    {{"v", 1}, {"kind", "request"}, {"requestId", "close"}, {"method", "session.close"}}}}}});
+        sessions_.erase(session);
+        return;
+    }
+    std::vector<std::string> children;
+    for (const auto& [scoped, owner] : relay_owners_)
+        if (owner.first == session)
+            children.push_back(scoped);
+    for (const auto& child : children)
+        disconnect(child);
+    Document candidate = document_;
+    bool changed = false;
+    std::vector<uint64_t> sources;
+    for (auto& [id, n] : candidate.nodes)
+        if (n.data.value("owner", std::string()) == session) {
+            n.data["available"] = false;
+            changed = true;
+            sources.push_back(stable_key(id + ":" + std::to_string(n.incarnation)));
+        }
+    if (changed) {
+        commit(std::move(candidate));
+        for (auto source : sources) {
+            Event e;
+            e.kind = EventKind::source_offline;
+            e.source = source;
+            try {
+                runtime_event(e);
+            } catch (...) {
+                if (renderer_)
+                    renderer_->panic();
+            }
+        }
+    }
+    sessions_.erase(session);
+    relay_owners_.erase(session);
+}
+void Engine::connect_upstream() {
+    if (!config_.follower)
+        throw Error("role", "Only a slave can connect upstream");
+    auto previous = upstream_subscription_;
+    disconnect_upstream();
+    if (!previous.empty())
+        upstream_outbox_.push_back({{"v", 1},
+                                    {"kind", "request"},
+                                    {"requestId", "unwatch-" + std::to_string(++relay_counter_)},
+                                    {"method", "unsubscribe"},
+                                    {"params", {{"subscriptionId", previous}}}});
+    upstream_outbox_.push_back(
+        {{"v", 1},
+         {"kind", "request"},
+         {"requestId", "mirror-" + std::to_string(++relay_counter_)},
+         {"method", "subscribe"},
+         {"params", {{"target", {{"kind", "document"}, {"id", "root"}}}, {"recursive", true}}}});
+}
+void Engine::disconnect_upstream() {
+    synchronized_ = false;
+    upstream_epoch_.clear();
+    upstream_sequence_ = 0;
+    upstream_outbox_.clear();
+    for (const auto& [id, relay] : relays_)
+        send(relay.first,
+             {{"v", 1},
+              {"kind", "response"},
+              {"requestId", relay.second.at("requestId")},
+              {"ok", false},
+              {"error",
+               {{"code", "offline"}, {"message", "Upstream disconnected; reconcile before retrying"}}}});
+    relays_.clear();
+    if (renderer_)
+        renderer_->panic();
+}
+bool Engine::poll_upstream(Json& message) {
+    if (upstream_outbox_.empty())
+        return false;
+    message = std::move(upstream_outbox_.front());
+    upstream_outbox_.pop_front();
+    return true;
+}
+void Engine::receive_upstream(const Json& message) {
+    if (!config_.follower)
+        throw Error("role", "Only a slave can receive upstream events");
+    if (message.value("event", std::string()) == "relay.event") {
+        send(message.at("client"), message.at("message"));
+        return;
+    }
+    if (message.value("kind", std::string()) == "response") {
+        auto id = message.value("requestId", std::string());
+        auto it = relays_.find(id);
+        if (it == relays_.end())
+            return;
+        auto [session, original] = it->second;
+        Json response = message;
+        response["requestId"] = original.at("requestId");
+        auto& state = sessions_[session];
+        auto request_id = original.at("requestId").get<std::string>();
+        state.requests[request_id] = {original.dump(), response};
+        state.request_order.push_back(request_id);
+        if (state.request_order.size() > 256) {
+            state.requests.erase(state.request_order.front());
+            state.request_order.pop_front();
+        }
+        send(session, response);
+        relays_.erase(it);
+        return;
+    }
+    auto type = message.value("event", std::string());
+    if (type == "resync_required") {
+        connect_upstream();
+        return;
+    }
+    try {
+        Document candidate;
+        if (type == "state.snapshot") {
+            candidate = Document::from_json(message.at("document"));
+            upstream_epoch_ = message.at("epoch");
+            upstream_subscription_ = message.at("subscriptionId");
+            upstream_sequence_ = std::stoull(message.at("sequence").get<std::string>());
+        } else if (type == "state.changed") {
+            if (message.at("subscriptionId") != upstream_subscription_)
+                return;
+            if (!synchronized_ || message.at("epoch") != upstream_epoch_) {
+                connect_upstream();
+                return;
+            }
+            auto seq = std::stoull(message.at("sequence").get<std::string>());
+            if (seq <= upstream_sequence_)
+                return;
+            if (seq != upstream_sequence_ + 1) {
+                connect_upstream();
+                return;
+            }
+            candidate = Document::from_json(document_.json().patch(message.at("patch")));
+            upstream_sequence_ = seq;
+        } else
+            return;
+        candidate.validate(true);
+        const bool metadata_only = type == "state.changed" && only_metadata_changed(document_, candidate);
+        document_ = std::move(candidate);
+        synchronized_ = true;
+        publish();
+        if (renderer_ && !metadata_only)
+            try {
+                prepare();
+            } catch (const std::exception& e) {
+                send("@runtime", {{"v", 1},
+                                  {"kind", "event"},
+                                  {"event", "runtime.error"},
+                                  {"message", e.what()},
+                                  {"revision", std::to_string(document_.revision)}});
+            }
+    } catch (const std::exception&) {
+        connect_upstream();
+    }
+}
+} // namespace sqrctl

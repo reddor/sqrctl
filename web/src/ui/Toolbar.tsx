@@ -1,0 +1,108 @@
+import { useRef } from 'react';
+import { useEditor } from '../editor/store';
+
+// Top toolbar: connection control, transport, and document load/save.
+export function Toolbar({ onOpenConnect }: { onOpenConnect: () => void }) {
+  const connected = useEditor((s) => s.connected);
+  const connectionStatus = useEditor((s) => s.connectionStatus);
+  const transportKind = useEditor((s) => s.transportKind);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const save = () => {
+    const text = useEditor.getState().saveDocument();
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'patch.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    file.text().then((text) => void useEditor.getState().loadDocument(text));
+    event.target.value = '';
+  };
+
+  return (
+    <div className="toolbar">
+      <span className="pill" style={{ fontWeight: 600 }}>
+        SQRCTL
+      </span>
+      <button
+        onClick={onOpenConnect}
+        className={connected ? undefined : 'primary'}
+        title="Connect to an engine"
+      >
+        {transportKind === 'local' ? 'Local engine' : transportKind === 'ws' ? 'WebSocket' : 'Connect'}
+        <span
+          className="badge"
+          style={{
+            marginLeft: 8,
+            color: connectionStatus === 'connected' ? 'var(--signal)' : 'var(--text-dim)',
+          }}
+        >
+          {connectionStatus}
+        </span>
+      </button>
+
+      <span className="divider" />
+
+      <button onClick={() => fileRef.current?.click()}>Load patch…</button>
+      <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
+      <button onClick={save}>Save patch…</button>
+
+      <span className="spacer" />
+      {connected && <TransportBar />}
+    </div>
+  );
+}
+
+// Transport + audible controls, shown only while connected.
+function TransportBar() {
+  const play = useEditor((s) => s.play);
+  const stop = useEditor((s) => s.stop);
+  const panic = useEditor((s) => s.panic);
+  const setTempo = useEditor((s) => s.setTempo);
+  const setAudible = useEditor((s) => s.setAudible);
+  const document = useEditor((s) => s.document);
+  const status = useEditor((s) => s.engineStatus);
+  const audible = useEditor((s) => s.audible);
+  const playing = useEditor((s) => s.playing);
+
+  const tempo = (document?.transport?.tempo ?? 120) as number;
+  void status;
+
+  return (
+    <div className="group">
+      <button className={playing ? 'primary' : undefined} onClick={() => void play()}>
+        ▶ Play
+      </button>
+      <button onClick={() => void stop()}>■ Stop</button>
+      <button className="danger" onClick={() => void panic()}>
+        Panic
+      </button>
+      <span className="divider" />
+      <label className="group" style={{ gap: 6 }}>
+        Tempo
+        <input
+          type="number"
+          value={tempo}
+          min={1}
+          max={1000}
+          style={{ width: 64 }}
+          onChange={(e) => void setTempo(parseFloat(e.target.value) || 120)}
+        />
+      </label>
+      <button
+        onClick={() => void setAudible(!audible)}
+        className={audible ? 'primary' : undefined}
+        title="Toggle audible output"
+      >
+        {audible ? '🔊 Audible' : '🔇 Muted'}
+      </button>
+    </div>
+  );
+}

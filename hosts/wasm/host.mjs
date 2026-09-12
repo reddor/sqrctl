@@ -1,0 +1,98 @@
+// Thin host binding. All node semantics and JSON command handling live in C++/WASM.
+export class SqrctlHost extends EventTarget {
+  static async create({ context = new AudioContext(), channels = 2, inputChannels = 2 } = {}) {
+    if (channels < 1 || channels > 32 || inputChannels < 1 || inputChannels > 32) throw new Error('Channel count must be 1..32');
+    if (context.state !== 'suspended') await context.suspend();
+    const host = new SqrctlHost();
+    host.context = context; host.counter = 0; host.requests = new Map(); host.workletRequests = new Map();
+    host.transfers = Promise.resolve();
+    try {
+    const response = await fetch(new URL('../../build/wasm/sqrctl.wasm', import.meta.url));
+    if (!response.ok) throw new Error(`WASM fetch failed: ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    const module = await WebAssembly.compile(bytes);
+    await context.audioWorklet.addModule(new URL('./worklet.mjs', import.meta.url));
+    host.node = new AudioWorkletNode(context, 'sqrctl', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [channels], processorOptions: { channels, inputChannels } });
+    host.gain = context.createGain(); host.gain.gain.value = 0; // Host stays silent until explicitly started audibly.
+    host.node.connect(host.gain).connect(context.destination);
+    host.node.onprocessorerror = () => host.fail(new Error('AudioWorklet processor failed'));
+    host.node.port.onmessageerror = () => host.fail(new Error('Worklet response deserialization failed'));
+    host.node.port.onmessage = ({ data }) => {
+      if (data.error && !data.id) {
+        host.fail(new Error(data.error));
+      }
+      const pending = host.workletRequests.get(data.id);
+      if (pending) { host.workletRequests.delete(data.id); data.error ? pending.reject(new Error(data.error)) : pending.resolve(data); }
+    };
+    // Raw bytes also work when compiled modules cannot cross the worklet agent cluster.
+    // Compilation/instantiation happen once while the context is suspended.
+    await host.worklet({ type: 'init', bytes }, [bytes]);
+    host.worker = new Worker(new URL('./control-worker.mjs', import.meta.url), { type: 'module' });
+    await new Promise((resolve, reject) => {
+      host.worker.onerror = event => { const error = new Error(event.message || 'Control worker failed'); host.fail(error); reject(error); };
+      host.worker.onmessageerror = () => { const error = new Error('Control worker message failed'); host.fail(error); reject(error); };
+      host.worker.onmessage = ({ data }) => {
+        if (data.type === 'ready') resolve();
+        else if (data.type === 'error') { const p = host.requests.get(data.requestId); if (p) { host.requests.delete(data.requestId); p.reject(new Error(data.message)); } else reject(new Error(data.message)); }
+        else if (data.type === 'plan') {
+          host.transfers = host.transfers.then(async () => {
+            const resume = context.state === 'running';
+            if (resume) await context.suspend();
+            try { await host.worklet(data, [data.buffer]); }
+            finally { if (resume) await context.resume(); }
+          });
+        } else if (data.type === 'runtime') {
+          host.transfers = host.transfers.then(() => host.worklet(data));
+        } else if (data.type === 'message') {
+          host.dispatchEvent(new CustomEvent('message', { detail: data }));
+          const m = data.message, pending = host.requests.get(m.requestId);
+          if (m.kind === 'response' && pending) {
+            host.requests.delete(m.requestId);
+            if (!m.ok) pending.reject(Object.assign(new Error(m.error.message), { code: m.error.code }));
+            else host.transfers.then(() => pending.resolve(m.result), pending.reject);
+          }
+        }
+      };
+      host.worker.postMessage({ type: 'init', module, sampleRate: context.sampleRate });
+    });
+    await host.transfers;
+    return host;
+    } catch (error) {
+      host.worker?.terminate(); host.node?.disconnect(); host.gain?.disconnect();
+      if (context.state !== 'closed') await context.close();
+      throw error;
+    }
+  }
+  fail(error) {
+    this.failure = error;
+    for (const pending of this.workletRequests.values()) pending.reject(error);
+    for (const pending of this.requests.values()) pending.reject(error);
+    this.workletRequests.clear(); this.requests.clear();
+  }
+  worklet(message, transfer = []) {
+    if (this.failure || this.closed) return Promise.reject(this.failure || new Error('Host is closed'));
+    const id = `w-${++this.counter}`;
+    return new Promise((resolve, reject) => { this.workletRequests.set(id, { resolve, reject }); this.node.port.postMessage({ ...message, id }, transfer); });
+  }
+  request(method, params = {}, session = 'client') {
+    if (this.failure || this.closed) return Promise.reject(this.failure || new Error('Host is closed'));
+    const requestId = `r-${++this.counter}`;
+    return new Promise((resolve, reject) => {
+      this.requests.set(requestId, { resolve, reject });
+      this.worker.postMessage({ type: 'request', session, message: { v: 1, kind: 'request', requestId, method, params } });
+    });
+  }
+  async start({ audible = false } = {}) { await this.transfers; this.gain.gain.value = audible ? 1 : 0; await this.context.resume(); }
+  async stop() { await this.context.suspend(); }
+  stats() { return this.worklet({ type: 'stats' }); }
+  async close() {
+    if (this.closed) return;
+    try {
+      await this.transfers; await this.context.suspend(); await this.worklet({ type: 'close' });
+    } finally {
+      this.closed = true; this.fail(new Error('Host is closed'));
+      this.worker.terminate(); this.node.disconnect(); this.gain.disconnect();
+      if (this.context.state !== 'closed') await this.context.close();
+    }
+  }
+}

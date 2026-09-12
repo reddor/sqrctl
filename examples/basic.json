@@ -1,0 +1,7 @@
+{
+  "operations": [
+    { "op": "node.create", "id": "osc", "type": "oscillator", "parameters": { "frequency": [440, 442], "amplitude": [0.05] } },
+    { "op": "node.create", "id": "out", "type": "audio.output" },
+    { "op": "connect", "id": "audio", "from": "osc", "output": "out", "to": "out", "input": "in" }
+  ]
+}

@@ -1,0 +1,34 @@
+#pragma once
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+// All control functions belong to a single host control thread. Returned strings/blobs
+// remain valid until the next call on their handle. Stop processing before destruction.
+void* sqr_create(float sample_rate, int render, int follower);
+void sqr_destroy(void* engine);
+int sqr_submit(void* engine, const char* session, const char* json);
+const char* sqr_poll(void* engine, const char* session);
+int sqr_connect_upstream(void* engine);
+int sqr_disconnect_upstream(void* engine);
+const char* sqr_poll_upstream(void* engine);
+int sqr_receive_upstream(void* engine, const char* json);
+int sqr_disconnect_session(void* engine, const char* session);
+void sqr_process(void* engine, float* planar_output, uint32_t channels, uint32_t frames);
+void sqr_process_io(void* engine, const float* planar_input, uint32_t input_channels, float* planar_output,
+                    uint32_t output_channels, uint32_t frames);
+const uint8_t* sqr_export_plan(void* engine);
+uint32_t sqr_plan_size(void* engine);
+void* sqr_render_create(int external_midi_output);
+void sqr_render_destroy(void* renderer);
+// Non-real-time: decode and prepare only before playback or while the host is suspended.
+int sqr_render_install(void* renderer, const uint8_t* plan, uint32_t bytes);
+void sqr_render_process(void* renderer, float* planar_output, uint32_t channels, uint32_t frames);
+void sqr_render_process_io(void* renderer, const float* planar_input, uint32_t input_channels,
+                           float* planar_output, uint32_t output_channels, uint32_t frames);
+int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
+                     float value, uint32_t data, uint64_t revision, uint64_t barrier);
+void sqr_render_collect(void* renderer);
+#ifdef __cplusplus
+}
+#endif

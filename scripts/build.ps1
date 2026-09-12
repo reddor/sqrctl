@@ -1,0 +1,17 @@
+param([ValidateSet('native','wasm','all')][string]$Target = 'all', [switch]$Test, [string]$WasmToolchain)
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\env.ps1"
+$root = Split-Path $PSScriptRoot -Parent
+Push-Location $root
+try {
+    if ($Target -in @('native','all')) {
+        cmake -S . -B build/native -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        if ($LASTEXITCODE) { throw 'Native configure failed' }
+        cmake --build build/native -j 4
+        if ($LASTEXITCODE) { throw 'Native build failed' }
+        if ($Test) { ctest --test-dir build/native --output-on-failure; if ($LASTEXITCODE) { throw 'Native tests failed' } }
+    }
+    if ($Target -in @('wasm','all')) {
+        & "$PSScriptRoot\build-wasm.ps1" -Test:$Test -Toolchain $WasmToolchain
+    }
+} finally { Pop-Location }

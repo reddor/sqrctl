@@ -1,0 +1,39 @@
+name: engine
+on: [push, pull_request]
+jobs:
+  native:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/native --config Release --parallel 4
+      - run: ctest --test-dir build/native -C Release --output-on-failure
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install SDK
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git .tools/emsdk
+          .tools/emsdk/emsdk install 4.0.23
+          .tools/emsdk/emsdk activate 4.0.23
+      - name: Build both targets
+        run: |
+          source .tools/emsdk/emsdk_env.sh
+          cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native --parallel 4
+          emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_NATIVE_HOST=OFF
+          cmake --build build/wasm --parallel 4
+      - run: node build/wasm/sqrctl_tests.js
+      - run: node build/wasm/sqrctl_benchmark.js 32 8 0.01
+      - run: node build/wasm/sqrctl_benchmark.js --patch examples/track.json 32
+      - run: node scripts/parity-test.mjs
+      - run: node scripts/parity-test.mjs examples/track.json 4
+      - run: npm install && npx playwright install --with-deps chromium
+      - run: npm run test:browser

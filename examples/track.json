@@ -1,0 +1,2656 @@
+{
+  "operations": [
+    {
+      "op": "transport.tempo",
+      "value": 128
+    },
+    {
+      "op": "document.data",
+      "data": {
+        "title": "Eight instruments",
+        "description": "64 beats: synthesized drums, bass, chords, plucks and lead. No samples.",
+        "beats": 64,
+        "instruments": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "out",
+      "type": "audio.output",
+      "parent": "root",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "master",
+      "type": "gain",
+      "parent": "root",
+      "parameters": {
+        "gain": [
+          0.65
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "connect",
+      "id": "wire-1",
+      "from": "master",
+      "output": "out",
+      "to": "out",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "echo",
+      "type": "delay",
+      "parent": "root",
+      "parameters": {
+        "seconds": [
+          0.3515625,
+          0.234375
+        ],
+        "feedback": [
+          0.3
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "echo-level",
+      "type": "gain",
+      "parent": "root",
+      "parameters": {
+        "gain": [
+          0.16
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "connect",
+      "id": "wire-2",
+      "from": "echo",
+      "output": "out",
+      "to": "echo-level",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-3",
+      "from": "echo-level",
+      "output": "out",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "movement",
+      "type": "oscillator",
+      "parent": "root",
+      "parameters": {
+        "frequency": [
+          0.08
+        ],
+        "amplitude": [
+          650
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "brightness",
+      "type": "add",
+      "parent": "root",
+      "parameters": {
+        "b": [
+          2100
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "connect",
+      "id": "wire-4",
+      "from": "movement",
+      "output": "out",
+      "to": "brightness",
+      "input": "a"
+    },
+    {
+      "op": "node.create",
+      "id": "kick",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "kick-note",
+      "type": "note",
+      "parent": "kick",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "kick-env",
+      "type": "adsr",
+      "parent": "kick",
+      "parameters": {
+        "attack": [
+          0
+        ],
+        "decay": [
+          0.18
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.08
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "kick-osc",
+      "type": "oscillator",
+      "parent": "kick",
+      "parameters": {
+        "amplitude": [
+          0.25,
+          0.25
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "kick-filter",
+      "type": "filter.svf",
+      "parent": "kick",
+      "parameters": {
+        "cutoff": [
+          1400
+        ],
+        "q": [
+          0.707
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "kick-velocity",
+      "type": "gain",
+      "parent": "kick",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "kick-amp",
+      "type": "gain",
+      "parent": "kick",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "kick-send",
+      "type": "group.output",
+      "parent": "kick",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-5",
+      "from": "kick-note",
+      "output": "gate",
+      "to": "kick-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-6",
+      "from": "kick-note",
+      "output": "pitch",
+      "to": "kick-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-7",
+      "from": "kick-osc",
+      "output": "out",
+      "to": "kick-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-8",
+      "from": "kick-env",
+      "output": "out",
+      "to": "kick-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-9",
+      "from": "kick-note",
+      "output": "velocity",
+      "to": "kick-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-10",
+      "from": "kick-filter",
+      "output": "out",
+      "to": "kick-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-11",
+      "from": "kick-velocity",
+      "output": "out",
+      "to": "kick-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-12",
+      "from": "kick-amp",
+      "output": "out",
+      "to": "kick-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-13",
+      "from": "kick",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "kick-pitch",
+      "type": "adsr",
+      "parent": "kick",
+      "parameters": {
+        "attack": [
+          0
+        ],
+        "decay": [
+          0.035
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.01
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "kick-depth",
+      "type": "gain",
+      "parent": "kick",
+      "parameters": {
+        "gain": [
+          150
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "connect",
+      "id": "wire-14",
+      "from": "kick-note",
+      "output": "gate",
+      "to": "kick-pitch",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-15",
+      "from": "kick-pitch",
+      "output": "out",
+      "to": "kick-depth",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-16",
+      "from": "kick-depth",
+      "output": "out",
+      "to": "kick-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "node.create",
+      "id": "kick-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 4,
+        "notes": [
+          {
+            "beat": 0,
+            "duration": 0.5,
+            "note": 33,
+            "velocity": 112
+          },
+          {
+            "beat": 1,
+            "duration": 0.5,
+            "note": 33,
+            "velocity": 112
+          },
+          {
+            "beat": 2,
+            "duration": 0.5,
+            "note": 33,
+            "velocity": 112
+          },
+          {
+            "beat": 3,
+            "duration": 0.5,
+            "note": 33,
+            "velocity": 112
+          }
+        ],
+        "clips": [
+          {
+            "beat": 0,
+            "repeats": 16
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-17",
+      "from": "kick-pattern",
+      "output": "out",
+      "to": "kick",
+      "input": "midi"
+    },
+    {
+      "op": "node.create",
+      "id": "snare",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "snare-note",
+      "type": "note",
+      "parent": "snare",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "snare-env",
+      "type": "adsr",
+      "parent": "snare",
+      "parameters": {
+        "attack": [
+          0
+        ],
+        "decay": [
+          0.13
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.05
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "snare-osc",
+      "type": "noise",
+      "parent": "snare",
+      "parameters": {
+        "amplitude": [
+          0.14,
+          0.133
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "snare-filter",
+      "type": "filter.svf",
+      "parent": "snare",
+      "parameters": {
+        "cutoff": [
+          1800
+        ],
+        "q": [
+          0.707
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "snare-velocity",
+      "type": "gain",
+      "parent": "snare",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "snare-amp",
+      "type": "gain",
+      "parent": "snare",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "snare-send",
+      "type": "group.output",
+      "parent": "snare",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-18",
+      "from": "snare-note",
+      "output": "gate",
+      "to": "snare-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-19",
+      "from": "snare-osc",
+      "output": "out",
+      "to": "snare-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-20",
+      "from": "snare-env",
+      "output": "out",
+      "to": "snare-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-21",
+      "from": "snare-note",
+      "output": "velocity",
+      "to": "snare-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-22",
+      "from": "snare-filter",
+      "output": "out",
+      "to": "snare-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-23",
+      "from": "snare-velocity",
+      "output": "out",
+      "to": "snare-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-24",
+      "from": "snare-amp",
+      "output": "out",
+      "to": "snare-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-25",
+      "from": "snare",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "snare-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 4,
+        "notes": [
+          {
+            "beat": 1,
+            "duration": 0.4,
+            "note": 60,
+            "velocity": 100
+          },
+          {
+            "beat": 3,
+            "duration": 0.4,
+            "note": 60,
+            "velocity": 100
+          },
+          {
+            "beat": 3.75,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 40
+          }
+        ],
+        "clips": [
+          {
+            "beat": 0,
+            "repeats": 16
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-26",
+      "from": "snare-pattern",
+      "output": "out",
+      "to": "snare",
+      "input": "midi"
+    },
+    {
+      "op": "node.create",
+      "id": "hat",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "hat-note",
+      "type": "note",
+      "parent": "hat",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "hat-env",
+      "type": "adsr",
+      "parent": "hat",
+      "parameters": {
+        "attack": [
+          0
+        ],
+        "decay": [
+          0.045
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.02
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "hat-osc",
+      "type": "noise",
+      "parent": "hat",
+      "parameters": {
+        "amplitude": [
+          0.0294,
+          0.042
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "hat-filter",
+      "type": "filter.svf",
+      "parent": "hat",
+      "parameters": {
+        "cutoff": [
+          6500
+        ],
+        "q": [
+          0.707
+        ]
+      },
+      "data": {
+        "mode": "highpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "hat-velocity",
+      "type": "gain",
+      "parent": "hat",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "hat-amp",
+      "type": "gain",
+      "parent": "hat",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "hat-send",
+      "type": "group.output",
+      "parent": "hat",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-27",
+      "from": "hat-note",
+      "output": "gate",
+      "to": "hat-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-28",
+      "from": "hat-osc",
+      "output": "out",
+      "to": "hat-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-29",
+      "from": "hat-env",
+      "output": "out",
+      "to": "hat-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-30",
+      "from": "hat-note",
+      "output": "velocity",
+      "to": "hat-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-31",
+      "from": "hat-filter",
+      "output": "out",
+      "to": "hat-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-32",
+      "from": "hat-velocity",
+      "output": "out",
+      "to": "hat-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-33",
+      "from": "hat-amp",
+      "output": "out",
+      "to": "hat-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-34",
+      "from": "hat",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "hat-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 4,
+        "notes": [
+          {
+            "beat": 0,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 65
+          },
+          {
+            "beat": 0.5,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 100
+          },
+          {
+            "beat": 1,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 65
+          },
+          {
+            "beat": 1.5,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 100
+          },
+          {
+            "beat": 2,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 65
+          },
+          {
+            "beat": 2.5,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 100
+          },
+          {
+            "beat": 3,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 65
+          },
+          {
+            "beat": 3.5,
+            "duration": 0.12,
+            "note": 60,
+            "velocity": 100
+          }
+        ],
+        "clips": [
+          {
+            "beat": 0,
+            "repeats": 16
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-35",
+      "from": "hat-pattern",
+      "output": "out",
+      "to": "hat",
+      "input": "midi"
+    },
+    {
+      "op": "node.create",
+      "id": "bass",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-note",
+      "type": "note",
+      "parent": "bass",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "bass-env",
+      "type": "adsr",
+      "parent": "bass",
+      "parameters": {
+        "attack": [
+          0.003
+        ],
+        "decay": [
+          0.12
+        ],
+        "sustain": [
+          0.35
+        ],
+        "release": [
+          0.07
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "bass-osc",
+      "type": "pulse",
+      "parent": "bass",
+      "parameters": {
+        "amplitude": [
+          0.1,
+          0.1
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "bass-filter",
+      "type": "filter.svf",
+      "parent": "bass",
+      "parameters": {
+        "cutoff": [
+          650
+        ],
+        "q": [
+          1.1
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-velocity",
+      "type": "gain",
+      "parent": "bass",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "bass-amp",
+      "type": "gain",
+      "parent": "bass",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "bass-send",
+      "type": "group.output",
+      "parent": "bass",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-36",
+      "from": "bass-note",
+      "output": "gate",
+      "to": "bass-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-37",
+      "from": "bass-note",
+      "output": "pitch",
+      "to": "bass-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-38",
+      "from": "bass-osc",
+      "output": "out",
+      "to": "bass-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-39",
+      "from": "bass-env",
+      "output": "out",
+      "to": "bass-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-40",
+      "from": "bass-note",
+      "output": "velocity",
+      "to": "bass-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-41",
+      "from": "bass-filter",
+      "output": "out",
+      "to": "bass-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-42",
+      "from": "bass-velocity",
+      "output": "out",
+      "to": "bass-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-43",
+      "from": "bass-amp",
+      "output": "out",
+      "to": "bass-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-44",
+      "from": "bass",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "bass-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 16,
+        "notes": [
+          {
+            "beat": 0,
+            "duration": 0.35,
+            "note": 36,
+            "velocity": 110
+          },
+          {
+            "beat": 0.75,
+            "duration": 0.35,
+            "note": 36,
+            "velocity": 85
+          },
+          {
+            "beat": 1.5,
+            "duration": 0.35,
+            "note": 36,
+            "velocity": 110
+          },
+          {
+            "beat": 2,
+            "duration": 0.35,
+            "note": 36,
+            "velocity": 85
+          },
+          {
+            "beat": 2.75,
+            "duration": 0.35,
+            "note": 36,
+            "velocity": 110
+          },
+          {
+            "beat": 3.5,
+            "duration": 0.35,
+            "note": 48,
+            "velocity": 85
+          },
+          {
+            "beat": 4,
+            "duration": 0.35,
+            "note": 32,
+            "velocity": 110
+          },
+          {
+            "beat": 4.75,
+            "duration": 0.35,
+            "note": 32,
+            "velocity": 85
+          },
+          {
+            "beat": 5.5,
+            "duration": 0.35,
+            "note": 32,
+            "velocity": 110
+          },
+          {
+            "beat": 6,
+            "duration": 0.35,
+            "note": 32,
+            "velocity": 85
+          },
+          {
+            "beat": 6.75,
+            "duration": 0.35,
+            "note": 32,
+            "velocity": 110
+          },
+          {
+            "beat": 7.5,
+            "duration": 0.35,
+            "note": 44,
+            "velocity": 85
+          },
+          {
+            "beat": 8,
+            "duration": 0.35,
+            "note": 39,
+            "velocity": 110
+          },
+          {
+            "beat": 8.75,
+            "duration": 0.35,
+            "note": 39,
+            "velocity": 85
+          },
+          {
+            "beat": 9.5,
+            "duration": 0.35,
+            "note": 39,
+            "velocity": 110
+          },
+          {
+            "beat": 10,
+            "duration": 0.35,
+            "note": 39,
+            "velocity": 85
+          },
+          {
+            "beat": 10.75,
+            "duration": 0.35,
+            "note": 39,
+            "velocity": 110
+          },
+          {
+            "beat": 11.5,
+            "duration": 0.35,
+            "note": 51,
+            "velocity": 85
+          },
+          {
+            "beat": 12,
+            "duration": 0.35,
+            "note": 34,
+            "velocity": 110
+          },
+          {
+            "beat": 12.75,
+            "duration": 0.35,
+            "note": 34,
+            "velocity": 85
+          },
+          {
+            "beat": 13.5,
+            "duration": 0.35,
+            "note": 34,
+            "velocity": 110
+          },
+          {
+            "beat": 14,
+            "duration": 0.35,
+            "note": 34,
+            "velocity": 85
+          },
+          {
+            "beat": 14.75,
+            "duration": 0.35,
+            "note": 34,
+            "velocity": 110
+          },
+          {
+            "beat": 15.5,
+            "duration": 0.35,
+            "note": 46,
+            "velocity": 85
+          }
+        ],
+        "clips": [
+          {
+            "beat": 0,
+            "repeats": 4
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-45",
+      "from": "bass-pattern",
+      "output": "out",
+      "to": "bass",
+      "input": "midi"
+    },
+    {
+      "op": "node.create",
+      "id": "pad",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "pad-note",
+      "type": "note",
+      "parent": "pad",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pad-env",
+      "type": "adsr",
+      "parent": "pad",
+      "parameters": {
+        "attack": [
+          0.22
+        ],
+        "decay": [
+          0.4
+        ],
+        "sustain": [
+          0.65
+        ],
+        "release": [
+          0.3
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pad-osc",
+      "type": "oscillator",
+      "parent": "pad",
+      "parameters": {
+        "amplitude": [
+          0.035,
+          0.028000000000000004
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "pad-filter",
+      "type": "filter.svf",
+      "parent": "pad",
+      "parameters": {
+        "cutoff": [
+          1800
+        ],
+        "q": [
+          0.707
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "pad-velocity",
+      "type": "gain",
+      "parent": "pad",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pad-amp",
+      "type": "gain",
+      "parent": "pad",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pad-send",
+      "type": "group.output",
+      "parent": "pad",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-46",
+      "from": "pad-note",
+      "output": "gate",
+      "to": "pad-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-47",
+      "from": "pad-note",
+      "output": "pitch",
+      "to": "pad-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-48",
+      "from": "pad-osc",
+      "output": "out",
+      "to": "pad-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-49",
+      "from": "pad-env",
+      "output": "out",
+      "to": "pad-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-50",
+      "from": "pad-note",
+      "output": "velocity",
+      "to": "pad-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-51",
+      "from": "pad-filter",
+      "output": "out",
+      "to": "pad-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-52",
+      "from": "pad-velocity",
+      "output": "out",
+      "to": "pad-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-53",
+      "from": "pad-amp",
+      "output": "out",
+      "to": "pad-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-54",
+      "from": "pad",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "pad-detune",
+      "type": "gain",
+      "parent": "pad",
+      "parameters": {
+        "gain": [
+          0.997,
+          1.003
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pad-second",
+      "type": "oscillator",
+      "parent": "pad",
+      "parameters": {
+        "amplitude": [
+          0.021
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-55",
+      "from": "pad-note",
+      "output": "pitch",
+      "to": "pad-detune",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-56",
+      "from": "pad-detune",
+      "output": "out",
+      "to": "pad-second",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-57",
+      "from": "pad-second",
+      "output": "out",
+      "to": "pad-filter",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "pad-brightness",
+      "type": "group.input",
+      "parent": "pad",
+      "parameters": {},
+      "data": {
+        "port": "brightness"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-58",
+      "from": "brightness",
+      "output": "out",
+      "to": "pad",
+      "input": "brightness"
+    },
+    {
+      "op": "connect",
+      "id": "wire-59",
+      "from": "pad-brightness",
+      "output": "out",
+      "to": "pad-filter",
+      "input": "cutoff"
+    },
+    {
+      "op": "node.create",
+      "id": "pad-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 16,
+        "notes": [
+          {
+            "beat": 0,
+            "duration": 3.75,
+            "note": 48,
+            "velocity": 80
+          },
+          {
+            "beat": 0,
+            "duration": 3.75,
+            "note": 51,
+            "velocity": 80
+          },
+          {
+            "beat": 0,
+            "duration": 3.75,
+            "note": 55,
+            "velocity": 80
+          },
+          {
+            "beat": 0,
+            "duration": 3.75,
+            "note": 62,
+            "velocity": 80
+          },
+          {
+            "beat": 4,
+            "duration": 3.75,
+            "note": 44,
+            "velocity": 80
+          },
+          {
+            "beat": 4,
+            "duration": 3.75,
+            "note": 47,
+            "velocity": 80
+          },
+          {
+            "beat": 4,
+            "duration": 3.75,
+            "note": 51,
+            "velocity": 80
+          },
+          {
+            "beat": 4,
+            "duration": 3.75,
+            "note": 58,
+            "velocity": 80
+          },
+          {
+            "beat": 8,
+            "duration": 3.75,
+            "note": 51,
+            "velocity": 80
+          },
+          {
+            "beat": 8,
+            "duration": 3.75,
+            "note": 54,
+            "velocity": 80
+          },
+          {
+            "beat": 8,
+            "duration": 3.75,
+            "note": 58,
+            "velocity": 80
+          },
+          {
+            "beat": 8,
+            "duration": 3.75,
+            "note": 65,
+            "velocity": 80
+          },
+          {
+            "beat": 12,
+            "duration": 3.75,
+            "note": 46,
+            "velocity": 80
+          },
+          {
+            "beat": 12,
+            "duration": 3.75,
+            "note": 49,
+            "velocity": 80
+          },
+          {
+            "beat": 12,
+            "duration": 3.75,
+            "note": 53,
+            "velocity": 80
+          },
+          {
+            "beat": 12,
+            "duration": 3.75,
+            "note": 60,
+            "velocity": 80
+          }
+        ],
+        "clips": [
+          {
+            "beat": 0,
+            "repeats": 4
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-60",
+      "from": "pad-pattern",
+      "output": "out",
+      "to": "pad",
+      "input": "midi"
+    },
+    {
+      "op": "node.create",
+      "id": "pluck",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-note",
+      "type": "note",
+      "parent": "pluck",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-env",
+      "type": "adsr",
+      "parent": "pluck",
+      "parameters": {
+        "attack": [
+          0.003
+        ],
+        "decay": [
+          0.18
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.1
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-osc",
+      "type": "pulse",
+      "parent": "pluck",
+      "parameters": {
+        "amplitude": [
+          0.0315,
+          0.045
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-filter",
+      "type": "filter.svf",
+      "parent": "pluck",
+      "parameters": {
+        "cutoff": [
+          3200
+        ],
+        "q": [
+          1.4
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-velocity",
+      "type": "gain",
+      "parent": "pluck",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-amp",
+      "type": "gain",
+      "parent": "pluck",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-send",
+      "type": "group.output",
+      "parent": "pluck",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-61",
+      "from": "pluck-note",
+      "output": "gate",
+      "to": "pluck-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-62",
+      "from": "pluck-note",
+      "output": "pitch",
+      "to": "pluck-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-63",
+      "from": "pluck-osc",
+      "output": "out",
+      "to": "pluck-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-64",
+      "from": "pluck-env",
+      "output": "out",
+      "to": "pluck-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-65",
+      "from": "pluck-note",
+      "output": "velocity",
+      "to": "pluck-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-66",
+      "from": "pluck-filter",
+      "output": "out",
+      "to": "pluck-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-67",
+      "from": "pluck-velocity",
+      "output": "out",
+      "to": "pluck-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-68",
+      "from": "pluck-amp",
+      "output": "out",
+      "to": "pluck-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-69",
+      "from": "pluck",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 16,
+        "notes": [
+          {
+            "beat": 0,
+            "duration": 0.3,
+            "note": 48,
+            "velocity": 75
+          },
+          {
+            "beat": 0.5,
+            "duration": 0.3,
+            "note": 55,
+            "velocity": 87
+          },
+          {
+            "beat": 1,
+            "duration": 0.3,
+            "note": 60,
+            "velocity": 99
+          },
+          {
+            "beat": 1.5,
+            "duration": 0.3,
+            "note": 63,
+            "velocity": 75
+          },
+          {
+            "beat": 2,
+            "duration": 0.3,
+            "note": 55,
+            "velocity": 87
+          },
+          {
+            "beat": 2.5,
+            "duration": 0.3,
+            "note": 60,
+            "velocity": 99
+          },
+          {
+            "beat": 3,
+            "duration": 0.3,
+            "note": 51,
+            "velocity": 75
+          },
+          {
+            "beat": 3.5,
+            "duration": 0.3,
+            "note": 62,
+            "velocity": 87
+          },
+          {
+            "beat": 4,
+            "duration": 0.3,
+            "note": 44,
+            "velocity": 75
+          },
+          {
+            "beat": 4.5,
+            "duration": 0.3,
+            "note": 51,
+            "velocity": 87
+          },
+          {
+            "beat": 5,
+            "duration": 0.3,
+            "note": 56,
+            "velocity": 99
+          },
+          {
+            "beat": 5.5,
+            "duration": 0.3,
+            "note": 59,
+            "velocity": 75
+          },
+          {
+            "beat": 6,
+            "duration": 0.3,
+            "note": 51,
+            "velocity": 87
+          },
+          {
+            "beat": 6.5,
+            "duration": 0.3,
+            "note": 56,
+            "velocity": 99
+          },
+          {
+            "beat": 7,
+            "duration": 0.3,
+            "note": 47,
+            "velocity": 75
+          },
+          {
+            "beat": 7.5,
+            "duration": 0.3,
+            "note": 58,
+            "velocity": 87
+          },
+          {
+            "beat": 8,
+            "duration": 0.3,
+            "note": 51,
+            "velocity": 75
+          },
+          {
+            "beat": 8.5,
+            "duration": 0.3,
+            "note": 58,
+            "velocity": 87
+          },
+          {
+            "beat": 9,
+            "duration": 0.3,
+            "note": 63,
+            "velocity": 99
+          },
+          {
+            "beat": 9.5,
+            "duration": 0.3,
+            "note": 66,
+            "velocity": 75
+          },
+          {
+            "beat": 10,
+            "duration": 0.3,
+            "note": 58,
+            "velocity": 87
+          },
+          {
+            "beat": 10.5,
+            "duration": 0.3,
+            "note": 63,
+            "velocity": 99
+          },
+          {
+            "beat": 11,
+            "duration": 0.3,
+            "note": 54,
+            "velocity": 75
+          },
+          {
+            "beat": 11.5,
+            "duration": 0.3,
+            "note": 65,
+            "velocity": 87
+          },
+          {
+            "beat": 12,
+            "duration": 0.3,
+            "note": 46,
+            "velocity": 75
+          },
+          {
+            "beat": 12.5,
+            "duration": 0.3,
+            "note": 53,
+            "velocity": 87
+          },
+          {
+            "beat": 13,
+            "duration": 0.3,
+            "note": 58,
+            "velocity": 99
+          },
+          {
+            "beat": 13.5,
+            "duration": 0.3,
+            "note": 61,
+            "velocity": 75
+          },
+          {
+            "beat": 14,
+            "duration": 0.3,
+            "note": 53,
+            "velocity": 87
+          },
+          {
+            "beat": 14.5,
+            "duration": 0.3,
+            "note": 58,
+            "velocity": 99
+          },
+          {
+            "beat": 15,
+            "duration": 0.3,
+            "note": 49,
+            "velocity": 75
+          },
+          {
+            "beat": 15.5,
+            "duration": 0.3,
+            "note": 60,
+            "velocity": 87
+          }
+        ],
+        "clips": [
+          {
+            "beat": 0,
+            "repeats": 4
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-70",
+      "from": "pluck-pattern",
+      "output": "out",
+      "to": "pluck",
+      "input": "midi"
+    },
+    {
+      "op": "connect",
+      "id": "wire-71",
+      "from": "pluck",
+      "output": "audio",
+      "to": "echo",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "lead",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-note",
+      "type": "note",
+      "parent": "lead",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "lead-env",
+      "type": "adsr",
+      "parent": "lead",
+      "parameters": {
+        "attack": [
+          0.015
+        ],
+        "decay": [
+          0.2
+        ],
+        "sustain": [
+          0.6
+        ],
+        "release": [
+          0.18
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "lead-osc",
+      "type": "oscillator",
+      "parent": "lead",
+      "parameters": {
+        "amplitude": [
+          0.065,
+          0.04875
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "lead-filter",
+      "type": "filter.svf",
+      "parent": "lead",
+      "parameters": {
+        "cutoff": [
+          4500
+        ],
+        "q": [
+          0.707
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-velocity",
+      "type": "gain",
+      "parent": "lead",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "lead-amp",
+      "type": "gain",
+      "parent": "lead",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "lead-send",
+      "type": "group.output",
+      "parent": "lead",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-72",
+      "from": "lead-note",
+      "output": "gate",
+      "to": "lead-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-73",
+      "from": "lead-note",
+      "output": "pitch",
+      "to": "lead-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-74",
+      "from": "lead-osc",
+      "output": "out",
+      "to": "lead-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-75",
+      "from": "lead-env",
+      "output": "out",
+      "to": "lead-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-76",
+      "from": "lead-note",
+      "output": "velocity",
+      "to": "lead-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-77",
+      "from": "lead-filter",
+      "output": "out",
+      "to": "lead-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-78",
+      "from": "lead-velocity",
+      "output": "out",
+      "to": "lead-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-79",
+      "from": "lead-amp",
+      "output": "out",
+      "to": "lead-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-80",
+      "from": "lead",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "lead-detune",
+      "type": "gain",
+      "parent": "lead",
+      "parameters": {
+        "gain": [
+          0.997,
+          1.003
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "lead-second",
+      "type": "oscillator",
+      "parent": "lead",
+      "parameters": {
+        "amplitude": [
+          0.039
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "connect",
+      "id": "wire-81",
+      "from": "lead-note",
+      "output": "pitch",
+      "to": "lead-detune",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-82",
+      "from": "lead-detune",
+      "output": "out",
+      "to": "lead-second",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-83",
+      "from": "lead-second",
+      "output": "out",
+      "to": "lead-filter",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "lead-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 16,
+        "notes": [
+          {
+            "beat": 0,
+            "duration": 0.7,
+            "note": 72,
+            "velocity": 100
+          },
+          {
+            "beat": 1,
+            "duration": 1.2,
+            "note": 79,
+            "velocity": 100
+          },
+          {
+            "beat": 2.5,
+            "duration": 0.8,
+            "note": 75,
+            "velocity": 100
+          },
+          {
+            "beat": 4,
+            "duration": 1.5,
+            "note": 68,
+            "velocity": 100
+          },
+          {
+            "beat": 6,
+            "duration": 0.7,
+            "note": 72,
+            "velocity": 100
+          },
+          {
+            "beat": 8,
+            "duration": 0.7,
+            "note": 79,
+            "velocity": 100
+          },
+          {
+            "beat": 9,
+            "duration": 1.2,
+            "note": 82,
+            "velocity": 100
+          },
+          {
+            "beat": 10.5,
+            "duration": 1,
+            "note": 79,
+            "velocity": 100
+          },
+          {
+            "beat": 12,
+            "duration": 1.5,
+            "note": 77,
+            "velocity": 100
+          },
+          {
+            "beat": 14,
+            "duration": 0.7,
+            "note": 74,
+            "velocity": 100
+          }
+        ],
+        "clips": [
+          {
+            "beat": 16,
+            "repeats": 3
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-84",
+      "from": "lead-pattern",
+      "output": "out",
+      "to": "lead",
+      "input": "midi"
+    },
+    {
+      "op": "connect",
+      "id": "wire-85",
+      "from": "lead",
+      "output": "audio",
+      "to": "echo",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer",
+      "type": "instrument",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "voices": 8
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-note",
+      "type": "note",
+      "parent": "shimmer",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-env",
+      "type": "adsr",
+      "parent": "shimmer",
+      "parameters": {
+        "attack": [
+          0.08
+        ],
+        "decay": [
+          0.3
+        ],
+        "sustain": [
+          0.15
+        ],
+        "release": [
+          0.2
+        ]
+      },
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-osc",
+      "type": "oscillator",
+      "parent": "shimmer",
+      "parameters": {
+        "amplitude": [
+          0.0096,
+          0.016
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-filter",
+      "type": "filter.svf",
+      "parent": "shimmer",
+      "parameters": {
+        "cutoff": [
+          3800
+        ],
+        "q": [
+          0.707
+        ]
+      },
+      "data": {
+        "mode": "highpass"
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-velocity",
+      "type": "gain",
+      "parent": "shimmer",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-amp",
+      "type": "gain",
+      "parent": "shimmer",
+      "parameters": {},
+      "data": {}
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-send",
+      "type": "group.output",
+      "parent": "shimmer",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-86",
+      "from": "shimmer-note",
+      "output": "gate",
+      "to": "shimmer-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "wire-87",
+      "from": "shimmer-note",
+      "output": "pitch",
+      "to": "shimmer-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "wire-88",
+      "from": "shimmer-osc",
+      "output": "out",
+      "to": "shimmer-filter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-89",
+      "from": "shimmer-env",
+      "output": "out",
+      "to": "shimmer-velocity",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-90",
+      "from": "shimmer-note",
+      "output": "velocity",
+      "to": "shimmer-velocity",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-91",
+      "from": "shimmer-filter",
+      "output": "out",
+      "to": "shimmer-amp",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-92",
+      "from": "shimmer-velocity",
+      "output": "out",
+      "to": "shimmer-amp",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "wire-93",
+      "from": "shimmer-amp",
+      "output": "out",
+      "to": "shimmer-send",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "wire-94",
+      "from": "shimmer",
+      "output": "audio",
+      "to": "master",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "shimmer-pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "length": 16,
+        "notes": [
+          {
+            "beat": 0.5,
+            "duration": 1.2,
+            "note": 72,
+            "velocity": 70
+          },
+          {
+            "beat": 2.5,
+            "duration": 1,
+            "note": 79,
+            "velocity": 65
+          },
+          {
+            "beat": 4.5,
+            "duration": 1.2,
+            "note": 68,
+            "velocity": 70
+          },
+          {
+            "beat": 6.5,
+            "duration": 1,
+            "note": 75,
+            "velocity": 65
+          },
+          {
+            "beat": 8.5,
+            "duration": 1.2,
+            "note": 75,
+            "velocity": 70
+          },
+          {
+            "beat": 10.5,
+            "duration": 1,
+            "note": 82,
+            "velocity": 65
+          },
+          {
+            "beat": 12.5,
+            "duration": 1.2,
+            "note": 70,
+            "velocity": 70
+          },
+          {
+            "beat": 14.5,
+            "duration": 1,
+            "note": 77,
+            "velocity": 65
+          }
+        ],
+        "clips": [
+          {
+            "beat": 32,
+            "repeats": 2
+          }
+        ],
+        "songLength": 64
+      }
+    },
+    {
+      "op": "connect",
+      "id": "wire-95",
+      "from": "shimmer-pattern",
+      "output": "out",
+      "to": "shimmer",
+      "input": "midi"
+    },
+    {
+      "op": "node.create",
+      "id": "master-fade",
+      "type": "automation",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "target": {
+          "nodeId": "master",
+          "portId": "gain"
+        },
+        "length": 64,
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 2,
+            "values": [
+              0.65
+            ]
+          },
+          {
+            "beat": 56,
+            "values": [
+              0.65
+            ]
+          },
+          {
+            "beat": 64,
+            "values": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-brightness",
+      "type": "automation",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "target": {
+          "nodeId": "bass-filter",
+          "portId": "cutoff"
+        },
+        "length": 16,
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              450
+            ]
+          },
+          {
+            "beat": 8,
+            "values": [
+              1600
+            ]
+          },
+          {
+            "beat": 12,
+            "values": [
+              900
+            ]
+          },
+          {
+            "beat": 16,
+            "values": [
+              450
+            ]
+          }
+        ],
+        "loop": true
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "pluck-width",
+      "type": "automation",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "target": {
+          "nodeId": "pluck-osc",
+          "portId": "width"
+        },
+        "length": 8,
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              0.25
+            ]
+          },
+          {
+            "beat": 4,
+            "values": [
+              0.65
+            ]
+          },
+          {
+            "beat": 8,
+            "values": [
+              0.25
+            ]
+          }
+        ],
+        "loop": true
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "echo-send",
+      "type": "automation",
+      "parent": "root",
+      "parameters": {},
+      "data": {
+        "target": {
+          "nodeId": "echo-level",
+          "portId": "gain"
+        },
+        "length": 64,
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              0.08
+            ]
+          },
+          {
+            "beat": 16,
+            "values": [
+              0.16
+            ]
+          },
+          {
+            "beat": 32,
+            "values": [
+              0.22
+            ]
+          },
+          {
+            "beat": 56,
+            "values": [
+              0.1
+            ]
+          },
+          {
+            "beat": 64,
+            "values": [
+              0
+            ]
+          }
+        ],
+        "interpolation": "hold"
+      }
+    }
+  ]
+}

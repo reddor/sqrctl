@@ -1,0 +1,517 @@
+#include "sqrctl/engine.hpp"
+#include <algorithm>
+#include <cmath>
+#include <functional>
+
+namespace sqrctl {
+namespace {
+Port signal(std::string id, std::vector<float> defaults = {0}) {
+    return {std::move(id), "signal", std::move(defaults)};
+}
+Port midi_port(std::string id) {
+    return {std::move(id), "midi", {}};
+}
+void require(bool condition, std::string_view message) {
+    if (!condition)
+        throw Error("invalid_graph", std::string(message));
+}
+bool valid_id(const std::string& id) {
+    return !id.empty() && id.size() <= 128 &&
+           std::all_of(id.begin(), id.end(), [](unsigned char c) { return c >= 33 && c <= 126; });
+}
+} // namespace
+const std::map<std::string, Descriptor>& registry() {
+    static const auto result = [] {
+        std::map<std::string, Descriptor> r;
+        auto add = [&](std::string id, std::vector<Port> in, std::vector<Port> out) {
+            r.emplace(id, Descriptor{id, std::move(in), std::move(out)});
+        };
+        add("group", {}, {});
+        add("instrument", {midi_port("midi")}, {});
+        add("group.input", {}, {signal("out")});
+        add("group.output", {signal("in")}, {});
+        add("constant", {signal("value")}, {signal("out")});
+        add("oscillator", {signal("frequency", {440}), signal("amplitude", {1})}, {signal("out")});
+        add("noise", {signal("amplitude", {1})}, {signal("out")});
+        add("pulse", {signal("frequency", {440}), signal("amplitude", {1}), signal("width", {0.5f})},
+            {signal("out")});
+        add("add", {signal("a"), signal("b")}, {signal("out")});
+        add("multiply", {signal("a"), signal("b", {1})}, {signal("out")});
+        add("gain", {signal("in"), signal("gain", {1})}, {signal("out")});
+        add("clip", {signal("in"), signal("limit", {1})}, {signal("out")});
+        add("filter", {signal("in"), signal("cutoff", {1200})}, {signal("out")});
+        add("filter.svf", {signal("in"), signal("cutoff", {1200}), signal("q", {0.70710678f})},
+            {signal("out")});
+        add("adsr",
+            {signal("gate"), signal("attack", {0.01f}), signal("decay", {0.1f}), signal("sustain", {0.7f}),
+             signal("release", {0.2f})},
+            {signal("out")});
+        add("delay", {signal("in"), signal("seconds", {0.25f}), signal("feedback", {0.25f})},
+            {signal("out")});
+        add("feedback", {signal("in")}, {signal("out")});
+        add("envelope", {signal("gate"), signal("attack", {0.01f}), signal("release", {0.15f})},
+            {signal("out")});
+        add("note", {}, {signal("pitch"), signal("gate"), signal("velocity")});
+        add("audio.input", {}, {signal("out")});
+        add("audio.output", {signal("in")}, {});
+        add("channel.map", {signal("in")}, {signal("out")});
+        add("channel.merge", {signal("a"), signal("b")}, {signal("out")});
+        add("channel.sum", {signal("in")}, {signal("out")});
+        add("sample", {signal("gate"), signal("rate", {1})}, {signal("out")});
+        add("midi.input", {}, {midi_port("out")});
+        add("midi.output", {midi_port("in")}, {});
+        add("midi.transpose", {midi_port("in")}, {midi_port("out")});
+        add("midi.filter", {midi_port("in")}, {midi_port("out")});
+        add("midi.merge", {midi_port("in")}, {midi_port("out")});
+        add("sequencer", {}, {midi_port("out")});
+        add("automation", {}, {});
+        return r;
+    }();
+    return result;
+}
+Sequence compile_sequence(const Node& n) {
+    const auto& data = n.data;
+    const auto& notes = data.at("notes");
+    require(notes.is_array() && !notes.empty() && notes.size() <= 1024,
+            "Expected 1..1024 pattern notes or steps");
+    const bool steps = notes.front().is_number_integer();
+    const int channel = data.value("channel", 0), velocity = data.value("velocity", 100);
+    require(channel >= 0 && channel < 16 && velocity > 0 && velocity < 128, "Invalid pattern defaults");
+    const double step = data.value("beatsPerStep", 0.25), gate = data.value("gate", 0.5);
+    require(std::isfinite(step) && step >= 0.015625 && step <= 64 && std::isfinite(gate) && gate > 0 &&
+                gate <= 1,
+            "Invalid step timing");
+    const double length = steps ? notes.size() * step : data.at("length").get<double>();
+    require(std::isfinite(length) && length >= 0.015625 && length <= 65536, "Invalid pattern length");
+    struct Note {
+        double beat, duration;
+        int pitch, velocity, channel;
+    };
+    std::vector<Note> pattern;
+    for (size_t i = 0; i < notes.size(); ++i) {
+        Note note;
+        if (steps) {
+            require(notes[i].is_number_integer(), "Mixed step and note formats");
+            note = {i * step, step * gate, notes[i].get<int>(), velocity, channel};
+            require(note.pitch >= -1 && note.pitch < 128, "Invalid step pitch");
+            if (note.pitch < 0)
+                continue;
+        } else {
+            const auto& item = notes[i];
+            note = {item.at("beat"), item.at("duration"), item.at("note"), item.value("velocity", velocity),
+                    item.value("channel", channel)};
+        }
+        require(std::isfinite(note.beat) && note.beat >= 0 && std::isfinite(note.duration) &&
+                    note.duration > 0 && note.beat + note.duration <= length + 1e-10,
+                "Note outside pattern bounds");
+        require(note.pitch >= 0 && note.pitch < 128 && note.velocity > 0 && note.velocity < 128 &&
+                    note.channel >= 0 && note.channel < 16,
+                "Invalid note data");
+        pattern.push_back(note);
+    }
+    const auto clips = data.value("clips", Json::array({{{"beat", 0}, {"repeats", 1}}}));
+    require(clips.is_array() && !clips.empty() && clips.size() <= 256, "Expected 1..256 pattern placements");
+    Sequence sequence;
+    sequence.source = stable_key(n.id + ":" + std::to_string(n.incarnation));
+    sequence.loop = data.value("loop", !data.contains("clips"));
+    uint64_t key = 0;
+    for (const auto& clip : clips) {
+        const double beat = clip.at("beat");
+        const int repeats = clip.value("repeats", 1), transpose = clip.value("transpose", 0);
+        require(std::isfinite(beat) && beat >= 0 && repeats > 0 && repeats <= 1024 && transpose >= -127 &&
+                    transpose <= 127,
+                "Invalid pattern placement");
+        require(sequence.events.size() + pattern.size() * size_t(repeats) * 2 <= 16384,
+                "Sequence event capacity exceeded");
+        sequence.length = std::max(sequence.length, beat + repeats * length);
+        for (int repeat = 0; repeat < repeats; ++repeat)
+            for (const auto& note : pattern) {
+                const int pitch = note.pitch + transpose;
+                require(pitch >= 0 && pitch < 128, "Transposed note out of range");
+                const double position = beat + repeat * length + note.beat;
+                ++key;
+                sequence.events.push_back(
+                    {position, key, uint32_t(0x90 | note.channel | (pitch << 8) | (note.velocity << 16))});
+                sequence.events.push_back(
+                    {position + note.duration, key, uint32_t(0x80 | note.channel | (pitch << 8))});
+            }
+    }
+    if (data.contains("songLength")) {
+        const double total = data.at("songLength");
+        require(std::isfinite(total) && total >= sequence.length, "Song length truncates a placement");
+        sequence.length = total;
+    }
+    require(sequence.length <= 1e6, "Sequence length exceeds capacity");
+    std::stable_sort(sequence.events.begin(), sequence.events.end(), [](const auto& a, const auto& b) {
+        if (a.beat != b.beat)
+            return a.beat < b.beat;
+        return (a.data & 0xf0) < (b.data & 0xf0); // note-offs precede note-ons at equal beats
+    });
+    return sequence;
+}
+Automation compile_automation(const Document& document, const Node& node) {
+    const auto& data = node.data;
+    const auto& target = data.at("target");
+    const std::string node_id = target.at("nodeId"), port_id = target.at("portId");
+    require(document.nodes.contains(node_id), "Missing automation target");
+    const auto& n = document.nodes.at(node_id);
+    require(!n.data.value("immutable", false), "Cannot automate an immutable parameter");
+    const auto ports = document.inputs(n);
+    const auto port =
+        std::find_if(ports.begin(), ports.end(), [&](const Port& p) { return p.id == port_id; });
+    require(port != ports.end() && port->kind == "signal", "Automation target must be a signal parameter");
+    if (data.value("enabled", true))
+        for (const auto& [id, edge] : document.edges)
+            require(edge.to != node_id || edge.input != port_id, "Automation target has a signal connection");
+    const auto width = document.values(n, *port).size();
+    Automation a;
+    a.key = stable_key(node.id + ":" + std::to_string(node.incarnation));
+    a.length = data.at("length");
+    require(std::isfinite(a.length) && a.length > 0 && a.length <= 1e6, "Invalid automation length");
+    a.loop = data.value("loop", false);
+    const auto interpolation = data.value("interpolation", std::string("linear"));
+    require(interpolation == "linear" || interpolation == "hold", "Unknown automation interpolation");
+    a.linear = interpolation == "linear";
+    for (uint32_t c = 0; c < width; ++c)
+        a.targets.push_back(parameter_key(n, port_id, c));
+    const auto& points = data.at("points");
+    require(points.is_array() && !points.empty() && points.size() <= 4096,
+            "Expected 1..4096 automation points");
+    double previous = -1;
+    for (const auto& item : points) {
+        AutomationPoint point{item.at("beat"), item.at("values").get<std::vector<float>>()};
+        require(std::isfinite(point.beat) && point.beat >= 0 && point.beat > previous &&
+                    point.beat <= a.length,
+                "Automation points must be increasing and within the lane length");
+        require(point.values.size() == width, "Automation values must match the parameter channel count");
+        for (float value : point.values)
+            require(std::isfinite(value) && std::abs(value) <= 1e9f, "Invalid automation value");
+        previous = point.beat;
+        a.points.push_back(std::move(point));
+    }
+    require(a.points.front().beat == 0, "Automation must begin at beat zero");
+    return a;
+}
+Document::Document() {
+    nodes.emplace("root", Node{"root", "group", "", 0, Json::object(), Json::object(), "Root"});
+}
+Json Document::json() const {
+    Json ns = Json::array(), es = Json::array();
+    for (const auto& [id, n] : nodes)
+        ns.push_back({{"id", id},
+                      {"type", n.type},
+                      {"parent", n.parent},
+                      {"incarnation", std::to_string(n.incarnation)},
+                      {"parameters", n.parameters},
+                      {"data", n.data},
+                      {"name", n.name},
+                      {"metadata", n.metadata}});
+    for (const auto& [id, e] : edges)
+        es.push_back({{"id", id}, {"from", e.from}, {"output", e.output}, {"to", e.to}, {"input", e.input}});
+    return {{"format", 1},
+            {"revision", std::to_string(revision)},
+            {"nextId", std::to_string(next_id)},
+            {"nodes", ns},
+            {"connections", es},
+            {"transport", transport},
+            {"data", data}};
+}
+Document Document::from_json(const Json& j) {
+    require(j.is_object() && j.at("format") == 1, "Unsupported document format");
+    require(j.at("nodes").is_array() && j.at("connections").is_array(),
+            "Expected node and connection arrays");
+    require(j.at("nodes").size() <= 512 && j.at("connections").size() <= 2048, "Document capacity exceeded");
+    Document d;
+    d.nodes.clear();
+    d.revision = std::stoull(j.value("revision", std::string("0")));
+    d.next_id = std::stoull(j.value("nextId", std::string("1")));
+    for (const auto& n : j.at("nodes")) {
+        Node node{n.at("id"),
+                  n.at("type"),
+                  n.at("parent"),
+                  std::stoull(n.at("incarnation").get<std::string>()),
+                  n.value("parameters", Json::object()),
+                  n.value("data", Json::object()),
+                  n.value("name", std::string()),
+                  n.value("metadata", Json::object())};
+        require(d.nodes.emplace(node.id, node).second, "Duplicate node ID");
+        d.next_id = std::max(d.next_id, node.incarnation + 1);
+    }
+    for (const auto& e : j.at("connections")) {
+        Edge edge{e.at("id"), e.at("from"), e.at("output"), e.at("to"), e.at("input")};
+        require(d.edges.emplace(edge.id, edge).second, "Duplicate connection ID");
+    }
+    d.transport = j.value("transport", Json{{"tempo", 120.0}});
+    d.data = j.value("data", Json::object());
+    return d;
+}
+std::vector<Port> Document::inputs(const Node& n) const {
+    if (n.type == "group" || n.type == "instrument") {
+        std::vector<Port> out;
+        if (n.type == "instrument")
+            out.push_back(midi_port("midi"));
+        for (const auto& [id, c] : nodes)
+            if (c.parent == n.id && c.type == "group.input")
+                out.push_back({c.data.at("port"), c.data.value("kind", std::string("signal")),
+                               c.parameters.value("default", std::vector<float>{0})});
+        return out;
+    }
+    if (n.type == "group.output")
+        return {{"in", n.data.value("kind", std::string("signal")), {0}}};
+    auto it = registry().find(n.type);
+    return it == registry().end() ? std::vector<Port>{} : it->second.inputs;
+}
+std::vector<Port> Document::outputs(const Node& n) const {
+    if (n.type == "group" || n.type == "instrument") {
+        std::vector<Port> out;
+        for (const auto& [id, c] : nodes)
+            if (c.parent == n.id && c.type == "group.output")
+                out.push_back({c.data.at("port"), c.data.value("kind", std::string("signal")), {}});
+        return out;
+    }
+    if (n.type == "group.input")
+        return {{"out", n.data.value("kind", std::string("signal")), {}}};
+    auto it = registry().find(n.type);
+    return it == registry().end() ? std::vector<Port>{} : it->second.outputs;
+}
+bool Document::descendant(const std::string& id, const std::string& ancestor) const {
+    auto it = nodes.find(id);
+    size_t depth = 0;
+    while (it != nodes.end() && depth++ <= nodes.size()) {
+        if (it->first == ancestor)
+            return true;
+        it = nodes.find(it->second.parent);
+    }
+    return false;
+}
+std::vector<float> Document::values(const Node& n, const Port& p) const {
+    auto out = n.parameters.contains(p.id) ? n.parameters.at(p.id).get<std::vector<float>>() : p.defaults;
+    require(!out.empty() && out.size() <= max_channels, "Signal values must have 1..32 channels");
+    for (float v : out)
+        require(std::isfinite(v) && std::abs(v) <= 1e9f, "Parameter must be finite and bounded");
+    return out;
+}
+void Document::validate(bool allow_unknown) const {
+    require(nodes.size() <= 512 && edges.size() <= 2048, "Graph capacity exceeded");
+    require(nodes.contains("root") && nodes.at("root").type == "group" && nodes.at("root").parent.empty(),
+            "Missing root group");
+    require(data.is_object() && transport.is_object(), "Document data must be objects");
+    const float bpm = transport.value("tempo", 120.0f);
+    require(std::isfinite(bpm) && bpm >= 1 && bpm <= 1000, "Tempo out of range");
+    std::set<uint64_t> incarnations;
+    std::set<uint64_t> automated_parameters;
+    size_t automation_lanes = 0, automation_points = 0, automation_values = 0;
+    for (const auto& [id, n] : nodes) {
+        require(valid_id(id) && id == n.id, "Invalid node identity");
+        require(n.parameters.is_object() && n.data.is_object(), "Node values must be objects");
+        require(n.metadata.is_object(), "Node metadata must be an object");
+        require(n.metadata.dump().size() <= 65536, "Node metadata exceeds 64 KiB");
+        for (const auto& [key, value] : n.metadata.items()) {
+            (void)value;
+            require(!key.empty() && key.size() <= 256, "Metadata key must contain 1..256 bytes");
+        }
+        require(incarnations.insert(n.incarnation).second, "Duplicate node incarnation");
+        require(allow_unknown || registry().contains(n.type), "Unknown node type: " + n.type);
+        if (id != "root") {
+            require(nodes.contains(n.parent), "Missing parent");
+            const auto& parent = nodes.at(n.parent);
+            require(parent.type == "group" || parent.type == "instrument", "Parent is not a group");
+            require(!descendant(n.parent, id), "Containment cycle");
+            auto p = n.parent;
+            unsigned depth = 0;
+            while (p != "root") {
+                require(++depth <= 32, "Group depth exceeds 32");
+                p = nodes.at(p).parent;
+            }
+        }
+        if (n.type == "instrument") {
+            auto p = n.parent;
+            while (!p.empty()) {
+                require(nodes.at(p).type != "instrument", "Nested instruments are not supported");
+                p = nodes.at(p).parent;
+            }
+            require(n.data.value("voices", 16) > 0 && n.data.value("voices", 16) <= int(max_voices),
+                    "Voice count out of range");
+        }
+        if (n.type == "group.input" || n.type == "group.output") {
+            require(n.data.contains("port") && valid_id(n.data.at("port")),
+                    "Group port requires a stable port ID");
+            require(n.parent != "root", "Root uses audio.input/audio.output endpoints");
+        }
+        if (allow_unknown && !registry().contains(n.type))
+            continue;
+        for (const auto& ps : {inputs(n), outputs(n)}) {
+            std::set<std::string> seen;
+            for (const auto& p : ps) {
+                require(seen.insert(p.id).second, "Duplicate port ID");
+                require(p.kind == "signal" || p.kind == "midi", "Unknown port kind");
+            }
+        }
+        for (const auto& p : inputs(n))
+            if (p.kind == "signal")
+                (void)values(n, p);
+        for (const auto& [key, v] : n.parameters.items()) {
+            bool known = n.type == "group.input" && key == "default";
+            for (const auto& p : inputs(n))
+                if (p.id == key && p.kind == "signal")
+                    known = true;
+            require(known, "Unknown parameter: " + key);
+            require(v.is_array(), "Parameter values must be arrays");
+        }
+        if (n.type == "oscillator") {
+            auto wave = n.data.value("wave", std::string("sine"));
+            require(wave == "sine" || wave == "saw", "Unsupported waveform");
+        }
+        if (n.type == "filter.svf") {
+            const auto mode = n.data.value("mode", std::string("lowpass"));
+            require(mode == "lowpass" || mode == "highpass" || mode == "bandpass" || mode == "notch",
+                    "Unsupported filter mode");
+        }
+        if (n.type == "audio.input")
+            require(n.data.value("channels", 2) > 0 && n.data.value("channels", 2) <= 32,
+                    "Invalid audio input width");
+        if (n.type == "channel.map") {
+            auto map = n.data.at("channels").get<std::vector<int>>();
+            require(!map.empty() && map.size() <= 32, "Invalid channel map");
+            for (int i : map)
+                require(i >= 0 && i < 32, "Invalid mapped channel");
+        }
+        if (n.type == "midi.transpose")
+            require(std::abs(n.data.value("semitones", 0)) <= 127, "Transpose out of range");
+        if (n.type == "midi.filter") {
+            require(n.data.value("channel", -1) >= -1 && n.data.value("channel", -1) < 16,
+                    "Invalid MIDI channel");
+            require(n.data.value("low", 0) >= 0 && n.data.value("high", 127) <= 127 &&
+                        n.data.value("low", 0) <= n.data.value("high", 127),
+                    "Invalid MIDI note range");
+        }
+        if (n.type == "sequencer")
+            (void)compile_sequence(n);
+        if (n.type == "automation") {
+            // An opaque target may be retained by a listener lacking its DSP type.
+            const std::string target = n.data.at("target").at("nodeId");
+            require(nodes.contains(target), "Missing automation target");
+            if (allow_unknown && !registry().contains(nodes.at(target).type))
+                continue;
+            const auto lane = compile_automation(*this, n);
+            require(++automation_lanes <= 128, "Automation lane capacity exceeded");
+            automation_points += lane.points.size();
+            automation_values += lane.points.size() * lane.targets.size();
+            require(automation_points <= 16384 && automation_values <= 262144,
+                    "Automation point capacity exceeded");
+            if (n.data.value("enabled", true))
+                for (auto key : lane.targets)
+                    require(automated_parameters.insert(key).second,
+                            "Multiple automation lanes target one parameter");
+        }
+    }
+    std::set<std::string> wires;
+    for (const auto& [id, e] : edges) {
+        require(valid_id(id) && nodes.contains(e.from) && nodes.contains(e.to),
+                "Invalid connection identity or node");
+        require(nodes.at(e.from).parent == nodes.at(e.to).parent,
+                "Connections must stay within a group; use group ports");
+        require(wires.insert(e.from + "\n" + e.output + "\n" + e.to + "\n" + e.input).second,
+                "Duplicate connection");
+        if (allow_unknown &&
+            (!registry().contains(nodes.at(e.from).type) || !registry().contains(nodes.at(e.to).type)))
+            continue;
+        auto outs = outputs(nodes.at(e.from)), ins = inputs(nodes.at(e.to));
+        auto o = std::find_if(outs.begin(), outs.end(), [&](const Port& p) { return p.id == e.output; }),
+             i = std::find_if(ins.begin(), ins.end(), [&](const Port& p) { return p.id == e.input; });
+        require(o != outs.end() && i != ins.end(), "Unknown connection port");
+        require(o->kind == i->kind, "Incompatible port kinds");
+    }
+}
+Json Document::apply(const Json& operations, const std::string& session) {
+    require(operations.is_array() && !operations.empty() && operations.size() <= 512,
+            "Expected 1..512 operations");
+    Json results = Json::array();
+    for (const auto& op : operations) {
+        const std::string kind = op.at("op");
+        if (kind == "node.create") {
+            const auto incarnation = next_id++;
+            const std::string id = op.value("id", std::string("n-") + std::to_string(incarnation));
+            require(!nodes.contains(id), "Node already exists");
+            Node n{id,
+                   op.at("type"),
+                   op.value("parent", std::string("root")),
+                   incarnation,
+                   op.value("parameters", Json::object()),
+                   op.value("data", Json::object()),
+                   op.value("name", std::string()),
+                   op.value("metadata", Json::object())};
+            if (n.type == "midi.input" || n.type == "midi.output") {
+                n.data.erase("owner");
+                n.data["available"] = false;
+            }
+            nodes.emplace(id, n);
+            results.push_back({{"id", id}});
+        } else if (kind == "node.delete") {
+            std::string id = op.at("id");
+            require(id != "root" && nodes.contains(id), "Cannot delete node");
+            std::set<std::string> removed;
+            for (const auto& [nid, n] : nodes)
+                if (descendant(nid, id))
+                    removed.insert(nid);
+            for (const auto& [nid, n] : nodes)
+                if (n.type == "automation" && removed.contains(n.data.at("target").at("nodeId")))
+                    removed.insert(nid);
+            for (const auto& nid : removed)
+                nodes.erase(nid);
+            std::erase_if(edges, [&](const auto& pair) {
+                return removed.contains(pair.second.from) || removed.contains(pair.second.to);
+            });
+            results.push_back({{"removed", removed}});
+        } else if (kind == "node.move") {
+            std::string id = op.at("id");
+            require(id != "root" && nodes.contains(id), "Cannot move node");
+            nodes.at(id).parent = op.at("parent");
+            results.push_back({{"id", id}});
+        } else if (kind == "node.rename") {
+            nodes.at(op.at("id")).name = op.at("name");
+            results.push_back(Json::object());
+        } else if (kind == "node.metadata.set" || kind == "node.metadata.delete") {
+            auto& metadata = nodes.at(op.at("id")).metadata;
+            const auto key = op.at("key").get<std::string>();
+            require(!key.empty() && key.size() <= 256, "Metadata key must contain 1..256 bytes");
+            if (kind == "node.metadata.set")
+                metadata[key] = op.at("value");
+            else
+                metadata.erase(key);
+            results.push_back(Json::object());
+        } else if (kind == "node.data") {
+            auto& n = nodes.at(op.at("id"));
+            require(n.type != "midi.input" && n.type != "midi.output",
+                    "Use device registration to change device metadata");
+            n.data = op.at("data");
+            results.push_back(Json::object());
+        } else if (kind == "parameter.set") {
+            auto& n = nodes.at(op.at("nodeId"));
+            n.parameters[op.at("portId").get<std::string>()] = op.at("values");
+            results.push_back(Json::object());
+        } else if (kind == "connect") {
+            auto id = op.value("id", std::string("c-") + std::to_string(next_id++));
+            require(!edges.contains(id), "Connection already exists");
+            edges.emplace(id, Edge{id, op.at("from"), op.at("output"), op.at("to"), op.at("input")});
+            results.push_back({{"id", id}});
+        } else if (kind == "disconnect") {
+            require(edges.erase(op.at("id")) == 1, "Unknown connection");
+            results.push_back(Json::object());
+        } else if (kind == "document.data") {
+            data = op.at("data");
+            results.push_back(Json::object());
+        } else if (kind == "transport.tempo") {
+            transport["tempo"] = op.at("value");
+            results.push_back(Json::object());
+        } else
+            throw Error("unknown_operation", "Unknown operation: " + kind);
+    }
+    (void)session;
+    return results;
+}
+uint64_t parameter_key(const Node& n, std::string_view port, uint32_t channel) {
+    return stable_key(n.id + ":" + std::to_string(n.incarnation) + ":" + std::string(port) + ":" +
+                      std::to_string(channel));
+}
+} // namespace sqrctl
