@@ -101,35 +101,17 @@ export function groupOperations(doc: EngineDocument, ids: string[], types: Map<s
     }
     operations.push({ op: 'connect', id: edge.id, from: id, output: output.port, to: edge.to, input: edge.input });
   }
-  group.metadata = { [EDITOR_METADATA_KEY]: {
-    position: [left - (inputs.size ? 412 : 32), top - Math.max(62, 44 + Math.max(inputs.size, outputs.size) * 22)], sliders,
-  } };
-  // Make room for the container and its new interface nodes. Move the whole
-  // selection together only if it would cover an unselected sibling.
-  const meta = group.metadata[EDITOR_METADATA_KEY] as { position: [number, number] };
-  const groupLeft = meta.position[0], groupTop = meta.position[1];
-  const groupRight = right + (outputs.size ? 412 : 32);
-  const groupBottom = Math.max(...selectedRects.map((r) => r.y + r.height), top + (Math.max(inputs.size, outputs.size) - 1) * 110 + 58) + 32;
+  // The card replaces the selected nodes on this level. Its contents retain
+  // their own coordinates in the newly created canvas.
+  let groupY = top;
+  const groupHeight = 66 + Math.max(inputs.size, outputs.size) * 22;
   const siblings = doc.nodes.filter((n) => n.parent === roots[0].parent && !inside.has(n.id)).map((n) => rects.get(n.id)!);
-  let dy = 0;
   for (let i = 0; i <= siblings.length; i++) {
-    const collisions = siblings.filter((r) => r.x < groupRight + 24 && r.x + r.width > groupLeft - 24 && r.y < groupBottom + dy + 24 && r.y + r.height > groupTop + dy - 24);
+    const collisions = siblings.filter((r) => r.x < left + 300 && r.x + r.width > left && r.y < groupY + groupHeight && r.y + r.height > groupY);
     if (!collisions.length) break;
-    dy = Math.max(...collisions.map((r) => r.y + r.height)) + 40 - groupTop;
+    groupY = Math.max(...collisions.map((r) => r.y + r.height)) + 40;
   }
-  if (dy) {
-    for (const op of operations) if (op.op === 'node.create' && op.metadata?.[EDITOR_METADATA_KEY]) {
-      const m = op.metadata[EDITOR_METADATA_KEY] as { position: [number, number] };
-      m.position[1] += dy;
-    }
-    for (const n of doc.nodes.filter((n) => inside.has(n.id))) {
-      const r = rects.get(n.id)!;
-      const previous = operations.findIndex((op) => op.op === 'node.metadata.set' && op.id === n.id);
-      const op = positionOp(n, [r.x, r.y + dy]);
-      if (previous >= 0) operations[previous] = op;
-      else operations.push(op);
-    }
-  }
+  group.metadata = { [EDITOR_METADATA_KEY]: { position: [left, groupY], sliders } };
   return { operations, id };
 }
 
@@ -172,7 +154,7 @@ export function pasteOperations(doc: EngineDocument, clipboard: GraphClipboard, 
     const [x, y] = meta.position ?? [0, 0];
     operations.push({ op: 'node.create', id: idMap.get(n.id), type: n.type, parent: newParent,
       name: n.name, parameters: n.parameters, data: n.data,
-      metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...meta, position: [x + offset[0], y + offset[1]] } },
+      metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...meta, position: roots.has(n.id) ? [x + offset[0], y + offset[1]] : [x, y] } },
     });
   }
   for (const e of clipboard.connections) operations.push({ op: 'connect', from: idMap.get(e.from)!, output: e.output, to: idMap.get(e.to)!, input: e.input });
@@ -200,10 +182,17 @@ export function deleteOperations(doc: EngineDocument, ids: string[], edgeIds: st
       parents.set(n.parent, { ...original, parameters });
     }
   }
-  // There is no parameter.delete operation. A port with a stored parent value
-  // cannot be removed alone; the user can delete its whole group instead.
-  for (const [id, next] of parents) if (Object.keys(next.parameters).length !== Object.keys(doc.nodes.find((n) => n.id === id)!.parameters).length) {
-    throw new Error('This group input has a stored parameter. Delete its group or keep the input port.');
+  for (const [id, next] of parents) {
+    const original = doc.nodes.find((n) => n.id === id)!;
+    for (const port of Object.keys(original.parameters)) if (!(port in next.parameters)) operations.push({ op: 'parameter.delete', nodeId: id, portId: port });
+    const ports = doc.nodes.filter((n) => removed.has(n.id) && n.parent === id && n.type === 'group.input').map((n) => String(n.data.port));
+    const meta = editorMetadata(original), sliders = { ...meta.sliders };
+    for (const port of ports) delete sliders[port];
+    if (ports.some((p) => meta.sliders?.[p])) operations.push({ op: 'node.metadata.set', id, key: EDITOR_METADATA_KEY, value: { ...meta, sliders } });
+    for (const lane of doc.nodes.filter((n) => n.type === 'automation' && !removed.has(n.id))) {
+      const target = lane.data.target as { nodeId: string; portId: string };
+      if (target.nodeId === id && ports.includes(target.portId)) operations.push({ op: 'node.delete', id: lane.id });
+    }
   }
   const rootNodes = selectionRoots(doc, ids);
   // Explicit automation deletes must precede targets that cascade-delete them.

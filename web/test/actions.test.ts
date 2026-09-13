@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { copyGraph, deleteOperations, groupOperations, groupingError, pasteOperations, selectionClosure } from '../src/editor/actions';
+import { copyGraph, deleteOperations, groupOperations, groupingError, pasteOperations } from '../src/editor/actions';
 import { toGraph, positionOp } from '../src/editor/graph';
 import { descriptorFor } from '../src/editor/ports';
 import { sliderRange, validRange } from '../src/editor/parameters';
@@ -63,14 +63,9 @@ describe('group selection', () => {
     expect(next.connections.filter((e) => e.from === 'grouped')).toHaveLength(2);
     const graph = toGraph(next, types);
     const group = graph.nodes.find((n) => n.id === 'grouped')!;
-    for (const id of selectionClosure(next, ['grouped'])) {
-      if (id === 'grouped') continue;
-      const rect = graph.rects.get(id)!;
-      expect(rect.x).toBeGreaterThan(group.position.x);
-      expect(rect.y).toBeGreaterThan(group.position.y);
-      expect(rect.x + rect.width).toBeLessThan(group.position.x + group.width!);
-      expect(rect.y + rect.height).toBeLessThan(group.position.y + group.height!);
-    }
+    expect(group.width).toBe(300);
+    expect(graph.nodes.some((n) => n.id === 'b' || n.id === 'c')).toBe(false);
+    expect(toGraph(next, types, 'grouped').nodes).toHaveLength(4);
   });
 
   it('supports MIDI interfaces and nested groups with descendants selected', () => {
@@ -108,6 +103,7 @@ describe('clipboard and deletion', () => {
     expect(pasted.ids).toHaveLength(1);
     const newGroup = pasted.ids[0];
     const newB = next.nodes.find((n) => n.parent === newGroup && n.name === 'b')!;
+    expect((newB.metadata[KEY] as { position: number[] }).position).toEqual([123, 456]);
     expect(newB.metadata.custom).toEqual({ keep: true });
     expect(sliderRange(newB, types.get('gain')!.inputs[1])).toEqual({ min: -5, max: 5, step: 0.1 });
     expect((next.nodes.find((n) => n.parent === newGroup && n.type === 'automation')!.data.target as { nodeId: string }).nodeId).toBe(newB.id);

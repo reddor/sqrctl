@@ -1,4 +1,4 @@
-import { memo, useEffect } from 'react';
+import { memo, useEffect, type ReactNode } from 'react';
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { categoryOf } from './nodeColors';
 import { ParameterSliders } from './ParameterControl';
@@ -16,9 +16,9 @@ const rowCenter = (i: number) => HEADER_H + ROW_H * i + ROW_H / 2;
 // Handles are absolutely pinned to the node's left/right edge and distributed
 // down the rows (via `top`) so every pin lands on the correct input/output
 // instead of all stacking at the vertical centre.
-const SqrctlNode = (props: NodeProps) => {
-  const { data, selected } = props;
-  const { engineNode, descriptor, connectedInputs } = data as unknown as SqrctlNodeData;
+const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
+  const { data, selected, footer } = props;
+  const { engineNode, descriptor, connectedInputs, isGroup } = data as unknown as SqrctlNodeData;
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, updateInternals]);
 
@@ -26,12 +26,13 @@ const SqrctlNode = (props: NodeProps) => {
   const outputs = descriptor?.outputs ?? [];
   const rows = Math.max(inputs.length, outputs.length);
   const category = categoryOf(engineNode.type);
+  const name = engineNode.name || (engineNode.type === 'group.input' || engineNode.type === 'group.output' ? String(engineNode.data.port ?? engineNode.type) : engineNode.type);
 
   return (
-    <div className={`sqrctl-node${selected ? ' selected' : ''}`}>
-      <div className="head">
+    <div className={`sqrctl-node${isGroup ? ' group-card' : ''}${selected ? ' selected' : ''}`} title={isGroup ? 'Double-click to open' : undefined}>
+      <div className={`head${isGroup ? ' group-title' : ''}`}>
         <span className="icon" style={{ background: category.color }} />
-        <span className="name">{engineNode.name || engineNode.type}</span>
+        <span className="name">{name}</span>
         <span className="kind">{engineNode.type}</span>
       </div>
 
@@ -70,6 +71,7 @@ const SqrctlNode = (props: NodeProps) => {
           );
         })}
       </div>
+      {footer}
     </div>
   );
 };

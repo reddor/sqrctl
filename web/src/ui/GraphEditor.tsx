@@ -1,38 +1,58 @@
 import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
   ReactFlow, Background, Controls, MiniMap, ReactFlowProvider,
-  useNodesState, useEdgesState, useReactFlow, applyNodeChanges, SelectionMode,
-  type Node, type Edge, type Connection, type NodeChange,
+  useNodesState, useEdgesState, useReactFlow, useNodesInitialized, applyNodeChanges, SelectionMode,
+  type Node, type Edge, type Connection, type NodeChange, type Viewport,
 } from '@xyflow/react';
 import { useEditor } from '../editor/store';
-import { toGraph } from '../editor/graph';
-import { groupingError, selectionClosure } from '../editor/actions';
+import { toGraph, isGroupType } from '../editor/graph';
+import { groupingError } from '../editor/actions';
+import { groupPath } from '../editor/navigation';
+import { connectionError } from '../editor/connections';
 import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
 
 const nodeTypes = { sqrctlNode: SqrctlNode, groupNode: GroupNode };
 const isEditing = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable="true"]');
 
-type Menu = { x: number; y: number; position: [number, number]; edgeId?: string; parent?: string };
+type Menu = { x: number; y: number; position: [number, number]; edgeId?: string; groupId?: string };
 
-function GraphCanvas() {
+function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: string; initialViewport?: Viewport; onViewportChange: (viewport: Viewport) => void }) {
   const document = useEditor((s) => s.document);
   const types = useEditor((s) => s.types);
   const selectedIds = useEditor((s) => s.selectedIds);
   const hasClipboard = useEditor((s) => s.hasClipboard);
   const connected = useEditor((s) => s.connected);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, getViewport, fitView } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
+  const fitted = useRef(!!initialViewport);
   const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [menu, setMenu] = useState<Menu | null>(null);
+  // Fitting on the first individual handle measurement can zoom into a single
+  // node. Wait until the entire level has dimensions before framing it.
+  useEffect(() => {
+    if (!fitted.current && nodesInitialized && nodes.length) {
+      fitted.current = true;
+      void fitView({ padding: 0.2, maxZoom: 1.25 });
+    }
+  }, [nodesInitialized, nodes.length, fitView]);
   const wrapper = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { wrapper.current?.focus({ preventScroll: true }); }, []);
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const edgesRef = useRef(edges);
+  const reconnecting = useRef<string>();
   edgesRef.current = edges;
   const dragRef = useRef<{ anchor: { x: number; y: number }; starts: Map<string, { x: number; y: number }> } | null>(null);
-  const graph = useMemo(() => document ? toGraph(document, types) : { nodes: [] as Node[], edges: [] as Edge[] }, [document, types]);
+  const graph = useMemo(() => document ? toGraph(document, types, groupId) : { nodes: [] as Node[], edges: [] as Edge[] }, [document, types, groupId]);
+  const path = groupPath(document, groupId);
+  const parentId = path.at(-2)?.id;
+  const navigate = (id: string) => {
+    onViewportChange(getViewport());
+    useEditor.getState().navigateToGroup(id);
+  };
 
   // Engine events update data and geometry while selection stays editor-owned.
   useEffect(() => {
@@ -54,8 +74,7 @@ function GraphCanvas() {
     const type = event.dataTransfer.getData('application/sqrctl-node');
     if (!type) return;
     const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const groups = nodesRef.current.filter((n) => n.type === 'groupNode' && p.x >= n.position.x && p.x <= n.position.x + (n.width ?? 0) && p.y >= n.position.y && p.y <= n.position.y + (n.height ?? 0));
-    void useEditor.getState().createNode(type, [p.x, p.y], groups.at(-1)?.id);
+    void useEditor.getState().createNode(type, [p.x, p.y], groupId);
   };
   const onConnect = (conn: Connection) => {
     if (conn.sourceHandle && conn.targetHandle) void useEditor.getState().connectPorts(conn.source, conn.sourceHandle, conn.target, conn.targetHandle);
@@ -65,7 +84,7 @@ function GraphCanvas() {
     setMenu(null);
     const selected = useEditor.getState().selectedIds;
     const ids = selected.includes(node.id) ? selected : [node.id];
-    const moving = document ? selectionClosure(document, ids) : new Set(ids);
+    const moving = new Set(ids);
     dragRef.current = { anchor: { ...node.position }, starts: new Map(nodesRef.current.filter((n) => moving.has(n.id)).map((n) => [n.id, { ...n.position }])) };
   };
   const moveDrag = (_: unknown, node: Node) => {
@@ -94,7 +113,7 @@ function GraphCanvas() {
     const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     setMenu({ x: Math.max(0, Math.min(event.clientX - bounds.left, bounds.width - 230)), y: Math.max(0, Math.min(event.clientY - bounds.top, bounds.height - 300)),
       position: [p.x, p.y], edgeId: edge?.id,
-      parent: node?.type === 'groupNode' ? node.id : undefined,
+      groupId: node?.type === 'groupNode' ? node.id : undefined,
     });
   };
   useEffect(() => {
@@ -108,6 +127,7 @@ function GraphCanvas() {
   const remove = () => void useEditor.getState().deleteSelection(useEditor.getState().selectedIds, edgesRef.current.filter((e) => e.selected).map((e) => e.id));
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (isEditing(e.target)) return;
+    if (['Enter', ' '].includes(e.key) && (e.target as HTMLElement).closest('button')) return;
     const state = useEditor.getState();
     const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
@@ -118,12 +138,20 @@ function GraphCanvas() {
       buttons[next]?.focus();
       return;
     }
-    if (mod && key === 'a') state.selectMany(nodesRef.current.map((n) => n.id));
+    if (mod && key === 'z') void (e.shiftKey ? state.redo() : state.undo());
+    else if (mod && key === 'y') void state.redo();
+    else if (mod && key === 'a') state.selectMany(nodesRef.current.map((n) => n.id));
     else if (mod && key === 'c') state.copySelection(state.selectedIds);
     else if (mod && key === 'v') void state.pasteSelection();
     else if (mod && key === 'x') { state.copySelection(state.selectedIds); remove(); }
     else if (mod && key === 'd') { state.copySelection(state.selectedIds); if (state.selectedIds.length) void state.pasteSelection(); }
     else if (mod && key === 'g') void state.groupSelection(state.selectedIds);
+    else if (e.altKey && e.key === 'ArrowUp') { if (parentId) navigate(parentId); }
+    else if (e.key === 'Enter' && !menu && state.selectedIds.length === 1) {
+      const node = document?.nodes.find((n) => n.id === state.selectedIds[0]);
+      if (node && isGroupType(node.type)) navigate(node.id);
+      else return;
+    }
     else if (e.key === 'Delete' || e.key === 'Backspace') remove();
     else if (e.key === 'Escape') { if (!menu) state.select(null); setMenu(null); wrapper.current?.focus(); }
     else return;
@@ -137,8 +165,24 @@ function GraphCanvas() {
     <div className="graph-canvas" ref={wrapper} tabIndex={0} aria-label="Node graph editor" onKeyDown={onKeyDown}
       onMouseDownCapture={(e) => { if (!isEditing(e.target) && !(e.target as HTMLElement).closest('button')) wrapper.current?.focus({ preventScroll: true }); }}
       onDrop={onDrop} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}>
+      <nav className="graph-breadcrumbs" aria-label="Graph hierarchy">
+        <button className="go-up" aria-label="Go to parent group" title="Go to parent (Alt+↑)" disabled={!parentId} onClick={() => parentId && navigate(parentId)}>↑</button>
+        <ol>
+          {(path.length ? path : [{ id: 'root', name: 'Root', type: 'group' }]).map((node, i) => <li key={node.id}>
+            {i > 0 && <span className="breadcrumb-separator" aria-hidden="true">›</span>}
+            <button aria-current={node.id === groupId ? 'page' : undefined} title={node.id === 'root' ? 'Root' : `${node.name || node.type} (${node.type})`}
+              onClick={() => navigate(node.id)}>{node.id === 'root' ? 'Root' : node.name || node.type}</button>
+          </li>)}
+        </ol>
+      </nav>
       <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
         nodeTypes={nodeTypes} onConnect={onConnect}
+        isValidConnection={(c) => !!document && !!c.sourceHandle && !!c.targetHandle && !connectionError(document, types, c.source, c.sourceHandle, c.target, c.targetHandle, reconnecting.current)}
+        edgesReconnectable
+        onReconnectStart={(_, edge) => { reconnecting.current = edge.id; }}
+        onReconnectEnd={() => { reconnecting.current = undefined; }}
+        onReconnect={(edge, c) => { if (c.sourceHandle && c.targetHandle) void useEditor.getState().reconnectEdge(edge.id, c.source, c.sourceHandle, c.target, c.targetHandle); }}
+        onNodeDoubleClick={(e, node) => { if (node.type === 'groupNode' && !isEditing(e.target)) { e.preventDefault(); navigate(node.id); } }}
         onNodeDragStart={beginDrag} onNodeDrag={moveDrag} onNodeDragStop={endDrag}
         onSelectionDragStart={(e, ns) => ns[0] && beginDrag(e, ns[0])}
         onSelectionDrag={(e, ns) => ns[0] && moveDrag(e, ns[0])}
@@ -148,22 +192,27 @@ function GraphCanvas() {
         onSelectionContextMenu={(e) => openMenu(e)}
         onPaneClick={() => { setMenu(null); useEditor.getState().select(null); }}
         onMoveStart={() => setMenu(null)}
+        onMoveEnd={(_, viewport) => onViewportChange(viewport)}
         selectionOnDrag selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
         panOnDrag={[1, 2]} panActivationKeyCode="Space" deleteKeyCode={null}
         elevateNodesOnSelect={false}
-        fitView fitViewOptions={{ padding: 0.2 }} proOptions={{ hideAttribution: true }}
+        colorMode="dark" zoomOnDoubleClick={false}
+        defaultViewport={initialViewport} proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ type: 'smoothstep', style: { stroke: '#5a6072' } }}>
         <Background color="#333a48" gap={22} size={1} />
         <Controls showInteractive={false} />
         <MiniMap nodeColor={(n) => n.data?.isGroup ? '#2c303c' : '#4f9cf9'} maskColor="rgba(20,22,28,0.7)" style={{ background: '#1b1d24' }} />
       </ReactFlow>
-      <div className="canvas-hint">Drag to select · Shift-click to add · Space-drag to pan · Right-click for actions</div>
+      <div className="canvas-hint">Double-click a group to open · Drag to select · Space-drag to pan · Right-click for actions</div>
+      {document && !nodes.length && <div className="canvas-empty">{groupId === 'root' ? 'The graph is empty.' : 'This group is empty.'}<span>Add a node from the palette to get started.</span></div>}
       {menu && <div ref={menuRef} role="menu" aria-label="Graph actions" className="graph-menu" style={{ left: menu.x, top: menu.y }}>
         {menu.edgeId ? <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button> : <>
           <div className="menu-caption">{selectedIds.length ? `${selectedIds.length} selected` : 'Canvas'}</div>
+          {menu.groupId && <button role="menuitem" onClick={() => run(() => navigate(menu.groupId!))}>Open {document?.nodes.find((n) => n.id === menu.groupId)?.type} <kbd>Enter</kbd></button>}
+          {menu.groupId && document?.nodes.find((n) => n.id === menu.groupId)?.type === 'group' && <button role="menuitem" onClick={() => run(() => void useEditor.getState().ungroup(menu.groupId!))}>Ungroup</button>}
           <button role="menuitem" disabled={!selectedIds.length} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
           <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); remove(); })}>Cut <kbd>Ctrl/Cmd X</kbd></button>
-          <button role="menuitem" disabled={!hasClipboard || !connected} onClick={() => run(() => void useEditor.getState().pasteSelection(menu.position, menu.parent))}>Paste here <kbd>Ctrl/Cmd V</kbd></button>
+          <button role="menuitem" disabled={!hasClipboard || !connected} onClick={() => run(() => void useEditor.getState().pasteSelection(menu.position, groupId))}>Paste here <kbd>Ctrl/Cmd V</kbd></button>
           <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); void useEditor.getState().pasteSelection(); })}>Duplicate <kbd>Ctrl/Cmd D</kbd></button>
           <button role="menuitem" disabled={!!groupError || !connected} title={groupError ?? 'Create group with boundary inputs and outputs'} onClick={() => run(() => void useEditor.getState().groupSelection(selectedIds))}>Group selection <kbd>Ctrl/Cmd G</kbd></button>
           {groupError && selectedIds.length > 0 && <div className="menu-reason">{groupError}</div>}
@@ -176,5 +225,8 @@ function GraphCanvas() {
 }
 
 export function GraphEditor() {
-  return <ReactFlowProvider><GraphCanvas /></ReactFlowProvider>;
+  const currentGroup = useEditor((s) => s.currentGroup);
+  const viewports = useRef(new Map<string, Viewport>());
+  return <ReactFlowProvider key={currentGroup}><GraphCanvas groupId={currentGroup} initialViewport={viewports.current.get(currentGroup)}
+    onViewportChange={(viewport) => viewports.current.set(currentGroup, viewport)} /></ReactFlowProvider>;
 }

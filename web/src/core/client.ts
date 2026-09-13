@@ -6,6 +6,7 @@ import type { Transport } from './transport';
 // subscription registry. The UI never touches the transport directly.
 export class SqrctlClient {
   private counter = 0;
+  private readonly requestPrefix = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
   private events = new Map<string, Set<(e: Event) => void>>();
 
   constructor(
@@ -26,7 +27,7 @@ export class SqrctlClient {
     method: Method,
     params?: unknown,
   ): Promise<T> {
-    const requestId = `r-${++this.counter}`;
+    const requestId = `r-${this.requestPrefix}-${++this.counter}`;
     const req: Request = {
       v: 1,
       kind: 'request',

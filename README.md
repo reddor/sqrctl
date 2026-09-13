@@ -101,7 +101,9 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 | `midi.send` | `nodeId`, decimal-string producer `sequence`, `events: [{data, frame?}]` |
 | `asset.put` | Immutable host-assigned `id` and mono float32 `samples` at the engine sample rate |
 
-Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `connect`, `disconnect`, `document.data`, and `transport.tempo`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
+Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `parameter.delete`, `connect`, `disconnect`, `document.data`, and `transport.tempo`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
+
+`parameter.delete` takes `nodeId` and `portId` and removes a stored override, restoring the port's default. It rejects an absent override. When the effective channel width is unchanged it uses the same parameter event path as `parameter.set`. When removing or renaming a group input, remove its old parent override and update external connections and automation targets in the same atomic transaction.
 
 Each node, including groups and device endpoints, has a persisted `metadata` object for arbitrary frontend/subscriber JSON. Supply it on `node.create`, then update individual top-level keys in ordinary transactions:
 

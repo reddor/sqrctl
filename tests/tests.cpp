@@ -253,6 +253,24 @@ int main() {
             CHECK(std::abs(tail[0].back()) < 1e-7);
             CHECK(e.renderer()->active_revision() == e.document().revision);
         });
+        test("parameter reset restores defaults and removes group inputs atomically", [] {
+            Engine e;
+            edit(e, Json::array({node("c", "constant", {{"value", {0.75}}}), node("out", "audio.output"),
+                                 wire("w", "c", "out", "out", "in")}));
+            CHECK(render(*e.renderer(), 32, 1)[0].back() == 0.75f);
+            edit(e, Json::array({{{"op", "parameter.delete"}, {"nodeId", "c"}, {"portId", "value"}}}));
+            CHECK(!e.document().nodes.at("c").parameters.contains("value"));
+            CHECK(std::abs(render(*e.renderer(), 4096, 1)[0].back()) < 1e-7);
+            auto before = e.document().json();
+            call(e, "transaction", {{"operations", Json::array({{{"op", "parameter.delete"}, {"nodeId", "c"}, {"portId", "missing"}}})}}, "test", false);
+            CHECK(e.document().json() == before);
+            edit(e, Json::array({node("g", "group", {{"level", {0.5}}}),
+                                 node("i", "group.input", Json::object(), "g", {{"port", "level"}})}));
+            edit(e, Json::array({{{"op", "parameter.delete"}, {"nodeId", "g"}, {"portId", "level"}},
+                                 {{"op", "node.delete"}, {"id", "i"}}}));
+            CHECK(e.document().nodes.at("g").parameters.empty());
+            CHECK(e.document().inputs(e.document().nodes.at("g")).empty());
+        });
         test("same-frame MIDI note on/off ordering", [] {
             auto d = document(instrument());
             auto r = renderer(d);

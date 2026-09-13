@@ -89,6 +89,7 @@ export type Operation =
   | { op: 'node.metadata.set'; id: string; key: string; value: unknown }
   | { op: 'node.metadata.delete'; id: string; key: string }
   | { op: 'parameter.set'; nodeId: string; portId: string; values: number[] }
+  | { op: 'parameter.delete'; nodeId: string; portId: string }
   | { op: 'connect'; id?: string; from: string; output: string; to: string; input: string }
   | { op: 'disconnect'; id: string }
   | { op: 'document.data'; data: Record<string, unknown> }

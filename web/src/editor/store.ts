@@ -17,6 +17,13 @@ import {
 import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
 import { positionOp } from './graph';
 import { editorMetadata, validRange } from './parameters';
+import { groupPath, survivingGroup } from './navigation';
+import { contentKey, documentOperations, EditHistory } from './history';
+import { initialNodeData } from './factories';
+import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
+import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
+import { starterInstrument } from './presets';
+import { connectionError } from './connections';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -34,14 +41,38 @@ interface EditorState {
   types: Map<string, NodeTypeDescriptor>;
   selected: string | null;
   selectedIds: string[];
+  currentGroup: string;
   hasClipboard: boolean;
   audible: boolean;
   playing: boolean;
   lastError: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel: string;
+  redoLabel: string;
+  dirty: boolean;
+  recoveryDraft: RecoveryDraft | null;
+  autosavedAt: string | null;
+  recoveryError: string | null;
+  keyboardNode: string | null;
+  audioPeak: number | null;
+  addStarterInstrument(): Promise<void>;
+  enableKeyboard(nodeId: string): Promise<void>;
+  sendNote(nodeId: string, note: number, on: boolean): Promise<void>;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
+  beginGesture(): void;
+  endGesture(): void;
+  flushRecovery(): void;
+  restoreRecovery(): Promise<void>;
+  discardRecovery(): void;
+  markSaved(): void;
+  reportError(error: unknown): void;
 
   // lifecycle
   connect(kind: TransportKind, opts?: ConnectOptions): Promise<void>;
   disconnect(): Promise<void>;
+  reconnect(): Promise<void>;
 
   // queries
   refreshStatus(): Promise<void>;
@@ -51,15 +82,20 @@ interface EditorState {
   deleteNode(id: string): Promise<void>;
   deleteSelection(ids: string[], edgeIds?: string[]): Promise<void>;
   groupSelection(ids: string[]): Promise<void>;
+  ungroup(id: string): Promise<void>;
+  moveSelection(ids: string[], parent: string): Promise<void>;
+  exposeParameter(id: string, portId: string): Promise<void>;
+  editGroupPort(id: string, port: string, kind: 'signal' | 'midi', values?: number[]): Promise<boolean>;
+  reorderPort(id: string, direction: number): Promise<void>;
   renameNode(id: string, name: string): Promise<void>;
   connectPorts(from: string, output: string, to: string, input: string): Promise<void>;
+  reconnectEdge(id: string, from: string, output: string, to: string, input: string): Promise<void>;
   disconnectEdge(id: string): Promise<void>;
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
-  setNodeData(id: string, data: Record<string, unknown>): Promise<void>;
+  setNodeData(id: string, data: Record<string, unknown>): Promise<boolean>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
-  // Batch-persist several node positions in one transaction (multi-select drag,
-  // group-with-children move).
+  // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
   // Copy the given node ids (and the wires between them) to an in-memory
   // clipboard; paste re-creates them with fresh ids, offset positions, and the
@@ -68,6 +104,7 @@ interface EditorState {
   pasteSelection(position?: [number, number], parent?: string): Promise<void>;
   select(id: string | null): void;
   selectMany(ids: string[]): void;
+  navigateToGroup(id: string): void;
 
   // transport + document
   play(): Promise<void>;
@@ -76,7 +113,7 @@ interface EditorState {
   seek(beat: number): Promise<void>;
   setTempo(bpm: number): Promise<void>;
   setAudible(value: boolean): Promise<void>;
-  loadDocument(json: string): Promise<void>;
+  loadDocument(json: string): Promise<boolean>;
   saveDocument(): string;
 }
 
@@ -91,37 +128,118 @@ export const useEditor = create<EditorState>((set, get) => {
   let transactionQueue = Promise.resolve();
   const parameterVersions = new Map<string, number>();
   let parameterVersion = 0;
+  const history = new EditHistory();
+  let gesture: number | undefined;
+  let gestureCounter = 0;
+  let writing = false;
+  let historyKey = '';
+  let savedKey = '';
+  let endpoint = 'local';
+  let connectionOptions: ConnectOptions = {};
+  let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  let midiSequence = 0;
+  let midiQueue = Promise.resolve();
+  let selectionVersion = 0;
+  let subscriptionId: string | undefined;
+  let subscriptionSequence = 0n;
+  let resynchronizing = false;
+  const historyState = () => set({ canUndo: !!history.undo.length, canRedo: !!history.redo.length, undoLabel: history.undo.at(-1)?.label ?? '', redoLabel: history.redo.at(-1)?.label ?? '' });
+  const clearHistory = () => { history.clear(); historyState(); };
 
   const reportError = (error: unknown) => set({ lastError: error instanceof Error ? error.message : String(error) });
   // Serialize writes. Metadata builders read the latest document when their
   // turn arrives, so moving a node cannot overwrite a just-edited slider range.
-  const sendTransaction = (build: Operation[] | (() => Operation[])): Promise<boolean> => {
+  const enqueue = (action: (target: SqrctlClient) => Promise<void>): Promise<boolean> => {
     const targetClient = client;
     const task = transactionQueue.then(async () => {
-      if (!targetClient || targetClient !== client) throw new Error('The engine connection changed. Please retry the edit.');
-      const operations = typeof build === 'function' ? build() : build;
-      if (!operations.length) return;
-      if (operations.length > 512) throw new Error('This edit exceeds the engine limit of 512 operations. Select fewer nodes.');
-      await targetClient.transaction(operations);
-      set({ lastError: null });
+      if (!targetClient || targetClient !== client || !get().connected) throw new Error('The engine connection changed. Please retry the edit.');
+      writing = true;
+      try { await action(targetClient); set({ lastError: null }); }
+      finally {
+        writing = false;
+        const expected = history.redo.at(-1)?.before ?? history.undo.at(-1)?.after;
+        if (expected && get().document && contentKey(expected) !== contentKey(get().document!)) clearHistory();
+      }
     });
     transactionQueue = task.catch(() => {});
     return task.then(() => true, (error) => { reportError(error); return false; });
   };
+  const synchronize = async (target: SqrctlClient, revision?: string) => {
+    if (!revision || get().document?.revision !== revision) {
+      const snapshot = await target.snapshot() as EngineDocument;
+      if (client !== target) throw new Error('The engine connection changed.');
+      if (!get().document || BigInt(snapshot.revision) >= BigInt(get().document!.revision)) { model.set(snapshot); publishDocument(); }
+    }
+  };
+  const sendTransaction = (build: Operation[] | (() => Operation[]), label = 'Edit patch', editGesture?: number): Promise<boolean> => enqueue(async (targetClient) => {
+      const before = get().document!;
+      const operations = typeof build === 'function' ? build() : build;
+      if (!operations.length) return;
+      if (operations.length > 512) throw new Error('This edit exceeds the engine limit of 512 operations. Select fewer nodes.');
+      const result = await targetClient.transaction(operations, before.revision) as { revision: string };
+      await synchronize(targetClient, result.revision);
+      const after = get().document!;
+      if (after.revision === result.revision) history.record({ before, after, label, gesture: editGesture });
+      else clearHistory(); // Another editor has already advanced the document.
+      historyKey = contentKey(after);
+      historyState();
+    });
+  const travel = (direction: 'undo' | 'redo') => enqueue(async (target) => {
+    const entry = history[direction].at(-1);
+    if (!entry) return;
+    const current = get().document!;
+    const expected = direction === 'undo' ? entry.after : entry.before;
+    if (contentKey(current) !== contentKey(expected)) { clearHistory(); throw new Error('The patch changed in another editor. History has been cleared.'); }
+    const destination = direction === 'undo' ? entry.before : entry.after;
+    const operations = documentOperations(current, destination);
+    if (operations.length > 512) throw new Error('This history entry exceeds the engine transaction limit.');
+    if (operations.length) {
+      const result = await target.transaction(operations, current.revision) as { revision: string };
+      await synchronize(target, result.revision);
+      if (get().document?.revision !== result.revision) { clearHistory(); return; }
+    }
+    history[direction].pop();
+    history[direction === 'undo' ? 'redo' : 'undo'].push(entry);
+    historyKey = contentKey(get().document!);
+    historyState();
+  });
 
+  const resubscribe = async () => {
+    if (resynchronizing || !client) return;
+    resynchronizing = true;
+    const target = client, old = subscriptionId;
+    subscriptionId = undefined;
+    set({ connected: false }); clearHistory();
+    try {
+      if (old) await target.unsubscribe(old).catch(() => {});
+      const result = await target.subscribe({ kind: 'document', id: 'root' }, { recursive: true }) as { subscriptionId: string };
+      if (target !== client) return;
+      subscriptionId = result.subscriptionId;
+      await synchronize(target);
+      set({ connected: true });
+    } catch (error) { reportError(error); }
+    finally { resynchronizing = false; }
+  };
   const applyEvent = (event: { event: string; [k: string]: unknown }) => {
+    if (event.subscriptionId && subscriptionId && event.subscriptionId !== subscriptionId) return;
     if (event.event === 'state.snapshot') {
+      subscriptionId = event.subscriptionId as string;
+      subscriptionSequence = BigInt(String(event.sequence ?? '0'));
       const doc = event.document as EngineDocument;
       model.set(doc);
       publishDocument();
       set({ lastError: null });
     } else if (event.event === 'state.changed') {
+      const sequence = event.sequence === undefined ? subscriptionSequence + 1n : BigInt(String(event.sequence));
+      if (sequence <= subscriptionSequence) return;
+      if (sequence !== subscriptionSequence + 1n) { void resubscribe(); return; }
+      subscriptionSequence = sequence;
       const patch = event.patch as JsonPatchOperation[] | undefined;
       model.applyPatch(patch ?? []);
       publishDocument();
     } else if (event.event === 'resync_required') {
       // Resubscribe to get a fresh snapshot.
-      void get().connect(get().transportKind ?? 'local');
+      void resubscribe();
     }
   };
 
@@ -130,8 +248,17 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const publishDocument = () => {
     const document = structuredCloneSafe(model.document);
-    const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id));
-    set({ document, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    const currentGroup = survivingGroup(document, get().document, get().currentGroup);
+    const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
+    set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    if (document) {
+      const key = contentKey(document);
+      if (!writing && historyKey && key !== historyKey) clearHistory();
+      historyKey = key;
+      set({ dirty: !!savedKey && key !== savedKey });
+      clearTimeout(recoveryTimer);
+      if (get().connected && !get().recoveryDraft) recoveryTimer = setTimeout(() => get().flushRecovery(), 400);
+    }
   };
 
   return {
@@ -143,19 +270,75 @@ export const useEditor = create<EditorState>((set, get) => {
     types: new Map(),
     selected: null,
     selectedIds: [],
+    currentGroup: 'root',
     hasClipboard: false,
     audible: false,
     playing: false,
     lastError: null,
+    canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', dirty: false,
+    recoveryDraft: null, autosavedAt: null, recoveryError: null,
+    keyboardNode: null, audioPeak: null,
+    async addStarterInstrument() {
+      let instrumentId = '';
+      if (await sendTransaction(() => { const result = starterInstrument(get().document!); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
+    },
+    async enableKeyboard(nodeId) {
+      await enqueue(async (target) => {
+        await target.request('device.register', { nodeId, deviceKey: `editor-keyboard-${nodeId}`, direction: 'input', name: 'Keyboard' });
+        await synchronize(target);
+        clearHistory(); historyKey = contentKey(get().document!);
+        set({ keyboardNode: nodeId });
+      });
+    },
+    async sendNote(nodeId, note, on) {
+      const target = client;
+      const task = midiQueue.then(async () => {
+        if (!target || target !== client || !get().connected || get().keyboardNode !== nodeId) return;
+        await target.sendMidi(nodeId, String(++midiSequence), [{ data: (on ? 0x90 : 0x80) | (note << 8) | ((on ? 100 : 0) << 16) }]);
+      });
+      midiQueue = task.catch(reportError);
+      await midiQueue;
+    },
+    reportError,
+    async undo() { gesture = undefined; await travel('undo'); },
+    async redo() { gesture = undefined; await travel('redo'); },
+    beginGesture() { gesture = ++gestureCounter; },
+    endGesture() { gesture = undefined; },
+    markSaved() { if (get().document) { get().flushRecovery(); savedKey = contentKey(get().document!); set({ dirty: false }); } },
+    flushRecovery() {
+      clearTimeout(recoveryTimer);
+      if (!get().document || get().recoveryDraft || (!get().dirty && !get().autosavedAt)) return;
+      try { set({ autosavedAt: writeRecovery(endpoint, get().document!), recoveryError: null }); }
+      catch (error) { set({ recoveryError: `Autosave unavailable: ${error instanceof Error ? error.message : String(error)}` }); }
+    },
+    async restoreRecovery() {
+      const draft = get().recoveryDraft;
+      if (draft && await get().loadDocument(JSON.stringify(draft.document))) { set({ recoveryDraft: null, dirty: true }); savedKey = 'recovered'; get().flushRecovery(); }
+    },
+    discardRecovery() {
+      try { localStorage.removeItem(recoveryKey(endpoint)); set({ recoveryDraft: null, recoveryError: null }); get().flushRecovery(); }
+      catch (error) { set({ recoveryError: String(error) }); }
+    },
 
     async connect(kind, opts = {}) {
       // Tear down any existing connection first.
+      get().flushRecovery();
+      set({ connected: false });
       if (transport) await transport.close();
       if (statusTimer) clearInterval(statusTimer);
+      clearTimeout(recoveryTimer);
+      connectionOptions = opts;
+      endpoint = kind === 'local' ? 'local' : opts.wsUrl ?? guessWsUrl();
+      clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
+      subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
+      set({ document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, keyboardNode: null, audioPeak: null });
+      try { set({ recoveryDraft: readRecovery(endpoint) }); }
+      catch (error) { set({ recoveryError: String(error) }); }
 
       transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : new WsTransport(opts.wsUrl ?? guessWsUrl());
-      transport.onStatus((s) => set({ connectionStatus: s }));
-      transport.onEvent(applyEvent);
+      const thisTransport = transport;
+      transport.onStatus((s) => { if (transport === thisTransport) set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); });
+      transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
       client = new SqrctlClient(transport, 'client');
 
       try {
@@ -163,7 +346,7 @@ export const useEditor = create<EditorState>((set, get) => {
         // Registry of node types (stable; used for port handles and validation).
         const types = (await client.types()) as NodeTypeDescriptor[];
         set({
-          connected: true,
+          connected: false,
           transportKind: kind,
           connectionStatus: 'connected',
           types: new Map(types.map((t) => [t.type, t])),
@@ -182,6 +365,8 @@ export const useEditor = create<EditorState>((set, get) => {
         // Poll engine status for live meters.
         statusTimer = setInterval(() => void get().refreshStatus(), 1000);
         await get().refreshStatus();
+        savedKey = get().document ? contentKey(get().document!) : '';
+        set({ dirty: false, connected: true });
       } catch (error) {
         set({
           connected: false,
@@ -193,35 +378,37 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async disconnect() {
+      get().flushRecovery();
       if (statusTimer) clearInterval(statusTimer);
       if (transport) await transport.close();
       transport = null;
       client = null;
       set({ connected: false, connectionStatus: 'closed', engineStatus: null });
     },
+    async reconnect() { try { await get().connect(get().transportKind ?? 'local', connectionOptions); } catch (error) { reportError(error); } },
 
     async refreshStatus() {
       if (!client) return;
       try {
         const status = await client.status_();
         set({ engineStatus: status as StatusResult });
+        if (transport?.audio) set({ audioPeak: (await transport.audio.stats()).peak });
       } catch {
         /* engine may be busy; ignore */
       }
     },
 
-    async createNode(type, position, parent = 'root') {
+    async createNode(type, position, parent = get().currentGroup) {
       const id = freshId();
-      const operations: Operation[] = [
-        {
-          op: 'node.create',
-          id,
-          type,
-          parent,
+      const selected = get().selected;
+      const selection = selectionVersion;
+      if (await sendTransaction(() => {
+        const data = initialNodeData(type, get().document!, get().types, parent, selected);
+        return [{ op: 'node.create', id, type, parent,
+          ...(data ? { data } : {}),
           metadata: { [EDITOR_METADATA_KEY]: { position } },
-        },
-      ];
-      if (await sendTransaction(operations)) get().select(id);
+        }];
+      }, `Add ${type}`) && selectionVersion === selection) get().select(id);
     },
 
     async deleteNode(id) {
@@ -229,26 +416,60 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async deleteSelection(ids, edgeIds = []) {
-      if (await sendTransaction(() => get().document ? deleteOperations(get().document!, ids, edgeIds) : [])) {
+      if (await sendTransaction(() => get().document ? deleteOperations(get().document!, ids, edgeIds) : [], 'Delete selection')) {
         get().selectMany(get().selectedIds.filter((id) => get().document?.nodes.some((n) => n.id === id)));
       }
     },
 
     async groupSelection(ids) {
       const id = freshId();
-      if (await sendTransaction(() => groupOperations(get().document!, ids, get().types, id).operations)) get().select(id);
+      const selection = selectionVersion;
+      if (await sendTransaction(() => groupOperations(get().document!, ids, get().types, id).operations, 'Group selection') && selectionVersion === selection) get().select(id);
+    },
+    async ungroup(id) {
+      let ids: string[] = [];
+      const parent = get().document?.nodes.find((n) => n.id === id)?.parent;
+      if (await sendTransaction(() => { const result = ungroupOperations(get().document!, id, get().types); ids = result.ids; return result.operations; }, 'Ungroup')) {
+        if (parent) get().navigateToGroup(parent); get().selectMany(ids);
+      }
+    },
+    async moveSelection(ids, parent) {
+      if (await sendTransaction(() => moveOperations(get().document!, ids, parent, get().types), 'Move into group')) { get().navigateToGroup(parent); get().selectMany(ids); }
+    },
+    async exposeParameter(id, portId) { await sendTransaction(() => exposeOperations(get().document!, id, portId, get().types), `Expose ${portId}`); },
+    async editGroupPort(id, port, kind, values) { return sendTransaction(() => editPortOperations(get().document!, id, port, kind, values), 'Edit group port'); },
+    async reorderPort(id, direction) {
+      await sendTransaction(() => {
+        const doc = get().document!, node = doc.nodes.find((n) => n.id === id)!;
+        const ports = doc.nodes.filter((n) => n.parent === node.parent && n.type === node.type).sort((a, b) => Number(editorMetadata(a).portOrder ?? 0) - Number(editorMetadata(b).portOrder ?? 0) || a.id.localeCompare(b.id));
+        const i = ports.findIndex((p) => p.id === id), j = i + direction;
+        if (j < 0 || j >= ports.length) return [];
+        [ports[i], ports[j]] = [ports[j], ports[i]];
+        return ports.map((p, index) => ({ op: 'node.metadata.set', id: p.id, key: EDITOR_METADATA_KEY, value: { ...editorMetadata(p), portOrder: index } }));
+      }, 'Reorder group ports');
     },
 
     async renameNode(id, name) {
-      await sendTransaction([{ op: 'node.rename', id, name }]);
+      await sendTransaction([{ op: 'node.rename', id, name }], 'Rename node', gesture);
     },
 
     async connectPorts(from, output, to, input) {
-      await sendTransaction([{ op: 'connect', from, output, to, input }]);
+      await sendTransaction(() => {
+        const error = connectionError(get().document!, get().types, from, output, to, input);
+        if (error) throw new Error(error);
+        return [{ op: 'connect', from, output, to, input }];
+      }, 'Connect wire');
+    },
+    async reconnectEdge(id, from, output, to, input) {
+      await sendTransaction(() => {
+        const error = connectionError(get().document!, get().types, from, output, to, input, id);
+        if (error) throw new Error(error);
+        return [{ op: 'disconnect', id }, { op: 'connect', id, from, output, to, input }];
+      }, 'Reconnect wire');
     },
 
     async disconnectEdge(id) {
-      await sendTransaction([{ op: 'disconnect', id }]);
+      await sendTransaction([{ op: 'disconnect', id }], 'Disconnect wire');
     },
 
     async setParameter(nodeId, portId, values) {
@@ -259,7 +480,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const key = JSON.stringify([nodeId, portId]);
       const version = ++parameterVersion;
       parameterVersions.set(key, version);
-      await sendTransaction(() => parameterVersions.get(key) === version ? [{ op: 'parameter.set', nodeId, portId, values }] : []);
+      await sendTransaction(() => parameterVersions.get(key) === version ? [{ op: 'parameter.set', nodeId, portId, values }] : [], `Change ${portId}`, gesture);
       if (parameterVersions.get(key) === version) parameterVersions.delete(key);
     },
 
@@ -273,7 +494,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async setNodeData(id, data) {
-      await sendTransaction([{ op: 'node.data', id, data }]);
+      return sendTransaction([{ op: 'node.data', id, data }], 'Edit node settings');
     },
 
     async persistPosition(id, position) {
@@ -286,7 +507,7 @@ export const useEditor = create<EditorState>((set, get) => {
       await sendTransaction(() => items.flatMap((it) => {
         const node = get().document?.nodes.find((n) => n.id === it.id);
         return node ? [positionOp(node, it.position)] : [];
-      }));
+      }), 'Move nodes');
     },
 
     copySelection(nodeIds) {
@@ -304,16 +525,18 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!clipboard) return;
       const copied = clipboard;
       const count = ++pasteCount;
+      const destination = parent ?? get().currentGroup;
       let ids: string[] = [];
+      const selection = selectionVersion;
       if (await sendTransaction(() => {
-        const positions = copied.nodes.map((n) => editorMetadata(n).position!);
+        const positions = copied.nodes.filter((n) => copied.roots.includes(n.id)).map((n) => editorMetadata(n).position!);
         const offset: [number, number] = position
           ? [position[0] - Math.min(...positions.map((p) => p[0])), position[1] - Math.min(...positions.map((p) => p[1]))]
           : [count * 40, count * 40];
-        const result = pasteOperations(get().document!, copied, offset, parent);
+        const result = pasteOperations(get().document!, copied, offset, destination);
         ids = result.ids;
         return result.operations;
-      })) get().selectMany(ids);
+      }, 'Paste nodes') && selectionVersion === selection) get().selectMany(ids);
     },
 
     select(id) {
@@ -321,22 +544,25 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     selectMany(ids) {
-      const unique = [...new Set(ids)].filter((id) => id !== 'root');
+      const unique = [...new Set(ids)].filter((id) => id !== 'root' && get().document?.nodes.some((n) => n.id === id && n.parent === get().currentGroup));
       if (unique.length === get().selectedIds.length && unique.every((id, i) => get().selectedIds[i] === id)) return;
+      selectionVersion++;
       set({ selectedIds: unique, selected: unique.at(-1) ?? null });
     },
+
+    navigateToGroup(id) {
+      if (id === get().currentGroup || !groupPath(get().document, id).length) return;
+      selectionVersion++;
+      set({ currentGroup: id, selectedIds: [], selected: null });
+    },
     async play() {
-      if (client) await client.transport_('play');
-      set({ playing: true });
-      await get().refreshStatus();
+      try { if (client && get().connected) { await transport?.audio?.start({ audible: get().audible }); await client.transport_('play'); set({ playing: true }); await get().refreshStatus(); } } catch (error) { reportError(error); }
     },
     async stop() {
-      if (client) await client.transport_('stop');
-      set({ playing: false });
-      await get().refreshStatus();
+      try { if (client) await client.transport_('stop'); set({ playing: false }); await get().refreshStatus(); } catch (error) { reportError(error); }
     },
     async panic() {
-      if (client) await client.transport_('panic');
+      try { if (client) await client.transport_('panic'); } catch (error) { reportError(error); }
     },
     async seek(beat) {
       if (client) await client.transport_('seek', { beat });
@@ -346,24 +572,30 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async setAudible(value) {
       try {
-        await transport?.audio?.setAudible(value);
+        if (!transport?.audio) return;
+        await transport.audio.setAudible(value);
         set({ audible: value });
-      } catch {
-        /* remote transport has no audio */
-      }
+      } catch (error) { reportError(error); }
     },
 
     async loadDocument(json) {
-      if (!client) throw new Error('Not connected');
-      const doc = JSON.parse(json);
+      let doc: EngineDocument & { operations?: Operation[]; expectedRevision?: string };
+      try { doc = JSON.parse(json); if (!doc || typeof doc !== 'object') throw new Error('Expected a patch JSON object.'); }
+      catch (error) { reportError(`Cannot load patch: ${error instanceof Error ? error.message : String(error)}`); return false; }
       // A construction batch (has operations) is applied as a transaction;
       // a saved snapshot (has format) is loaded via document.load.
       if (doc.operations) {
-        await client.transaction(doc.operations, doc.expectedRevision);
+        return sendTransaction(doc.operations, 'Import patch');
       } else if (doc.format) {
-        await client.loadDocument(doc);
+        return enqueue(async (target) => {
+          const result = await target.loadDocument(doc) as { revision: string };
+          await synchronize(target, result.revision);
+          clearHistory(); historyKey = contentKey(get().document!);
+          savedKey = historyKey; set({ dirty: false });
+        });
       } else {
-        throw new Error('Unrecognized document format');
+        reportError('Unrecognized document format. Expected a saved patch or an operations array.');
+        return false;
       }
     },
 

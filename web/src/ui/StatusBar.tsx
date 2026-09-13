@@ -9,6 +9,7 @@ export function StatusBar() {
   const document = useEditor((s) => s.document);
   const lastError = useEditor((s) => s.lastError);
   const audio = useEditor((s) => s.audible);
+  const peak = useEditor((s) => s.audioPeak);
 
   const ok = connectionStatus === 'connected';
 
@@ -29,6 +30,7 @@ export function StatusBar() {
 
       {document && <span className="pill">{document.nodes.length} nodes · {document.connections.length} wires</span>}
       {audio && <span className="pill" style={{ color: 'var(--signal)' }}>audible</span>}
+      {peak !== null && <span className="output-meter" title="Local output peak before muting"><meter aria-label="Output peak" min={0} max={1} high={0.95} value={peak} />{peak >= 1 ? 'Clipping' : peak > 0 ? `${(20 * Math.log10(peak)).toFixed(1)} dB` : 'Silent'}</span>}
       <span className="spacer" style={{ flex: 1 }} />
       {lastError && <span className="pill" style={{ color: 'var(--danger)' }}>{lastError}</span>}
     </div>
