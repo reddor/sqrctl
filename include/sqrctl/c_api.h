@@ -29,6 +29,8 @@ void sqr_render_process_io(void* renderer, const float* planar_input, uint32_t i
 int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
                      float value, uint32_t data, uint64_t revision, uint64_t barrier);
 void sqr_render_collect(void* renderer);
+// Control-thread monitoring. JSON request: {edges: [connection IDs], scope: ID}.
+const char* sqr_render_monitor(void* renderer, const char* session, const char* json);
 // Bounded, allocation-free renderer output: five uint32 words per message
 // (source low/high, frame low/high, packed MIDI). Poll on one consumer thread.
 uint32_t sqr_render_midi_output(void* renderer, uint32_t* records, uint32_t capacity);

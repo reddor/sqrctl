@@ -23,13 +23,6 @@ export function editPortOperations(doc: EngineDocument, id: string, port: string
     if (kind === 'midi') delete node.parameters.default;
     const meta = editorMetadata(parent);
     if (meta.sliders?.[old]) { const sliders = { ...meta.sliders }, bounds = sliders[old]; delete sliders[old]; if (kind === 'signal') sliders[port] = bounds; parent.metadata[EDITOR_METADATA_KEY] = { ...meta, sliders }; }
-    for (const lane of next.nodes.filter((n) => n.type === 'automation' && n.data.target)) {
-      const target = lane.data.target as { nodeId: string; portId: string };
-      if (target.nodeId === parent.id && target.portId === old) {
-        if (kind !== 'signal') throw new Error('Remove this port’s automation before changing it to MIDI.');
-        lane.data.target = { ...target, portId: port };
-      }
-    }
   }
   for (const edge of next.connections.filter(external)) { if (input) edge.input = port; else edge.output = port; }
   return documentOperations(doc, next);
@@ -53,11 +46,6 @@ export function exposeOperations(doc: EngineDocument, id: string, portId: string
     { op: 'connect', from: helperId, output: 'out', to: id, input: portId },
     { op: 'node.metadata.set', id: parent.id, key: EDITOR_METADATA_KEY, value: { ...meta, sliders: { ...meta.sliders, [name]: sliderRange(node, port) } } },
   ];
-  // Automation follows the exposed control instead of targeting a now-wired input.
-  for (const lane of doc.nodes.filter((n) => n.type === 'automation' && n.data.target)) {
-    const target = lane.data.target as { nodeId: string; portId: string };
-    if (target.nodeId === id && target.portId === portId) ops.push({ op: 'node.data', id: lane.id, data: { ...lane.data, target: { nodeId: parent.id, portId: name } } });
-  }
   return ops;
 }
 
@@ -109,14 +97,6 @@ export function ungroupOperations(doc: EngineDocument, id: string, types: Map<st
     next.nodes.push({ id: identity, parent: group.parent, incarnation: '', type: kind === 'midi' ? 'midi.transpose' : 'gain', name: 'Parallel route', data: {}, parameters: {}, metadata: { [EDITOR_METADATA_KEY]: { position: [gx, gy + next.nodes.length * 10] } } });
     next.connections.push({ id: freshId(), from: edge.from, output: edge.output, to: identity, input: 'in' });
     edge.from = identity; edge.output = 'out';
-  }
-  for (const lane of next.nodes.filter((n) => n.type === 'automation' && n.data.target)) {
-    const target = lane.data.target as { nodeId: string; portId: string };
-    if (target.nodeId === id) {
-      const port = ports.find((p) => p.type === 'group.input' && p.data.port === target.portId)!;
-      lane.data.target = { nodeId: defaultSource(port)[0].from, portId: 'value' };
-    }
-    if (byId.has(target.nodeId)) lane.data.target = { nodeId: defaultSource(byId.get(target.nodeId)!)[0].from, portId: 'value' };
   }
   return { operations: documentOperations(doc, next), ids: children.map((n) => n.id) };
 }

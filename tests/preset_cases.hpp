@@ -76,34 +76,6 @@ void preset_tests() {
         call(fresh, "document.load", {{"document", e.document().json()}});
         CHECK(fresh.document().nodes.at(first).parameters == e.document().nodes.at(first).parameters);
     });
-    test("presets remap automation and reject external targets", [&] {
-        Engine e;
-        auto ops = fixture();
-        ops.push_back(
-            node("auto", "automation", Json::object(), "g",
-                 {{"target", {{"nodeId", "osc"}, {"portId", "frequency"}}},
-                  {"length", 1},
-                  {"points", {{{"beat", 0}, {"values", {220}}}, {{"beat", 1}, {"values", {440}}}}}}));
-        edit(e, ops);
-        auto preset =
-            call(e, "preset.capture", {{"nodeId", "g"}, {"presetId", "automated"}, {"title", "Automated"}})
-                .at("result")
-                .at("preset");
-        auto result = call(e, "preset.instantiate", {{"preset", preset}}).at("result");
-        std::string local_lane, local_target;
-        for (const auto& n : preset.at("graph").at("nodes"))
-            if (n.at("type") == "automation") {
-                local_lane = n.at("id");
-                local_target = n.at("data").at("target").at("nodeId");
-            }
-        CHECK(e.document()
-                  .nodes.at(result.at("idMap").at(local_lane).get<std::string>())
-                  .data.at("target")
-                  .at("nodeId") == result.at("idMap").at(local_target));
-        edit(e, Json::array({{{"op", "node.move"}, {"id", "osc"}, {"parent", "root"}},
-                             {{"op", "disconnect"}, {"id", "a"}}}));
-        call(e, "preset.capture", {{"nodeId", "g"}, {"presetId", "bad"}, {"title", "Bad"}}, "test", false);
-    });
     test("preset context and invalid insertions reject without changing the graph", [] {
         Engine e;
         edit(e, instrument());

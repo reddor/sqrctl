@@ -90,12 +90,12 @@ describe('group selection', () => {
 });
 
 describe('clipboard and deletion', () => {
-  it('copies group descendants, remaps hierarchy, internal connections and automation targets, and retains metadata', () => {
+  it('copies group descendants, remaps hierarchy, internal connections and automation, and retains metadata', () => {
     let doc = fixture();
     doc = apply(doc, groupOperations(doc, ['b', 'c'], types, 'g').operations);
     const target = doc.nodes.find((n) => n.id === 'b')!;
     target.metadata = { custom: { keep: true }, [KEY]: { position: [123, 456], sliders: { gain: { min: -5, max: 5, step: 0.1 } } } };
-    doc.nodes.push(node('lane', 'automation', 'g', { target: { nodeId: 'b', portId: 'gain' } }));
+    doc.nodes.push(node('lane', 'automation', 'g', { length: 4, points: [{ beat: 0, values: [1] }] }));
     const copied = copyGraph(doc, ['g', 'b'], types)!;
     const pasted = pasteOperations(doc, copied, [40, 40]);
     const next = apply(doc, pasted.operations);
@@ -106,7 +106,7 @@ describe('clipboard and deletion', () => {
     expect((newB.metadata[KEY] as { position: number[] }).position).toEqual([123, 456]);
     expect(newB.metadata.custom).toEqual({ keep: true });
     expect(sliderRange(newB, types.get('gain')!.inputs[1])).toEqual({ min: -5, max: 5, step: 0.1 });
-    expect((next.nodes.find((n) => n.parent === newGroup && n.type === 'automation')!.data.target as { nodeId: string }).nodeId).toBe(newB.id);
+    expect(next.nodes.find((n) => n.parent === newGroup && n.type === 'automation')!.data).toEqual(doc.nodes.find((n) => n.id === 'lane')!.data);
     expect(next.connections.filter((e) => e.from === newGroup || e.to === newGroup)).toHaveLength(0);
     expect(copyGraph(doc, [], types)).toBeNull();
   });

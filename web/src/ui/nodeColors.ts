@@ -14,9 +14,16 @@ const CATEGORIES: Record<string, Category> = {
   io: { name: 'Audio I/O', color: '#c98bff' },
   midi: { name: 'MIDI', color: '#e0759b' },
   sequence: { name: 'Sequencing', color: '#d0734f' },
+  modulation: { name: 'Modulation', color: '#c5a4ec' },
+  dynamics: { name: 'Dynamics', color: '#e39c67' },
 };
 
 export const categoryOf = (type: string): Category => {
+  if (['lfo', 'random.smooth', 'sample.hold', 'slew', 'envelope.follow'].includes(type)) return CATEGORIES.modulation;
+  if (['compressor', 'limiter', 'dynamics.curve'].includes(type)) return CATEGORIES.dynamics;
+  if (['saturator', 'wavefolder', 'dc.block', 'reverb', 'filter.allpass', 'crossfade'].includes(type)) return CATEGORIES.effects;
+  if (type === 'resonator.string') return CATEGORIES.sources;
+  if (['amplitude.toDb', 'db.toAmplitude'].includes(type)) return CATEGORIES.math;
   if (['group', 'instrument', 'group.input', 'group.output'].includes(type)) return CATEGORIES.structure;
   if (['constant', 'oscillator', 'noise', 'pulse', 'sample'].includes(type)) return CATEGORIES.sources;
   if (['add', 'multiply', 'gain', 'clip'].includes(type)) return CATEGORIES.math;

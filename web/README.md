@@ -283,6 +283,16 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
 
 ## Automation and feedback
 
-Automation nodes have an `out` signal: wire it to the input you want to control. Properties provides output channel count, curve preview, points, length, interpolation and looping. Play advances the curve; stopped or disabled it outputs its first point. Old direct-target lanes still load, with an undoable **Convert to signal output** action in Properties.
+Automation and sequencer nodes show compact previews; double-click the node or click its preview to open a larger editor. Automation has draggable multichannel curves with beat snapping, linear/hold interpolation and numeric point editing. The sequencer has a piano roll for drawing, moving and resizing notes, plus duration, velocity, MIDI channel, rests and arrangement placements. **Apply changes** (Ctrl/Cmd+Enter) commits one undoable edit. Closing discards unapplied changes; concurrent edits are detected before saving.
+
+Automation only uses its `out` signal. Direct-target lanes and their conversion UI have been removed. Play advances the curve; stopped or disabled it outputs its first point.
 
 For feedback, load `examples/feedback-delay.json` with **Load patch…**, then Play and enable Audible for local audio. Double-click its Feedback delay group to inspect the numbered loop. The same effect is available under **Presets → Feedback delay**. The feedback node remembers 32 samples; a separate delay sets the audible echo time, and the repeat gain controls decay.
+
+## Connection monitoring
+
+Wires now light up from actual signal levels or MIDI traffic. Select a single connection to see a scope or its latest MIDI message in Properties. The scope supports stereo, peak/RMS/current value, Freeze, and a **Stabilize** option that estimates frequency and aligns periodic waves. DC values remain visible; noisy or irregular signals use a free-running window. Inside instruments, the scope shows the newest sounding voice and the activity meter covers all voices.
+
+Monitoring works with the local WASM renderer and native servers running with live audio. It does not modify patches or undo history, and captures only a small waveform window rather than streaming full audio. Captures show the first two channels, at up to 12 kHz; estimated pitch is most useful around 35–2500 Hz. Monitoring is limited to 256 visible connections and four scopes across active sessions, and pauses when the page is hidden.
+
+Run `npm run test:monitor` for real AudioWorklet activity/scope checks. Pass a native server executable to `node scripts/monitor-browser-test.cjs /path/to/sqrctl_webserver` to test the production build in `build/midi/web` with live audio and concurrent browser scopes; the fixture mutes its output.

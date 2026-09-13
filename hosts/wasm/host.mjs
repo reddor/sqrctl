@@ -78,6 +78,7 @@ export class SqrctlHost extends EventTarget {
   }
   request(method, params = {}, session = 'client') {
     if (this.failure || this.closed) return Promise.reject(this.failure || new Error('Host is closed'));
+    if (method === 'monitor.read') return this.transfers.then(() => this.worklet({ type: 'monitor', params, session })).then((data) => data.result);
     const requestId = `r-${++this.counter}`;
     return new Promise((resolve, reject) => {
       this.requests.set(requestId, { resolve, reject });

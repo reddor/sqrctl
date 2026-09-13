@@ -86,7 +86,7 @@ struct Reader {
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     Writer w;
     w.u32(0x53515250);
-    w.u32(3);
+    w.u32(5);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -148,13 +148,32 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
         for (float x : s)
             w.f32(x);
     }
+    w.u32(uint32_t(p.probes.size()));
+    for (const auto& probe : p.probes) {
+        w.u32(uint32_t(probe.id.size()));
+        for (unsigned char c : probe.id) w.u32(c);
+        w.u64(probe.key);
+        w.u32(uint32_t(probe.instrument));
+        w.u32(probe.midi);
+        w.u32(uint32_t(probe.channels.size()));
+        for (auto c : probe.channels) w.u32(c);
+        w.u32(uint32_t(probe.routes.size()));
+        for (const auto& route : probe.routes) {
+            w.u64(route.source);
+            w.u32(uint32_t(route.steps.size()));
+            for (const auto& step : route.steps) {
+                w.u32(uint32_t(step.transpose)); w.u32(uint32_t(step.channel));
+                w.u32(uint32_t(step.low)); w.u32(uint32_t(step.high));
+            }
+        }
+    }
     return std::move(w.bytes);
 }
 PlanSpec decode_plan(std::span<const uint8_t> bytes) {
     if (bytes.size() > 40 * 1024 * 1024)
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
-    if (r.u32() != 0x53515250 || r.u32() != 3)
+    if (r.u32() != 0x53515250 || r.u32() != 5)
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -236,6 +255,30 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         for (uint32_t k = 0; k < n; ++k)
             s.push_back(r.f32());
         p.samples.push_back(std::move(s));
+    }
+    count = r.count(2048);
+    size_t probe_routes = 0;
+    for (uint32_t j = 0; j < count; ++j) {
+        ProbeSpec probe;
+        auto n = r.count(128);
+        for (uint32_t i = 0; i < n; ++i) probe.id += char(r.count(127));
+        probe.key = r.u64();
+        probe.instrument = int32_t(r.u32());
+        probe.midi = r.count(1) != 0;
+        n = r.count(max_channels);
+        for (uint32_t i = 0; i < n; ++i) probe.channels.push_back(r.u32());
+        n = r.count(512);
+        probe_routes += n;
+        if (probe_routes > 8192) throw std::runtime_error("Too many monitor routes");
+        for (uint32_t i = 0; i < n; ++i) {
+            Route route;
+            route.source = r.u64();
+            const auto steps = r.count(32);
+            for (uint32_t k = 0; k < steps; ++k)
+                route.steps.push_back({int32_t(r.u32()), int32_t(r.u32()), int32_t(r.u32()), int32_t(r.u32())});
+            probe.routes.push_back(std::move(route));
+        }
+        p.probes.push_back(std::move(probe));
     }
     if (r.pos != bytes.size())
         throw std::runtime_error("Trailing render plan data");

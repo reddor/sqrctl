@@ -54,9 +54,10 @@ struct Document {
     Json apply(const Json& operations, const std::string& session);
 };
 using Assets = std::map<std::string, std::vector<float>>;
-Automation compile_automation(const Document&, const Node&);
+Automation compile_automation(const Node&);
 PlanSpec compile(const Document&, float sample_rate = 48000, bool optimize = true, const Assets& assets = {});
 Json describe_plan(const PlanSpec&, bool share_work = true);
+Json monitor_read(Renderer*, const Json&, const std::string& session);
 uint64_t parameter_key(const Node&, std::string_view port, uint32_t channel);
 struct Subscription {
     std::string id, target;

@@ -2496,10 +2496,6 @@
       "parent": "root",
       "parameters": {},
       "data": {
-        "target": {
-          "nodeId": "master",
-          "portId": "gain"
-        },
         "length": 64,
         "points": [
           {
@@ -2530,16 +2526,20 @@
       }
     },
     {
+      "op": "connect",
+      "id": "wire-96",
+      "from": "master-fade",
+      "output": "out",
+      "to": "master",
+      "input": "gain"
+    },
+    {
       "op": "node.create",
       "id": "bass-brightness",
       "type": "automation",
-      "parent": "root",
+      "parent": "bass",
       "parameters": {},
       "data": {
-        "target": {
-          "nodeId": "bass-filter",
-          "portId": "cutoff"
-        },
         "length": 16,
         "points": [
           {
@@ -2571,16 +2571,20 @@
       }
     },
     {
+      "op": "connect",
+      "id": "wire-97",
+      "from": "bass-brightness",
+      "output": "out",
+      "to": "bass-filter",
+      "input": "cutoff"
+    },
+    {
       "op": "node.create",
       "id": "pluck-width",
       "type": "automation",
-      "parent": "root",
+      "parent": "pluck",
       "parameters": {},
       "data": {
-        "target": {
-          "nodeId": "pluck-osc",
-          "portId": "width"
-        },
         "length": 8,
         "points": [
           {
@@ -2606,16 +2610,20 @@
       }
     },
     {
+      "op": "connect",
+      "id": "wire-98",
+      "from": "pluck-width",
+      "output": "out",
+      "to": "pluck-osc",
+      "input": "width"
+    },
+    {
       "op": "node.create",
       "id": "echo-send",
       "type": "automation",
       "parent": "root",
       "parameters": {},
       "data": {
-        "target": {
-          "nodeId": "echo-level",
-          "portId": "gain"
-        },
         "length": 64,
         "points": [
           {
@@ -2651,6 +2659,14 @@
         ],
         "interpolation": "hold"
       }
+    },
+    {
+      "op": "connect",
+      "id": "wire-99",
+      "from": "echo-send",
+      "output": "out",
+      "to": "echo-level",
+      "input": "gain"
     }
   ]
 }

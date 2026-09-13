@@ -39,7 +39,10 @@ enum class Kernel : uint32_t {
     feedback_write,
     pulse,
     svf,
-    adsr
+    adsr,
+    follower, slew, to_db, from_db, dynamics_curve, max_abs,
+    limiter_gain, fixed_delay, saturator, dc_block, string_resonator,
+    lfo, sample_hold, random_smooth, crossfade, allpass, reverb
 };
 struct Op {
     Kernel kernel{};
@@ -125,6 +128,15 @@ struct ParameterRuntime {
     float authored{}, current{}, target{};
     std::array<float, render_quantum> values{};
 };
+// Observers refer to existing compiled buffers; they never add DSP operations.
+struct ProbeSpec {
+    std::string id;
+    uint64_t key{};
+    int32_t instrument{-1};
+    std::vector<uint32_t> channels;
+    bool midi{};
+    std::vector<Route> routes;
+};
 struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
@@ -135,6 +147,7 @@ struct PlanSpec {
     std::vector<Sequence> sequences;
     std::vector<Automation> automation;
     std::vector<std::vector<float>> samples;
+    std::vector<ProbeSpec> probes;
     uint32_t implicit_adds{};
 };
 enum class EventKind : uint32_t { midi, parameter, panic, play, stop, seek, tempo, source_offline };
@@ -213,6 +226,7 @@ struct Voice {
     uint64_t source{}, age{}, note_key{};
     float velocity{}, bend{};
     uint32_t released_frames{};
+    float tail_level{};
     std::vector<State> states;
     std::vector<float> values;
     std::vector<float*> buffers;
@@ -221,6 +235,7 @@ struct InstrumentRuntime {
     std::vector<Voice> voices;
     std::array<float, max_channels * render_quantum> output{};
     std::vector<uint32_t> envelopes;
+    bool has_tails{};
     std::vector<uint32_t> shared_calls;
     std::vector<State> shared_states;
     std::vector<float> shared_values;
@@ -261,7 +276,9 @@ struct PreparedPlan {
     PreparedPlan& operator=(const PreparedPlan&) = delete;
 };
 // Preparation and destruction belong to the control thread. Only process() is an audio callback.
+class Monitor;
 class Renderer {
+    std::unique_ptr<Monitor> monitor_;
     std::atomic<PreparedPlan*> pending_{};
     std::atomic<PreparedPlan*> retired_{};
     PreparedPlan* active_{};
@@ -293,13 +310,12 @@ class Renderer {
     void run_instrument(uint32_t, const float* const*, uint32_t, uint32_t, uint32_t) noexcept;
 
   public:
-    explicit Renderer(bool external_output = true, uint32_t quantum = render_quantum)
-        : external_output_(external_output),
-          quantum_(quantum > 0 && quantum <= render_quantum ? quantum : render_quantum) {}
+    explicit Renderer(bool external_output = true, uint32_t quantum = render_quantum);
     ~Renderer(); // Host must stop process() first.
     Renderer(const Renderer&) = delete;
     void submit(std::unique_ptr<PreparedPlan> plan); // One control producer.
     void collect();                                  // One control producer.
+    Monitor& monitor() { return *monitor_; } // Control thread only.
     bool enqueue(const Event&) noexcept;
     uint32_t event_capacity() const noexcept {
         return incoming_.free();

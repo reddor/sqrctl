@@ -49,6 +49,23 @@ const std::map<std::string, Descriptor>& registry() {
         add("delay", {signal("in"), signal("seconds", {0.25f}), signal("feedback", {0.25f})},
             {signal("out")});
         add("feedback", {signal("in")}, {signal("out")});
+        add("envelope.follow", {signal("in"), signal("attack", {.005f}), signal("release", {.1f})}, {signal("out")});
+        add("slew", {signal("in"), signal("rise", {.02f}), signal("fall", {.02f})}, {signal("out")});
+        add("amplitude.toDb", {signal("in")}, {signal("out")});
+        add("db.toAmplitude", {signal("in")}, {signal("out")});
+        add("dynamics.curve", {signal("in"), signal("threshold", {-18}), signal("ratio", {4}), signal("knee", {6})}, {signal("out")});
+        add("compressor", {signal("in"), signal("sidechain"), signal("threshold", {-18}), signal("ratio", {4}), signal("knee", {6}), signal("attack", {.01f}), signal("release", {.15f}), signal("makeup", {0})}, {signal("out"), signal("gain")});
+        add("limiter", {signal("in"), signal("ceiling", {-1}), signal("release", {.1f})}, {signal("out"), signal("gain")});
+        add("saturator", {signal("in"), signal("drive", {6}), signal("bias"), signal("trim"), signal("mix", {1})}, {signal("out")});
+        add("wavefolder", {signal("in"), signal("drive", {6}), signal("bias"), signal("trim"), signal("mix", {1})}, {signal("out")});
+        add("dc.block", {signal("in"), signal("cutoff", {10})}, {signal("out")});
+        add("resonator.string", {signal("excitation"), signal("frequency", {220}), signal("gate"), signal("decay", {2}), signal("brightness", {.5f}), signal("pluck", {.5f})}, {signal("out")});
+        add("lfo", {signal("frequency", {1}), signal("depth", {1}), signal("offset"), signal("reset")}, {signal("out")});
+        add("sample.hold", {signal("in"), signal("trigger")}, {signal("out")});
+        add("random.smooth", {signal("frequency", {1}), signal("depth", {1}), signal("offset")}, {signal("out")});
+        add("crossfade", {signal("a"), signal("b"), signal("mix", {.5f})}, {signal("out")});
+        add("filter.allpass", {signal("in"), signal("frequency", {1000})}, {signal("out")});
+        add("reverb", {signal("in"), signal("decay", {2}), signal("damping", {.5f}), signal("mix", {.25f})}, {signal("out")});
         add("envelope", {signal("gate"), signal("attack", {0.01f}), signal("release", {0.15f})},
             {signal("out")});
         add("note", {}, {signal("pitch"), signal("gate"), signal("velocity")});
@@ -72,9 +89,9 @@ const std::map<std::string, Descriptor>& registry() {
 Sequence compile_sequence(const Node& n) {
     const auto& data = n.data;
     const auto& notes = data.at("notes");
-    require(notes.is_array() && !notes.empty() && notes.size() <= 1024,
-            "Expected 1..1024 pattern notes or steps");
-    const bool steps = notes.front().is_number_integer();
+    require(notes.is_array() && notes.size() <= 1024,
+            "Expected up to 1024 pattern notes or steps");
+    const bool steps = !notes.empty() && notes.front().is_number_integer();
     const int channel = data.value("channel", 0), velocity = data.value("velocity", 100);
     require(channel >= 0 && channel < 16 && velocity > 0 && velocity < 128, "Invalid pattern defaults");
     const double step = data.value("beatsPerStep", 0.25), gate = data.value("gate", 0.5);
@@ -149,34 +166,13 @@ Sequence compile_sequence(const Node& n) {
     });
     return sequence;
 }
-Automation compile_automation(const Document& document, const Node& node) {
+Automation compile_automation(const Node& node) {
     const auto& data = node.data;
+    require(!data.contains("target"), "Automation uses an out signal; target references are not supported");
     const auto& points = data.at("points");
     require(points.is_array() && !points.empty() && points.size() <= 4096,
             "Expected 1..4096 automation points");
     size_t width = points.front().at("values").get<std::vector<float>>().size();
-    const Node* binding = &node;
-    std::string port_id = "output/out";
-    // Older documents use a direct parameter override. New lanes bind their own
-    // output buffers, which can be routed and shared like any other signal.
-    if (data.contains("target")) {
-        const auto& target = data.at("target");
-        const std::string node_id = target.at("nodeId");
-        port_id = target.at("portId");
-        require(document.nodes.contains(node_id), "Missing automation target");
-        binding = &document.nodes.at(node_id);
-        require(!binding->data.value("immutable", false), "Cannot automate an immutable parameter");
-        const auto ports = document.inputs(*binding);
-        const auto port =
-            std::find_if(ports.begin(), ports.end(), [&](const Port& p) { return p.id == port_id; });
-        require(port != ports.end() && port->kind == "signal",
-                "Automation target must be a signal parameter");
-        if (data.value("enabled", true))
-            for (const auto& [id, edge] : document.edges)
-                require(edge.to != node_id || edge.input != port_id,
-                        "Automation target has a signal connection");
-        width = document.values(*binding, *port).size();
-    }
     require(width > 0 && width <= max_channels, "Automation needs 1..32 output channels");
     Automation a;
     a.key = stable_key(node.id + ":" + std::to_string(node.incarnation));
@@ -187,7 +183,7 @@ Automation compile_automation(const Document& document, const Node& node) {
     require(interpolation == "linear" || interpolation == "hold", "Unknown automation interpolation");
     a.linear = interpolation == "linear";
     for (uint32_t c = 0; c < width; ++c)
-        a.targets.push_back(parameter_key(*binding, port_id, c));
+        a.targets.push_back(parameter_key(node, "output/out", c));
     double previous = -1;
     for (const auto& item : points) {
         AutomationPoint point{item.at("beat"), item.at("values").get<std::vector<float>>()};
@@ -273,8 +269,6 @@ std::vector<Port> Document::inputs(const Node& n) const {
     return it == registry().end() ? std::vector<Port>{} : it->second.inputs;
 }
 std::vector<Port> Document::outputs(const Node& n) const {
-    if (n.type == "automation" && n.data.contains("target"))
-        return {}; // Legacy override lanes have no signal output.
     if (n.type == "group" || n.type == "instrument") {
         std::vector<Port> out;
         for (const auto& [id, c] : nodes)
@@ -312,7 +306,6 @@ void Document::validate(bool allow_unknown) const {
     const float bpm = transport.value("tempo", 120.0f);
     require(std::isfinite(bpm) && bpm >= 1 && bpm <= 1000, "Tempo out of range");
     std::set<uint64_t> incarnations;
-    std::set<uint64_t> automated_parameters;
     size_t automation_lanes = 0, automation_points = 0, automation_values = 0;
     for (const auto& [id, n] : nodes) {
         require(valid_id(id) && id == n.id, "Invalid node identity");
@@ -375,6 +368,18 @@ void Document::validate(bool allow_unknown) const {
             auto wave = n.data.value("wave", std::string("sine"));
             require(wave == "sine" || wave == "saw", "Unsupported waveform");
         }
+        if (n.type == "envelope.follow") {
+            const auto mode = n.data.value("mode", std::string("peak"));
+            require(mode == "peak" || mode == "rms", "Invalid follower mode");
+        }
+        if (n.type == "lfo") {
+            const auto wave = n.data.value("wave", std::string("sine"));
+            require(wave == "sine" || wave == "triangle" || wave == "saw" || wave == "square", "Invalid LFO waveform");
+        }
+        if (n.type == "limiter") {
+            const double ms = n.data.value("lookaheadMs", 5.0);
+            require(std::isfinite(ms) && ms >= 0 && ms <= 20, "Lookahead must be 0..20 ms");
+        }
         if (n.type == "filter.svf") {
             const auto mode = n.data.value("mode", std::string("lowpass"));
             require(mode == "lowpass" || mode == "highpass" || mode == "bandpass" || mode == "notch",
@@ -402,23 +407,12 @@ void Document::validate(bool allow_unknown) const {
         if (n.type == "sequencer")
             (void)compile_sequence(n);
         if (n.type == "automation") {
-            // An opaque target may be retained by a listener lacking its DSP type.
-            if (n.data.contains("target")) {
-                const std::string target = n.data.at("target").at("nodeId");
-                require(nodes.contains(target), "Missing automation target");
-                if (allow_unknown && !registry().contains(nodes.at(target).type))
-                    continue;
-            }
-            const auto lane = compile_automation(*this, n);
+            const auto lane = compile_automation(n);
             require(++automation_lanes <= 128, "Automation lane capacity exceeded");
             automation_points += lane.points.size();
             automation_values += lane.points.size() * lane.targets.size();
             require(automation_points <= 16384 && automation_values <= 262144,
                     "Automation point capacity exceeded");
-            if (n.data.value("enabled", true))
-                for (auto key : lane.targets)
-                    require(automated_parameters.insert(key).second,
-                            "Multiple automation lanes target one parameter");
         }
     }
     std::set<std::string> wires;
@@ -446,7 +440,10 @@ Json Document::apply(const Json& operations, const std::string& session) {
     for (const auto& op : operations) {
         const std::string kind = op.at("op");
         if (kind == "node.create") {
-            const auto incarnation = next_id++;
+            auto incarnation = next_id++;
+            if (!op.contains("id"))
+                while (nodes.contains("n-" + std::to_string(incarnation)))
+                    incarnation = next_id++;
             const std::string id = op.value("id", std::string("n-") + std::to_string(incarnation));
             require(!nodes.contains(id), "Node already exists");
             Node n{id,
@@ -469,10 +466,6 @@ Json Document::apply(const Json& operations, const std::string& session) {
             std::set<std::string> removed;
             for (const auto& [nid, n] : nodes)
                 if (descendant(nid, id))
-                    removed.insert(nid);
-            for (const auto& [nid, n] : nodes)
-                if (n.type == "automation" && n.data.contains("target") &&
-                    removed.contains(n.data.at("target").at("nodeId")))
                     removed.insert(nid);
             for (const auto& nid : removed)
                 nodes.erase(nid);
@@ -514,6 +507,10 @@ Json Document::apply(const Json& operations, const std::string& session) {
             results.push_back(Json::object());
         } else if (kind == "connect") {
             auto id = op.value("id", std::string("c-") + std::to_string(next_id++));
+            // Explicit IDs and imported documents may occupy future counter values.
+            if (!op.contains("id"))
+                while (edges.contains(id))
+                    id = "c-" + std::to_string(next_id++);
             require(!edges.contains(id), "Connection already exists");
             edges.emplace(id, Edge{id, op.at("from"), op.at("output"), op.at("to"), op.at("input")});
             results.push_back({{"id", id}});

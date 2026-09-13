@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { contentKey, documentOperations, EditHistory } from '../src/editor/history';
 import { initialNodeData } from '../src/editor/factories';
-import type { EngineDocument, EngineNode, NodeTypeDescriptor } from '../src/editor/types';
+import type { EngineDocument, EngineNode } from '../src/editor/types';
 
 const node = (id: string, type: string, parent = 'root'): EngineNode => ({ id, type, parent, incarnation: id, name: '', parameters: {}, data: {}, metadata: {} });
 const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '10', nodes: [node('root', 'group', ''), node('osc', 'oscillator'), node('out', 'audio.output')], connections: [{ id: 'w', from: 'osc', output: 'out', to: 'out', input: 'in' }], transport: { tempo: 120 }, data: {} });
@@ -32,15 +32,14 @@ describe('history', () => {
   });
 });
 describe('node factories', () => {
-  const types = new Map<string, NodeTypeDescriptor>([['oscillator', { type: 'oscillator', version: 1, inputs: [{ id: 'frequency', kind: 'signal', default: [440] }], outputs: [] }]]);
   it('supplies channel maps, sequences and independent automation signals', () => {
     const doc = fixture();
-    expect(initialNodeData('channel.map', doc, types, 'root', null)).toEqual({ channels: [0] });
-    expect(initialNodeData('sequencer', doc, types, 'root', null)?.notes).toEqual([60, 64, 67, 72]);
-    expect(initialNodeData('automation', doc, types, 'root', 'osc')).toEqual({ length: 4, loop: true, points: [{ beat: 0, values: [0] }, { beat: 2, values: [1] }, { beat: 4, values: [0] }] });
+    expect(initialNodeData('channel.map', doc, 'root')).toEqual({ channels: [0] });
+    expect(initialNodeData('sequencer', doc, 'root')?.notes).toEqual([60, 64, 67, 72]);
+    expect(initialNodeData('automation', doc, 'root')).toEqual({ length: 4, loop: true, points: [{ beat: 0, values: [0] }, { beat: 2, values: [1] }, { beat: 4, values: [0] }] });
     doc.connections.push({ id: 'mod', from: 'out', output: 'out', to: 'osc', input: 'frequency' });
-    expect(initialNodeData('automation', doc, types, 'root', 'osc')).not.toHaveProperty('target');
+    expect(initialNodeData('automation', doc, 'root')).not.toHaveProperty('target');
     doc.nodes = [doc.nodes[0]];
-    expect(initialNodeData('automation', doc, types, 'root', null)?.points).toHaveLength(3);
+    expect(initialNodeData('automation', doc, 'root')?.points).toHaveLength(3);
   });
 });

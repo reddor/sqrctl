@@ -1,4 +1,7 @@
 import createModule from '../../build/wasm/sqrctl.mjs';
+// AudioWorklets expose an audio clock, but no Performance object. Emscripten's
+// steady_clock uses performance.now(); monitor leases can follow render time.
+globalThis.performance ??= { now: () => currentTime * 1000 };
 class SqrctlProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -45,6 +48,20 @@ class SqrctlProcessor extends AudioWorkletProcessor {
         } else if (data.type === 'runtime') {
           const e = data.event;
           if (!this.wasm._sqr_render_event(this.renderer, e.kind, BigInt(e.frame), BigInt(e.source), BigInt(e.key), e.value, e.data, BigInt(e.revision), BigInt(e.barrier))) throw new Error('Render event queue full');
+        } else if (data.type === 'monitor') {
+          const request = JSON.stringify(data.params);
+          const size = this.wasm.lengthBytesUTF8(request) + 1;
+          if (size > 65536 || String(data.session).length > 128) throw new Error('Monitor request too large');
+          const input = this.wasm._malloc(size), session = this.wasm._malloc(512);
+          if (!input || !session) { this.wasm._free(input); this.wasm._free(session); throw new Error('Monitor capacity exceeded'); }
+          try {
+            this.wasm.stringToUTF8(request, input, size);
+            this.wasm.stringToUTF8(data.session, session, 512);
+            const result = this.wasm._sqr_render_monitor(this.renderer, session, input);
+            if (!result) throw new Error('Invalid monitor request');
+            this.port.postMessage({ id: data.id, result: JSON.parse(this.wasm.UTF8ToString(result)) });
+          } finally { this.wasm._free(input); this.wasm._free(session); }
+          return;
         } else if (data.type === 'stats') {
           this.port.postMessage({ id: data.id, frames: this.frames, peak: this.peak, ready: this.ready }); return;
         } else if (data.type === 'close') {

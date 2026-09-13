@@ -45,19 +45,20 @@ try {
   await new Promise(r => setTimeout(r, 40));
   const resumed = await host.stats();
   if (resumed.frames <= initial.frames) throw new Error('Suspend/resume stopped rendering');
-  window.testResult.stage = 'automation ownership';
+  window.testResult.stage = 'automation signal';
   await host.request('transaction', { operations: [{ op: 'node.create', id: 'level-lane', type: 'automation', data: {
-    target: { nodeId: 'osc', portId: 'amplitude' }, length: 4, points: [{ beat: 0, values: [.025] }]
-  } }] });
+    length: 4, points: [{ beat: 0, values: [.025] }]
+  } }, { op: 'connect', id: 'level-wire', from: 'level-lane', output: 'out', to: 'osc', input: 'amplitude' }] });
   await host.request('transport', { action: 'play' });
   await host.request('transaction', { operations: [{ op: 'parameter.set', nodeId: 'osc', portId: 'amplitude', values: [.1] }] });
   await new Promise(r => setTimeout(r, 100));
   const automated = await host.stats();
-  if (Math.abs(automated.peak - .025) > .001) throw new Error(`Automation did not own the parameter: ${JSON.stringify(automated)}`);
+  if (Math.abs(automated.peak - .025) > .001) throw new Error(`Automation signal did not drive the input: ${JSON.stringify(automated)}`);
   await host.request('transport', { action: 'stop' });
+  await host.request('transaction', { operations: [{ op: 'disconnect', id: 'level-wire' }] });
   await new Promise(r => setTimeout(r, 80));
   const manual = await host.stats();
-  if (Math.abs(manual.peak - .1) > .001) throw new Error(`Stop did not restore the manual parameter: ${JSON.stringify(manual)}`);
+  if (Math.abs(manual.peak - .1) > .001) throw new Error(`Disconnect did not restore the manual parameter: ${JSON.stringify(manual)}`);
   await host.close();
   window.testResult.stage = 'eight-instrument track';
   const trackHost = await SqrctlHost.create();

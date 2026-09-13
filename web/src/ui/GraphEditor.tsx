@@ -12,8 +12,11 @@ import { connectionError } from '../editor/connections';
 import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
 import { readPreset } from '../presets/model';
+import { ConnectionEdge } from './ConnectionEdge';
+import { useLiveConnections } from '../editor/monitor';
 
 const nodeTypes = { sqrctlNode: SqrctlNode, groupNode: GroupNode };
+const edgeTypes = { connection: ConnectionEdge };
 const isEditing = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable="true"]');
 
 type Menu = { x: number; y: number; position: [number, number]; edgeId?: string; groupId?: string };
@@ -48,6 +51,10 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   edgesRef.current = edges;
   const dragRef = useRef<{ anchor: { x: number; y: number }; starts: Map<string, { x: number; y: number }> } | null>(null);
   const graph = useMemo(() => document ? toGraph(document, types, groupId) : { nodes: [] as Node[], edges: [] as Edge[] }, [document, types, groupId]);
+  const selectedEdges = edges.filter((e) => e.selected);
+  const selectedConnection = selectedEdges.length === 1 && !selectedIds.length ? selectedEdges[0].id : null;
+  useLiveConnections(graph.edges.map((e) => e.id), selectedConnection);
+  useEffect(() => { useEditor.setState({ selectedConnection }); return () => useEditor.setState({ selectedConnection: null }); }, [selectedConnection]);
   const path = groupPath(document, groupId);
   const parentId = path.at(-2)?.id;
   const navigate = (id: string) => {
@@ -157,6 +164,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
     else if (e.key === 'Enter' && !menu && state.selectedIds.length === 1) {
       const node = document?.nodes.find((n) => n.id === state.selectedIds[0]);
       if (node && isGroupType(node.type)) navigate(node.id);
+      else if (node && ['sequencer', 'automation'].includes(node.type)) state.openPattern(node.id);
       else return;
     }
     else if (e.key === 'Delete' || e.key === 'Backspace') remove();
@@ -183,13 +191,13 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         </ol>
       </nav>
       <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-        nodeTypes={nodeTypes} onConnect={onConnect}
+        nodeTypes={nodeTypes} edgeTypes={edgeTypes} onConnect={onConnect}
         isValidConnection={(c) => !!document && !!c.sourceHandle && !!c.targetHandle && !connectionError(document, types, c.source, c.sourceHandle, c.target, c.targetHandle, reconnecting.current)}
         edgesReconnectable
         onReconnectStart={(_, edge) => { reconnecting.current = edge.id; }}
         onReconnectEnd={() => { reconnecting.current = undefined; }}
         onReconnect={(edge, c) => { if (c.sourceHandle && c.targetHandle) void useEditor.getState().reconnectEdge(edge.id, c.source, c.sourceHandle, c.target, c.targetHandle); }}
-        onNodeDoubleClick={(e, node) => { if (node.type === 'groupNode' && !isEditing(e.target)) { e.preventDefault(); navigate(node.id); } }}
+        onNodeDoubleClick={(e, node) => { if (!isEditing(e.target)) { if (node.type === 'groupNode') { e.preventDefault(); navigate(node.id); } else useEditor.getState().openPattern(node.id); } }}
         onNodeDragStart={beginDrag} onNodeDrag={moveDrag} onNodeDragStop={endDrag}
         onSelectionDragStart={(e, ns) => ns[0] && beginDrag(e, ns[0])}
         onSelectionDrag={(e, ns) => ns[0] && moveDrag(e, ns[0])}

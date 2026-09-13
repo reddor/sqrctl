@@ -1,5 +1,6 @@
 #include "sqrctl/engine.hpp"
 #include "sqrctl/preset.hpp"
+#include "sqrctl/monitor.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -26,7 +27,7 @@ std::string method(const Json& r) {
 }
 bool local_method(const std::string& m) {
     return m == "hello" || m == "types" || m == "snapshot" || m == "subscribe" || m == "unsubscribe" ||
-           m == "status" || m == "plan" || m == "asset.put";
+           m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read";
 }
 bool only_metadata_changed(const Document& before, const Document& after) {
     auto without_metadata = [](const Document& document) {
@@ -39,6 +40,39 @@ bool only_metadata_changed(const Document& before, const Document& after) {
     return without_metadata(before) == without_metadata(after);
 }
 } // namespace
+Json monitor_read(Renderer* renderer, const Json& params, const std::string& session) {
+    if (!renderer) return {{"available", false}, {"reason", "This server has no active audio renderer."}};
+    const auto ids = params.value("edges", std::vector<std::string>{});
+    const auto selected = params.value("scope", std::string());
+    if (ids.size() > monitor_edges || selected.size() > 128 ||
+        std::any_of(ids.begin(), ids.end(), [](const auto& id) { return id.size() > 128; }))
+        throw Error("capacity", "Monitor supports up to 256 connections");
+    const auto result = renderer->monitor().read(session, ids, selected, renderer->frame());
+    Json edges = Json::array();
+    for (const auto& edge : result.edges) {
+        const auto& p = edge.probe;
+        const auto& m = edge.reading;
+        edges.push_back({{"id", p.id}, {"kind", p.midi ? "midi" : "signal"},
+                         {"available", !p.channels.empty() || !p.routes.empty()}, {"ready", edge.ready},
+                         {"channels", p.channels.size()}, {"voice", p.instrument >= 0},
+                         {"peak", m.peak}, {"rms", m.rms}, {"value", m.value},
+                         {"events", m.events}, {"message", m.message}});
+    }
+    Json scope = nullptr;
+    if (result.scope.key && result.scope.count) {
+        const auto& s = result.scope;
+        Json samples = Json::array();
+        for (uint32_t c = 0; c < s.channels; ++c) {
+            Json channel = Json::array();
+            for (uint32_t i = 0; i < s.count; ++i)
+                channel.push_back(std::round(double(s.samples[c][i]) * 1e6) / 1e6);
+            samples.push_back(std::move(channel));
+        }
+        scope = {{"id", selected}, {"sampleRate", s.sample_rate}, {"samples", std::move(samples)}};
+    }
+    return {{"available", true}, {"frame", std::to_string(result.frame)}, {"limited", result.limited},
+            {"edges", std::move(edges)}, {"scope", std::move(scope)}};
+}
 Engine::Engine(EngineConfig config) : config_(config) {
     if (config.outbox_limit < 4 || config.outbox_limit > 4096)
         throw Error("capacity", "Outbox limit must be 4..4096");
@@ -251,6 +285,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 {"synchronized", config_.follower ? synchronized_ : true}};
     if (m == "plan")
         return last_plan_;
+    if (m == "monitor.read")
+        return monitor_read(renderer_.get(), p, session);
     if (m == "subscribe") {
         if (sessions_.at(session).subscriptions.size() >= 64)
             throw Error("capacity", "Subscription limit reached");
@@ -384,7 +420,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 n.data["available"] = false;
             }
         // Rebind incarnations on load, preventing queued events from targeting a new patch.
-        auto next = document_.next_id;
+        // Keep both the live incarnation watermark and the imported ID watermark.
+        auto next = std::max(document_.next_id, candidate.next_id);
         for (auto& [id, n] : candidate.nodes)
             if (id != "root")
                 n.incarnation = next++;
@@ -606,8 +643,10 @@ void Engine::submit(const std::string& session, const Json& request) {
         {"kind", "response"},
         {"requestId", request.is_object() ? request.value("requestId", Json(nullptr)) : Json(nullptr)}};
     std::string id, dump;
+    bool cache_response = true;
     try {
         const auto m = method(request);
+        cache_response = m != "monitor.read"; // Live samples must not fill the mutation replay cache.
         if (m == "session.close")
             throw Error("invalid_method", "Sessions are closed by their host");
         id = request.at("requestId");
@@ -650,7 +689,7 @@ void Engine::submit(const std::string& session, const Json& request) {
         response["ok"] = false;
         response["error"] = {{"code", "invalid_request"}, {"message", error.what()}};
     }
-    if (!id.empty() && !state.requests.contains(id)) {
+    if (cache_response && !id.empty() && !state.requests.contains(id)) {
         state.requests[id] = {dump, response};
         state.request_order.push_back(id);
         if (state.request_order.size() > 256) {

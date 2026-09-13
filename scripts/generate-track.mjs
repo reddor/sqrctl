@@ -94,9 +94,11 @@ wire('lead', 'audio', 'echo', 'in');
 synth('shimmer', { wave: 'saw', level: .016, cutoff: 3800, mode: 'highpass', attack: .08, decay: .3, sustain: .15, release: .2, pan: [.6,1] });
 sequence('shimmer', 16, roots.flatMap((pitch, bar) => [note(bar*4+.5,1.2,pitch+36,70),note(bar*4+2.5,1,pitch+43,65)]),
          [{ beat: 32, repeats: 2 }]);
-const automate = (id, nodeId, portId, length, points, extra = {}) =>
-  node(id, 'automation', {}, 'root', { target: { nodeId, portId }, length,
-    points: points.map(([beat, values]) => ({ beat, values })), ...extra });
+const automate = (id, nodeId, portId, length, points, extra = {}) => {
+  const parent = operations.find((op) => op.op === 'node.create' && op.id === nodeId).parent;
+  node(id, 'automation', {}, parent, { length, points: points.map(([beat, values]) => ({ beat, values })), ...extra });
+  wire(id, 'out', nodeId, portId);
+};
 automate('master-fade', 'master', 'gain', 64,
          [[0,[0]], [2,[.65]], [56,[.65]], [64,[0]]]);
 automate('bass-brightness', 'bass-filter', 'cutoff', 16,

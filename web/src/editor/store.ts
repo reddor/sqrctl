@@ -21,13 +21,13 @@ import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
 import { contentKey, documentOperations, EditHistory } from './history';
 import { initialNodeData } from './factories';
-import { automationOutputOperations } from './automation';
 import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
 import { starterInstrument } from './presets';
 import { connectionError } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
+import type { MonitorResponse } from './monitor';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -37,6 +37,11 @@ interface ConnectOptions {
 }
 
 interface EditorState {
+  selectedConnection: string | null;
+  readConnections(edges: string[], scope: string): Promise<MonitorResponse>;
+  patternNode: string | null;
+  openPattern(id: string): void;
+  closePattern(): void;
   midiDevices: MidiDevice[];
   browserMidiEnabled: boolean;
   nativeMidiAvailable: boolean;
@@ -112,8 +117,7 @@ interface EditorState {
   disconnectEdge(id: string): Promise<void>;
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
-  setNodeData(id: string, data: Record<string, unknown>): Promise<boolean>;
-  convertAutomation(id: string): Promise<boolean>;
+  setNodeData(id: string, data: Record<string, unknown>, expectedData?: string): Promise<boolean>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
@@ -354,6 +358,14 @@ export const useEditor = create<EditorState>((set, get) => {
     document: null,
     types: new Map(),
     selected: null,
+    selectedConnection: null,
+    async readConnections(edges, scope) {
+      if (!client || !get().connected) return { available: false, reason: 'Engine disconnected.' };
+      return client.request<MonitorResponse>('monitor.read', { edges, scope });
+    },
+    patternNode: null,
+    openPattern(id) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); set({ patternNode: id }); } },
+    closePattern() { set({ patternNode: null }); },
     selectedIds: [],
     currentGroup: 'root',
     hasClipboard: false,
@@ -512,10 +524,9 @@ export const useEditor = create<EditorState>((set, get) => {
 
     async createNode(type, position, parent = get().currentGroup) {
       const id = freshId();
-      const selected = get().selected;
       const selection = selectionVersion;
       if (await sendTransaction(() => {
-        const data = initialNodeData(type, get().document!, get().types, parent, selected);
+        const data = initialNodeData(type, get().document!, parent);
         return [{ op: 'node.create', id, type, parent,
           ...(data ? { data } : {}),
           metadata: { [EDITOR_METADATA_KEY]: { position } },
@@ -605,19 +616,12 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
 
-    async setNodeData(id, data) {
-      return sendTransaction([{ op: 'node.data', id, data }], 'Edit node settings');
-    },
-
-    async convertAutomation(id) {
-      let parent = get().currentGroup;
-      const ok = await sendTransaction(() => {
-        const conversion = automationOutputOperations(get().document!, id);
-        parent = conversion.parent;
-        return conversion.operations;
-      }, 'Convert automation to signal');
-      if (ok) { get().navigateToGroup(parent); get().select(id); }
-      return ok;
+    async setNodeData(id, data, expectedData) {
+      return sendTransaction(() => {
+        const current = get().document?.nodes.find((n) => n.id === id);
+        if (expectedData !== undefined && JSON.stringify(current?.data) !== expectedData) throw new Error('Settings changed elsewhere. Reload before applying this draft.');
+        return [{ op: 'node.data', id, data }];
+      }, 'Edit node settings');
     },
 
     async persistPosition(id, position) {

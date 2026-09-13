@@ -36,7 +36,7 @@ try {
             Set-Content -LiteralPath $cacheStamp -Value $prefix
         }
     }
-    $sources = @('src/render.cpp','src/plan_codec.cpp','src/layout.cpp','src/model.cpp','src/compiler.cpp','src/preset.cpp','src/engine.cpp','src/c_api.cpp')
+    $sources = @('src/render.cpp','src/plan_codec.cpp','src/layout.cpp','src/monitor.cpp','src/model.cpp','src/compiler.cpp','src/preset.cpp','src/engine.cpp','src/c_api.cpp')
     $compileOptions = @('-std=c++20','-O2','-fexceptions','-Iinclude','-Ithird_party')
     $common = $compileOptions + @('-sDISABLE_EXCEPTION_CATCHING=0','-sSTACK_SIZE=1048576')
     # Rebuild shared objects once for the library, behavior tests and benchmark.

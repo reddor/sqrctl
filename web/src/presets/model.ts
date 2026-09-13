@@ -37,7 +37,6 @@ export function readPreset(value: unknown): Preset {
       if (seen.has(at.id) || !byId.has(at.parent)) throw new Error('Preset contains an external parent or a cycle.');
       seen.add(at.id); at = byId.get(at.parent)!;
     }
-    if (n.type === 'automation' && n.data.target && !ids.has((n.data.target as { nodeId?: string }).nodeId ?? '')) throw new Error('Preset automation must target its own nodes.');
   }
   const edges = new Set<string>();
   for (const e of p.graph.connections) {

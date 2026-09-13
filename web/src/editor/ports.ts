@@ -6,7 +6,6 @@ export const isGroupType = (type: string | undefined) => type === 'group' || typ
 // Group interfaces belong to the document, not the static type registry.
 export function descriptorFor(doc: EngineDocument, node: EngineNode, types: Map<string, NodeTypeDescriptor>): NodeTypeDescriptor | undefined {
   const base = types.get(node.type);
-  if (node.type === 'automation' && node.data.target && base) return { ...base, outputs: [] };
   const kind = node.data.kind === 'midi' ? 'midi' : 'signal';
   if (node.type === 'group.input') return { type: node.type, version: 1, inputs: [], outputs: [{ id: 'out', kind }] };
   if (node.type === 'group.output') return { type: node.type, version: 1, inputs: [{ id: 'in', kind, default: [0] }], outputs: [] };

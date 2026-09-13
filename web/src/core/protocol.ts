@@ -8,6 +8,7 @@ export type Method =
   | 'types'
   | 'snapshot'
   | 'status'
+  | 'monitor.read'
   | 'plan'
   | 'transaction'
   | 'document.load'

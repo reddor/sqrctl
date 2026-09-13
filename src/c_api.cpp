@@ -212,6 +212,14 @@ void sqr_render_collect(void* renderer) {
     if (renderer)
         static_cast<sqrctl::Renderer*>(renderer)->collect();
 }
+const char* sqr_render_monitor(void* renderer, const char* session, const char* json) {
+    static thread_local std::string response;
+    try {
+        if (!renderer || !session || !json || std::strlen(json) > 65536) return nullptr;
+        response = sqrctl::monitor_read(static_cast<sqrctl::Renderer*>(renderer), sqrctl::Json::parse(json), session).dump();
+        return response.c_str();
+    } catch (...) { return nullptr; }
+}
 uint32_t sqr_render_midi_output(void* renderer, uint32_t* records, uint32_t capacity) {
     if (!renderer || !records || capacity > sqrctl::max_events)
         return 0;

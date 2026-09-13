@@ -1,4 +1,5 @@
 #include "sqrctl/render.hpp"
+#include "sqrctl/monitor.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -9,6 +10,22 @@
 namespace sqrctl {
 namespace {
 constexpr double pi = 3.14159265358979323846;
+float amplitude_db(float x) noexcept { return 20 * std::log10(std::max(std::abs(x), 1e-6f)); }
+float db_amplitude(float x) noexcept { return std::pow(10.0f, std::clamp(x, -120.0f, 60.0f) * .05f); }
+float smoothing(float seconds, float sr) noexcept { return seconds <= 0 ? 0 : std::exp(-1 / (std::max(seconds, 1e-6f) * sr)); }
+float noise_sample(State& s) noexcept {
+    s.random ^= s.random << 13; s.random ^= s.random >> 17; s.random ^= s.random << 5;
+    return float(s.random) / 2147483648.0f - 1;
+}
+float memory_sample(const State& s, uint32_t pos) noexcept { return s.stamps[pos] == s.epoch ? s.memory[pos] : 0; }
+float fractional_read(const State& s, float delay) noexcept {
+    if (std::abs(delay - std::round(delay)) < .0001f) delay = std::round(delay);
+    const auto size = uint32_t(s.memory.size());
+    const auto whole = uint32_t(delay);
+    const float fraction = delay - float(whole);
+    const auto pos = (s.cursor + size - whole) % size;
+    return memory_sample(s, pos) * (1 - fraction) + memory_sample(s, (pos + size - 1) % size) * fraction;
+}
 float poly_blep(float phase, float step) noexcept {
     if (step <= 0)
         return 0;
@@ -81,7 +98,8 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         auto& s = states[i];
         s.current = op.value;
         s.random = uint32_t(op.key ^ (op.key >> 32)) | 1;
-        const size_t count = op.kernel == Kernel::delay           ? op.arg
+        const size_t count = (op.kernel == Kernel::delay || op.kernel == Kernel::fixed_delay ||
+                             op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb) ? op.arg
                              : op.kernel == Kernel::feedback_read ? feedback_quantum
                                                                   : 0;
         memory += count * 3;
@@ -91,13 +109,13 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.stamps.resize(count);
     }
 }
-void validate_program(const Program& p, size_t instruments, size_t samples, uint64_t& ops) {
+void validate_program(const Program& p, size_t instruments, size_t samples, uint64_t& ops, float sr) {
     ops += p.ops.size();
     if (p.ops.size() > max_operations || ops > 65536 || p.outputs.size() > max_channels)
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::adsr) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::reverb) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
@@ -106,6 +124,16 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
                 throw std::runtime_error("Invalid instruction dependency");
         if (op.kernel == Kernel::delay && (op.arg < 2 || op.arg > 384001))
             throw std::runtime_error("Invalid delay capacity");
+        if ((op.kernel == Kernel::fixed_delay || op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb) && (op.arg < 2 || op.arg > 384001))
+            throw std::runtime_error("Invalid effect capacity");
+        if (op.kernel == Kernel::limiter_gain && op.arg > 3840)
+            throw std::runtime_error("Invalid limiter lookahead");
+        if ((op.kernel == Kernel::follower || op.kernel == Kernel::saturator) && op.arg > 1)
+            throw std::runtime_error("Invalid effect mode");
+        if (op.kernel == Kernel::lfo && op.arg > 3)
+            throw std::runtime_error("Invalid LFO mode");
+        if (op.kernel == Kernel::reverb && (op.arg != uint32_t(sr * .2f) + 16 || op.value < 0 || op.value >= 32))
+            throw std::runtime_error("Invalid reverb layout");
         if (op.kernel == Kernel::instrument && (op.arg >= instruments || op.value < 0 || op.value >= 32))
             throw std::runtime_error("Invalid instrument reference");
         if (op.kernel == Kernel::sample && op.arg >= samples)
@@ -142,11 +170,11 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         throw std::runtime_error("Invalid plan limits");
     uint64_t operations = 0;
     size_t memory = 0;
-    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), operations);
+    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), operations, spec.sample_rate);
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
             throw std::runtime_error("Invalid instrument capacity");
-        validate_program(instrument.program, 0, spec.samples.size(), operations);
+        validate_program(instrument.program, 0, spec.samples.size(), operations, spec.sample_rate);
         operations += uint64_t(instrument.program.ops.size()) * (instrument.voices - 1);
         if (operations > 65536)
             throw std::runtime_error("Voice state capacity exceeded");
@@ -243,6 +271,8 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         for (uint32_t op = 0; op < def.program.ops.size(); ++op)
             if (def.program.ops[op].kernel == Kernel::envelope || def.program.ops[op].kernel == Kernel::adsr)
                 inst.envelopes.push_back(op);
+        for (const auto& op : def.program.ops)
+            inst.has_tails |= op.kernel == Kernel::string_resonator || op.kernel == Kernel::delay || op.kernel == Kernel::reverb;
         inst.voices.resize(def.voices);
         for (uint32_t v = 0; v < def.voices; ++v) {
             auto& voice = inst.voices[v];
@@ -318,6 +348,9 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         automation.push_back(std::move(runtime));
     }
 }
+Renderer::Renderer(bool external_output, uint32_t quantum)
+    : monitor_(std::make_unique<Monitor>()), external_output_(external_output),
+      quantum_(quantum > 0 && quantum <= render_quantum ? quantum : render_quantum) {}
 Renderer::~Renderer() {
     delete pending_.exchange(nullptr);
     delete retired_.exchange(nullptr);
@@ -327,6 +360,7 @@ void Renderer::collect() {
     delete retired_.exchange(nullptr, std::memory_order_acq_rel);
 }
 void Renderer::submit(std::unique_ptr<PreparedPlan> plan) {
+    monitor_->prepare(plan->spec);
     collect();
     delete pending_.exchange(plan.release(), std::memory_order_acq_rel);
 }
@@ -455,6 +489,7 @@ void Renderer::activate() noexcept {
                             dest.velocity = src.velocity;
                             dest.bend = src.bend;
                             dest.released_frames = src.released_frames;
+                            dest.tail_level = src.tail_level;
                         }
                     }
         } else
@@ -484,6 +519,7 @@ bool Renderer::schedule(Event e) noexcept {
 void Renderer::midi(const Event& input) noexcept {
     if (!active_)
         return;
+    monitor_->midi(input);
     for (const auto& route : active_->spec.routes)
         if (route.source == input.source) {
             Event e = input;
@@ -555,6 +591,7 @@ void Renderer::midi(const Event& input) noexcept {
                     s.aux = 0;
                     s.cursor = 0;
                     s.cache[6] = 0;
+                    s.cache[7] = 0;
                     ++s.epoch;
                 }
                 const auto& program = active_->spec.instruments[size_t(route.instrument)].program;
@@ -579,6 +616,7 @@ void Renderer::midi(const Event& input) noexcept {
                 voice->bend = control->bend;
                 voice->age = note_age;
                 voice->released_frames = 0;
+                voice->tail_level = 0;
             } else if (status == 0x80 || (status == 0x90 && !d2)) {
                 Voice* match = nullptr;
                 for (auto& v : inst.voices)
@@ -821,15 +859,18 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
         }
         case Kernel::delay:
             each([&](uint32_t j) {
-                const uint32_t delay = uint32_t(std::clamp(in[1][j] * sr, 1.0f, float(s.memory.size() - 1)));
-                const auto pos = (s.cursor + uint32_t(s.memory.size()) - delay) % s.memory.size();
-                const float value = s.stamps[pos] == s.epoch ? s.memory[pos] : 0;
+                const float target = std::clamp(in[1][j] * sr, 1.0f, float(s.memory.size() - 1));
+                if (!s.cache[7]) { s.current = target; s.cache[7] = 1; }
+                // A moving tape head: interpolate one read position, never crossfade taps.
+                s.current = target + smoothing(.05f, sr) * (s.current - target);
+                const float value = fractional_read(s, s.current);
                 s.memory[s.cursor] = in[0][j] + value * std::clamp(in[2][j], -0.999f, 0.999f);
                 s.stamps[s.cursor] = s.epoch;
                 s.cursor = (s.cursor + 1) % s.memory.size();
                 return value;
             });
             break;
+#include "effects.inc"
         case Kernel::svf: {
             auto integrate = [&](uint32_t j, float a1, float a2, float a3, float k) {
                 const float v3 = in[0][j] - s.aux;
@@ -994,24 +1035,30 @@ void Renderer::run_instrument(uint32_t index, const float* const* inputs, uint32
                 nullptr, inputs, input_channels, offset, frames, external.data());
     for (auto& voice : inst.voices)
         if (voice.active) {
-            if (!voice.gate && inst.envelopes.empty()) {
+            if (!voice.gate && inst.envelopes.empty() && !inst.has_tails) {
                 voice.active = false;
                 continue;
             }
             run_program(spec.program, spec.program.calls, voice.states, voice.buffers, inst.coefficients,
                         &voice, inputs, input_channels, offset, frames, external.data());
+            monitor_->capture(int32_t(index), voice.buffers, frames, voice.age);
             for (size_t c = 0; c < spec.program.outputs.size(); ++c) {
                 const auto* src = voice.buffers[spec.program.outputs[c]];
                 auto* dst = inst.output.data() + c * render_quantum;
                 for (uint32_t j = 0; j < frames; ++j)
                     dst[j] += src[j];
+                if (inst.has_tails)
+                    for (uint32_t j = 0; j < frames; ++j)
+                        voice.tail_level = std::max(std::abs(src[j]), voice.tail_level * .9999f);
             }
             if (!voice.gate) {
                 voice.released_frames += frames;
                 float level = 0;
                 for (auto env : inst.envelopes)
                     level = std::max(level, std::abs(voice.states[env].current));
-                if (level < 1e-6f || voice.released_frames > active_->spec.sample_rate * 10)
+                if (inst.has_tails)
+                    level = std::max(level, voice.released_frames < active_->spec.sample_rate * 2 ? 1.0f : voice.tail_level);
+                if (level < 1e-6f || voice.released_frames > active_->spec.sample_rate * (inst.has_tails ? 60 : 10))
                     voice.active = false;
             }
         }
@@ -1031,6 +1078,7 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
     for (uint32_t count = 0; count < 256 && incoming_.pop(e); ++count)
         schedule(e);
     for (uint32_t offset = 0; offset < frames;) {
+        if (active_) monitor_->begin(active_->spec, render_frame_);
         while (scheduled_count_ && scheduled_[0].frame <= render_frame_ && active_ &&
                scheduled_[0].barrier <= active_->spec.revision) {
             std::pop_heap(scheduled_.begin(), scheduled_.begin() + scheduled_count_, later);
@@ -1083,6 +1131,8 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
             render_parameters(count);
             run_program(active_->spec.root, active_->spec.root.calls, active_->states, active_->buffers,
                         active_->coefficients, nullptr, inputs, input_channels, offset, count, nullptr);
+            monitor_->capture(-1, active_->buffers, count);
+            monitor_->end(active_->spec, count, render_frame_ + count);
         }
         for (uint32_t c = 0; c < channels; ++c)
             if (outputs && outputs[c]) {

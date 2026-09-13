@@ -1,6 +1,7 @@
 import type { Preset } from './model';
 import { readPreset } from './model';
 import feedbackDelay from './feedback-delay.json';
+import factoryLibrary from './library.json';
 import { EDITOR_METADATA_KEY } from '../editor/types';
 const n = (id: string, type: string, parent: string, name: string, x: number, y: number, data = {}, parameters = {}): Preset['graph']['nodes'][number] => ({ id, type, parent, name, data, parameters, metadata: { [EDITOR_METADATA_KEY]: { position: [x, y] } } });
 const edge = (id: string, from: string, output: string, to: string, input: string) => ({ id, from, output, to, input });
@@ -21,4 +22,4 @@ export const gainPreset = make('sqrctl.level', 'Level control', 'A signal utilit
   n('output', 'group.output', 'level', 'Signal', 800, 60, { port: 'out', kind: 'signal' }),
 ], [edge('a', 'input', 'out', 'gain', 'in'), edge('b', 'control', 'out', 'gain', 'gain'), edge('c', 'gain', 'out', 'output', 'in')]);
 export const feedbackDelayPreset = readPreset(feedbackDelay);
-export const builtins = [starterSynthPreset, gainPreset, feedbackDelayPreset];
+export const builtins = [starterSynthPreset, gainPreset, feedbackDelayPreset, ...factoryLibrary.map(readPreset)];

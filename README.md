@@ -73,7 +73,7 @@ The parity test compares native/WASM documents and stereo audio rendered with di
 - WASM build: Unity's installed Emscripten 4.0.20-git toolchain; the same 64 tests, both capacity checks and automated-track check passed under Node 26.4.0.
 - Callback allocation/free instrumentation reported zero for all tested render paths on both targets.
 - Native/WASM parity: matching documents, zero sample difference for the 12,000-frame basic patch, and maximum absolute difference 4.47e-8 over the complete 32-second automated track (1,536,000 stereo frames). WASM used irregular callback sizes.
-- Headless Edge AudioWorklet: silent audio rendering, rejected invalid edits, parameter updates, structural replacement, suspend/resume, automation ownership and return to manual values on stop, the eight-instrument track, and metadata updates with zero AudioContext suspensions passed.
+- Headless Edge AudioWorklet: silent audio rendering, rejected invalid edits, parameter updates, structural replacement, suspend/resume, wired automation and return to stored defaults after disconnecting, the eight-instrument track, and metadata updates with zero AudioContext suspensions passed.
 - Three-minute sequencing regression: exact expected sample positions under both one-sample and 32-sample scheduling. Note-clock accumulation uses compensated summation.
 - Native audio device enumeration and silent playback startup/shutdown passed. Offline sequenced instrument rendering passed.
 
@@ -146,7 +146,7 @@ the existing node name.
 
 Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `parameter.delete`, `connect`, `disconnect`, `document.data`, and `transport.tempo`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
 
-`parameter.delete` takes `nodeId` and `portId` and removes a stored override, restoring the port's default. It rejects an absent override. When the effective channel width is unchanged it uses the same parameter event path as `parameter.set`. When removing or renaming a group input, remove its old parent override and update external connections and automation targets in the same atomic transaction.
+`parameter.delete` takes `nodeId` and `portId` and removes a stored override, restoring the port's default. It rejects an absent override. When the effective channel width is unchanged it uses the same parameter event path as `parameter.set`. When removing or renaming a group input, remove its old parent override and update external connections in the same atomic transaction.
 
 Each node, including groups and device endpoints, has a persisted `metadata` object for arbitrary frontend/subscriber JSON. Supply it on `node.create`, then update individual top-level keys in ordinary transactions:
 
@@ -169,7 +169,7 @@ Subscriptions always begin with `state.snapshot`. Later `state.changed` events c
 
 Each subscription has a consecutive delivery `sequence`; revisions may skip on filtered views. A full outbox emits `resync_required` and removes the affected session's subscriptions. Resubscribe for a fresh snapshot. The implementation uses resnapshot recovery, not an unbounded event journal. Up to 256 completed requests per session are cached for retry deduplication; retries outside that window require reconciliation.
 
-Parameter edits with unchanged channel width use a typed event path and a 3 ms smoothing time, without recompiling the active graph. Manual smoothing advances once per parameter as the engine renders, including while instrument voices are inactive; new voices inherit the current value. `parameter.schedule` changes performance state without changing the saved tree. An enabled automation lane overrides its target during transport playback. Structural edits prepare before commit and activate at a render boundary; parameter events wait for the topology they address. Tempo is shared document state; play/stop/seek and live MIDI are local performance operations relayed to the master.
+Parameter edits with unchanged channel width use a typed event path and a 3 ms smoothing time, without recompiling the active graph. Manual smoothing advances once per parameter as the engine renders, including while instrument voices are inactive; new voices inherit the current value. `parameter.schedule` changes performance state without changing the saved tree. An enabled automation node produces its curve at the out port during transport playback. Structural edits prepare before commit and activate at a render boundary; parameter events wait for the topology they address. Tempo is shared document state; play/stop/seek and live MIDI are local performance operations relayed to the master.
 
 MIDI uses standard packed short messages: status in bits 0–7, data1 in 8–15, data2 in 16–23. Example note-on: `0x90 | (60 << 8) | (100 << 16)`. The JSON form uses an integer, not hexadecimal text. An omitted frame means the next render opportunity. Scheduled events use the receiving renderer's local frame clock; the host must map external clocks. Late events execute at the next opportunity. MIDI note-on velocity zero is note-off. Disconnect/unregister clears that source's held and scheduled notes; queue overflow has a reserved panic path. Output adapters must reset their endpoints on `midi.panic` or `resync_required`; the native adapter does this.
 
@@ -246,7 +246,7 @@ There are 32 node types:
 }
 ```
 
-`length` is the pattern duration in beats. Each note must fit within that pattern. Clips place repeated/transposed copies on the timeline; `songLength` optionally extends its end. Without clips the pattern loops by default; with clips it plays once by default. Same-beat note-offs precede note-ons within each sequencer. Overlapping notes of the same pitch have separate identities for internal voice release. MIDI 1.0 output cannot carry those identities to external hardware.
+`length` is the pattern duration in beats. Each note must fit within that pattern. An empty `notes` array with an explicit length is a silent pattern. Clips place repeated/transposed copies on the timeline; `songLength` optionally extends its end. Without clips the pattern loops by default; with clips it plays once by default. Same-beat note-offs precede note-ons within each sequencer. Overlapping notes of the same pitch have separate identities for internal voice release. MIDI 1.0 output cannot carry those identities to external hardware.
 
 Transport timing stays in beats, including note-offs, so durations follow tempo changes. Stop and seek clear held notes. Seek skips notes that started before the seek position; note chasing is not implemented. Unchanged patterns keep their playback cursors across graph replacement. Editing a note pattern or MIDI routing currently resets held voices. Notes, clips and automation lanes live in the shared node tree and replicate normally. Recording, swing, reusable shared pattern assets, and seamless note-pattern edits remain future work.
 
@@ -274,9 +274,26 @@ Points start at beat zero, have strictly increasing beat positions, and fit with
 
 During transport playback the output supplies sample-accurate values, with no additional parameter smoothing. Tempo changes and seeks change its position on the beat timeline. Stopped or disabled automation outputs the first point. All voices read the same transport-driven curve, including voices started partway through playback. Automation edits preserve held notes and evaluate the new curve at the current transport position on activation. Output does not overwrite saved parameters or generate per-sample JSON changes. Copying or saving an automation group as a preset creates independent instances as with any other signal source.
 
-Older patches with `data.target: { "nodeId": "…", "portId": "…" }` retain their original direct-override behavior and have no output port. These lanes require a mutable, unconnected parameter; only one enabled lane may own it. Stopping restores its manual value, and deleting the target also deletes its dependent lanes. The properties panel labels these as legacy targets and offers **Convert to signal output**: the lane moves beside its target and, when enabled, receives an ordinary connecting wire. Disabled lanes convert without adding a wire. Conversion changes the stopped value to the first point and can be undone.
+Automation has only the signal-output form. Direct-target automation is not supported. The bundled track uses ordinary wires for every automation connection.
 
 Lanes currently span the timeline from beat zero, with optional looping. Automation clip placements, curved interpolation, recording, touch/latch modes and note chasing remain future work.
+
+### Pattern editors
+
+Automation and sequencer nodes show compact previews on the canvas. Double-click a node, press Enter on a selected node, or click its preview to open the larger editor. Properties also has an Open editor button.
+
+- **Automation:** double-click the graph to add a point; drag to move it. Choose the channel, linear/hold interpolation, beat snap and value range. Precise numeric editing is available below the graph. Beat zero is fixed; points cannot cross their neighbours. Adding a point interpolates the other channels so their curves remain continuous.
+- **Sequencer:** use the piano roll to draw, move and resize notes. Set pitch, duration, velocity and MIDI channel numerically; duplicate or delete notes, or clear the pattern. Empty spaces are rests. Adjust the visible beat window and pitch range for longer patterns. Step patterns open as equivalent note events, preserving rests and gate timing; applying stores the event form. Arrangement placements, repeats, transposition and song length remain editable.
+
+Edits stay in a local draft until **Apply changes** (Ctrl/Cmd+Enter). Each application is one graph undo step. **Discard & close** or Escape discards an unapplied draft. Transport and audible controls are available in the editor. If the node settings change in another session, the editor preserves the draft and requires a reload before it can replace those settings.
+
+### Connection activity and scopes
+
+Connection indicators reflect live signal level or MIDI events. Select one wire to inspect it in the properties panel: signal connections have a stereo waveform, peak, RMS and current value; MIDI connections show the latest message after routing filters and transposition. Constant control values appear as a steady line. Silent or unrendered wires remain idle.
+
+**Stabilize** estimates periodicity and aligns two cycles at a rising crossing, producing a stationary waveform for regular signals. It falls back to a free-running view for noise, ramps and other signals without a reliable period. **Freeze** holds the waveform; the time-window control selects the free-running span. Scope captures are approximate (up to 12 kHz, 1024 samples, first two channels); frequency estimates are intended for roughly 35–2500 Hz. Inside an instrument, the scope follows the newest sounding voice, while the activity peak covers all voices.
+
+The editor polls `monitor.read` with `{ "edges": ["connection-id"], "scope": "connection-id" }`. Monitoring is transient, with no graph edits, subscriptions or undo entries. The renderer uses preallocated buffers and bounded queues; it captures existing compiled buffers without adding DSP operators. Up to 256 visible connections and four scopes can be watched across eight sessions. Watches expire after two seconds without refresh. Native engines expose the same data through WebSocket; control-only servers report that monitoring is unavailable. WASM obtains it directly from its AudioWorklet. Live monitor responses are not retained in the request replay cache.
 
 ### Feedback delay example
 
@@ -304,7 +321,7 @@ Default limits: 512 document nodes, 2048 connections, 32 channels, 2048 instruct
 
 Automation is bounded to 128 lanes, 4096 points per lane, 16,384 points and 262,144 scalar values in total. These limits also apply when decoding and preparing a transferred render plan. There are no per-point allocations in the audio callback.
 
-The internal binary render-plan format is now version 3; rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
+The internal binary render-plan format is now version 4 (including connection probe metadata); rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
 
 Current boundaries: no nested instruments, zero-delay feedback, SysEx/UMP, third-party plugin hosting, automatic clock synchronization, automatic physical-device rebinding, remote audio streaming, or asset transfer protocol. The web editor and native HTTP/WebSocket server are included. Physical MIDI is Windows-only in the CLI host adapter. Broader DSP coverage, tighter CPU budgets, and more optimizer passes remain extensions.
 

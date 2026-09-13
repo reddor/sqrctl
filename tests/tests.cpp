@@ -1,5 +1,6 @@
 #include "sqrctl/c_api.h"
 #include "sqrctl/engine.hpp"
+#include "sqrctl/monitor.hpp"
 #include <chrono>
 #include <cmath>
 #include <complex>
@@ -153,6 +154,7 @@ void test(const char* name, const std::function<void()>& run) {
 // clang-format off
 #include "dsp_cases.hpp"
 #include "automation_cases.hpp"
+#include "monitor_cases.hpp"
 #include "sharing_cases.hpp"
 #include "metadata_cases.hpp"
 #include "preset_cases.hpp"
@@ -214,6 +216,39 @@ int main() {
             CHECK(e.document().json() == old);
             auto d = Document::from_json(old);
             CHECK(d.json() == old);
+        });
+        test("loaded connection IDs survive repeated rewiring", [] {
+            auto saved = document(Json::array({node("source", "constant"), node("target", "add"),
+                                               wire("c-8", "source", "out", "target", "a")})).json();
+            saved["nextId"] = "40";
+            Engine e;
+            call(e, "document.load", {{"document", saved}});
+            for (int i = 0; i < 64; ++i) {
+                auto op = wire("unused", "source", "out", "target", "b");
+                op.erase("id");
+                auto result = call(e, "transaction", {{"operations", Json::array({op})}});
+                const auto id = result.at("result").at("operations")[0].at("id");
+                CHECK(id != "c-8");
+                edit(e, Json::array({{{"op", "disconnect"}, {"id", id}}}));
+                CHECK(e.document().edges.size() == 1);
+            }
+            CHECK(e.document().next_id >= 104);
+        });
+        test("automatic IDs skip explicitly occupied IDs", [] {
+            auto d = document(Json::array({node("source", "constant"), node("target", "add")}));
+            const auto occupied = "c-" + std::to_string(d.next_id + 1);
+            d.apply(Json::array({wire(occupied, "source", "out", "target", "a")}), "test");
+            auto op = wire("unused", "source", "out", "target", "b");
+            op.erase("id");
+            d.apply(Json::array({op}), "test");
+            CHECK(d.edges.size() == 2);
+            const auto node_id = "n-" + std::to_string(d.next_id + 1);
+            d.apply(Json::array({node(node_id, "constant")}), "test");
+            auto create = node("unused", "constant");
+            create.erase("id");
+            d.apply(Json::array({create}), "test");
+            CHECK(d.nodes.size() == 5);
+            d.validate();
         });
         test("feedback delay independent of callback size", [] {
             auto d = document(
@@ -792,6 +827,7 @@ int main() {
                 reset |= ((event.data >> 8) & 127) == 120;
             CHECK(reset);
         });
+        monitor_tests();
         std::cout << passed
                   << " behavior tests passed; audio callback allocations/frees: " << audio_allocations
                   << '\n';

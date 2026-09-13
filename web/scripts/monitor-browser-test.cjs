@@ -1,0 +1,90 @@
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname, '../..'), native = process.argv[2];
+const port = native ? 5214 : 5213, url = `http://127.0.0.1:${port}`;
+const create = (id, type, x, y, parameters = {}, data = {}) => ({ op: 'node.create', id, type, parameters, data, metadata: { 'org.example.editor': { position: [x, y] } } });
+const wire = (id, from, to, input = 'in') => ({ op: 'connect', id, from, output: 'out', to, input });
+const selectWire = async (page, id) => { const box = await page.locator(`[data-id="${id}"] .connection-wire > circle`).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+(async () => {
+  let browser, page, log = '';
+  const server = native ? spawn(native, ['--port', String(port), '--webroot', path.join(root, 'build/midi/web'), '--live'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn(process.execPath, [path.join(root, 'web/node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: path.join(root, 'web'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  server.stdout.on('data', (data) => { log += data; }); server.stderr.on('data', (data) => { log += data; });
+  try {
+    for (let i = 0; i < 80; i++) {
+      if (await new Promise((resolve) => http.get(url, (res) => { res.resume(); resolve(res.statusCode === 200); }).on('error', () => resolve(false)))) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
+    page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(() => window.__editor?.getState().connected, null, { timeout: 45000 });
+    const file = path.join(root, 'build/monitor-example.json');
+    await fs.writeFile(file, JSON.stringify({ operations: [
+      create('osc', 'oscillator', 0, 0, { frequency: [440, 440], amplitude: [.2, .1] }),
+      create('silence', 'gain', 520, 0, { gain: [0] }), create('out', 'audio.output', 1000, 0),
+      create('dc', 'constant', 0, 400, { value: [.375] }), create('zero', 'multiply', 520, 400, { b: [0] }),
+      wire('tone', 'osc', 'silence'), wire('output', 'silence', 'out'), wire('control', 'dc', 'zero', 'a'), wire('mute', 'zero', 'silence', 'gain'),
+      create('seq', 'sequencer', 0, 750, {}, { notes: [60, -1], beatsPerStep: .25, loop: true }),
+      create('up', 'midi.transpose', 520, 750, {}, { semitones: 12 }), create('midi-out', 'midi.output', 1000, 750),
+      wire('notes', 'seq', 'up'), wire('transposed', 'up', 'midi-out')
+    ] }));
+    await page.locator('.toolbar input[type=file]').setInputFiles(file);
+    await page.waitForSelector('[data-id="osc"]');
+    await page.getByRole('button', { name: /fit view/i }).click();
+    await page.getByRole('button', { name: '▶ Play', exact: true }).click();
+    await page.locator('[data-id="tone"] [data-active="true"]').waitFor();
+    await selectWire(page, 'tone');
+    const panel = page.getByLabel('Connection inspector');
+    await panel.getByText(/≈ 4[34]\d/).waitFor();
+    assert.equal(await panel.locator('.connection-scope .curve-line').count(), 2);
+    await panel.getByRole('button', { name: 'Freeze', exact: true }).click();
+    const frozen = await panel.locator('.connection-scope .curve-line').first().getAttribute('d');
+    await page.waitForTimeout(240);
+    assert.equal(await panel.locator('.connection-scope .curve-line').first().getAttribute('d'), frozen);
+    await panel.getByRole('button', { name: 'Resume', exact: true }).click();
+    await panel.getByLabel('Stabilize').uncheck();
+    await panel.getByText('Free running', { exact: true }).waitFor();
+    await panel.getByLabel('Stabilize').check();
+    await panel.getByText(/≈ 4[34]\d/).waitFor();
+    await page.screenshot({ path: path.join(root, `build/connection-scope${native ? '-native' : ''}.png`) });
+
+    await selectWire(page, 'control');
+    await panel.getByText('Steady value / DC', { exact: true }).waitFor();
+    await panel.locator('dd').filter({ hasText: /^0\.375$/ }).first().waitFor();
+    await selectWire(page, 'transposed');
+    await panel.getByText(/Note on · C5/).waitFor();
+    await page.getByRole('button', { name: '■ Stop', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-id="transposed"] .connection-wire')?.getAttribute('data-active') === 'false', null, { timeout: 3000 });
+    assert.equal(await page.locator('[data-id="transposed"] [data-active="true"]').count(), 0);
+    // Oscillators continue producing signal while the sequencer transport is stopped.
+    assert.equal(await page.locator('[data-id="tone"] [data-active="true"]').count(), 1);
+    await selectWire(page, 'tone');
+    await panel.getByText(/≈ 4[34]\d/).waitFor();
+    if (native) {
+      const peer = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+      await peer.goto(url); await peer.waitForSelector('[data-id="control"]');
+      await peer.getByRole('button', { name: /fit view/i }).click();
+      await selectWire(peer, 'control');
+      await peer.getByLabel('Connection inspector').getByText('Steady value / DC', { exact: true }).waitFor();
+      await panel.getByText(/≈ 4[34]\d/).waitFor();
+      await peer.close();
+    }
+    await panel.getByRole('button', { name: 'Disconnect wire', exact: true }).click();
+    await page.waitForFunction(() => !window.__editor.getState().document.connections.some((c) => c.id === 'tone'));
+    await page.getByRole('button', { name: /Undo/ }).click();
+    await page.locator('[data-id="tone"] [data-active="true"]').waitFor();
+    assert.deepEqual(errors, []);
+    assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
+    console.log(`PASS ${native ? 'native WebSocket' : 'WASM'} connection activity, stereo scope, frequency lock, freeze, DC, MIDI, stop, delete/undo${native ? ', and concurrent scopes' : ''}`);
+  } catch (error) {
+    console.error(log);
+    if (page) { console.error(await page.evaluate(async () => ({ error: window.__editor?.getState().lastError, selected: window.__editor?.getState().selectedConnection, monitor: await window.__editor?.getState().readConnections(['tone'], 'tone').catch((e) => e.message) }))); await page.screenshot({ path: path.join(root, 'build/monitor-failure.png') }); }
+    throw error;
+  } finally { if (browser) await browser.close(); server.kill(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

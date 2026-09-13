@@ -7,6 +7,10 @@
 namespace sqrctl {
 namespace {
 using Signal = std::vector<uint32_t>;
+uint64_t probe_key(const Document& d, const Edge& e) {
+    return stable_key("wire/" + e.id + "/" + e.from + "/" + e.output + "/" + e.to + "/" + e.input +
+                      "/" + std::to_string(d.nodes.at(e.from).incarnation) + "/" + std::to_string(d.nodes.at(e.to).incarnation));
+}
 class Builder {
     const Document& d;
     PlanSpec& plan;
@@ -145,6 +149,7 @@ class Builder {
                 if (inst.program.outputs.empty() || inst.program.outputs.size() > max_channels)
                     throw Error("invalid_instrument", "Instrument needs 1..32 signal output channels");
                 uint32_t index = uint32_t(plan.instruments.size());
+                child.probes(int32_t(index));
                 instrument_ids[id] = index;
                 plan.instruments.push_back(std::move(inst));
                 for (const auto& [name, channels] : ports) {
@@ -162,7 +167,7 @@ class Builder {
             }
             result = cache.at(token);
         } else if (n.type == "automation") {
-            const auto lane = compile_automation(d, n);
+            const auto lane = compile_automation(n);
             for (uint32_t c = 0; c < lane.targets.size(); ++c) {
                 Op op;
                 op.kernel = Kernel::parameter;
@@ -170,6 +175,50 @@ class Builder {
                 op.value = lane.points.front().values[c];
                 result.push_back(emit(op));
             }
+        } else if (n.type == "compressor" || n.type == "limiter") {
+            auto audio = input(n, "in");
+            auto detector = audio;
+            if (n.type == "compressor")
+                for (const auto& [eid, edge] : d.edges)
+                    if (edge.to == n.id && edge.input == "sidechain") {
+                        detector = input(n, "sidechain");
+                        break;
+                    }
+            auto emit_node = [&](Kernel kernel, std::initializer_list<uint32_t> ins, const std::string& key, uint32_t arg = 0) {
+                Op op; op.kernel = kernel; op.key = parameter_key(n, key, 0); op.arg = arg;
+                std::copy(ins.begin(), ins.end(), op.in.begin());
+                return emit(op);
+            };
+            auto peak = emit_node(Kernel::max_abs, {detector[0], detector[0]}, "detector/0");
+            for (size_t c = 1; c < detector.size(); ++c)
+                peak = emit_node(Kernel::max_abs, {peak, detector[c]}, "detector/" + std::to_string(c));
+            auto scalar = [&](const std::string& name) { return input(n, name).front(); };
+            uint32_t gain;
+            uint32_t latency = 0;
+            if (n.type == "compressor") {
+                auto env = emit_node(Kernel::follower, {peak, scalar("attack"), scalar("release")}, "detector/envelope");
+                gain = emit_node(Kernel::dynamics_curve, {env, scalar("threshold"), scalar("ratio"), scalar("knee")}, "gain");
+                auto makeup = emit_node(Kernel::from_db, {scalar("makeup")}, "makeup");
+                gain = emit_node(Kernel::multiply, {gain, makeup}, "gain/makeup");
+            } else {
+                latency = uint32_t(std::round(n.data.value("lookaheadMs", 5.0) * plan.sample_rate / 1000));
+                gain = emit_node(Kernel::limiter_gain, {peak, scalar("ceiling"), scalar("release")}, "gain", latency);
+            }
+            Signal out;
+            for (size_t c = 0; c < audio.size(); ++c) {
+                auto value = audio[c];
+                if (latency)
+                    value = emit_node(Kernel::fixed_delay, {value}, "lookahead/" + std::to_string(c), latency + 1);
+                value = emit_node(Kernel::multiply, {value, gain}, "audio/" + std::to_string(c));
+                if (n.type == "limiter") {
+                    auto ceiling = emit_node(Kernel::from_db, {scalar("ceiling")}, "ceiling/" + std::to_string(c));
+                    value = emit_node(Kernel::clip, {value, ceiling}, "ceiling/clip/" + std::to_string(c));
+                }
+                out.push_back(value);
+            }
+            cache[n.id + "/output/out"] = out;
+            cache[n.id + "/output/gain"] = {gain};
+            result = port == "gain" ? Signal{gain} : out;
         } else if (n.type == "constant")
             result = input(n, "value");
         else if (n.type == "channel.map") {
@@ -210,6 +259,7 @@ class Builder {
                 }
             if (n.type == "audio.input")
                 width = n.data.value("channels", 2u);
+            if (n.type == "reverb") width = std::max(width, size_t(2));
             for (uint32_t c = 0; c < width; ++c) {
                 Op op;
                 op.key = parameter_key(n, "output/" + port, c);
@@ -241,6 +291,24 @@ class Builder {
                     op.arg = uint32_t(plan.sample_rate * 2) + 1;
                 } else if (n.type == "envelope")
                     op.kernel = Kernel::envelope;
+                else if (n.type == "envelope.follow") { op.kernel = Kernel::follower; op.arg = n.data.value("mode", std::string("peak")) == "rms"; }
+                else if (n.type == "slew") op.kernel = Kernel::slew;
+                else if (n.type == "amplitude.toDb") op.kernel = Kernel::to_db;
+                else if (n.type == "db.toAmplitude") op.kernel = Kernel::from_db;
+                else if (n.type == "dynamics.curve") op.kernel = Kernel::dynamics_curve;
+                else if (n.type == "saturator" || n.type == "wavefolder") { op.kernel = Kernel::saturator; op.arg = n.type == "wavefolder"; }
+                else if (n.type == "dc.block") op.kernel = Kernel::dc_block;
+                else if (n.type == "resonator.string") { op.kernel = Kernel::string_resonator; op.arg = uint32_t(plan.sample_rate / 20) + 4; }
+                else if (n.type == "lfo") {
+                    op.kernel = Kernel::lfo;
+                    const auto wave = n.data.value("wave", std::string("sine"));
+                    op.arg = wave == "triangle" ? 1 : wave == "saw" ? 2 : wave == "square" ? 3 : 0;
+                }
+                else if (n.type == "sample.hold") op.kernel = Kernel::sample_hold;
+                else if (n.type == "random.smooth") op.kernel = Kernel::random_smooth;
+                else if (n.type == "crossfade") op.kernel = Kernel::crossfade;
+                else if (n.type == "filter.allpass") op.kernel = Kernel::allpass;
+                else if (n.type == "reverb") { op.kernel = Kernel::reverb; op.arg = uint32_t(plan.sample_rate * .2) + 16; op.value = float(c); }
                 else if (n.type == "audio.input") {
                     op.kernel = Kernel::audio_input;
                     op.arg = c;
@@ -268,6 +336,13 @@ class Builder {
         visiting.erase(token);
         cache[token] = result;
         return result;
+    }
+    void probes(int32_t instrument = -1) {
+        for (const auto& [id, edge] : d.edges) {
+            const auto found = cache.find(edge.from + "/output/" + edge.output);
+            if (found != cache.end())
+                plan.probes.push_back({id, probe_key(d, edge), instrument, found->second, false, {}});
+        }
     }
     void finish_feedback() {
         for (size_t i = 0; i < feedbacks.size(); ++i) {
@@ -364,6 +439,7 @@ PlanSpec compile(const Document& d, float sr, bool optimize, const Assets& asset
         b.program.outputs.push_back(v);
     }
     b.finish_feedback();
+    b.probes();
     p.root = std::move(b.program);
     for (const auto& [id, n] : d.nodes) {
         int32_t instrument = -1;
@@ -377,13 +453,26 @@ PlanSpec compile(const Document& d, float sr, bool optimize, const Assets& asset
             continue;
         } else if (n.type == "automation") {
             if (n.data.value("enabled", true))
-                p.automation.push_back(compile_automation(d, n));
+                p.automation.push_back(compile_automation(n));
             continue;
         } else
             continue;
         for (const auto& [eid, e] : d.edges)
             if (e.to == id && e.input == (instrument >= 0 ? "midi" : "in"))
                 trace_midi(d, e.from, e.output, Route{0, instrument, endpoint, {}}, {}, p.routes);
+    }
+    size_t probe_routes = 0;
+    for (const auto& [id, edge] : d.edges) {
+        const auto ports = d.outputs(d.nodes.at(edge.from));
+        auto port = std::find_if(ports.begin(), ports.end(), [&](const Port& p) { return p.id == edge.output; });
+        if (port != ports.end() && port->kind == "midi") {
+            ProbeSpec probe{id, probe_key(d, edge), -1, {}, true, {}};
+            trace_midi(d, edge.from, edge.output, {}, {}, probe.routes);
+            probe_routes += probe.routes.size();
+            // Monitoring cannot make an otherwise valid DSP graph exceed capacity.
+            if (probe_routes > 8192) probe.routes.clear();
+            p.probes.push_back(std::move(probe));
+        }
     }
     return p;
 }

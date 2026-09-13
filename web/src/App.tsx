@@ -9,6 +9,7 @@ import { StatusBar } from './ui/StatusBar';
 import { ConnectDialog } from './ui/ConnectDialog';
 import { resolveConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
+import { PatternEditor } from './ui/PatternEditor';
 
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -18,6 +19,9 @@ export function App() {
   const recovery = useEditor((s) => s.recoveryDraft);
   const recoveryError = useEditor((s) => s.recoveryError);
   const presetToSave = useEditor((s) => s.presetToSave);
+  const patternNode = useEditor((s) => s.patternNode);
+  const pattern = document?.nodes.find((n) => n.id === patternNode);
+  useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
   const seeded = useRef(false);
 
   // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
@@ -98,6 +102,7 @@ export function App() {
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
+      {pattern && <PatternEditor key={pattern.id + ':' + pattern.incarnation} initialNode={pattern} />}
     </div>
   );
 }

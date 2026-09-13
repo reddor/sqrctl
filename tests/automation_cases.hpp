@@ -1,8 +1,7 @@
 namespace {
-Json lane_data(std::string target, std::string port, double length, Json points, bool loop = false,
+Json lane_data(double length, Json points, bool loop = false,
                std::string interpolation = "linear") {
-    return {{"target", {{"nodeId", target}, {"portId", port}}},
-            {"length", length},
+    return {{"length", length},
             {"points", points},
             {"loop", loop},
             {"interpolation", interpolation}};
@@ -13,7 +12,7 @@ Json point(double beat, Json values) {
 Document automation_document(Json data, Json manual = {-1, -2}) {
     return document(Json::array({node("value", "constant", {{"value", manual}}), node("out", "audio.output"),
                                  wire("out", "value", "out", "out", "in"),
-                                 node("lane", "automation", Json::object(), "root", data)}));
+                                 node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}));
 }
 void automation_tests() {
     test("automation signal fans out in stereo and survives downstream deletion", [] {
@@ -81,7 +80,7 @@ void automation_tests() {
             auto data = Json{{"length", 1}, {"points", {point(0, values), point(1, {0, 1})}}};
             Engine e;
             call(e, "transaction",
-                 {{"operations", {node("lane", "automation", Json::object(), "root", data)}}}, "test", false);
+                 {{"operations", {node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}}}, "test", false);
             CHECK(e.document().nodes.size() == 1);
         }
     });
@@ -122,10 +121,10 @@ void automation_tests() {
     });
     test("automation linear channels have exact endpoints and bypass smoothing", [] {
         const auto d = automation_document(
-            lane_data("value", "value", 8.0 / 24000, {point(0, {0, 1}), point(8.0 / 24000, {1, 0})}));
+            lane_data(8.0 / 24000, {point(0, {0, 1}), point(8.0 / 24000, {1, 0})}));
         auto r = renderer(d);
         const auto manual = render(*r, 2);
-        CHECK(manual[0][0] == -1 && manual[1][0] == -2);
+        CHECK(manual[0][0] == 0 && manual[1][0] == 1);
         start(*r);
         const auto audio = render(*r, 12);
         for (unsigned i = 0; i < 12; ++i) {
@@ -137,7 +136,7 @@ void automation_tests() {
     });
     test("hold automation and loop boundaries are sample accurate", [] {
         auto d = automation_document(
-            lane_data("value", "value", 8.0 / 24000,
+            lane_data(8.0 / 24000,
                       {point(0, {2}), point(3.0 / 24000, {4}), point(8.0 / 24000, {9})}, true, "hold"),
             {0});
         auto r = renderer(d);
@@ -147,7 +146,7 @@ void automation_tests() {
             CHECK(audio[i] == (i % 8 < 3 ? 2 : 4));
     });
     test("automation follows tempo, seek and transport stop", [] {
-        auto d = automation_document(lane_data("value", "value", 1, {point(0, {0}), point(1, {1})}), {-.5});
+        auto d = automation_document(lane_data(1, {point(0, {0}), point(1, {1})}), {-.5});
         auto r = renderer(d);
         start(*r);
         Event tempo;
@@ -167,16 +166,16 @@ void automation_tests() {
         Event stop;
         stop.kind = EventKind::stop;
         CHECK(r->enqueue(stop));
-        CHECK(render(*r, 1, 1)[0][0] == -.5f);
+        CHECK(render(*r, 1, 1)[0][0] == 0);
         seek.value = .75f;
         CHECK(r->enqueue(seek));
-        CHECK(render(*r, 1, 1)[0][0] == -.5f);
+        CHECK(render(*r, 1, 1)[0][0] == 0);
         start(*r);
         CHECK(std::abs(render(*r, 1, 1)[0][0] - .75f) < 1e-6);
     });
-    test("manual edits under automation persist and return on stop", [] {
+    test("wired automation leaves stored defaults intact until disconnected", [] {
         Engine e;
-        auto d = automation_document(lane_data("value", "value", 4, {point(0, {.75})}), {0});
+        auto d = automation_document(lane_data(4, {point(0, {.75})}), {0});
         call(e, "document.load", {{"document", d.json()}});
         call(e, "transport", {{"action", "play"}});
         CHECK(render(*e.renderer(), 1, 1)[0][0] == .75f);
@@ -187,6 +186,7 @@ void automation_tests() {
         edit(e, Json::array({{{"op", "node.rename"}, {"id", "value"}, {"name", "keep both values"}}}));
         CHECK(render(*e.renderer(), 32, 1)[0].back() == .75f);
         call(e, "transport", {{"action", "stop"}});
+        edit(e, Json::array({{{"op", "disconnect"}, {"id", "control"}}}));
         CHECK(std::abs(render(*e.renderer(), 1, 1)[0][0] - .25f) < 1e-5);
         CHECK(e.document().nodes.at("value").parameters.at("value") == Json({.25}));
     });
@@ -197,8 +197,8 @@ void automation_tests() {
         d.edges.erase("b");
         d.nodes.at("env").type = "adsr";
         d.nodes.at("env").parameters = {{"attack", {0}}, {"decay", {0}}, {"sustain", {1}}, {"release", {0}}};
-        d.apply(Json::array({node("lane", "automation", Json::object(), "root",
-                                  lane_data("osc", "value", 1, {point(0, {0}), point(1, {1})}))}),
+        d.apply(Json::array({node("lane", "automation", Json::object(), "synth",
+                                  lane_data(1, {point(0, {0}), point(1, {1})})), wire("control", "lane", "out", "osc", "value")}),
                 "test");
         auto r = renderer(d);
         start(*r);
@@ -240,7 +240,7 @@ void automation_tests() {
     });
     test("looping ramps agree across scalar and irregular block execution", [] {
         auto d = automation_document(lane_data(
-            "value", "value", 1, {point(0, {.1, .9}), point(.125, {.8, .2}), point(.75, {.2, .8})}, true));
+            1, {point(0, {.1, .9}), point(.125, {.8, .2}), point(.75, {.2, .8})}, true));
         d.transport["tempo"] = 137;
         auto a = std::make_unique<Renderer>(false, 1), b = std::make_unique<Renderer>(false, 32);
         for (auto* r : {a.get(), b.get()}) {
@@ -258,7 +258,7 @@ void automation_tests() {
         }
     });
     test("automation plans roundtrip and reject malformed runtime data", [] {
-        auto d = automation_document(lane_data("value", "value", 4, {point(0, {0, 1}), point(4, {1, 0})}));
+        auto d = automation_document(lane_data(4, {point(0, {0, 1}), point(4, {1, 0})}));
         const auto original = compile(d);
         CHECK(decode_plan(encode_plan(original)).automation == original.automation);
         for (int fault = 0; fault < 5; ++fault) {
@@ -287,13 +287,13 @@ void automation_tests() {
         Engine e;
         edit(e, Json::array({node("value", "constant", {{"value", {0}}})}));
         const auto before = e.document().json();
-        const auto valid = lane_data("value", "value", 4, {point(0, {0}), point(4, {1})});
+        const auto valid = lane_data(4, {point(0, {0}), point(4, {1})});
         for (int fault = 0; fault < 7; ++fault) {
             auto data = valid;
             if (fault == 0)
-                data["target"]["nodeId"] = "missing";
+                data["target"] = {{"nodeId", "value"}, {"portId", "value"}};
             if (fault == 1)
-                data["target"]["portId"] = "missing";
+                data["length"] = 0;
             if (fault == 2)
                 data["points"][1]["beat"] = 0;
             if (fault == 3)
@@ -305,29 +305,19 @@ void automation_tests() {
             if (fault == 6)
                 data["points"][0]["beat"] = .1;
             call(e, "transaction",
-                 {{"operations", {node("lane", "automation", Json::object(), "root", data)}}}, "test", false);
+                 {{"operations", {node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}}}, "test", false);
             CHECK(e.document().json() == before);
         }
         edit(e, Json::array({node("lane", "automation", Json::object(), "root", valid)}));
-        call(e, "transaction",
-             {{"operations", {node("duplicate", "automation", Json::object(), "root", valid)}}}, "test",
-             false);
-        call(e, "transaction",
-             {{"operations",
-               {{{"op", "parameter.set"}, {"nodeId", "value"}, {"portId", "value"}, {"values", {0, 1}}}}}},
-             "test", false);
-        call(e, "transaction",
-             {{"operations",
-               {node("source", "constant"), wire("connect", "source", "out", "value", "value")}}},
-             "test", false);
+        edit(e, Json::array({node("duplicate", "automation", Json::object(), "root", valid),
+                             wire("c1", "lane", "out", "value", "value"), wire("c2", "duplicate", "out", "value", "value")}));
         auto disabled = valid;
         disabled["enabled"] = false;
         edit(e, Json::array({{{"op", "node.data"}, {"id", "lane"}, {"data", disabled}},
-                             node("source", "constant"),
-                             wire("connect", "source", "out", "value", "value")}));
+                             {{"op", "node.data"}, {"id", "duplicate"}, {"data", disabled}}}));
         CHECK(compile(e.document()).automation.empty());
     });
-    test("automation edits replicate and target deletion removes dependent lanes", [] {
+    test("automation edits replicate and downstream deletion preserves the source", [] {
         Engine master({48000, false, false}), slave({48000, false, true});
         slave.connect_upstream();
         pump(master, slave);
@@ -337,13 +327,13 @@ void automation_tests() {
                     {{"operations",
                       Json::array({node("value", "constant", {{"value", {0}}}),
                                    node("lane", "automation", Json::object(), "root",
-                                        lane_data("value", "value", 4, {point(0, {0}), point(4, {1})}))})}}));
+                                        lane_data(4, {point(0, {0}), point(4, {1})}))})}}));
         pump(master, slave);
         CHECK(master.document().json() == slave.document().json());
         CHECK(master.document().nodes.contains("lane"));
         edit(master, Json::array({{{"op", "node.delete"}, {"id", "value"}}}));
         pump(master, slave);
-        CHECK(!master.document().nodes.contains("lane"));
+        CHECK(master.document().nodes.contains("lane"));
         CHECK(master.document().json() == slave.document().json());
     });
 }

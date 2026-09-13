@@ -77,11 +77,6 @@ Definition definition(const Json& preset) {
         in_voice |= id != result.root && result.graph.nodes.at(result.root).type == "instrument";
         result.voice |= n.type == "note" && !in_voice;
         result.instruments |= n.type == "instrument";
-        if (n.type == "automation" && n.data.contains("target")) {
-            const std::string target = n.data.at("target").at("nodeId");
-            require(target != "root" && result.graph.nodes.contains(target),
-                    "Capture automation together with its target inside the group");
-        }
     }
     require(!(result.voice && result.instruments),
             "Preset mixes an external voice context with nested instruments");
@@ -176,11 +171,6 @@ Json capture_preset(const Document& document, const Json& options) {
     for (const auto& [id, local] : ids) {
         const auto& n = document.nodes.at(id);
         auto data = n.data, metadata = n.metadata;
-        if (n.type == "automation" && data.contains("target")) {
-            const std::string target = data.at("target").at("nodeId");
-            require(ids.contains(target), "Capture automation together with its target inside the group");
-            data["target"]["nodeId"] = ids.at(target);
-        }
         if (id == root) {
             metadata.erase("org.sqrctl.preset");
             metadata["org.example.editor"]["position"] = {0, 0};
@@ -209,10 +199,6 @@ Json capture_preset(const Document& document, const Json& options) {
                                    {"output", e.output},
                                    {"to", ids.at(e.to)},
                                    {"input", e.input}});
-    for (const auto& [id, n] : document.nodes)
-        if (n.type == "automation" && n.data.contains("target") && !ids.contains(id) &&
-            ids.contains(n.data.at("target").at("nodeId")))
-            warnings.push_back("External automation is not included: " + id);
     Json preset = {{"format", "sqrctl.preset"},
                    {"version", 1},
                    {"id", options.at("presetId")},
@@ -255,8 +241,6 @@ PresetInsertion insert_preset(const Document& document, const Json& preset, cons
     for (const auto& value : preset.at("graph").at("nodes")) {
         const std::string local = value.at("id"), id = ids.at(local);
         auto data = value.at("data"), metadata = value.at("metadata");
-        if (value.at("type") == "automation" && data.contains("target"))
-            data["target"]["nodeId"] = ids.at(data.at("target").at("nodeId").get<std::string>());
         if (local == def.root) {
             const auto pos = options.value("position", Json::array({0, 0}));
             check_position(pos);

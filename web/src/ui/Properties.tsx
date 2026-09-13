@@ -7,11 +7,13 @@ import { DataEditor } from './DataEditor';
 import { GroupInterface, PortProperties, MoveSelection } from './GroupProperties';
 import { NodeSettings } from './NodeSettings';
 import { MidiProperties } from './MidiProperties';
+import { ConnectionInspector } from './ConnectionInspector';
 
 // Full editor for the selected node: name, signal parameters (per-channel), and
 // the raw `data` block for node types with operator settings.
 export function Properties() {
   const selected = useEditor((s) => s.selected);
+  const selectedConnection = useEditor((s) => s.selectedConnection);
   const selectedIds = useEditor((s) => s.selectedIds);
   const document = useEditor((s) => s.document);
   const types = useEditor((s) => s.types);
@@ -22,6 +24,8 @@ export function Properties() {
   const node = document?.nodes.find((n) => n.id === selected);
   const descriptor = node && document ? descriptorFor(document, node, types) : undefined;
 
+  if (selectedConnection && document?.connections.some((c) => c.id === selectedConnection))
+    return <div className="panel properties"><ConnectionInspector key={selectedConnection} id={selectedConnection} document={document} /></div>;
   if (selectedIds.length > 1 && document) {
     const reason = groupingError(document, selectedIds);
     return <div className="panel properties">
@@ -41,7 +45,7 @@ export function Properties() {
     return (
       <div className="panel properties">
         <h3>Properties</h3>
-        <div className="empty">Select a node to edit its parameters.</div>
+        <div className="empty">Select a node to edit its parameters, or a connection to inspect its signal.</div>
       </div>
     );
   }
@@ -77,6 +81,7 @@ export function Properties() {
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
+      {['automation', 'sequencer'].includes(node.type) && <div className="prop-section"><button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>Open {node.type === 'automation' ? 'automation' : 'piano roll'} editor ↗</button><p className="muted">Double-click the node to edit its {node.type === 'automation' ? 'curve' : 'notes'}. The canvas preview updates when you apply changes.</p></div>}
       {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}
       {descriptor?.inputs.some((p) => p.kind === 'signal') && (

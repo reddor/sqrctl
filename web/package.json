@@ -15,7 +15,8 @@
     "test:server": "node scripts/native-server-browser-test.cjs",
     "test:browser": "node scripts/browser-test.cjs",
     "test:midi": "node scripts/midi-browser-test.cjs",
-    "test:signals": "node scripts/signals-browser-test.cjs"
+    "test:signals": "node scripts/signals-browser-test.cjs",
+    "test:monitor": "node scripts/monitor-browser-test.cjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.6.0",

@@ -68,8 +68,8 @@ export function toGraph(
     target: c.to,
     sourceHandle: c.output,
     targetHandle: c.input,
-    type: 'smoothstep',
-    animated: c.input === 'in' || c.output === 'out',
+    type: 'connection',
+    data: { kind: descriptorFor(doc, doc.nodes.find((n) => n.id === c.from)!, types)?.outputs.find((p) => p.id === c.output)?.kind ?? 'signal' },
   }));
 
   return { nodes, edges, rects: layout };

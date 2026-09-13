@@ -504,9 +504,11 @@ const fixture = { operations: [
     await page.evaluate(() => window.__editor.getState().redo());
     assert.equal(shape(await doc()), shape(preset));
     await page.evaluate((id) => window.__editor.getState().select(id), melody.id);
-    await page.getByRole('spinbutton', { name: 'Step 1 note', exact: true }).fill('65');
-    await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
-    await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.notes[0] === 65, melody.id);
+    await page.evaluate((id) => window.__editor.getState().openPattern(id), melody.id);
+    await page.getByRole('spinbutton', { name: 'MIDI note', exact: true }).fill('65');
+    await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
+    await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.notes[0].note === 65, melody.id);
+    await page.getByRole('button', { name: 'Close editor', exact: true }).click();
     await page.evaluate(() => window.__editor.getState().play());
     await page.waitForFunction(() => window.__editor.getState().audioPeak > 0.001);
     await page.evaluate(() => window.__editor.getState().stop());
@@ -552,10 +554,10 @@ const fixture = { operations: [
     checks.push('wire reconnection preserves its identity and can be undone');
     await page.evaluate((id) => window.__editor.getState().select(id), melody.id);
     await page.getByRole('button', { name: /fit view/i }).click();
-    await page.getByRole('spinbutton', { name: 'Step 1 note', exact: true }).waitFor();
+    await page.getByRole('button', { name: /Open piano roll editor/ }).waitFor();
     assert.equal(await page.locator('.piano').count(), 0, 'Keyboard controls must unmount when another node is selected');
     assert.equal(await page.getByRole('button', { name: 'Enable keyboard', exact: true }).count(), 0);
-    assert.equal(await page.getByRole('form', { name: 'Node settings', exact: true }).count(), 1);
+    assert.equal(await page.getByRole('form', { name: 'Node settings', exact: true }).count(), 0);
     await page.screenshot({ path: path.join(webRoot, '../build/editor-workflow.png') });
     const beforePreset = await page.evaluate(() => window.__editor.getState().saveDocument());
     await page.evaluate((id) => window.__editor.getState().select(id), synth.id);

@@ -41,7 +41,7 @@ export function documentOperations(current: EngineDocument, target: EngineDocume
   }
   const depth = (n: EngineNode): number => { let d = 0, p = n.parent; const seen = new Set<string>(); while (before.has(p) && !seen.has(p)) { seen.add(p); p = before.get(p)!.parent; d++; } return d; };
   const removed = current.nodes.filter((n) => !after.has(n.id));
-  removed.sort((a, b) => Number(b.type === 'automation') - Number(a.type === 'automation') || depth(b) - depth(a));
+  removed.sort((a, b) => depth(b) - depth(a));
   ops.push(...removed.map((n): Operation => ({ op: 'node.delete', id: n.id })));
   for (const edge of target.connections) if (!retained.has(edge.id)) ops.push({ op: 'connect', ...edge });
   if (stable(current.data) !== stable(target.data)) ops.push({ op: 'document.data', data: target.data });

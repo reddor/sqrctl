@@ -10,6 +10,5 @@ export function connectionError(doc: EngineDocument, types: Map<string, NodeType
   if (!out || !into) return 'One of the ports no longer exists.';
   if (out.kind !== into.kind) return 'Signal ports connect to signal ports; MIDI ports connect to MIDI ports.';
   if (doc.connections.some((e) => e.id !== ignoreId && e.from === from && e.output === output && e.to === to && e.input === input)) return 'These ports are already connected.';
-  if (doc.nodes.some((n) => n.type === 'automation' && n.data.enabled !== false && (n.data.target as { nodeId?: string; portId?: string })?.nodeId === to && (n.data.target as { portId?: string })?.portId === input)) return 'Disable this input’s automation before connecting a signal.';
   return null;
 }

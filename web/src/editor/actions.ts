@@ -145,11 +145,6 @@ export function pasteOperations(doc: EngineDocument, clipboard: GraphClipboard, 
       for (let i = 2; used.has(port) || (n.type === 'group.input' && port === 'midi' && doc.nodes.find((p) => p.id === newParent)?.type === 'instrument'); i++) port = `${stem}-${i}`;
       n.data.port = port;
     }
-    if (n.type === 'automation' && n.data.target) {
-      const target = n.data.target as { nodeId: string; portId: string } | undefined;
-      if (!target || !idMap.has(target.nodeId)) throw new Error('Copy an automation lane together with its target node.');
-      n.data.target = { ...target, nodeId: idMap.get(target.nodeId)! };
-    }
     const meta = editorMetadata(n);
     const [x, y] = meta.position ?? [0, 0];
     operations.push({ op: 'node.create', id: idMap.get(n.id), type: n.type, parent: newParent,
@@ -163,8 +158,6 @@ export function pasteOperations(doc: EngineDocument, clipboard: GraphClipboard, 
 
 export function deleteOperations(doc: EngineDocument, ids: string[], edgeIds: string[] = []): Operation[] {
   const removed = selectionClosure(doc, ids);
-  // The engine also deletes automation targeting removed nodes.
-  for (const n of doc.nodes) if (n.type === 'automation' && removed.has((n.data.target as { nodeId?: string })?.nodeId ?? '')) removed.add(n.id);
   const operations: Operation[] = doc.connections.filter((e) => edgeIds.includes(e.id) && !removed.has(e.from) && !removed.has(e.to)).map((e) => ({ op: 'disconnect', id: e.id }));
   // Removing a public group port also removes its external wires and parameter.
   const parents = new Map<string, EngineNode>();
@@ -189,14 +182,8 @@ export function deleteOperations(doc: EngineDocument, ids: string[], edgeIds: st
     const meta = editorMetadata(original), sliders = { ...meta.sliders };
     for (const port of ports) delete sliders[port];
     if (ports.some((p) => meta.sliders?.[p])) operations.push({ op: 'node.metadata.set', id, key: EDITOR_METADATA_KEY, value: { ...meta, sliders } });
-    for (const lane of doc.nodes.filter((n) => n.type === 'automation' && n.data.target && !removed.has(n.id))) {
-      const target = lane.data.target as { nodeId: string; portId: string };
-      if (target.nodeId === id && ports.includes(target.portId)) operations.push({ op: 'node.delete', id: lane.id });
-    }
   }
   const rootNodes = selectionRoots(doc, ids);
-  // Explicit automation deletes must precede targets that cascade-delete them.
-  rootNodes.sort((a, b) => Number(b.type === 'automation') - Number(a.type === 'automation'));
   operations.push(...rootNodes.map((n): Operation => ({ op: 'node.delete', id: n.id })));
   return operations;
 }

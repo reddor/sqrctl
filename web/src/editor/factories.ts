@@ -1,14 +1,6 @@
-import { descriptorFor } from './ports';
-import type { EngineDocument, NodeTypeDescriptor } from './types';
+import type { EngineDocument } from './types';
 
-export function automationTargets(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, ignoreLane?: string) {
-  return doc.nodes.filter((n) => n.id !== 'root' && !n.data.immutable).flatMap((n) =>
-    (descriptorFor(doc, n, types)?.inputs ?? []).filter((p) => p.kind === 'signal' &&
-      !doc.connections.some((e) => e.to === n.id && e.input === p.id) &&
-      !doc.nodes.some((a) => a.id !== ignoreLane && a.type === 'automation' && a.data.enabled !== false && (a.data.target as { nodeId?: string; portId?: string })?.nodeId === n.id && (a.data.target as { portId?: string })?.portId === p.id))
-      .map((p) => ({ nodeId: n.id, portId: p.id, label: `${n.name || n.type} · ${p.id}`, values: n.parameters[p.id] ?? p.default ?? [0] })));
-}
-export function initialNodeData(type: string, doc: EngineDocument, _types: Map<string, NodeTypeDescriptor>, parent: string, _selected: string | null): Record<string, unknown> | undefined {
+export function initialNodeData(type: string, doc: EngineDocument, parent: string): Record<string, unknown> | undefined {
   if (type === 'channel.map') return { channels: [0] };
   if (type === 'sequencer') return { notes: [60, 64, 67, 72], beatsPerStep: 0.25, gate: 0.75, loop: true };
   if (type === 'automation') return { length: 4, loop: true, points: [{ beat: 0, values: [0] }, { beat: 2, values: [1] }, { beat: 4, values: [0] }] };

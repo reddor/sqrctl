@@ -31,6 +31,16 @@ export function editSliderValues(values: number[], value: number, channel: numbe
 export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange {
   const saved = editorMetadata(node).sliders?.[port.id];
   if (saved && validRange(saved)) return saved;
+  if (node.type === 'lfo' || node.type === 'random.smooth') {
+    if (port.id === 'frequency') return { min: 0, max: 20, step: 'any' };
+  }
+  if (['threshold', 'ceiling'].includes(port.id)) return { min: -60, max: 0, step: .1 };
+  if (['drive', 'makeup', 'trim'].includes(port.id)) return { min: -24, max: 36, step: .1 };
+  if (port.id === 'ratio') return { min: 1, max: 20, step: .1 };
+  if (port.id === 'knee') return { min: 0, max: 24, step: .1 };
+  if (['mix', 'brightness', 'damping', 'pluck'].includes(port.id)) return { min: 0, max: 1, step: 'any' };
+  if (port.id === 'seconds' && node.type === 'delay') return { min: 0, max: 2, step: 'any' };
+  if (['rise', 'fall'].includes(port.id)) return { min: 0, max: 2, step: 'any' };
   if (['frequency', 'cutoff'].includes(port.id)) return { min: 0, max: 20000, step: 'any' };
   if (['amplitude', 'gain', 'limit'].includes(port.id)) return { min: 0, max: 2, step: 'any' };
   if (['width', 'sustain', 'gate', 'feedback'].includes(port.id)) return { min: 0, max: 1, step: 'any' };

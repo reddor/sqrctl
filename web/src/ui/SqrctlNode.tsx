@@ -4,6 +4,8 @@ import { categoryOf } from './nodeColors';
 import { ParameterSliders } from './ParameterControl';
 import type { SqrctlNodeData } from '../editor/graph';
 import { NODE_HEADER_HEIGHT, portRowHeights } from '../editor/layout';
+import { isPattern } from '../editor/patterns';
+import { PatternPreview } from './PatternPreview';
 
 // Shared row geometry keeps ports aligned when a parameter expands to stereo.
 
@@ -28,7 +30,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
   const name = engineNode.name || (engineNode.type === 'group.input' || engineNode.type === 'group.output' ? String(engineNode.data.port ?? engineNode.type) : engineNode.type);
 
   return (
-    <div className={`sqrctl-node${isGroup ? ' group-card' : ''}${selected ? ' selected' : ''}`} title={isGroup ? 'Double-click to open' : undefined}>
+    <div className={`sqrctl-node${isGroup ? ' group-card' : ''}${selected ? ' selected' : ''}`} title={isGroup || isPattern(engineNode.type) ? 'Double-click to open' : undefined}>
       <div className={`head${isGroup ? ' group-title' : ''}`}>
         <span className="icon" style={{ background: category.color }} />
         <span className="name">{name}</span>
@@ -73,6 +75,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
         })}
       </div>
       {['midi.input', 'midi.output'].includes(engineNode.type) && <div className="node-device-status" title="Select this node to choose its MIDI device"><span className={`device-dot ${engineNode.data.available ? 'online' : ''}`} />{String(engineNode.data.deviceName ?? 'Choose MIDI device')}{engineNode.data.provider === 'native' && <span className="badge">Server</span>}</div>}
+      {isPattern(engineNode.type) && <PatternPreview node={engineNode} />}
       {footer}
     </div>
   );

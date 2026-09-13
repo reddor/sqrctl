@@ -1,0 +1,5368 @@
+[
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.round-bass",
+    "revision": "1",
+    "title": "Round bass",
+    "description": "Velocity-sensitive polyphonic instrument. Connect MIDI and use the exposed tone, envelope and level controls.",
+    "tags": [
+      "synth",
+      "instrument",
+      "bass"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "oscillator": 1,
+        "adsr": 1,
+        "group.input": 1,
+        "filter.svf": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Round bass",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.18
+            ]
+          },
+          "data": {
+            "wave": "saw"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.25
+            ],
+            "sustain": [
+              0.65
+            ],
+            "release": [
+              0.15
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.001
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.25
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.15
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              1.8
+            ]
+          },
+          "data": {
+            "mode": "lowpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              850
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "pitch",
+          "to": "osc",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-2",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-6",
+          "from": "osc",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-7",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-8",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-9",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-10",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-11",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-12",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-13",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-14",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.wide-pad",
+    "revision": "1",
+    "title": "Wide pad",
+    "description": "Velocity-sensitive polyphonic instrument. Connect MIDI and use the exposed tone, envelope and level controls.",
+    "tags": [
+      "synth",
+      "instrument",
+      "pad"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "oscillator": 1,
+        "multiply": 1,
+        "adsr": 1,
+        "group.input": 1,
+        "filter.svf": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Wide pad",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.18
+            ]
+          },
+          "data": {
+            "wave": "saw"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "detune",
+          "type": "multiply",
+          "parent": "unit",
+          "name": "detune",
+          "parameters": {
+            "b": [
+              0.997,
+              1.003
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.5
+            ],
+            "decay": [
+              0.25
+            ],
+            "sustain": [
+              0.65
+            ],
+            "release": [
+              1.5
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.5
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.25
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              1.5
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              0.707
+            ]
+          },
+          "data": {
+            "mode": "lowpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              2200
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "pitch",
+          "to": "detune",
+          "input": "a"
+        },
+        {
+          "id": "wire-2",
+          "from": "detune",
+          "output": "out",
+          "to": "osc",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-3",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-7",
+          "from": "osc",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-8",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-9",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-10",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-11",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-12",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-13",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-14",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-15",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.bright-lead",
+    "revision": "1",
+    "title": "Bright lead",
+    "description": "Velocity-sensitive polyphonic instrument. Connect MIDI and use the exposed tone, envelope and level controls.",
+    "tags": [
+      "synth",
+      "instrument",
+      "lead"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "oscillator": 1,
+        "adsr": 1,
+        "group.input": 1,
+        "filter.svf": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Bright lead",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.18
+            ]
+          },
+          "data": {
+            "wave": "saw"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.25
+            ],
+            "sustain": [
+              0.65
+            ],
+            "release": [
+              0.15
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.001
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.25
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.15
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              0.707
+            ]
+          },
+          "data": {
+            "mode": "lowpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              6500
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "pitch",
+          "to": "osc",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-2",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-6",
+          "from": "osc",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-7",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-8",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-9",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-10",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-11",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-12",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-13",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-14",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.glass-bell",
+    "revision": "1",
+    "title": "Glass bell",
+    "description": "Velocity-sensitive polyphonic instrument. Connect MIDI and use the exposed tone, envelope and level controls.",
+    "tags": [
+      "synth",
+      "instrument",
+      "bell"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "oscillator": 1,
+        "multiply": 1,
+        "adsr": 1,
+        "group.input": 1,
+        "filter.svf": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Glass bell",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.18
+            ]
+          },
+          "data": {
+            "wave": "sine"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "ratio",
+          "type": "multiply",
+          "parent": "unit",
+          "name": "ratio",
+          "parameters": {
+            "b": [
+              2.01
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "fm",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "fm",
+          "parameters": {
+            "amplitude": [
+              150
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.25
+            ],
+            "sustain": [
+              0
+            ],
+            "release": [
+              0.15
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.001
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              2
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              1.2
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              0.707
+            ]
+          },
+          "data": {
+            "mode": "lowpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              6500
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "pitch",
+          "to": "osc",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-2",
+          "from": "note",
+          "output": "pitch",
+          "to": "ratio",
+          "input": "a"
+        },
+        {
+          "id": "wire-3",
+          "from": "ratio",
+          "output": "out",
+          "to": "fm",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-4",
+          "from": "fm",
+          "output": "out",
+          "to": "osc",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-5",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-7",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-8",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-9",
+          "from": "osc",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-10",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-11",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-12",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-13",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-14",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-15",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-16",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-17",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.plucked-string",
+    "revision": "1",
+    "title": "Plucked string",
+    "description": "Velocity-sensitive polyphonic instrument. Connect MIDI and use the exposed tone, envelope and level controls.",
+    "tags": [
+      "synth",
+      "instrument",
+      "pluck"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "resonator.string": 1,
+        "group.input": 1,
+        "dc.block": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Plucked string",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "decay": {
+                  "min": 0.05,
+                  "max": 12,
+                  "step": "any"
+                },
+                "brightness": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "string",
+          "type": "resonator.string",
+          "parent": "unit",
+          "name": "string",
+          "parameters": {
+            "pluck": [
+              0.35
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              3
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-brightness",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "brightness",
+          "parameters": {
+            "default": [
+              0.65
+            ]
+          },
+          "data": {
+            "port": "brightness",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "dc",
+          "type": "dc.block",
+          "parent": "unit",
+          "name": "dc",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              0.7
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "pitch",
+          "to": "string",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-2",
+          "from": "note",
+          "output": "gate",
+          "to": "string",
+          "input": "gate"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-decay",
+          "output": "out",
+          "to": "string",
+          "input": "decay"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-brightness",
+          "output": "out",
+          "to": "string",
+          "input": "brightness"
+        },
+        {
+          "id": "wire-5",
+          "from": "string",
+          "output": "out",
+          "to": "dc",
+          "input": "in"
+        },
+        {
+          "id": "wire-6",
+          "from": "dc",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-7",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-8",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-9",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-10",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.deep-kick",
+    "revision": "1",
+    "title": "Deep kick",
+    "description": "Velocity-sensitive percussion. Each MIDI note triggers a hit; Tune sets the body frequency.",
+    "tags": [
+      "percussion",
+      "instrument",
+      "kick"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "oscillator": 1,
+        "adsr": 1,
+        "gain": 1,
+        "add": 1,
+        "group.input": 1,
+        "filter.svf": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Deep kick",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "tune": {
+                  "min": 25,
+                  "max": 100,
+                  "step": "any"
+                },
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.18
+            ]
+          },
+          "data": {
+            "wave": "sine"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "pitch-env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "pitch-env",
+          "parameters": {
+            "attack": [
+              0
+            ],
+            "decay": [
+              0.035
+            ],
+            "sustain": [
+              0
+            ],
+            "release": [
+              0.01
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "sweep",
+          "type": "gain",
+          "parent": "unit",
+          "name": "sweep",
+          "parameters": {
+            "gain": [
+              130
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "pitch",
+          "type": "add",
+          "parent": "unit",
+          "name": "pitch",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-tune",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "tune",
+          "parameters": {
+            "default": [
+              48
+            ]
+          },
+          "data": {
+            "port": "tune",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.35
+            ],
+            "sustain": [
+              0
+            ],
+            "release": [
+              0.15
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.001
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.35
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.15
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              0.707
+            ]
+          },
+          "data": {
+            "mode": "lowpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              6500
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "gate",
+          "to": "pitch-env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-2",
+          "from": "pitch-env",
+          "output": "out",
+          "to": "sweep",
+          "input": "in"
+        },
+        {
+          "id": "wire-3",
+          "from": "sweep",
+          "output": "out",
+          "to": "pitch",
+          "input": "a"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-tune",
+          "output": "out",
+          "to": "pitch",
+          "input": "b"
+        },
+        {
+          "id": "wire-5",
+          "from": "pitch",
+          "output": "out",
+          "to": "osc",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-6",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-7",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-8",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-9",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-10",
+          "from": "osc",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-11",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-12",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-13",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-14",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-15",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-16",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-17",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-18",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.noise-snare",
+    "revision": "1",
+    "title": "Noise snare",
+    "description": "Velocity-sensitive percussion. Each MIDI note triggers a hit; Tune sets the body frequency.",
+    "tags": [
+      "percussion",
+      "instrument",
+      "snare"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "noise": 1,
+        "adsr": 1,
+        "group.input": 1,
+        "oscillator": 1,
+        "add": 1,
+        "filter.svf": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Noise snare",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "tune": {
+                  "min": 80,
+                  "max": 350,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "noise",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.5
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.25
+            ],
+            "sustain": [
+              0
+            ],
+            "release": [
+              0.15
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.001
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.25
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.15
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "body",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "body",
+          "parameters": {
+            "amplitude": [
+              0.22
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-tune",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "tune",
+          "parameters": {
+            "default": [
+              180
+            ]
+          },
+          "data": {
+            "port": "tune",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "sum",
+          "type": "add",
+          "parent": "unit",
+          "name": "sum",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              0.707
+            ]
+          },
+          "data": {
+            "mode": "highpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              700
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-tune",
+          "output": "out",
+          "to": "body",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-6",
+          "from": "osc",
+          "output": "out",
+          "to": "sum",
+          "input": "a"
+        },
+        {
+          "id": "wire-7",
+          "from": "body",
+          "output": "out",
+          "to": "sum",
+          "input": "b"
+        },
+        {
+          "id": "wire-8",
+          "from": "sum",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-9",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-10",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-11",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-12",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-13",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-14",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-15",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-16",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.crisp-hat",
+    "revision": "1",
+    "title": "Crisp hi-hat",
+    "description": "Velocity-sensitive percussion. Each MIDI note triggers a hit; Tune sets the body frequency.",
+    "tags": [
+      "percussion",
+      "instrument",
+      "hat"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "noise": 1,
+        "adsr": 1,
+        "group.input": 1,
+        "filter.svf": 1,
+        "gain": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Crisp hi-hat",
+          "parameters": {},
+          "data": {
+            "voices": 8
+          },
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "attack": {
+                  "min": 0,
+                  "max": 3,
+                  "step": "any"
+                },
+                "decay": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 6,
+                  "step": "any"
+                },
+                "cutoff": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "note",
+          "type": "note",
+          "parent": "unit",
+          "name": "note",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "osc",
+          "type": "noise",
+          "parent": "unit",
+          "name": "osc",
+          "parameters": {
+            "amplitude": [
+              0.5
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "env",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.06
+            ],
+            "sustain": [
+              0
+            ],
+            "release": [
+              0.15
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.001
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.06
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.15
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "filter",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "filter",
+          "parameters": {
+            "q": [
+              0.707
+            ]
+          },
+          "data": {
+            "mode": "highpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-cutoff",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "cutoff",
+          "parameters": {
+            "default": [
+              6500
+            ]
+          },
+          "data": {
+            "port": "cutoff",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "amp",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "velocity",
+          "type": "gain",
+          "parent": "unit",
+          "name": "velocity",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "level",
+          "type": "gain",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "level",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "note",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-attack",
+          "output": "out",
+          "to": "env",
+          "input": "attack"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-decay",
+          "output": "out",
+          "to": "env",
+          "input": "decay"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-release",
+          "output": "out",
+          "to": "env",
+          "input": "release"
+        },
+        {
+          "id": "wire-5",
+          "from": "osc",
+          "output": "out",
+          "to": "filter",
+          "input": "in"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-cutoff",
+          "output": "out",
+          "to": "filter",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-7",
+          "from": "filter",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-8",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-9",
+          "from": "amp",
+          "output": "out",
+          "to": "velocity",
+          "input": "in"
+        },
+        {
+          "id": "wire-10",
+          "from": "note",
+          "output": "velocity",
+          "to": "velocity",
+          "input": "gain"
+        },
+        {
+          "id": "wire-11",
+          "from": "velocity",
+          "output": "out",
+          "to": "level",
+          "input": "in"
+        },
+        {
+          "id": "wire-12",
+          "from": "control-level",
+          "output": "out",
+          "to": "level",
+          "input": "gain"
+        },
+        {
+          "id": "wire-13",
+          "from": "level",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.rubber-echo",
+    "revision": "1",
+    "title": "Rubber echo",
+    "description": "Fractional delay with a 50 ms moving-head response: changing Time bends the pitch. Mix blends dry and wet; feedback is bounded. Times are in seconds.",
+    "tags": [
+      "effect",
+      "delay"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "delay": 1,
+        "crossfade": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Rubber echo",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "time": {
+                  "min": 0.0001,
+                  "max": 2,
+                  "step": "any"
+                },
+                "feedback": {
+                  "min": -0.95,
+                  "max": 0.95,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "delay",
+          "type": "delay",
+          "parent": "unit",
+          "name": "delay",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-time",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "time",
+          "parameters": {
+            "default": [
+              0.35
+            ]
+          },
+          "data": {
+            "port": "time",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-feedback",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "feedback",
+          "parameters": {
+            "default": [
+              0.42
+            ]
+          },
+          "data": {
+            "port": "feedback",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "mix",
+          "type": "crossfade",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              0.3
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "delay",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-time",
+          "output": "out",
+          "to": "delay",
+          "input": "seconds"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-feedback",
+          "output": "out",
+          "to": "delay",
+          "input": "feedback"
+        },
+        {
+          "id": "wire-4",
+          "from": "input",
+          "output": "out",
+          "to": "mix",
+          "input": "a"
+        },
+        {
+          "id": "wire-5",
+          "from": "delay",
+          "output": "out",
+          "to": "mix",
+          "input": "b"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-mix",
+          "output": "out",
+          "to": "mix",
+          "input": "mix"
+        },
+        {
+          "id": "wire-7",
+          "from": "mix",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.stereo-echo",
+    "revision": "1",
+    "title": "Stereo echo",
+    "description": "Fractional delay with a 50 ms moving-head response: changing Time bends the pitch. Mix blends dry and wet; feedback is bounded. Times are in seconds.",
+    "tags": [
+      "effect",
+      "delay"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "delay": 1,
+        "crossfade": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Stereo echo",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "time": {
+                  "min": 0.0001,
+                  "max": 2,
+                  "step": "any"
+                },
+                "feedback": {
+                  "min": -0.95,
+                  "max": 0.95,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "delay",
+          "type": "delay",
+          "parent": "unit",
+          "name": "delay",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-time",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "time",
+          "parameters": {
+            "default": [
+              0.28,
+              0.42
+            ]
+          },
+          "data": {
+            "port": "time",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-feedback",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "feedback",
+          "parameters": {
+            "default": [
+              0.4
+            ]
+          },
+          "data": {
+            "port": "feedback",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "mix",
+          "type": "crossfade",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              0.3
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "delay",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-time",
+          "output": "out",
+          "to": "delay",
+          "input": "seconds"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-feedback",
+          "output": "out",
+          "to": "delay",
+          "input": "feedback"
+        },
+        {
+          "id": "wire-4",
+          "from": "input",
+          "output": "out",
+          "to": "mix",
+          "input": "a"
+        },
+        {
+          "id": "wire-5",
+          "from": "delay",
+          "output": "out",
+          "to": "mix",
+          "input": "b"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-mix",
+          "output": "out",
+          "to": "mix",
+          "input": "mix"
+        },
+        {
+          "id": "wire-7",
+          "from": "mix",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.ensemble",
+    "revision": "1",
+    "title": "Stereo ensemble",
+    "description": "Fractional delay with a 50 ms moving-head response: changing Time bends the pitch. Mix blends dry and wet; feedback is bounded. Times are in seconds.",
+    "tags": [
+      "effect",
+      "delay",
+      "modulation"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "delay": 1,
+        "lfo": 1,
+        "crossfade": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Stereo ensemble",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "time": {
+                  "min": 0.0001,
+                  "max": 2,
+                  "step": "any"
+                },
+                "feedback": {
+                  "min": -0.95,
+                  "max": 0.95,
+                  "step": "any"
+                },
+                "rate": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "depth": {
+                  "min": 0,
+                  "max": 0.01,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "delay",
+          "type": "delay",
+          "parent": "unit",
+          "name": "delay",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-time",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "time",
+          "parameters": {
+            "default": [
+              0.014,
+              0.019
+            ]
+          },
+          "data": {
+            "port": "time",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-feedback",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "feedback",
+          "parameters": {
+            "default": [
+              0.08
+            ]
+          },
+          "data": {
+            "port": "feedback",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "lfo",
+          "type": "lfo",
+          "parent": "unit",
+          "name": "lfo",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-rate",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "rate",
+          "parameters": {
+            "default": [
+              0.7
+            ]
+          },
+          "data": {
+            "port": "rate",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-depth",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "depth",
+          "parameters": {
+            "default": [
+              0.003
+            ]
+          },
+          "data": {
+            "port": "depth",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "mix",
+          "type": "crossfade",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              0.45
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "delay",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-time",
+          "output": "out",
+          "to": "delay",
+          "input": "seconds"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-feedback",
+          "output": "out",
+          "to": "delay",
+          "input": "feedback"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-rate",
+          "output": "out",
+          "to": "lfo",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-depth",
+          "output": "out",
+          "to": "lfo",
+          "input": "depth"
+        },
+        {
+          "id": "wire-6",
+          "from": "lfo",
+          "output": "out",
+          "to": "delay",
+          "input": "seconds"
+        },
+        {
+          "id": "wire-7",
+          "from": "input",
+          "output": "out",
+          "to": "mix",
+          "input": "a"
+        },
+        {
+          "id": "wire-8",
+          "from": "delay",
+          "output": "out",
+          "to": "mix",
+          "input": "b"
+        },
+        {
+          "id": "wire-9",
+          "from": "control-mix",
+          "output": "out",
+          "to": "mix",
+          "input": "mix"
+        },
+        {
+          "id": "wire-10",
+          "from": "mix",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.flanger",
+    "revision": "1",
+    "title": "Rubber flanger",
+    "description": "Fractional delay with a 50 ms moving-head response: changing Time bends the pitch. Mix blends dry and wet; feedback is bounded. Times are in seconds.",
+    "tags": [
+      "effect",
+      "delay",
+      "modulation"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "delay": 1,
+        "lfo": 1,
+        "crossfade": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Rubber flanger",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "time": {
+                  "min": 0.0001,
+                  "max": 2,
+                  "step": "any"
+                },
+                "feedback": {
+                  "min": -0.95,
+                  "max": 0.95,
+                  "step": "any"
+                },
+                "rate": {
+                  "min": 0.01,
+                  "max": 5,
+                  "step": "any"
+                },
+                "depth": {
+                  "min": 0,
+                  "max": 0.01,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "delay",
+          "type": "delay",
+          "parent": "unit",
+          "name": "delay",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-time",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "time",
+          "parameters": {
+            "default": [
+              0.003
+            ]
+          },
+          "data": {
+            "port": "time",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-feedback",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "feedback",
+          "parameters": {
+            "default": [
+              0.6
+            ]
+          },
+          "data": {
+            "port": "feedback",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "lfo",
+          "type": "lfo",
+          "parent": "unit",
+          "name": "lfo",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-rate",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "rate",
+          "parameters": {
+            "default": [
+              0.2
+            ]
+          },
+          "data": {
+            "port": "rate",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-depth",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "depth",
+          "parameters": {
+            "default": [
+              0.002
+            ]
+          },
+          "data": {
+            "port": "depth",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "mix",
+          "type": "crossfade",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              0.5
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "delay",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-time",
+          "output": "out",
+          "to": "delay",
+          "input": "seconds"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-feedback",
+          "output": "out",
+          "to": "delay",
+          "input": "feedback"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-rate",
+          "output": "out",
+          "to": "lfo",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-depth",
+          "output": "out",
+          "to": "lfo",
+          "input": "depth"
+        },
+        {
+          "id": "wire-6",
+          "from": "lfo",
+          "output": "out",
+          "to": "delay",
+          "input": "seconds"
+        },
+        {
+          "id": "wire-7",
+          "from": "input",
+          "output": "out",
+          "to": "mix",
+          "input": "a"
+        },
+        {
+          "id": "wire-8",
+          "from": "delay",
+          "output": "out",
+          "to": "mix",
+          "input": "b"
+        },
+        {
+          "id": "wire-9",
+          "from": "control-mix",
+          "output": "out",
+          "to": "mix",
+          "input": "mix"
+        },
+        {
+          "id": "wire-10",
+          "from": "mix",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.small-room",
+    "revision": "1",
+    "title": "Small room",
+    "description": "Stereo four-line feedback-delay-network reverb. Decay is the nominal broadband RT60; damping shortens the high-frequency tail.",
+    "tags": [
+      "effect",
+      "reverb",
+      "stereo"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "reverb": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Small room",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "decay": {
+                  "min": 0.1,
+                  "max": 15,
+                  "step": "any"
+                },
+                "damping": {
+                  "min": 0,
+                  "max": 0.98,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "reverb",
+          "type": "reverb",
+          "parent": "unit",
+          "name": "reverb",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              0.7
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-damping",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "damping",
+          "parameters": {
+            "default": [
+              0.65
+            ]
+          },
+          "data": {
+            "port": "damping",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              0.22
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "reverb",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-decay",
+          "output": "out",
+          "to": "reverb",
+          "input": "decay"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-damping",
+          "output": "out",
+          "to": "reverb",
+          "input": "damping"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-mix",
+          "output": "out",
+          "to": "reverb",
+          "input": "mix"
+        },
+        {
+          "id": "wire-5",
+          "from": "reverb",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.soft-hall",
+    "revision": "1",
+    "title": "Soft hall",
+    "description": "Stereo four-line feedback-delay-network reverb. Decay is the nominal broadband RT60; damping shortens the high-frequency tail.",
+    "tags": [
+      "effect",
+      "reverb",
+      "stereo"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "reverb": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Soft hall",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "decay": {
+                  "min": 0.1,
+                  "max": 15,
+                  "step": "any"
+                },
+                "damping": {
+                  "min": 0,
+                  "max": 0.98,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "reverb",
+          "type": "reverb",
+          "parent": "unit",
+          "name": "reverb",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-decay",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "decay",
+          "parameters": {
+            "default": [
+              3.8
+            ]
+          },
+          "data": {
+            "port": "decay",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-damping",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "damping",
+          "parameters": {
+            "default": [
+              0.5
+            ]
+          },
+          "data": {
+            "port": "damping",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              0.28
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "reverb",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-decay",
+          "output": "out",
+          "to": "reverb",
+          "input": "decay"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-damping",
+          "output": "out",
+          "to": "reverb",
+          "input": "damping"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-mix",
+          "output": "out",
+          "to": "reverb",
+          "input": "mix"
+        },
+        {
+          "id": "wire-5",
+          "from": "reverb",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.warm-drive",
+    "revision": "1",
+    "title": "Warm drive",
+    "description": "Antiderivative-antialiased waveshaping followed by DC removal. Drive and trim are in dB; bias changes symmetry. Dry/wet is aligned inside the shaper.",
+    "tags": [
+      "effect",
+      "distortion"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "saturator": 1,
+        "dc.block": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Warm drive",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "drive": {
+                  "min": 0,
+                  "max": 36,
+                  "step": "any"
+                },
+                "bias": {
+                  "min": -2,
+                  "max": 2,
+                  "step": "any"
+                },
+                "trim": {
+                  "min": -24,
+                  "max": 12,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "shape",
+          "type": "saturator",
+          "parent": "unit",
+          "name": "shape",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-drive",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "drive",
+          "parameters": {
+            "default": [
+              9
+            ]
+          },
+          "data": {
+            "port": "drive",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-bias",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "bias",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "bias",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-trim",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "trim",
+          "parameters": {
+            "default": [
+              -6
+            ]
+          },
+          "data": {
+            "port": "trim",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "dc",
+          "type": "dc.block",
+          "parent": "unit",
+          "name": "dc",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "shape",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-drive",
+          "output": "out",
+          "to": "shape",
+          "input": "drive"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-bias",
+          "output": "out",
+          "to": "shape",
+          "input": "bias"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-trim",
+          "output": "out",
+          "to": "shape",
+          "input": "trim"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-mix",
+          "output": "out",
+          "to": "shape",
+          "input": "mix"
+        },
+        {
+          "id": "wire-6",
+          "from": "shape",
+          "output": "out",
+          "to": "dc",
+          "input": "in"
+        },
+        {
+          "id": "wire-7",
+          "from": "dc",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.sine-fold",
+    "revision": "1",
+    "title": "Sine fold",
+    "description": "Antiderivative-antialiased waveshaping followed by DC removal. Drive and trim are in dB; bias changes symmetry. Dry/wet is aligned inside the shaper.",
+    "tags": [
+      "effect",
+      "distortion"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "wavefolder": 1,
+        "dc.block": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Sine fold",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "drive": {
+                  "min": 0,
+                  "max": 36,
+                  "step": "any"
+                },
+                "bias": {
+                  "min": -2,
+                  "max": 2,
+                  "step": "any"
+                },
+                "trim": {
+                  "min": -24,
+                  "max": 12,
+                  "step": "any"
+                },
+                "mix": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "shape",
+          "type": "wavefolder",
+          "parent": "unit",
+          "name": "shape",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-drive",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "drive",
+          "parameters": {
+            "default": [
+              15
+            ]
+          },
+          "data": {
+            "port": "drive",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-bias",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "bias",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "bias",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-trim",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "trim",
+          "parameters": {
+            "default": [
+              -6
+            ]
+          },
+          "data": {
+            "port": "trim",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-mix",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "mix",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "mix",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "dc",
+          "type": "dc.block",
+          "parent": "unit",
+          "name": "dc",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "shape",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-drive",
+          "output": "out",
+          "to": "shape",
+          "input": "drive"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-bias",
+          "output": "out",
+          "to": "shape",
+          "input": "bias"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-trim",
+          "output": "out",
+          "to": "shape",
+          "input": "trim"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-mix",
+          "output": "out",
+          "to": "shape",
+          "input": "mix"
+        },
+        {
+          "id": "wire-6",
+          "from": "shape",
+          "output": "out",
+          "to": "dc",
+          "input": "in"
+        },
+        {
+          "id": "wire-7",
+          "from": "dc",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.bus-compressor",
+    "revision": "1",
+    "title": "Bus compressor",
+    "description": "Stereo-linked peak compressor. Connect Sidechain to duck from another source; leave it disconnected to follow the audio input. Gain output includes makeup.",
+    "tags": [
+      "effect",
+      "dynamics",
+      "mastering"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "compressor": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Bus compressor",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "threshold": {
+                  "min": -60,
+                  "max": 0,
+                  "step": "any"
+                },
+                "ratio": {
+                  "min": 1,
+                  "max": 20,
+                  "step": "any"
+                },
+                "attack": {
+                  "min": 0,
+                  "max": 0.2,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.01,
+                  "max": 2,
+                  "step": "any"
+                },
+                "makeup": {
+                  "min": -12,
+                  "max": 24,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "compressor",
+          "type": "compressor",
+          "parent": "unit",
+          "name": "compressor",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "sidechain",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "sidechain",
+          "parameters": {},
+          "data": {
+            "port": "sidechain",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-threshold",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "threshold",
+          "parameters": {
+            "default": [
+              -18
+            ]
+          },
+          "data": {
+            "port": "threshold",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-ratio",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "ratio",
+          "parameters": {
+            "default": [
+              2
+            ]
+          },
+          "data": {
+            "port": "ratio",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-attack",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "attack",
+          "parameters": {
+            "default": [
+              0.02
+            ]
+          },
+          "data": {
+            "port": "attack",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.2
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-makeup",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "makeup",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "makeup",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "gain-out",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Gain control",
+          "parameters": {},
+          "data": {
+            "port": "gain",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "compressor",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "input",
+          "output": "out",
+          "to": "sidechain",
+          "input": "default"
+        },
+        {
+          "id": "wire-3",
+          "from": "sidechain",
+          "output": "out",
+          "to": "compressor",
+          "input": "sidechain"
+        },
+        {
+          "id": "wire-4",
+          "from": "control-threshold",
+          "output": "out",
+          "to": "compressor",
+          "input": "threshold"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-ratio",
+          "output": "out",
+          "to": "compressor",
+          "input": "ratio"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-attack",
+          "output": "out",
+          "to": "compressor",
+          "input": "attack"
+        },
+        {
+          "id": "wire-7",
+          "from": "control-release",
+          "output": "out",
+          "to": "compressor",
+          "input": "release"
+        },
+        {
+          "id": "wire-8",
+          "from": "control-makeup",
+          "output": "out",
+          "to": "compressor",
+          "input": "makeup"
+        },
+        {
+          "id": "wire-9",
+          "from": "compressor",
+          "output": "gain",
+          "to": "gain-out",
+          "input": "in"
+        },
+        {
+          "id": "wire-10",
+          "from": "compressor",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.output-limiter",
+    "revision": "1",
+    "title": "Output limiter",
+    "description": "Stereo-linked sample-peak limiter with 5 ms lookahead. Ceiling is dBFS. This is not a true-peak limiter; place it last in the output chain.",
+    "tags": [
+      "effect",
+      "dynamics",
+      "mastering"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "limiter": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Output limiter",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "ceiling": {
+                  "min": -24,
+                  "max": 0,
+                  "step": "any"
+                },
+                "release": {
+                  "min": 0.005,
+                  "max": 1,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "limiter",
+          "type": "limiter",
+          "parent": "unit",
+          "name": "limiter",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-ceiling",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "ceiling",
+          "parameters": {
+            "default": [
+              -1
+            ]
+          },
+          "data": {
+            "port": "ceiling",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-release",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "release",
+          "parameters": {
+            "default": [
+              0.1
+            ]
+          },
+          "data": {
+            "port": "release",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "input",
+          "output": "out",
+          "to": "limiter",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "control-ceiling",
+          "output": "out",
+          "to": "limiter",
+          "input": "ceiling"
+        },
+        {
+          "id": "wire-3",
+          "from": "control-release",
+          "output": "out",
+          "to": "limiter",
+          "input": "release"
+        },
+        {
+          "id": "wire-4",
+          "from": "limiter",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.gentle-master",
+    "revision": "1",
+    "title": "Gentle master",
+    "description": "DC removal, gentle linked compression, subtle saturation and a -1 dBFS sample-peak ceiling. 5 ms limiter lookahead plus the shaper response; suitable as a starting point, with no loudness normalization.",
+    "tags": [
+      "effect",
+      "mastering",
+      "dynamics"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "any",
+      "nodeTypes": {
+        "group": 1,
+        "group.input": 1,
+        "db.toAmplitude": 1,
+        "gain": 1,
+        "dc.block": 1,
+        "compressor": 1,
+        "saturator": 1,
+        "limiter": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "group",
+          "parent": "",
+          "name": "Gentle master",
+          "parameters": {},
+          "data": {},
+          "metadata": {
+            "sqrctl.editor": {
+              "sliders": {
+                "inputGain": {
+                  "min": -24,
+                  "max": 24,
+                  "step": "any"
+                },
+                "threshold": {
+                  "min": -36,
+                  "max": 0,
+                  "step": "any"
+                },
+                "ceiling": {
+                  "min": -12,
+                  "max": 0,
+                  "step": "any"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "input",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Audio input",
+          "parameters": {},
+          "data": {
+            "port": "in",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "pre",
+          "type": "db.toAmplitude",
+          "parent": "unit",
+          "name": "pre",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-inputGain",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "inputGain",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "inputGain",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "gain",
+          "type": "gain",
+          "parent": "unit",
+          "name": "gain",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "dc",
+          "type": "dc.block",
+          "parent": "unit",
+          "name": "dc",
+          "parameters": {
+            "cutoff": [
+              20
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "comp",
+          "type": "compressor",
+          "parent": "unit",
+          "name": "comp",
+          "parameters": {
+            "ratio": [
+              1.6
+            ],
+            "attack": [
+              0.025
+            ],
+            "release": [
+              0.2
+            ],
+            "knee": [
+              9
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-threshold",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "threshold",
+          "parameters": {
+            "default": [
+              -15
+            ]
+          },
+          "data": {
+            "port": "threshold",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "sat",
+          "type": "saturator",
+          "parent": "unit",
+          "name": "sat",
+          "parameters": {
+            "drive": [
+              1
+            ],
+            "trim": [
+              -1
+            ],
+            "mix": [
+              0.1
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "limit",
+          "type": "limiter",
+          "parent": "unit",
+          "name": "limit",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-ceiling",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "ceiling",
+          "parameters": {
+            "default": [
+              -1
+            ]
+          },
+          "data": {
+            "port": "ceiling",
+            "kind": "signal"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "output",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "Audio output",
+          "parameters": {},
+          "data": {
+            "port": "out",
+            "kind": "signal"
+          },
+          "metadata": {}
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "control-inputGain",
+          "output": "out",
+          "to": "pre",
+          "input": "in"
+        },
+        {
+          "id": "wire-2",
+          "from": "input",
+          "output": "out",
+          "to": "gain",
+          "input": "in"
+        },
+        {
+          "id": "wire-3",
+          "from": "pre",
+          "output": "out",
+          "to": "gain",
+          "input": "gain"
+        },
+        {
+          "id": "wire-4",
+          "from": "gain",
+          "output": "out",
+          "to": "dc",
+          "input": "in"
+        },
+        {
+          "id": "wire-5",
+          "from": "dc",
+          "output": "out",
+          "to": "comp",
+          "input": "in"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-threshold",
+          "output": "out",
+          "to": "comp",
+          "input": "threshold"
+        },
+        {
+          "id": "wire-7",
+          "from": "comp",
+          "output": "out",
+          "to": "sat",
+          "input": "in"
+        },
+        {
+          "id": "wire-8",
+          "from": "sat",
+          "output": "out",
+          "to": "limit",
+          "input": "in"
+        },
+        {
+          "id": "wire-9",
+          "from": "control-ceiling",
+          "output": "out",
+          "to": "limit",
+          "input": "ceiling"
+        },
+        {
+          "id": "wire-10",
+          "from": "limit",
+          "output": "out",
+          "to": "output",
+          "input": "in"
+        }
+      ]
+    }
+  }
+]
