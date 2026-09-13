@@ -1,11 +1,12 @@
-param([ValidateSet('native','wasm','all')][string]$Target = 'all', [switch]$Test, [string]$WasmToolchain)
+param([ValidateSet('native','wasm','all')][string]$Target = 'all', [switch]$Test, [switch]$Web, [string]$WasmToolchain)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\env.ps1"
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try {
     if ($Target -in @('native','all')) {
-        cmake -S . -B build/native -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        $webOption = if ($Web) { 'ON' } else { 'OFF' }
+        cmake -S . -B build/native -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DSQRCTL_BUILD_WEB=$webOption"
         if ($LASTEXITCODE) { throw 'Native configure failed' }
         cmake --build build/native -j 4
         if ($LASTEXITCODE) { throw 'Native build failed' }

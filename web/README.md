@@ -19,7 +19,7 @@ know how the bytes move. Two concrete transports implement the same interface:
 | Transport | What it is | Audio | Use |
 | --- | --- | --- | --- |
 | `LocalEngineTransport` | Bundles the engine as a control worker + a WASM **AudioWorklet** in the page | yes | default, in-browser synth + editing |
-| `WsTransport` | A WebSocket to a server running the engine (via `scripts/ws-bridge.cjs` over the native binary) | server-side | remote editing, a tablet control surface, a native server |
+| `WsTransport` | A WebSocket to the native `sqrctl_webserver` or the development Node bridge | server-side | remote editing, a tablet control surface, a native server |
 
 Both speak identical JSON, so the editor, its model and its tests behave the
 same. To connect, pick a transport in the **Connect** dialog.
@@ -62,6 +62,19 @@ web/
 ```
 
 ## Build the engine
+
+For a complete native server plus production editor on Windows or Linux, use
+the [root CMake build](../hosts/server/README.md):
+
+```sh
+cmake -S .. -B ../build/native -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_WEB=ON
+cmake --build ../build/native --config Release --parallel 4
+```
+
+Run `../build/native/sqrctl_webserver --live` (add `.exe` on Windows; Visual
+Studio uses `../build/native/Release`) and open `http://127.0.0.1:8080/`. The
+server selects the remote engine automatically. The following workflow remains
+useful for browser-local WASM and frontend development.
 
 The editor needs the compiled engine. Build it (native for the WebSocket path,
 WASM for the local path):

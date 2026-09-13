@@ -9,7 +9,7 @@
 // the code was written against.
 inline uint64_t getMicroseconds()
 {
-	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch())
+	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
 		.count();
 }
 inline bool getMicroseconds(uint64_t *target)

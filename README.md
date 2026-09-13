@@ -23,6 +23,23 @@ cmake --build build/native
 ctest --test-dir build/native --output-on-failure
 ```
 
+The root build now produces both `sqrctl` (CLI/audio host) and
+`sqrctl_webserver` (HTTP/WebSocket host) on Windows and Linux. Server integration
+tests require Python 3. To build the web editor alongside the server:
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_WEB=ON
+cmake --build build/native --config Release --parallel 4
+cmake --install build/native --config Release --prefix build/server-package
+```
+
+This requires Node/npm and produces a relocatable package with the server in
+`bin` and editor assets in `share/sqrctl/web`. Run `sqrctl_webserver --live` and
+open `http://127.0.0.1:8080/`; omit `--live` for a control-only server, or add
+`--bind 0.0.0.0` for LAN access. On Windows the equivalent build command is
+`scripts/build.ps1 -Target native -Web -Test`. See the
+[server guide](hosts/server/README.md) for build options, audio devices and tests.
+
 With an activated Emscripten SDK:
 
 ```sh
@@ -269,6 +286,6 @@ Automation is bounded to 128 lanes, 4096 points per lane, 16,384 points and 262,
 
 The internal binary render-plan format is now version 3; rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
 
-Current boundaries: no nested instruments, zero-delay feedback, SysEx/UMP, third-party plugin hosting, automatic clock synchronization, automatic physical-device rebinding, remote audio streaming, asset transfer protocol, frontend, or WebSockets. Physical MIDI is Windows-only in the host adapter. Broader DSP coverage, tighter CPU budgets, more optimizer passes, and uninterrupted WASM structural edits remain extensions.
+Current boundaries: no nested instruments, zero-delay feedback, SysEx/UMP, third-party plugin hosting, automatic clock synchronization, automatic physical-device rebinding, remote audio streaming, or asset transfer protocol. The web editor and native HTTP/WebSocket server are included. Physical MIDI is Windows-only in the CLI host adapter. Broader DSP coverage, tighter CPU budgets, and more optimizer passes remain extensions.
 
 Third-party licenses and pinned header versions are in `third_party/README.md`.

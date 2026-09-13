@@ -27,6 +27,7 @@
 #define MA_NO_ENGINE
 #include "serveraudio.h"
 #include "sqrctl/c_api.h"
+#include "sqrctl/render.hpp"
 #include "miniaudio.h"
 #include <mutex>
 #include <stdexcept>
@@ -110,6 +111,8 @@ void ServerAudio::start(const Config& config) {
         return; // already started
     if (!s.engine)
         throw std::runtime_error("Audio requires a rendered engine (create the engine with render = 1)");
+    if (config.capture.size() > sqrctl::max_channels / 2)
+        throw std::runtime_error("Capture exceeds the engine's input channel limit");
     s.period = config.period ? config.period : 256;
 
     // Playback device indices (fan-out). If live and none were given, play the
@@ -184,7 +187,7 @@ void ServerAudio::start(const Config& config) {
         cfg.playback.channels = 2;
         cfg.capture.format = ma_format_f32;
         cfg.capture.channels = 2;
-        cfg.playback.pDeviceID = pick(playback, playback_count, play[0], out_have);
+        cfg.playback.pDeviceID = pick(playback, playback_count, out_have ? play[0] : -1, out_have);
         cfg.capture.pDeviceID = pick(recording, recording_count, in_have ? config.capture[0] : -1, in_have);
         cfg.dataCallback = &Impl::callback;
         cfg.pUserData = &dev;

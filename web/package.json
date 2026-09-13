@@ -12,6 +12,7 @@
     "test": "vitest run && node --test scripts/preset-repository-test.cjs",
     "test:watch": "vitest",
     "test:ws": "node scripts/remote-browser-test.cjs",
+    "test:server": "node scripts/native-server-browser-test.cjs",
     "test:browser": "node scripts/browser-test.cjs"
   },
   "dependencies": {
