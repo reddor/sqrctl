@@ -281,7 +281,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
         for (const auto& op : p.at("operations")) {
             if (op.at("op") == "node.metadata.set" || op.at("op") == "node.metadata.delete")
                 continue;
-            if (op.at("op") != "parameter.set") {
+            if (op.at("op") != "parameter.set" && op.at("op") != "parameter.delete") {
                 fast = false;
                 break;
             }
@@ -295,7 +295,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 fast = false;
                 break;
             }
-            event_count += op.at("values").size();
+            event_count += candidate.values(after, *it).size();
         }
         if (fast) {
             if (event_count > 128 || (renderer_ && renderer_->event_capacity() < event_count) ||
@@ -305,12 +305,14 @@ Json Engine::execute(const std::string& session, const Json& request) {
             document_ = std::move(candidate);
             plan_dirty_ |= event_count != 0;
             for (const auto& op : p.at("operations")) {
-                if (op.at("op") != "parameter.set")
+                if (op.at("op") != "parameter.set" && op.at("op") != "parameter.delete")
                     continue;
                 const auto& n = document_.nodes.at(op.at("nodeId"));
                 std::string port = op.at("portId");
                 uint32_t channel = 0;
-                for (float value : op.at("values")) {
+                const auto ports = document_.inputs(n);
+                const auto it = std::find_if(ports.begin(), ports.end(), [&](const Port& x) { return x.id == port; });
+                for (float value : document_.values(n, *it)) {
                     Event e;
                     e.kind = EventKind::parameter;
                     e.frame = renderer_ ? renderer_->frame() : 0;

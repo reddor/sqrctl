@@ -25,6 +25,7 @@ export class WsTransport implements Transport {
   constructor(
     private readonly url: string,
     private readonly factory: WebSocketFactory = (u) => new WebSocket(u),
+    private readonly timeoutMs = 10000,
   ) {}
 
   get status() {
@@ -33,7 +34,7 @@ export class WsTransport implements Transport {
 
   connect() {
     if (this.connectPromise) return this.connectPromise;
-    this.connectPromise = new Promise((resolve, reject) => {
+    this.connectPromise = new Promise<void>((resolve, reject) => {
       try {
         this.ws = this.factory(this.url);
       } catch (error) {
@@ -42,16 +43,27 @@ export class WsTransport implements Transport {
         return;
       }
       this.setStatus('connecting');
+      const socket = this.ws;
+      const timer = setTimeout(() => { this.setStatus('error'); reject(new Error('WebSocket connection timed out')); socket.close(); }, this.timeoutMs);
       this.ws.onopen = () => {
+        clearTimeout(timer);
+        if (this.ws !== socket) return;
         this.setStatus('connected');
         resolve();
       };
       this.ws.onmessage = (msg) => this.onMessage(msg.data as string);
       this.ws.onerror = () => {
+        clearTimeout(timer);
+        if (this.ws !== socket) return;
         this.setStatus('error');
         reject(new Error('WebSocket error'));
+        socket.close();
       };
       this.ws.onclose = () => {
+        clearTimeout(timer);
+        if (this.ws !== socket) return;
+        this.connectPromise = undefined;
+        reject(new Error('WebSocket connection closed'));
         this.setStatus('closed');
         // Reject outstanding requests so callers don't hang.
         for (const [id, resolveOne] of this.pending) {
@@ -65,12 +77,12 @@ export class WsTransport implements Transport {
           });
         }
       };
-    });
+    }).catch((error) => { this.connectPromise = undefined; throw error; });
     return this.connectPromise;
   }
 
   request(req: Request): Promise<Response> {
-    if (!this.ws || this.status_ === 'closed') {
+    if (!this.ws || this.status_ !== 'connected') {
       return Promise.resolve({
         v: 1,
         kind: 'response',
@@ -80,8 +92,15 @@ export class WsTransport implements Transport {
       });
     }
     return new Promise((resolve) => {
-      this.pending.set(req.requestId, resolve);
-      this.ws!.send(JSON.stringify(req));
+      const finish = (response: Response) => { clearTimeout(timer); this.pending.delete(req.requestId); resolve(response); };
+      const failure = (message: string): Response => ({ v: 1, kind: 'response', requestId: req.requestId, ok: false, error: { code: 'transport', message } });
+      const timer = setTimeout(() => {
+        finish(failure('Engine request timed out. Reconnect to check the patch before retrying.'));
+        this.setStatus('error'); this.ws?.close();
+      }, this.timeoutMs);
+      this.pending.set(req.requestId, finish);
+      try { this.ws!.send(JSON.stringify(req)); }
+      catch (error) { finish(failure(error instanceof Error ? error.message : String(error))); }
     });
   }
 
@@ -102,6 +121,7 @@ export class WsTransport implements Transport {
     } catch {
       return;
     }
+    if (!message || typeof message !== 'object') return;
     if (message.kind === 'response') {
       const resolve = this.pending.get((message as Response).requestId ?? '');
       if (resolve) {

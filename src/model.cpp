@@ -490,6 +490,11 @@ Json Document::apply(const Json& operations, const std::string& session) {
             auto& n = nodes.at(op.at("nodeId"));
             n.parameters[op.at("portId").get<std::string>()] = op.at("values");
             results.push_back(Json::object());
+        } else if (kind == "parameter.delete") {
+            auto& n = nodes.at(op.at("nodeId"));
+            require(n.parameters.erase(op.at("portId").get<std::string>()) == 1,
+                    "Unknown stored parameter");
+            results.push_back(Json::object());
         } else if (kind == "connect") {
             auto id = op.value("id", std::string("c-") + std::to_string(next_id++));
             require(!edges.contains(id), "Connection already exists");

@@ -271,6 +271,32 @@ label {
   flex: 0 0 auto;
   margin-left: auto;
 }
+.toolbar { flex-wrap: wrap; }
+.save-status { font-size: 11px; color: var(--text-dim); }
+.recovery-banner { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--bg-elevated); border-bottom: 1px solid var(--border); }
+.properties textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+.prop-section > label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.port-list-row { display: flex; gap: 4px; margin-bottom: 4px; }
+.port-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.step-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.step-grid input { width: 100%; padding: 5px; }
+.automation-point { display: flex; align-items: end; gap: 4px; margin-bottom: 6px; }
+.automation-point label { flex: 1; min-width: 0; }
+.automation-point input { width: 100%; }
+.prop-section > .checkbox-label { flex-direction: row; align-items: center; }
+.node-settings fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.node-settings fieldset > label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.node-settings fieldset > .checkbox-label { flex-direction: row; align-items: center; }
+.starter-button { width: 100%; margin-bottom: 12px; }
+.piano { display: flex; gap: 2px; padding: 4px 0; outline-color: var(--accent); }
+.piano button { flex: 1; min-width: 0; padding: 8px 1px; height: 80px; border-radius: 0 0 4px 4px; font-size: 10px; touch-action: none; }
+.piano .white-key { background: #e6e8ee; color: #171920; }
+.piano .black-key { background: #171920; color: #e6e8ee; height: 60px; }
+.piano .pressed { background: var(--accent); }
+.piano small { display: block; margin-top: 10px; }
+.output-meter { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.react-flow__handle.connectingto.valid { box-shadow: 0 0 0 5px #56c08a66; }
+.react-flow__handle.connectingto:not(.valid) { box-shadow: 0 0 0 5px #e05b5b66; }
 .sqrctl-node .cell.out .label { width: auto; max-width: 48px; }
 .sqrctl-node .cell .label {
   flex: none;

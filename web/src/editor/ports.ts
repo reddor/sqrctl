@@ -1,4 +1,5 @@
 import type { EngineDocument, EngineNode, NodeTypeDescriptor, PortDescriptor } from './types';
+import { editorMetadata } from './parameters';
 
 export const isGroupType = (type: string | undefined) => type === 'group' || type === 'instrument';
 
@@ -9,7 +10,7 @@ export function descriptorFor(doc: EngineDocument, node: EngineNode, types: Map<
   if (node.type === 'group.input') return { type: node.type, version: 1, inputs: [], outputs: [{ id: 'out', kind }] };
   if (node.type === 'group.output') return { type: node.type, version: 1, inputs: [{ id: 'in', kind, default: [0] }], outputs: [] };
   if (!isGroupType(node.type)) return base;
-  const children = doc.nodes.filter((n) => n.parent === node.id).sort((a, b) => a.id.localeCompare(b.id));
+  const children = doc.nodes.filter((n) => n.parent === node.id).sort((a, b) => Number(editorMetadata(a).portOrder ?? 0) - Number(editorMetadata(b).portOrder ?? 0) || a.id.localeCompare(b.id));
   const port = (n: EngineNode): PortDescriptor => ({
     id: String(n.data.port), kind: n.data.kind === 'midi' ? 'midi' : 'signal',
     ...(n.type === 'group.input' ? { default: n.parameters.default ?? [0] } : {}),

@@ -13,6 +13,9 @@ export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
+  const connected = useEditor((s) => s.connected);
+  const recovery = useEditor((s) => s.recoveryDraft);
+  const recoveryError = useEditor((s) => s.recoveryError);
   const seeded = useRef(false);
 
   // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
@@ -53,18 +56,36 @@ export function App() {
   // Seed an empty document with a bare audio output so a fresh session is
   // not a blank canvas. Only runs once the document is loaded.
   useEffect(() => {
-    if (!document || seeded.current) return;
+    if (!document || !connected || recovery || seeded.current) return;
     seeded.current = true;
     const hasOutput = document.nodes.some((n) => n.type === 'audio.output');
     if (!hasOutput) {
       void useEditor.getState().createNode('audio.output', [640, 220]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [document]);
+  }, [document, connected, recovery]);
+
+  useEffect(() => {
+    const flush = () => useEditor.getState().flushRecovery();
+    const unload = (event: BeforeUnloadEvent) => { flush(); if (useEditor.getState().dirty && useEditor.getState().recoveryError) { event.preventDefault(); event.returnValue = ''; } };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', unload);
+    const visibility = () => { if (globalThis.document.visibilityState === 'hidden') flush(); };
+    globalThis.document.addEventListener('visibilitychange', visibility);
+    return () => { window.removeEventListener('pagehide', flush); window.removeEventListener('beforeunload', unload); globalThis.document.removeEventListener('visibilitychange', visibility); };
+  }, []);
 
   return (
     <div className="app">
-      <Toolbar onOpenConnect={() => setDialogOpen(true)} />
+      <div>
+        <Toolbar onOpenConnect={() => setDialogOpen(true)} />
+        {recovery && <div className="recovery-banner" role="status">
+          <span>A recovery copy from {new Date(recovery.savedAt).toLocaleString()} is available.</span>
+          <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
+          <button onClick={() => useEditor.getState().discardRecovery()}>Discard recovery</button>
+        </div>}
+        {recoveryError && <div className="recovery-banner prop-error" role="alert">{recoveryError}</div>}
+      </div>
       <div className="body">
         <Palette />
         <ErrorBoundary>

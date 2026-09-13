@@ -111,6 +111,48 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
 
 ## Usage
 
+- **Undo / redo**: toolbar buttons, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y on the
+  canvas. A slider drag or held arrow key is one edit. Grouping, deletion, port
+  changes, wiring, positions and settings are restored through transactions;
+  surviving nodes retain their identity. History is bounded to 60 edits / about
+  8 MB, and clears on document replacement, engine reconnection, MIDI device
+  binding, or a change from another editor. Failed edits do not enter history.
+- **Recovery**: changes save a recovery copy in browser storage, separately for
+  the local engine and each WebSocket URL. After reload, use **Restore recovery**
+  or **Discard recovery**. Recovery never automatically replaces a remote patch.
+  The toolbar shows modified/saved state; unavailable browser storage is reported.
+  Save patch still downloads an explicit JSON file. Pending raw JSON/settings
+  drafts must be applied before they become part of the patch or recovery copy.
+- **Starter instrument**: the palette button creates a wired eight-voice synth,
+  keyboard input, melody sequencer and audio output connection in one edit.
+  Select the sequencer to change notes, rests (-1), step duration, gate and loop.
+  Press Play and enable Audible for local playback. Select its Keyboard node,
+  choose **Enable keyboard**, then click notes or focus the keyboard and use
+  A/W/S/E/D/F/T/G/Y/H/U/J/K. Releasing keys, losing focus or hiding the page releases
+  held notes. Device ownership is acquired only when enabling the keyboard.
+- **Node settings**: dedicated forms cover oscillator waveform, SVF filter mode,
+  voice count, audio input width, MIDI transpose/filter, channel mapping, step
+  patterns and automation points. Apply settings to commit one undoable edit.
+  Polyphonic note-event patterns and advanced data remain available in the JSON
+  editor, which preserves unapplied drafts across unrelated engine changes.
+- **Group interfaces**: select a group to add/reorder its inputs and outputs;
+  select an interface node to edit its ID, signal/MIDI type and channel defaults.
+  Renaming preserves external wires, slider settings, parent values and automation.
+  Disconnect a port before changing its type. Deleting a port also removes its
+  external wires, stored parent value and dependent automation and is undoable.
+  **Expose … on group** promotes an unconnected internal signal parameter.
+  **Ungroup** flattens ordinary groups while preserving routes and unconnected
+  defaults; instruments retain their voice boundary. **Move selection into**
+  preserves node IDs and adds boundary ports to route wires to another group.
+- **Connections and output**: compatible targets highlight while wiring; signal
+  and MIDI types, duplicate wires and active automation targets are checked.
+  Drag an existing wire endpoint to reconnect it atomically. The status bar shows
+  local output peak, silence and clipping before the mute control.
+- **Remote recovery**: disconnects disable editing; **Reconnect** reuses the
+  configured endpoint. Requests time out instead of blocking the edit queue
+  indefinitely. Subscription gaps trigger a fresh subscription to the same engine.
+  Request IDs remain unique across reconnects. The Audible control is local only.
+
 - **Hierarchy**: each canvas shows one level. Groups and instruments are compact
   nodes with external ports. Double-click one, select it and press Enter, or use
   **Open** to enter it. The **Root › Instrument › Group** breadcrumb lets you jump

@@ -6,6 +6,12 @@ export function Toolbar({ onOpenConnect }: { onOpenConnect: () => void }) {
   const connected = useEditor((s) => s.connected);
   const connectionStatus = useEditor((s) => s.connectionStatus);
   const transportKind = useEditor((s) => s.transportKind);
+  const canUndo = useEditor((s) => s.canUndo);
+  const canRedo = useEditor((s) => s.canRedo);
+  const undoLabel = useEditor((s) => s.undoLabel);
+  const redoLabel = useEditor((s) => s.redoLabel);
+  const dirty = useEditor((s) => s.dirty);
+  const autosavedAt = useEditor((s) => s.autosavedAt);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const save = () => {
@@ -17,12 +23,13 @@ export function Toolbar({ onOpenConnect }: { onOpenConnect: () => void }) {
     a.download = 'patch.json';
     a.click();
     URL.revokeObjectURL(url);
+    useEditor.getState().markSaved();
   };
 
   const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    file.text().then((text) => void useEditor.getState().loadDocument(text));
+    file.text().then((text) => useEditor.getState().loadDocument(text)).catch(useEditor.getState().reportError);
     event.target.value = '';
   };
 
@@ -48,11 +55,15 @@ export function Toolbar({ onOpenConnect }: { onOpenConnect: () => void }) {
         </span>
       </button>
 
-      <span className="divider" />
+      {!connected && transportKind && <button onClick={() => void useEditor.getState().reconnect()}>Reconnect</button>}
 
+      <span className="divider" />
+      <button aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo} onClick={() => void useEditor.getState().undo()}>↶ Undo</button>
+      <button aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo} onClick={() => void useEditor.getState().redo()}>↷ Redo</button>
       <button onClick={() => fileRef.current?.click()}>Load patch…</button>
       <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
       <button onClick={save}>Save patch…</button>
+      <span className="save-status" title={autosavedAt ? `Recovery copy saved ${new Date(autosavedAt).toLocaleTimeString()}` : undefined}>{dirty ? autosavedAt ? 'Modified · recovery saved' : 'Modified' : 'Saved'}</span>
 
       <span className="spacer" />
       {connected && <TransportBar />}
@@ -71,6 +82,7 @@ function TransportBar() {
   const status = useEditor((s) => s.engineStatus);
   const audible = useEditor((s) => s.audible);
   const playing = useEditor((s) => s.playing);
+  const localAudio = useEditor((s) => s.transportKind === 'local');
 
   const tempo = (document?.transport?.tempo ?? 120) as number;
   void status;
@@ -96,13 +108,13 @@ function TransportBar() {
           onChange={(e) => void setTempo(parseFloat(e.target.value) || 120)}
         />
       </label>
-      <button
+      {localAudio && <button
         onClick={() => void setAudible(!audible)}
         className={audible ? 'primary' : undefined}
         title="Toggle audible output"
       >
         {audible ? '🔊 Audible' : '🔇 Muted'}
-      </button>
+      </button>}
     </div>
   );
 }

@@ -182,10 +182,17 @@ export function deleteOperations(doc: EngineDocument, ids: string[], edgeIds: st
       parents.set(n.parent, { ...original, parameters });
     }
   }
-  // There is no parameter.delete operation. A port with a stored parent value
-  // cannot be removed alone; the user can delete its whole group instead.
-  for (const [id, next] of parents) if (Object.keys(next.parameters).length !== Object.keys(doc.nodes.find((n) => n.id === id)!.parameters).length) {
-    throw new Error('This group input has a stored parameter. Delete its group or keep the input port.');
+  for (const [id, next] of parents) {
+    const original = doc.nodes.find((n) => n.id === id)!;
+    for (const port of Object.keys(original.parameters)) if (!(port in next.parameters)) operations.push({ op: 'parameter.delete', nodeId: id, portId: port });
+    const ports = doc.nodes.filter((n) => removed.has(n.id) && n.parent === id && n.type === 'group.input').map((n) => String(n.data.port));
+    const meta = editorMetadata(original), sliders = { ...meta.sliders };
+    for (const port of ports) delete sliders[port];
+    if (ports.some((p) => meta.sliders?.[p])) operations.push({ op: 'node.metadata.set', id, key: EDITOR_METADATA_KEY, value: { ...meta, sliders } });
+    for (const lane of doc.nodes.filter((n) => n.type === 'automation' && !removed.has(n.id))) {
+      const target = lane.data.target as { nodeId: string; portId: string };
+      if (target.nodeId === id && ports.includes(target.portId)) operations.push({ op: 'node.delete', id: lane.id });
+    }
   }
   const rootNodes = selectionRoots(doc, ids);
   // Explicit automation deletes must precede targets that cascade-delete them.

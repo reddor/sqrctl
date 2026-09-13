@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:ws": "node test/ws-smoke.cjs",
+    "test:ws": "node scripts/remote-browser-test.cjs",
     "test:browser": "node scripts/browser-test.cjs"
   },
   "dependencies": {

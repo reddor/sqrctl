@@ -20,6 +20,7 @@ export function Palette() {
   return (
     <div className="panel palette">
       <h3>Nodes</h3>
+      <button className="starter-button" onClick={() => void useEditor.getState().addStarterInstrument()}>+ Starter instrument</button>
       {[...byCategory.entries()].map(([cat, types2]) => (
         <div key={cat}>
           <div className="section-title">{cat}</div>

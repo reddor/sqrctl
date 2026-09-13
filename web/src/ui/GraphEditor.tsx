@@ -8,6 +8,7 @@ import { useEditor } from '../editor/store';
 import { toGraph, isGroupType } from '../editor/graph';
 import { groupingError } from '../editor/actions';
 import { groupPath } from '../editor/navigation';
+import { connectionError } from '../editor/connections';
 import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
 
@@ -42,6 +43,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const edgesRef = useRef(edges);
+  const reconnecting = useRef<string>();
   edgesRef.current = edges;
   const dragRef = useRef<{ anchor: { x: number; y: number }; starts: Map<string, { x: number; y: number }> } | null>(null);
   const graph = useMemo(() => document ? toGraph(document, types, groupId) : { nodes: [] as Node[], edges: [] as Edge[] }, [document, types, groupId]);
@@ -136,7 +138,9 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
       buttons[next]?.focus();
       return;
     }
-    if (mod && key === 'a') state.selectMany(nodesRef.current.map((n) => n.id));
+    if (mod && key === 'z') void (e.shiftKey ? state.redo() : state.undo());
+    else if (mod && key === 'y') void state.redo();
+    else if (mod && key === 'a') state.selectMany(nodesRef.current.map((n) => n.id));
     else if (mod && key === 'c') state.copySelection(state.selectedIds);
     else if (mod && key === 'v') void state.pasteSelection();
     else if (mod && key === 'x') { state.copySelection(state.selectedIds); remove(); }
@@ -173,6 +177,11 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
       </nav>
       <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
         nodeTypes={nodeTypes} onConnect={onConnect}
+        isValidConnection={(c) => !!document && !!c.sourceHandle && !!c.targetHandle && !connectionError(document, types, c.source, c.sourceHandle, c.target, c.targetHandle, reconnecting.current)}
+        edgesReconnectable
+        onReconnectStart={(_, edge) => { reconnecting.current = edge.id; }}
+        onReconnectEnd={() => { reconnecting.current = undefined; }}
+        onReconnect={(edge, c) => { if (c.sourceHandle && c.targetHandle) void useEditor.getState().reconnectEdge(edge.id, c.source, c.sourceHandle, c.target, c.targetHandle); }}
         onNodeDoubleClick={(e, node) => { if (node.type === 'groupNode' && !isEditing(e.target)) { e.preventDefault(); navigate(node.id); } }}
         onNodeDragStart={beginDrag} onNodeDrag={moveDrag} onNodeDragStop={endDrag}
         onSelectionDragStart={(e, ns) => ns[0] && beginDrag(e, ns[0])}
@@ -200,6 +209,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         {menu.edgeId ? <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button> : <>
           <div className="menu-caption">{selectedIds.length ? `${selectedIds.length} selected` : 'Canvas'}</div>
           {menu.groupId && <button role="menuitem" onClick={() => run(() => navigate(menu.groupId!))}>Open {document?.nodes.find((n) => n.id === menu.groupId)?.type} <kbd>Enter</kbd></button>}
+          {menu.groupId && document?.nodes.find((n) => n.id === menu.groupId)?.type === 'group' && <button role="menuitem" onClick={() => run(() => void useEditor.getState().ungroup(menu.groupId!))}>Ungroup</button>}
           <button role="menuitem" disabled={!selectedIds.length} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
           <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); remove(); })}>Cut <kbd>Ctrl/Cmd X</kbd></button>
           <button role="menuitem" disabled={!hasClipboard || !connected} onClick={() => run(() => void useEditor.getState().pasteSelection(menu.position, groupId))}>Paste here <kbd>Ctrl/Cmd V</kbd></button>
