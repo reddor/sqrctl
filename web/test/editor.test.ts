@@ -71,23 +71,27 @@ describe('DocumentModel', () => {
 });
 
 describe('toGraph', () => {
-  it('skips the root group and produces a node per remaining node', () => {
+  it('shows only direct children of the current canvas', () => {
     const { nodes } = toGraph(fixture(), types);
     expect(nodes.map((n) => n.id)).not.toContain('root');
-    expect(nodes).toHaveLength(5);
+    expect(nodes).toHaveLength(4);
+    expect(nodes.map((n) => n.id)).not.toContain('inst-note');
+    expect(toGraph(fixture(), types, 'inst').nodes.map((n) => n.id)).toEqual(['inst-note']);
   });
 
-  it('marks group/instrument nodes as container type', () => {
+  it('marks group/instrument nodes as compact modules', () => {
     const { nodes } = toGraph(fixture(), types);
     const inst = nodes.find((n) => n.id === 'inst');
     expect(inst?.type).toBe('groupNode');
+    expect(inst?.width).toBe(300);
     const osc = nodes.find((n) => n.id === 'osc');
     expect(osc?.type).toBe('sqrctlNode');
   });
 
-  it('produces one edge per connection', () => {
+  it('shows only connections whose endpoints are visible', () => {
     const { edges } = toGraph(fixture(), types);
-    expect(edges).toHaveLength(3);
+    expect(edges).toHaveLength(2);
+    expect(toGraph(fixture(), types, 'inst').edges).toEqual([]);
   });
 });
 

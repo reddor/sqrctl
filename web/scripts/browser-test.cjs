@@ -141,8 +141,12 @@ const fixture = { operations: [
     checks.push('Shift multi-select, context menu grouping, real engine accepts signal boundary rewiring and fan-out');
 
     await page.getByRole('button', { name: /fit view/i }).click();
+    assert.equal(await head('gain').count(), 0, 'Group contents are hidden on the parent canvas');
+    await page.locator(`[data-id="${group.id}"] .group-title`).dblclick();
+    await page.waitForFunction((id) => window.__editor.getState().currentGroup === id, group.id);
     await head('gain').click();
     await waitSelected(['gain']);
+    await page.getByRole('navigation', { name: 'Graph hierarchy' }).getByRole('button', { name: 'Root', exact: true }).click();
     await page.locator(`[data-id="${group.id}"] .group-title`).click();
     await waitSelected([group.id]);
     await page.locator('.graph-canvas').press('Control+c');
@@ -160,22 +164,21 @@ const fixture = { operations: [
     await assertHealthy();
     checks.push('copy/paste keeps group children, internal wires, settings; deleting a group deletes descendants atomically');
 
-    // Move a group from its title and verify every child receives the same delta.
+    // The module's parent position is independent from its interior canvas.
     await page.getByRole('button', { name: /fit view/i }).click();
     const title = page.locator(`[data-id="${group.id}"] .group-title`);
     const titleBox = await title.boundingBox();
     const beforeMove = await doc();
     await page.mouse.move(titleBox.x + 20, titleBox.y + 8); await page.mouse.down();
     await page.mouse.move(titleBox.x + 90, titleBox.y + 58, { steps: 8 }); await page.mouse.up();
-    await page.waitForFunction((old) => window.__editor.getState().document.nodes.find((n) => n.id === 'gain').metadata['org.example.editor'].position[0] !== old, beforeMove.nodes.find((n) => n.id === 'gain').metadata[key].position[0]);
+    await page.waitForFunction(({ id, x }) => window.__editor.getState().document.nodes.find((n) => n.id === id).metadata['org.example.editor'].position[0] !== x, { id: group.id, x: beforeMove.nodes.find((n) => n.id === group.id).metadata[key].position[0] });
     const moved = await doc();
-    const delta = moved.nodes.find((n) => n.id === group.id).metadata[key].position.map((v, i) => v - beforeMove.nodes.find((n) => n.id === group.id).metadata[key].position[i]);
     for (const old of beforeMove.nodes.filter((n) => n.parent === group.id)) {
       const now = moved.nodes.find((n) => n.id === old.id);
-      for (let i = 0; i < 2; i++) assert.ok(Math.abs(now.metadata[key].position[i] - old.metadata[key].position[i] - delta[i]) < 0.01);
+      assert.deepEqual(now.metadata[key].position, old.metadata[key].position);
     }
     assert.deepEqual(moved.nodes.find((n) => n.id === 'gain').metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25 });
-    checks.push('group dragging moves all contents once and preserves slider settings');
+    checks.push('double-click opens groups; moving a module preserves its interior layout and slider settings');
 
     await page.getByRole('button', { name: /fit view/i }).click();
     await head('transpose').click();
@@ -228,6 +231,129 @@ const fixture = { operations: [
     await page.waitForFunction((id) => !window.__editor.getState().document.nodes.some((n) => n.id === id), here);
     await assertHealthy();
     checks.push('context-menu paste at cursor and disconnect wire');
+
+    // A realistic instrument with another group inside it exercises the full
+    // Root > Instrument > Group hierarchy and dynamic signal/MIDI handles.
+    await page.evaluate((data) => window.__editor.getState().loadDocument(JSON.stringify(data)), { operations: [
+      { op: 'node.create', id: 'synth-nav', type: 'instrument', name: 'Synth', data: { voices: 4 }, metadata: position(100, 800) },
+      { op: 'node.create', id: 'tone-nav', type: 'group', name: 'Tone', parent: 'synth-nav', metadata: position(0, 0) },
+      { op: 'node.create', id: 'voice-nav', type: 'oscillator', parent: 'tone-nav', metadata: position(0, 0) },
+      { op: 'node.create', id: 'tone-out-nav', type: 'group.output', parent: 'tone-nav', data: { port: 'audio' }, metadata: position(380, 0) },
+      { op: 'node.create', id: 'synth-out-nav', type: 'group.output', parent: 'synth-nav', data: { port: 'audio' }, metadata: position(380, 0) },
+      { op: 'connect', from: 'voice-nav', output: 'out', to: 'tone-out-nav', input: 'in' },
+      { op: 'connect', from: 'tone-nav', output: 'audio', to: 'synth-out-nav', input: 'in' },
+      { op: 'connect', from: 'seq', output: 'out', to: 'synth-nav', input: 'midi' },
+      { op: 'connect', from: 'synth-nav', output: 'audio', to: 'out', input: 'in' },
+    ] });
+    const hierarchy = page.getByRole('navigation', { name: 'Graph hierarchy' });
+    const viewport = async () => {
+      // React Flow applies fit/restore after its node measurement and update queues.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+      return page.locator('.react-flow__viewport').evaluate((el) => getComputedStyle(el).transform);
+    };
+    const visibleIds = () => page.locator('.react-flow__node').evaluateAll((els) => els.map((el) => el.dataset.id).sort());
+    await page.getByRole('button', { name: /fit view/i }).click();
+    const rootViewport = await viewport();
+    const navigationRevision = (await doc()).revision;
+    await head('synth-nav').dblclick();
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'synth-nav');
+    assert.deepEqual(await visibleIds(), ['synth-out-nav', 'tone-nav']);
+    assert.match(await hierarchy.innerText(), /Root[\s\S]*Synth/);
+    const instrumentViewportBeforeZoom = await viewport();
+    await page.getByRole('button', { name: /zoom in/i }).click();
+    await page.waitForFunction((before) => getComputedStyle(document.querySelector('.react-flow__viewport')).transform !== before, instrumentViewportBeforeZoom);
+    const instrumentViewport = await viewport();
+    await page.locator('[data-id="tone-nav"]').getByRole('button', { name: 'Open group' }).click();
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'tone-nav');
+    assert.deepEqual(await visibleIds(), ['tone-out-nav', 'voice-nav']);
+    assert.match(await hierarchy.innerText(), /Root[\s\S]*Synth[\s\S]*Tone/);
+    assert.equal((await doc()).revision, navigationRevision, 'Navigation must not edit the engine document');
+    await page.locator('.graph-canvas').press('Alt+ArrowUp');
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'synth-nav');
+    assert.equal(await viewport(), instrumentViewport, 'Returning restores this level\'s zoom and pan');
+    await hierarchy.getByRole('button', { name: 'Root', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'root');
+    assert.equal(await viewport(), rootViewport);
+    assert.equal(await head('voice-nav').count(), 0);
+    checks.push('instrument/group navigation, breadcrumbs, Alt+Up and independent viewport restoration');
+
+    const controls = page.locator('.react-flow__controls-button');
+    for (let i = 0; i < await controls.count(); i++) {
+      const colors = await controls.nth(i).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { bg: style.backgroundColor, fg: style.color, fill: getComputedStyle(el.querySelector('svg')).fill };
+      });
+      assert.equal(colors.bg, 'rgb(35, 38, 48)');
+      assert.equal(colors.fg, 'rgb(230, 232, 238)');
+      assert.equal(colors.fill, colors.fg);
+    }
+    await controls.first().hover();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.react-flow__controls-button:hover')).backgroundColor === 'rgb(44, 48, 60)');
+    assert.equal(await controls.first().evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(44, 48, 60)');
+    checks.push('dark zoom and fit controls, including hover and icon colors');
+
+    await head('synth-nav').click();
+    await page.locator('.graph-canvas').press('Enter');
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'synth-nav');
+    await head('tone-nav').dblclick();
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'tone-nav');
+    await page.getByTitle(/^constant —/).click();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.type === 'constant' && n.parent === 'tone-nav'));
+    const newConstant = (await doc()).nodes.find((n) => n.type === 'constant' && n.parent === 'tone-nav');
+    await page.locator('.graph-canvas').press('Control+c');
+    await hierarchy.getByRole('button', { name: 'Synth', exact: true }).click();
+    await page.locator('.graph-canvas').press('Control+v');
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.type === 'constant' && n.parent === 'synth-nav'));
+    await head('tone-nav').dblclick();
+    await page.getByTitle(/^group.input —/).click();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.type === 'group.input' && n.parent === 'tone-nav'));
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await dataTransfer.evaluate((data) => data.setData('application/sqrctl-node', 'gain'));
+    await page.locator('.graph-canvas').dispatchEvent('drop', { dataTransfer, clientX: 500, clientY: 400 });
+    await dataTransfer.dispose();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.type === 'gain' && n.parent === 'tone-nav'));
+    await page.locator('.graph-canvas').press('Control+a');
+    const scopedIds = await page.evaluate(() => window.__editor.getState().selectedIds);
+    assert.ok(scopedIds.includes(newConstant.id));
+    assert.ok(scopedIds.every((id) => (scopedIds.length > 0 && !['synth-nav', 'tone-nav', 'out'].includes(id))));
+    assert.equal(scopedIds.length, (await doc()).nodes.filter((n) => n.parent === 'tone-nav').length);
+    await assertHealthy();
+    checks.push('palette, drag/drop, generated group ports, cross-level paste and Select all target the open group');
+
+    await page.evaluate(() => window.__editor.getState().createNode('group', [0, 500]));
+    const emptyGroup = await page.evaluate(() => window.__editor.getState().selectedIds[0]);
+    await page.getByRole('button', { name: /fit view/i }).click();
+    await page.locator(`[data-id="${emptyGroup}"]`).getByRole('button', { name: 'Open group' }).click();
+    await page.waitForFunction((id) => window.__editor.getState().currentGroup === id, emptyGroup);
+    assert.match(await page.locator('.canvas-empty').innerText(), /This group is empty/);
+    await page.getByTitle(/^constant —/).click();
+    await page.waitForSelector('.react-flow__node');
+    await viewport();
+    const firstNode = await page.locator('.react-flow__node').boundingBox();
+    const emptyCanvas = await page.locator('.react-flow').boundingBox();
+    assert.ok(firstNode.x >= emptyCanvas.x && firstNode.x + firstNode.width <= emptyCanvas.x + emptyCanvas.width);
+    await page.evaluate(async () => {
+      const s = window.__editor.getState();
+      await Promise.all([s.createNode('group.input', [400, 0]), s.createNode('group.input', [400, 100])]);
+    });
+    const newPorts = (await doc()).nodes.filter((n) => n.parent === emptyGroup && n.type === 'group.input');
+    assert.deepEqual(newPorts.map((n) => n.data.port).sort(), ['input-1', 'input-2']);
+    await page.evaluate((id) => window.__editor.getState().deleteNode(id), emptyGroup);
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'tone-nav');
+    await assertHealthy();
+    checks.push('empty groups frame their first node and rapid port creation gets unique IDs');
+
+    await page.getByRole('button', { name: /fit view/i }).click();
+    await page.locator('.graph-canvas').press('Escape');
+    await fs.mkdir(path.join(webRoot, '../build'), { recursive: true });
+    await page.screenshot({ path: path.join(webRoot, '../build/editor-hierarchy.png') });
+    // Deleting an open group (e.g. by another client) must not strand the UI.
+    await page.evaluate(() => window.__editor.getState().deleteNode('tone-nav'));
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'synth-nav');
+    assert.ok(await head('synth-out-nav').count());
+    await page.evaluate(() => window.__editor.getState().deleteNode('synth-nav'));
+    await page.waitForFunction(() => window.__editor.getState().currentGroup === 'root');
+    checks.push('deleting the current level returns to its surviving parent');
 
     // Save/load round-trip, including positions and ranges.
     const saved = await page.evaluate(() => window.__editor.getState().saveDocument());

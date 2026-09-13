@@ -8,6 +8,7 @@ export function Palette() {
   const types = useEditor((s) => s.types);
   const createNode = useEditor((s) => s.createNode);
   const document = useEditor((s) => s.document);
+  const currentGroup = useEditor((s) => s.currentGroup);
 
   const byCategory = new Map<string, string[]>();
   for (const t of types.values()) {
@@ -37,7 +38,7 @@ export function Palette() {
                   draggable
                   onDragStart={(e) => e.dataTransfer.setData('application/sqrctl-node', type)}
                   onClick={() => {
-                    const pos: [number, number] = document ? defaultAddPosition(document) : [40, 40];
+                    const pos: [number, number] = document ? defaultAddPosition(document, currentGroup, types) : [40, 40];
                     void createNode(type, pos);
                   }}
                   title={`${type} — ${inCount} in / ${outCount} out`}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useEditor } from '../editor/store';
 import { categoryOf } from './nodeColors';
-import { descriptorFor } from '../editor/ports';
+import { descriptorFor, isGroupType } from '../editor/ports';
 import { groupingError } from '../editor/actions';
 import { ParameterNumber, ParameterSliders, SliderSettings } from './ParameterControl';
 
@@ -66,6 +66,10 @@ export function Properties() {
   return (
     <div className="panel properties">
       <h3>Properties</h3>
+
+      {isGroupType(node.type) && <button className="open-group-property" onClick={() => useEditor.getState().navigateToGroup(node.id)}>
+        Open {node.type} →
+      </button>}
 
       <div className="prop-row">
         <span className="label">Name</span>

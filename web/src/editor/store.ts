@@ -17,6 +17,7 @@ import {
 import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
 import { positionOp } from './graph';
 import { editorMetadata, validRange } from './parameters';
+import { groupPath, survivingGroup } from './navigation';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -34,6 +35,7 @@ interface EditorState {
   types: Map<string, NodeTypeDescriptor>;
   selected: string | null;
   selectedIds: string[];
+  currentGroup: string;
   hasClipboard: boolean;
   audible: boolean;
   playing: boolean;
@@ -58,8 +60,7 @@ interface EditorState {
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>): Promise<void>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
-  // Batch-persist several node positions in one transaction (multi-select drag,
-  // group-with-children move).
+  // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
   // Copy the given node ids (and the wires between them) to an in-memory
   // clipboard; paste re-creates them with fresh ids, offset positions, and the
@@ -68,6 +69,7 @@ interface EditorState {
   pasteSelection(position?: [number, number], parent?: string): Promise<void>;
   select(id: string | null): void;
   selectMany(ids: string[]): void;
+  navigateToGroup(id: string): void;
 
   // transport + document
   play(): Promise<void>;
@@ -130,8 +132,9 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const publishDocument = () => {
     const document = structuredCloneSafe(model.document);
-    const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id));
-    set({ document, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    const currentGroup = survivingGroup(document, get().document, get().currentGroup);
+    const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
+    set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
   };
 
   return {
@@ -143,6 +146,7 @@ export const useEditor = create<EditorState>((set, get) => {
     types: new Map(),
     selected: null,
     selectedIds: [],
+    currentGroup: 'root',
     hasClipboard: false,
     audible: false,
     playing: false,
@@ -210,18 +214,23 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
-    async createNode(type, position, parent = 'root') {
+    async createNode(type, position, parent = get().currentGroup) {
       const id = freshId();
-      const operations: Operation[] = [
-        {
-          op: 'node.create',
-          id,
-          type,
-          parent,
+      if (await sendTransaction(() => {
+        let data: Record<string, unknown> | undefined;
+        if (type === 'group.input' || type === 'group.output') {
+          if (parent === 'root') throw new Error('Open a group or instrument before adding a group port.');
+          const prefix = type === 'group.input' ? 'input' : 'output';
+          const used = new Set(get().document?.nodes.filter((n) => n.parent === parent && n.type === type).map((n) => n.data.port));
+          let number = 1;
+          while (used.has(`${prefix}-${number}`)) number++;
+          data = { port: `${prefix}-${number}`, kind: 'signal' };
+        }
+        return [{ op: 'node.create', id, type, parent,
+          ...(data ? { data } : {}),
           metadata: { [EDITOR_METADATA_KEY]: { position } },
-        },
-      ];
-      if (await sendTransaction(operations)) get().select(id);
+        }];
+      })) get().select(id);
     },
 
     async deleteNode(id) {
@@ -304,13 +313,14 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!clipboard) return;
       const copied = clipboard;
       const count = ++pasteCount;
+      const destination = parent ?? get().currentGroup;
       let ids: string[] = [];
       if (await sendTransaction(() => {
-        const positions = copied.nodes.map((n) => editorMetadata(n).position!);
+        const positions = copied.nodes.filter((n) => copied.roots.includes(n.id)).map((n) => editorMetadata(n).position!);
         const offset: [number, number] = position
           ? [position[0] - Math.min(...positions.map((p) => p[0])), position[1] - Math.min(...positions.map((p) => p[1]))]
           : [count * 40, count * 40];
-        const result = pasteOperations(get().document!, copied, offset, parent);
+        const result = pasteOperations(get().document!, copied, offset, destination);
         ids = result.ids;
         return result.operations;
       })) get().selectMany(ids);
@@ -321,9 +331,14 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     selectMany(ids) {
-      const unique = [...new Set(ids)].filter((id) => id !== 'root');
+      const unique = [...new Set(ids)].filter((id) => id !== 'root' && get().document?.nodes.some((n) => n.id === id && n.parent === get().currentGroup));
       if (unique.length === get().selectedIds.length && unique.every((id, i) => get().selectedIds[i] === id)) return;
       set({ selectedIds: unique, selected: unique.at(-1) ?? null });
+    },
+
+    navigateToGroup(id) {
+      if (id === get().currentGroup || !groupPath(get().document, id).length) return;
+      set({ currentGroup: id, selectedIds: [], selected: null });
     },
     async play() {
       if (client) await client.transport_('play');

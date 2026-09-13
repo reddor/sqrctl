@@ -1,44 +1,21 @@
-import { memo, useEffect } from 'react';
-import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
-import { categoryOf } from './nodeColors';
+import { memo } from 'react';
+import type { NodeProps } from '@xyflow/react';
+import { useEditor } from '../editor/store';
 import type { SqrctlNodeData } from '../editor/graph';
+import SqrctlNode from './SqrctlNode';
 
-// A group/instrument container. It is a large box; its member nodes are placed
-// at absolute coordinates inside it (the editor does not use React Flow parent
-// nesting, so children are independent nodes visually contained by this box).
-// The box fills its wrapper (sized by the layout) so it renders as a container
-// and can be selected by clicking any of its empty interior.
+// A compact module exposes its external ports; its contents have their own canvas.
 const GroupNode = (props: NodeProps) => {
-  const { data, selected } = props;
-  const { engineNode, descriptor } = data as unknown as SqrctlNodeData;
-  const updateInternals = useUpdateNodeInternals();
-  useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, updateInternals]);
-  const category = categoryOf(engineNode.type);
-  return (
-    <div
-      className={`group-node${selected ? ' selected' : ''}`}
-      style={
-        selected
-          ? { borderColor: category.color, boxShadow: `0 0 0 1px ${category.color}` }
-          : undefined
-      }
-    >
-      <div className="group-title" style={{ color: category.color }}>
-        {engineNode.name || engineNode.type}
-        <span className="badge" style={{ marginLeft: 6 }}>
-          {engineNode.type}
-        </span>
-      </div>
-      {descriptor?.inputs.map((port, i) => <div key={port.id} className="group-port input" style={{ top: 34 + i * 22 }}>
-        <Handle id={port.id} type="target" position={Position.Left} className={`handle ${port.kind}`} />
-        <span>{port.id}</span>
-      </div>)}
-      {descriptor?.outputs.map((port, i) => <div key={port.id} className="group-port output" style={{ top: 34 + i * 22 }}>
-        <span>{port.id}</span>
-        <Handle id={port.id} type="source" position={Position.Right} className={`handle ${port.kind}`} />
-      </div>)}
+  const { engineNode, childCount } = props.data as unknown as SqrctlNodeData;
+  return <SqrctlNode {...props} footer={
+    <div className="group-footer">
+      <span>{childCount} {childCount === 1 ? 'node' : 'nodes'} inside</span>
+      <button className="nodrag nopan" title="Double-click the node or press Enter to open"
+        onClick={() => useEditor.getState().navigateToGroup(engineNode.id)}>
+        Open {engineNode.type} <span aria-hidden="true">→</span>
+      </button>
     </div>
-  );
+  } />;
 };
 
 export default memo(GroupNode);
