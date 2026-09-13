@@ -77,6 +77,7 @@ export function Properties() {
       </div>
 
       {isGroupType(node.type) && <GroupInterface node={node} />}
+      {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
       {node.type === 'midi.input' && <Keyboard key={`keyboard-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}

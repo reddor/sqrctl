@@ -1,4 +1,5 @@
 #include "sqrctl/engine.hpp"
+#include "sqrctl/preset.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -208,11 +209,25 @@ Json Engine::execute(const std::string& session, const Json& request) {
     }
     if (m == "hello")
         return {{"protocol", 1},
+                {"presetFormats", {1}},
                 {"role", config_.follower ? "slave" : "master"},
                 {"epoch", config_.follower ? upstream_epoch_ : epoch_},
                 {"revision", std::to_string(document_.revision)},
                 {"limits",
                  {{"nodes", 512}, {"connections", 2048}, {"channels", 32}, {"operators", max_operations}}}};
+    if (m == "preset.capture")
+        return capture_preset(document_, p);
+    if (m == "preset.validate")
+        return validate_preset(p.at("preset"), config_.sample_rate);
+    if (m == "preset.instantiate") {
+        if (p.contains("expectedRevision") && p.at("expectedRevision") != std::to_string(document_.revision))
+            throw Error("conflict", "Document revision changed");
+        (void)validate_preset(p.at("preset"), config_.sample_rate);
+        auto insertion = insert_preset(document_, p.at("preset"), p);
+        commit(std::move(insertion.document));
+        insertion.result["revision"] = std::to_string(document_.revision);
+        return insertion.result;
+    }
     if (m == "types") {
         Json result = Json::array();
         for (const auto& [type, desc] : registry()) {

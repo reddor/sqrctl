@@ -10,6 +10,7 @@ const path = require('node:path');
 const http = require('node:http');
 const WebSocket = require('ws');
 const { attachSessionBridge } = require('./session-bridge.cjs');
+const { FilePresetRepository } = require('./preset-repository.cjs');
 
 const webRoot = path.resolve(__dirname, '..');
 const workspaceRoot = path.resolve(webRoot, '..');
@@ -19,6 +20,8 @@ const portIdx = args.indexOf('--port');
 const port = Number(portIdx >= 0 ? args[portIdx + 1] : 8787);
 const patchIdx = args.indexOf('--patch');
 const patch = patchIdx >= 0 ? args[patchIdx + 1] : undefined;
+const libraryIdx = args.indexOf('--preset-dir');
+const library = libraryIdx >= 0 ? new FilePresetRepository(path.resolve(args[libraryIdx + 1])) : null;
 
 const engineArgs = [];
 if (patch) {
@@ -37,7 +40,7 @@ engine.on('exit', (code) => {
 
 const server = http.createServer();
 const wss = new WebSocket.Server({ server });
-attachSessionBridge(engine, wss);
+attachSessionBridge(engine, wss, undefined, library);
 server.listen(port, '127.0.0.1', () => {
   console.log(`SQRCTL WebSocket bridge on ws://127.0.0.1:${port}`);
 });

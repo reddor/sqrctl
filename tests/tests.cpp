@@ -155,6 +155,7 @@ void test(const char* name, const std::function<void()>& run) {
 #include "automation_cases.hpp"
 #include "sharing_cases.hpp"
 #include "metadata_cases.hpp"
+#include "preset_cases.hpp"
 // clang-format on
 int main() {
     try {
@@ -162,6 +163,7 @@ int main() {
         automation_tests();
         sharing_tests();
         metadata_tests();
+        preset_tests();
         test("implicit adds and cyclic channel expansion", [] {
             auto d = document(
                 Json::array({node("a", "constant", {{"value", {1, 2}}}),

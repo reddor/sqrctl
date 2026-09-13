@@ -111,6 +111,33 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
 
 ## Usage
 
+- **Presets**: select a group/instrument and choose **Save as preset…** in its
+  properties or context menu. Review its interface, enter a title, description and
+  tags, and save to **My presets**. The **Presets** palette tab supports search,
+  library filtering, insertion and dragging a preset title onto the current canvas.
+  Each drop creates an independent editable group with its own node identities;
+  undo/redo works as one edit. Changing or deleting the library entry does not
+  alter inserted groups. Choose **New revision of …** when saving to update a
+  library entry for future drops. **Export** and **Import…** use portable
+  `.sqrpreset.json` files. Importing or copying a newer revision updates the library
+  entry with the same preset ID, subject to a concurrent-edit check. Personal
+  presets persist in IndexedDB across reloads
+  and engine switches, within the same browser profile and editor web origin.
+  Voice utilities explain when they require an enclosing instrument; nested
+  instruments, unsupported node versions and capacity limits are rejected before
+  insertion. Capture includes authored values, slider ranges and internal
+  automation; hardware endpoints and sample dependencies are outside version 1.
+- **Server presets**: start the bridge with
+  `node scripts/ws-bridge.cjs --port 8787 --preset-dir ./my-presets` to enable a
+  persistent shared library. Use one bridge process per repository directory.
+  The bridge's existing loopback-only connection grants access to that library;
+  it does not introduce a user account/authentication service. The UI names the
+  server in the library selector and save destination. Save from group properties
+  or choose **Save to server** on a library item. A separate library connection
+  remains available when switching the active engine to local WASM. Library
+  changes use revision checks; refresh after a conflict. Presets remain fully
+  embedded in patches, independent of server availability. Rebuild/restart the
+  native engine and bridge when upgrading to preset support.
 - **Undo / redo**: toolbar buttons, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y on the
   canvas. A slider drag or held arrow key is one edit. Grouping, deletion, port
   changes, wiring, positions and settings are restored through transactions;

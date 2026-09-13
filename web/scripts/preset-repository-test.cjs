@@ -1,0 +1,23 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtempSync } = require('node:fs');
+const path = require('node:path');
+const { FilePresetRepository } = require('./preset-repository.cjs');
+test('server library persists revisions, detects concurrent edits and survives reopening', () => {
+  const directory = mkdtempSync(path.resolve(__dirname, '../../build/preset-repository-test-'));
+  const preset = { format: 'sqrctl.preset', version: 1, id: 'test.group', revision: '1', title: 'Group', description: '', tags: [], assets: [], requirements: { nodeTypes: { group: 1 }, context: 'any' }, graph: { root: 'g', nodes: [{ id: 'g', parent: '', type: 'group', name: 'Group', data: {}, parameters: {}, metadata: {} }], connections: [] } };
+  const repo = new FilePresetRepository(directory);
+  assert.throws(() => repo.request('library.save', {}), /Invalid/);
+  assert.throws(() => repo.request('library.save', { preset: { ...preset, graph: { ...preset.graph, nodes: [{ ...preset.graph.nodes[0], parent: 'elsewhere' }] } } }), /Invalid/);
+  repo.request('library.save', { preset });
+  assert.throws(() => repo.request('library.save', { preset: { ...preset, revision: '2', title: 'Changed' } }), /another editor/);
+  const changed = { ...preset, revision: '2', title: 'Changed' };
+  repo.request('library.save', { preset: changed, expectedRevision: '1' });
+  assert.throws(() => repo.request('library.save', { preset: { ...changed, title: 'Collision' }, expectedRevision: '2' }), /different contents/);
+  assert.throws(() => repo.request('library.delete', { id: changed.id, expectedRevision: '1' }), /another editor/);
+  const reopened = new FilePresetRepository(directory);
+  assert.equal(reopened.descriptor.id, repo.descriptor.id);
+  assert.deepEqual(reopened.request('library.list').presets, [changed]);
+  reopened.request('library.delete', { id: changed.id, expectedRevision: '2' });
+  assert.deepEqual(reopened.request('library.list').presets, []);
+});

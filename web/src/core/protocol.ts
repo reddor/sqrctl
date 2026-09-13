@@ -18,7 +18,13 @@ export type Method =
   | 'device.register'
   | 'device.unregister'
   | 'midi.send'
-  | 'asset.put';
+  | 'asset.put'
+  | 'preset.capture'
+  | 'preset.validate'
+  | 'preset.instantiate'
+  | 'library.list'
+  | 'library.save'
+  | 'library.delete';
 
 export interface Request {
   v: 1;

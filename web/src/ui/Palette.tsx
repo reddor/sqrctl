@@ -1,10 +1,13 @@
 import { categoryOf } from './nodeColors';
 import { useEditor } from '../editor/store';
 import { defaultAddPosition } from '../editor/graph';
+import { usePresetLibrary } from '../presets/store';
+import { PresetLibrary } from './PresetLibrary';
 
 // The node library. Grouped by category; drag an item onto the canvas or click
 // to add it. Each row shows the category colour and the port signature.
 export function Palette() {
+  const presets = usePresetLibrary((s) => s.open);
   const types = useEditor((s) => s.types);
   const createNode = useEditor((s) => s.createNode);
   const document = useEditor((s) => s.document);
@@ -19,7 +22,8 @@ export function Palette() {
 
   return (
     <div className="panel palette">
-      <h3>Nodes</h3>
+      <div className="palette-tabs"><button aria-pressed={!presets} onClick={() => usePresetLibrary.getState().setOpen(false)}>Nodes</button><button aria-pressed={presets} onClick={() => usePresetLibrary.getState().setOpen(true)}>Presets</button></div>
+      {presets ? <PresetLibrary /> : <>
       <button className="starter-button" onClick={() => void useEditor.getState().addStarterInstrument()}>+ Starter instrument</button>
       {[...byCategory.entries()].map(([cat, types2]) => (
         <div key={cat}>
@@ -53,7 +57,7 @@ export function Palette() {
               );
             })}
         </div>
-      ))}
+      ))}</>}
     </div>
   );
 }

@@ -100,6 +100,19 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 | `device.unregister` | `nodeId`; owning session releases the endpoint and its notes, retaining the node and wiring |
 | `midi.send` | `nodeId`, decimal-string producer `sequence`, `events: [{data, frame?}]` |
 | `asset.put` | Immutable host-assigned `id` and mono float32 `samples` at the engine sample rate |
+| `preset.capture` | `nodeId` of a group/instrument, `presetId`, `title`, optional `description`, `tags`; returns `preset`, port `summary`, and `warnings` |
+| `preset.validate` | `preset` package; returns derived requirements and public ports without editing the document |
+| `preset.instantiate` | `preset`, optional `parent` (default root), `position: [x,y]`, `expectedRevision`; returns `rootId`, `idMap`, document `revision` |
+
+`hello.presetFormats` advertises supported package versions. Presets use
+`format: "sqrctl.preset", version: 1` with `id`, immutable revision label, title,
+description, tags, an empty `assets` array, derived `requirements`, and
+`graph: {root, nodes, connections}`. Package nodes have local IDs, no incarnations,
+and a root group/instrument whose parent is empty. Insertion copies the definition
+with fresh IDs and incarnations in one authoritative commit; the library is not
+needed to load the resulting patch. Version 1 supports synthesis presets up to
+900 KB / 480 nodes and connections combined. Hardware endpoints and sample nodes
+must remain outside these presets. See [PRESETS.md](PRESETS.md) for the design.
 
 Unregistering or disconnecting clears device ownership and marks the endpoint offline;
 the node ID and connections remain intact. Register an existing `nodeId` to claim it

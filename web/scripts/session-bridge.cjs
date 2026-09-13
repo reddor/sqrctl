@@ -5,7 +5,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const { WebSocket } = require('ws');
 const localMethods = new Set(['hello', 'types', 'snapshot', 'subscribe', 'unsubscribe', 'status', 'plan', 'asset.put']);
 
-function attachSessionBridge(engine, wss, onRequest = () => {}) {
+function attachSessionBridge(engine, wss, onRequest = () => {}, library = null) {
   const clients = new Map(), pending = new Map(), subscriptions = new Map();
   const prefix = randomUUID();
   let counter = 0, buffer = '';
@@ -29,6 +29,7 @@ function attachSessionBridge(engine, wss, onRequest = () => {}) {
       if (!item) return;
       pending.delete(message.requestId);
       const { client, request } = item;
+      if (message.ok && request.method === 'hello' && library) message.result.library = library.descriptor;
       if (message.ok && request.method === 'subscribe') {
         const id = message.result.subscriptionId;
         if (!clients.has(client.id)) unsubscribe(client, id);
@@ -66,7 +67,7 @@ function attachSessionBridge(engine, wss, onRequest = () => {}) {
     }
   });
   wss.on('connection', (socket) => {
-    const client = { id: randomUUID(), socket };
+    const client = { id: randomUUID(), socket, libraryRequests: new Map() };
     clients.set(client.id, client);
     socket.on('message', (data) => {
       let request;
@@ -77,6 +78,20 @@ function attachSessionBridge(engine, wss, onRequest = () => {}) {
         if (request.method === 'unsubscribe' && subscriptions.get(request.params?.subscriptionId) !== client) throw new Error('Subscription belongs to another session');
         delete request.session;
         onRequest(request);
+        if (request.method.startsWith('library.')) {
+          if (!library) throw new Error('This host does not provide a preset library');
+          const text = JSON.stringify(request), previous = client.libraryRequests.get(request.requestId);
+          if (previous) {
+            if (previous.text !== text) throw new Error('Request ID reused with different content');
+            send(client, previous.response); return;
+          }
+          let response;
+          try { response = { v: 1, kind: 'response', requestId: request.requestId, ok: true, result: library.request(request.method, request.params) }; }
+          catch (error) { response = { v: 1, kind: 'response', requestId: request.requestId, ok: false, error: { code: 'library', message: error.message } }; }
+          client.libraryRequests.set(request.requestId, { text, response });
+          if (client.libraryRequests.size > 128) client.libraryRequests.delete(client.libraryRequests.keys().next().value);
+          send(client, response); return;
+        }
         forward(client, request);
       } catch (error) {
         send(client, { v: 1, kind: 'response', requestId: typeof request?.requestId === 'string' ? request.requestId : null, ok: false, error: { code: 'invalid_request', message: error.message } });

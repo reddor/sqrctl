@@ -8,6 +8,7 @@ import { Toolbar } from './ui/Toolbar';
 import { StatusBar } from './ui/StatusBar';
 import { ConnectDialog } from './ui/ConnectDialog';
 import { resolveConfig } from './core/config';
+import { SavePresetDialog } from './ui/PresetLibrary';
 
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -16,6 +17,7 @@ export function App() {
   const connected = useEditor((s) => s.connected);
   const recovery = useEditor((s) => s.recoveryDraft);
   const recoveryError = useEditor((s) => s.recoveryError);
+  const presetToSave = useEditor((s) => s.presetToSave);
   const seeded = useRef(false);
 
   // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
@@ -95,6 +97,7 @@ export function App() {
       </div>
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
+      {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
     </div>
   );
 }

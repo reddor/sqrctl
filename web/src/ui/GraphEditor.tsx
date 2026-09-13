@@ -11,6 +11,7 @@ import { groupPath } from '../editor/navigation';
 import { connectionError } from '../editor/connections';
 import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
+import { readPreset } from '../presets/model';
 
 const nodeTypes = { sqrctlNode: SqrctlNode, groupNode: GroupNode };
 const isEditing = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable="true"]');
@@ -72,8 +73,14 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   const onDrop = (event: React.DragEvent) => {
     event.preventDefault();
     const type = event.dataTransfer.getData('application/sqrctl-node');
-    if (!type) return;
     const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const preset = event.dataTransfer.getData('application/sqrctl-preset');
+    if (preset) {
+      try { void useEditor.getState().insertPreset(readPreset(JSON.parse(preset)), [p.x, p.y], groupId); }
+      catch (error) { useEditor.getState().reportError(error); }
+      return;
+    }
+    if (!type) return;
     void useEditor.getState().createNode(type, [p.x, p.y], groupId);
   };
   const onConnect = (conn: Connection) => {
@@ -209,6 +216,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         {menu.edgeId ? <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button> : <>
           <div className="menu-caption">{selectedIds.length ? `${selectedIds.length} selected` : 'Canvas'}</div>
           {menu.groupId && <button role="menuitem" onClick={() => run(() => navigate(menu.groupId!))}>Open {document?.nodes.find((n) => n.id === menu.groupId)?.type} <kbd>Enter</kbd></button>}
+          {menu.groupId && <button role="menuitem" disabled={!connected || !useEditor.getState().presetsSupported} onClick={() => run(() => useEditor.getState().requestPresetSave(menu.groupId!))}>Save as preset…</button>}
           {menu.groupId && document?.nodes.find((n) => n.id === menu.groupId)?.type === 'group' && <button role="menuitem" onClick={() => run(() => void useEditor.getState().ungroup(menu.groupId!))}>Ungroup</button>}
           <button role="menuitem" disabled={!selectedIds.length} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
           <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); remove(); })}>Cut <kbd>Ctrl/Cmd X</kbd></button>

@@ -46,6 +46,8 @@ export interface NodeTypeDescriptor {
 }
 
 export interface HelloResult {
+  presetFormats?: number[];
+  library?: { id: string; name: string; writable: boolean };
   protocol: number;
   role: 'master' | 'slave';
   epoch: string;

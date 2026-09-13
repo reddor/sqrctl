@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 const { WebSocketServer, WebSocket } = require('ws');
 const { chromium } = require('playwright');
 const { attachSessionBridge } = require('./session-bridge.cjs');
+const { FilePresetRepository } = require('./preset-repository.cjs');
+const { mkdtempSync } = require('node:fs');
 const webRoot = path.resolve(__dirname, '..');
 
 (async () => {
@@ -17,7 +19,8 @@ const webRoot = path.resolve(__dirname, '..');
   const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   let browser, server;
   const requests = [];
-  attachSessionBridge(engine, wss, (request) => requests.push(request));
+  const libraryDirectory = mkdtempSync(path.resolve(webRoot, '../build/browser-preset-library-'));
+  attachSessionBridge(engine, wss, (request) => requests.push(request), new FilePresetRepository(libraryDirectory));
   try {
     await once(wss, 'listening');
     const endpoint = `ws://127.0.0.1:${wss.address().port}`;
@@ -26,7 +29,7 @@ const webRoot = path.resolve(__dirname, '..');
       const up = await new Promise((resolve) => http.get('http://127.0.0.1:5213', (r) => { r.resume(); resolve(r.statusCode === 200); }).on('error', () => resolve(false)));
       if (up) break; await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined });
+    browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
     const page = await browser.newPage();
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:5213/?wsUrl=${encodeURIComponent(endpoint)}`);
@@ -87,7 +90,32 @@ const webRoot = path.resolve(__dirname, '..');
     await page.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboardId);
     assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     assert.deepEqual(errors, []);
-    console.log('Remote browser: native edits/reset/undo, reconnect, request IDs, subscription resync, separate page ownership, MIDI takeover/release and page reload/close recovery passed.');
+    await page.getByRole('button', { name: 'Presets', exact: true }).click();
+    await page.locator('.preset-title').filter({ hasText: 'Level control' }).click();
+    await page.getByRole('button', { name: 'Save to server', exact: true }).click();
+    await page.waitForFunction(async () => (await import('/src/presets/store.ts')).usePresetLibrary.getState().entries.some((e) => e.source === 'server'));
+    await page.getByLabel('Preset library', { exact: true }).selectOption('server');
+    await page.getByRole('button', { name: 'Insert Level control', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.name === 'Level control'));
+    const remoteBeforeLocal = await page.evaluate(() => window.__editor.getState().document);
+    await page.evaluate(() => window.__editor.getState().connect('local'));
+    await page.waitForFunction(() => window.__editor.getState().connected && window.__editor.getState().transportKind === 'local');
+    await page.getByRole('button', { name: 'Insert Level control', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.name === 'Level control'));
+    assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
+    await page.locator('.preset-title').filter({ hasText: 'Level control' }).click();
+    await page.getByRole('button', { name: 'Save to My presets', exact: true }).click();
+    await page.waitForFunction(async () => (await import('/src/presets/store.ts')).usePresetLibrary.getState().entries.some((e) => e.source === 'personal'));
+    await page.evaluate((wsUrl) => window.__editor.getState().connect('ws', { wsUrl }), endpoint);
+    const remoteAfterLocal = await page.evaluate(() => window.__editor.getState().document);
+    assert.deepEqual(remoteAfterLocal.nodes.map((n) => ({ ...n, data: { ...n.data, owner: undefined, available: undefined } })), remoteBeforeLocal.nodes.map((n) => ({ ...n, data: { ...n.data, owner: undefined, available: undefined } })));
+    assert.equal(new FilePresetRepository(libraryDirectory).request('library.list').presets.length, 1);
+    const beforePersonal = remoteAfterLocal.nodes.length;
+    await page.getByLabel('Preset library', { exact: true }).selectOption('personal');
+    await page.getByRole('button', { name: 'Insert Level control', exact: true }).click();
+    await page.waitForFunction((count) => window.__editor.getState().document.nodes.length === count + 5, beforePersonal);
+    assert.deepEqual(errors, []);
+    console.log('Remote browser: native editing, MIDI session recovery, persistent server presets, server-to-local insertion and personal-to-remote insertion passed.');
   } catch (error) { console.error(engineLog); throw error; }
   finally {
     if (browser) await browser.close();

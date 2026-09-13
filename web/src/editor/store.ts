@@ -24,6 +24,8 @@ import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
 import { starterInstrument } from './presets';
 import { connectionError } from './connections';
+import { presetError, type Preset, type PresetCapture } from '../presets/model';
+import { discoverServerLibrary } from '../presets/server';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -33,6 +35,11 @@ interface ConnectOptions {
 }
 
 interface EditorState {
+  presetsSupported: boolean;
+  presetToSave: string | null;
+  requestPresetSave(id: string | null): void;
+  capturePreset(nodeId: string): Promise<PresetCapture>;
+  insertPreset(preset: Preset, position: [number, number], parent?: string): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
   connectionStatus: ConnectionStatus;
@@ -268,6 +275,30 @@ export const useEditor = create<EditorState>((set, get) => {
   };
 
   return {
+    presetsSupported: false, presetToSave: null,
+    requestPresetSave(id) { set({ presetToSave: id }); },
+    async capturePreset(nodeId) {
+      const target = client;
+      if (!target || !get().connected || !get().presetsSupported) throw new Error('Connect to an engine with preset support.');
+      const node = get().document?.nodes.find((n) => n.id === nodeId);
+      const result = await target.request<PresetCapture>('preset.capture', { nodeId, presetId: freshId(), title: node?.name || node?.type || 'Preset' });
+      if (target !== client) throw new Error('The engine connection changed.');
+      return result;
+    },
+    async insertPreset(preset, position, parent = get().currentGroup) {
+      const selection = selectionVersion;
+      await enqueue(async (target) => {
+        const before = get().document!;
+        const reason = presetError(preset, before, parent, get().types, get().presetsSupported);
+        if (reason) throw new Error(reason);
+        const result = await target.request<{ rootId: string; revision: string }>('preset.instantiate', { preset, parent, position, expectedRevision: before.revision });
+        await synchronize(target, result.revision);
+        const after = get().document!;
+        if (after.revision === result.revision) history.record({ before, after, label: `Insert ${preset.title}` }); else clearHistory();
+        historyKey = contentKey(after); historyState();
+        if (selection === selectionVersion && get().currentGroup === parent) get().select(result.rootId);
+      });
+    },
     connected: false,
     transportKind: null,
     connectionStatus: 'idle',
@@ -366,6 +397,9 @@ export const useEditor = create<EditorState>((set, get) => {
 
       try {
         await client.connect();
+        const capabilities = await client.hello() as { presetFormats?: number[]; library?: { id: string; name: string } };
+        set({ presetsSupported: capabilities.presetFormats?.includes(1) ?? false });
+        if (kind === 'ws' && capabilities.library) discoverServerLibrary(endpoint, capabilities.library);
         // Registry of node types (stable; used for port handles and validation).
         const types = (await client.types()) as NodeTypeDescriptor[];
         set({
