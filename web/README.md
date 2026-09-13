@@ -129,7 +129,13 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   Press Play and enable Audible for local playback. Select its Keyboard node,
   choose **Enable keyboard**, then click notes or focus the keyboard and use
   A/W/S/E/D/F/T/G/Y/H/U/J/K. Releasing keys, losing focus or hiding the page releases
-  held notes. Device ownership is acquired only when enabling the keyboard.
+  held notes. **Release keyboard** unregisters the input and stops its notes while
+  retaining the node and wires. **Take over keyboard** claims an input used by
+  another session and stops that session's notes; its keyboard becomes disabled.
+  Enabling an input preserves its name and releases any other keyboard enabled
+  by this page. The WebSocket bridge assigns each page its own device session
+  and releases its inputs on reload or disconnect, allowing the new page to
+  enable them again. Updated device operations require a rebuilt remote engine.
 - **Node settings**: dedicated forms cover oscillator waveform, SVF filter mode,
   voice count, audio input width, MIDI transpose/filter, channel mapping, step
   patterns and automation points. Apply settings to commit one undoable edit.

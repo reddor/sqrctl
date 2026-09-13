@@ -7,6 +7,7 @@ const http = require('node:http');
 const assert = require('node:assert/strict');
 const { WebSocketServer, WebSocket } = require('ws');
 const { chromium } = require('playwright');
+const { attachSessionBridge } = require('./session-bridge.cjs');
 const webRoot = path.resolve(__dirname, '..');
 
 (async () => {
@@ -14,17 +15,9 @@ const webRoot = path.resolve(__dirname, '..');
   let engineLog = ''; engine.stderr.on('data', (d) => { engineLog += d; });
   engine.on('error', (e) => { engineLog += e.message; });
   const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
-  let buffer = '', browser, server;
+  let browser, server;
   const requests = [];
-  engine.stdout.on('data', (data) => {
-    buffer += data;
-    let end;
-    while ((end = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, end).trim(); buffer = buffer.slice(end + 1);
-      if (line) for (const socket of wss.clients) if (socket.readyState === WebSocket.OPEN) socket.send(line);
-    }
-  });
-  wss.on('connection', (socket) => socket.on('message', (data) => { requests.push(JSON.parse(data.toString())); engine.stdin.write(data + '\n'); }));
+  attachSessionBridge(engine, wss, (request) => requests.push(request));
   try {
     await once(wss, 'listening');
     const endpoint = `ws://127.0.0.1:${wss.address().port}`;
@@ -56,8 +49,45 @@ const webRoot = path.resolve(__dirname, '..');
     const count = requests.filter((r) => r.method === 'subscribe').length;
     for (let i = 0; i < 30 && requests.filter((r) => r.method === 'subscribe').length <= 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
     assert.ok(requests.filter((r) => r.method === 'subscribe').length >= 3, `resubscribed (${count})`);
+
+    await page.evaluate(async () => { const s = window.__editor.getState(); await s.createNode('midi.input', [150, 300]); await s.renameNode(window.__editor.getState().selected, 'Reloadable keys'); });
+    const keyboardId = await page.evaluate(() => window.__editor.getState().selected);
+    await page.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
+    await page.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboardId);
+    const owner = await page.evaluate((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId);
+    const second = await browser.newPage();
+    second.on('pageerror', (e) => errors.push(e.message));
+    await second.goto(`http://127.0.0.1:5213/?wsUrl=${encodeURIComponent(endpoint)}`);
+    await second.waitForFunction(() => window.__editor?.getState().connected);
+    await second.evaluate((id) => window.__editor.getState().select(id), keyboardId);
+    await second.getByRole('button', { name: 'Take over keyboard', exact: true }).click();
+    await second.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboardId);
+    await page.waitForFunction(() => window.__editor.getState().keyboardNode === null);
+    assert.notEqual(await second.evaluate((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId), owner);
+    assert.equal(await page.locator('.piano').count(), 0);
+    await page.screenshot({ path: path.resolve(webRoot, '../build/editor-midi-takeover.png') });
+    await second.getByRole('button', { name: 'Release keyboard', exact: true }).click();
+    await page.waitForFunction((id) => !window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId);
+    assert.equal(await second.evaluate((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).name, keyboardId), 'Reloadable keys');
+    await second.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
+    await second.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboardId);
+    const beforeReload = await second.evaluate((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId);
+    await second.reload();
+    await second.waitForFunction(() => window.__editor?.getState().connected);
+    await second.waitForFunction((id) => !window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId);
+    await second.evaluate((id) => window.__editor.getState().select(id), keyboardId);
+    await second.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
+    await second.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboardId);
+    assert.notEqual(await second.evaluate((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId), beforeReload);
+    await second.evaluate(async (id) => { const s = window.__editor.getState(); await s.sendNote(id, 60, true); await s.sendNote(id, 60, false); }, keyboardId);
+    assert.equal(await second.evaluate(() => window.__editor.getState().lastError), null);
+    await second.close();
+    await page.waitForFunction((id) => !window.__editor.getState().document.nodes.find((n) => n.id === id).data.owner, keyboardId);
+    await page.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
+    await page.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboardId);
+    assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     assert.deepEqual(errors, []);
-    console.log('Remote browser: native edits/reset/undo, disconnect state, original endpoint reconnect, unique request IDs and subscription resync passed.');
+    console.log('Remote browser: native edits/reset/undo, reconnect, request IDs, subscription resync, separate page ownership, MIDI takeover/release and page reload/close recovery passed.');
   } catch (error) { console.error(engineLog); throw error; }
   finally {
     if (browser) await browser.close();

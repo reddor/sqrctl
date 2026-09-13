@@ -640,10 +640,12 @@ void Renderer::dispatch(const Event& e) noexcept {
     case EventKind::source_offline:
         all_notes_off(e.source);
         {
-            auto end = std::remove_if(
-                scheduled_.begin(), scheduled_.begin() + scheduled_count_, [&](const Event& pending) {
-                    return pending.source == e.source && pending.kind == EventKind::midi;
-                });
+            auto end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_,
+                                      [&](const Event& pending) {
+                                          // A new owner may already have queued notes after the release.
+                                          return pending.source == e.source &&
+                                                 pending.kind == EventKind::midi && pending.order < e.order;
+                                      });
             scheduled_count_ = uint32_t(end - scheduled_.begin());
             std::make_heap(scheduled_.begin(), scheduled_.begin() + scheduled_count_, later);
         }

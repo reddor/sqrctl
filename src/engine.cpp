@@ -416,7 +416,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
         std::string id = p.value("nodeId", std::string());
         if (id.empty()) {
             for (const auto& [nid, n] : candidate.nodes)
-                if ((n.type == "midi.input" || n.type == "midi.output") &&
+                if (n.type == (direction == "input" ? "midi.input" : "midi.output") &&
                     n.data.value("owner", std::string()) == session &&
                     n.data.value("deviceKey", std::string()) == key)
                     id = nid;
@@ -432,23 +432,49 @@ Json Engine::execute(const std::string& session, const Json& request) {
         if (n.type != (direction == "input" ? "midi.input" : "midi.output"))
             throw Error("invalid_device", "Endpoint direction mismatch");
         auto owner = n.data.value("owner", std::string());
-        if (!owner.empty() && owner != session)
+        if (!owner.empty() && owner != session && n.data.value("available", false) &&
+            !p.value("takeOver", false))
             throw Error("ownership", "Device belongs to another session");
+        const bool releasing = !owner.empty();
+        const uint64_t source = stable_key(id + ":" + std::to_string(n.incarnation));
+        // Reserve room for the release before committing ownership. A control-only
+        // engine also emits a plan notification during commit.
+        if (releasing && ((renderer_ && !renderer_->event_capacity()) ||
+                          (!renderer_ && sessions_["@runtime"].outbox.size() + 2 > config_.outbox_limit)))
+            throw Error("capacity", "Runtime event queue full");
         n.data = {{"owner", session}, {"deviceKey", key}, {"available", true}, {"format", "midi1-short"}};
-        n.name = p.value("name", key);
+        n.name = p.value("name", n.name);
         commit(std::move(candidate));
+        if (releasing) {
+            Event e;
+            e.kind = EventKind::source_offline;
+            e.source = source;
+            runtime_event(e);
+            if (owner != session && sessions_.contains(owner))
+                send(owner, {{"v", 1}, {"kind", "event"}, {"event", "device.released"}, {"nodeId", id}});
+        }
         sessions_.at(session).last_midi_sequence.erase(id);
         return {{"nodeId", id},
+                {"owner", session},
                 {"source",
                  std::to_string(stable_key(id + ":" + std::to_string(document_.nodes.at(id).incarnation)))}};
     }
     if (m == "device.unregister") {
         std::string id = p.at("nodeId");
         auto& n = document_.nodes.at(id);
-        if (n.data.value("owner", std::string()) != session)
+        if (n.type != "midi.input" && n.type != "midi.output")
+            throw Error("invalid_device", "Expected a MIDI endpoint");
+        const auto owner = n.data.value("owner", std::string());
+        if (!owner.empty() && owner != session)
             throw Error("ownership", "Device belongs to another session");
+        if (owner.empty() && !n.data.value("available", false))
+            return Json::object();
+        if ((renderer_ && !renderer_->event_capacity()) ||
+            (!renderer_ && sessions_["@runtime"].outbox.size() + 2 > config_.outbox_limit))
+            throw Error("capacity", "Runtime event queue full");
         Document candidate = document_;
         candidate.nodes.at(id).data["available"] = false;
+        candidate.nodes.at(id).data.erase("owner");
         uint64_t source = stable_key(id + ":" + std::to_string(n.incarnation));
         commit(std::move(candidate));
         Event e;
@@ -700,6 +726,7 @@ void Engine::disconnect(const std::string& session) {
     for (auto& [id, n] : candidate.nodes)
         if (n.data.value("owner", std::string()) == session) {
             n.data["available"] = false;
+            n.data.erase("owner");
             changed = true;
             sources.push_back(stable_key(id + ":" + std::to_string(n.incarnation)));
         }

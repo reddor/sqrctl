@@ -458,6 +458,98 @@ int main() {
             CHECK(!master.document().nodes.at(id).data.at("available"));
             CHECK(master.document().json() == slave.document().json());
         });
+        test("MIDI endpoint release and disconnect permit a new owner", [] {
+            Engine e;
+            edit(e, instrument());
+            const auto incarnation = e.document().nodes.at("keyboard").incarnation;
+            const auto edges = e.document().json().at("connections");
+            Json binding = {{"nodeId", "keyboard"}, {"deviceKey", "keys"}, {"direction", "input"}};
+            call(e, "device.register", binding, "first");
+            CHECK(call(e, "device.register", binding, "second", false).at("error").at("code") == "ownership");
+            CHECK(call(e, "device.unregister", {{"nodeId", "keyboard"}}, "second", false)
+                      .at("error")
+                      .at("code") == "ownership");
+            call(e, "device.unregister", {{"nodeId", "keyboard"}}, "first");
+            CHECK(!e.document().nodes.at("keyboard").data.contains("owner"));
+            CHECK(!e.document().nodes.at("keyboard").data.at("available"));
+            call(e, "device.unregister", {{"nodeId", "keyboard"}}, "first");
+            call(e, "device.register", binding, "second");
+            e.disconnect("first"); // A late close must not release a new owner.
+            CHECK(e.document().nodes.at("keyboard").data.at("owner") == "second");
+            e.disconnect("second");
+            CHECK(!e.document().nodes.at("keyboard").data.contains("owner"));
+            call(e, "device.register", binding, "reloaded");
+            CHECK(e.document().nodes.at("keyboard").incarnation == incarnation);
+            CHECK(e.document().json().at("connections") == edges);
+            const auto input = call(e, "device.register", {{"deviceKey", "duplex"}, {"direction", "input"}})
+                                   .at("result")
+                                   .at("nodeId");
+            const auto output = call(e, "device.register", {{"deviceKey", "duplex"}, {"direction", "output"}})
+                                    .at("result")
+                                    .at("nodeId");
+            CHECK(input != output);
+            call(e, "device.unregister", {{"nodeId", output}});
+            CHECK(!e.document().nodes.at(output.get<std::string>()).data.contains("owner"));
+        });
+        test("MIDI takeover stops old notes and preserves new owner events", [] {
+            Engine e;
+            auto operations = instrument();
+            operations.push_back(
+                {{"op", "parameter.set"}, {"nodeId", "env"}, {"portId", "release"}, {"values", {0}}});
+            edit(e, operations);
+            Json binding = {{"nodeId", "keyboard"}, {"deviceKey", "keys"}, {"direction", "input"}};
+            auto first = call(e, "device.register", binding, "first").at("result");
+            call(e, "midi.send",
+                 {{"nodeId", "keyboard"},
+                  {"sequence", "1"},
+                  {"events", Json::array({{{"data", 0x643c90}}, {{"data", 0x644890}, {"frame", "512"}}})}},
+                 "first");
+            auto audio = render(*e.renderer(), 128, 1);
+            CHECK(std::abs(audio[0][20]) > 0.001);
+            e.service();
+            binding["takeOver"] = true;
+            CHECK(call(e, "device.register", binding, "second").at("result").at("source") ==
+                  first.at("source"));
+            CHECK(call(e, "midi.send",
+                       {{"nodeId", "keyboard"},
+                        {"sequence", "2"},
+                        {"events", Json::array({{{"data", 0x643c90}}})}},
+                       "first", false)
+                      .at("error")
+                      .at("code") == "ownership");
+            // Queue the replacement owner's notes before the audio thread observes
+            // the release. Only MIDI submitted before that release may be cancelled.
+            call(e, "midi.send",
+                 {{"nodeId", "keyboard"},
+                  {"sequence", "1"},
+                  {"events", Json::array({{{"data", 0x644090}, {"frame", "256"}},
+                                          {{"data", 0x004080}, {"frame", "384"}}})}},
+                 "second");
+            e.disconnect("first");
+            audio = render(*e.renderer(), 768, 1);
+            for (int i = 0; i < 128; ++i)
+                CHECK(audio[0][i] == 0);
+            CHECK(std::abs(audio[0][150]) > 0.001);
+            for (int i = 450; i < 768; ++i)
+                CHECK(audio[0][i] == 0);
+            CHECK(e.document().nodes.at("keyboard").data.at("owner") == "second");
+        });
+        test("MIDI takeover queue failure leaves ownership unchanged", [] {
+            Engine e;
+            edit(e, instrument());
+            Json binding = {{"nodeId", "keyboard"}, {"deviceKey", "keys"}, {"direction", "input"}};
+            call(e, "device.register", binding, "first");
+            Event note;
+            while (e.renderer()->event_capacity())
+                CHECK(e.renderer()->enqueue(note));
+            const auto before = e.document().json();
+            binding["takeOver"] = true;
+            CHECK(call(e, "device.register", binding, "second", false).at("error").at("code") == "capacity");
+            CHECK(call(e, "device.unregister", {{"nodeId", "keyboard"}}, "first", false)
+                      .at("error")
+                      .at("code") == "capacity");
+            CHECK(e.document().json() == before);
+        });
         test("replication gap resnapshots", [] {
             Engine master({48000, false, false}), slave({48000, false, true});
             slave.connect_upstream();

@@ -57,7 +57,8 @@ interface EditorState {
   keyboardNode: string | null;
   audioPeak: number | null;
   addStarterInstrument(): Promise<void>;
-  enableKeyboard(nodeId: string): Promise<void>;
+  enableKeyboard(nodeId: string, takeOver?: boolean): Promise<void>;
+  releaseKeyboard(): Promise<void>;
   sendNote(nodeId: string, note: number, on: boolean): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
@@ -139,6 +140,7 @@ export const useEditor = create<EditorState>((set, get) => {
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let midiSequence = 0;
   let midiQueue = Promise.resolve();
+  let keyboardOwner: unknown;
   let selectionVersion = 0;
   let subscriptionId: string | undefined;
   let subscriptionSequence = 0n;
@@ -240,6 +242,8 @@ export const useEditor = create<EditorState>((set, get) => {
     } else if (event.event === 'resync_required') {
       // Resubscribe to get a fresh snapshot.
       void resubscribe();
+    } else if (event.event === 'device.released' && event.nodeId === get().keyboardNode) {
+      set({ keyboardNode: null });
     }
   };
 
@@ -251,6 +255,8 @@ export const useEditor = create<EditorState>((set, get) => {
     const currentGroup = survivingGroup(document, get().document, get().currentGroup);
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
     set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    const keyboard = document?.nodes.find((n) => n.id === get().keyboardNode);
+    if (!keyboard?.data.available || keyboard.data.owner !== keyboardOwner) set({ keyboardNode: null });
     if (document) {
       const key = contentKey(document);
       if (!writing && historyKey && key !== historyKey) clearHistory();
@@ -282,12 +288,29 @@ export const useEditor = create<EditorState>((set, get) => {
       let instrumentId = '';
       if (await sendTransaction(() => { const result = starterInstrument(get().document!); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
     },
-    async enableKeyboard(nodeId) {
+    async enableKeyboard(nodeId, takeOver = false) {
       await enqueue(async (target) => {
-        await target.request('device.register', { nodeId, deviceKey: `editor-keyboard-${nodeId}`, direction: 'input', name: 'Keyboard' });
+        await midiQueue;
+        const previous = get().keyboardNode;
+        const binding = await target.request<{ owner?: string }>('device.register', { nodeId, deviceKey: `editor-keyboard-${nodeId}`, direction: 'input', takeOver });
+        if (previous && previous !== nodeId) await target.request('device.unregister', { nodeId: previous });
         await synchronize(target);
         clearHistory(); historyKey = contentKey(get().document!);
+        const node = get().document?.nodes.find((n) => n.id === nodeId);
+        keyboardOwner = binding.owner ?? node?.data.owner;
+        if (!node?.data.available || node.data.owner !== keyboardOwner) throw new Error('The keyboard was released or taken over before it could be enabled.');
         set({ keyboardNode: nodeId });
+      });
+    },
+    async releaseKeyboard() {
+      await enqueue(async (target) => {
+        await midiQueue;
+        const nodeId = get().keyboardNode;
+        if (!nodeId) return;
+        await target.request('device.unregister', { nodeId });
+        await synchronize(target);
+        set({ keyboardNode: null });
+        clearHistory(); historyKey = contentKey(get().document!);
       });
     },
     async sendNote(nodeId, note, on) {

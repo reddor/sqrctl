@@ -528,6 +528,15 @@ const fixture = { operations: [
     await page.waitForFunction(() => window.__editor.getState().audioPeak < 0.00001);
     await assertHealthy();
     checks.push('virtual keyboard note-on and note-off produce sound and release without stuck notes');
+    await page.evaluate((id) => window.__editor.getState().sendNote(id, 60, true), keyboard.id);
+    await page.waitForFunction(() => window.__editor.getState().audioPeak > 0.001);
+    await page.getByRole('button', { name: 'Release keyboard', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().keyboardNode === null && window.__editor.getState().audioPeak < 0.00001);
+    assert.equal((await doc()).nodes.find((n) => n.id === keyboard.id).data.owner, undefined);
+    await page.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
+    await page.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboard.id);
+    await assertHealthy();
+    checks.push('releasing a keyboard stops held notes, clears ownership and permits re-enabling');
 
     const output = (await doc()).nodes.find((n) => n.type === 'audio.output');
     const audioWire = (await doc()).connections.find((e) => e.from === synth.id && e.to === output.id);

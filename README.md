@@ -96,10 +96,18 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 | `unsubscribe` | `subscriptionId` |
 | `parameter.schedule` | `nodeId`, `portId`, full-width `values`, decimal-string local `frame`; transient |
 | `transport` | `action: play/stop/panic/seek/tempo`; seek uses `beat`, tempo uses `value` |
-| `device.register` | `deviceKey`, `direction: input/output`, optional `name`, `parent`, `nodeId` for rebinding |
-| `device.unregister` | `nodeId`; owning session only |
+| `device.register` | `deviceKey`, `direction: input/output`, optional `name`, `parent`, `nodeId` for rebinding; `takeOver: true` explicitly replaces an existing endpoint's active owner |
+| `device.unregister` | `nodeId`; owning session releases the endpoint and its notes, retaining the node and wiring |
 | `midi.send` | `nodeId`, decimal-string producer `sequence`, `events: [{data, frame?}]` |
 | `asset.put` | Immutable host-assigned `id` and mono float32 `samples` at the engine sample rate |
+
+Unregistering or disconnecting clears device ownership and marks the endpoint offline;
+the node ID and connections remain intact. Register an existing `nodeId` to claim it
+again. Taking over an available endpoint requires `takeOver: true`, cancels the
+previous input owner's held and scheduled notes, and emits `device.released` to
+that owner. Later MIDI sends from the old session are rejected. Registration
+returns `nodeId`, `source`, and the host-assigned `owner`; omitting `name` preserves
+the existing node name.
 
 Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `parameter.delete`, `connect`, `disconnect`, `document.data`, and `transport.tempo`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
 

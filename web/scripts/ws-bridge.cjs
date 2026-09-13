@@ -2,15 +2,14 @@
 // on stdin/stdout) as a WebSocket server, so a browser client can connect over
 // the network instead of running the engine locally in a WASM AudioWorklet.
 //
-// The native host uses a single "cli" session; the bridge relays each request
-// line to the engine and each response/event line back to the client. The
-// request's requestId is preserved, so the client's own correlation works.
+// Each connection gets a separate engine device session, released on close.
 //
 //   node scripts/ws-bridge.cjs [--port 8787] [--patch examples/basic.json]
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const http = require('node:http');
 const WebSocket = require('ws');
+const { attachSessionBridge } = require('./session-bridge.cjs');
 
 const webRoot = path.resolve(__dirname, '..');
 const workspaceRoot = path.resolve(webRoot, '..');
@@ -25,41 +24,20 @@ const engineArgs = [];
 if (patch) {
   engineArgs.push('--patch', path.resolve(workspaceRoot, patch));
 }
-const engine = spawn(path.join(webRoot, '..', 'build', 'native', 'sqrctl'), engineArgs, {
+const engine = spawn(path.join(workspaceRoot, 'build', 'native', process.platform === 'win32' ? 'sqrctl.exe' : 'sqrctl'), engineArgs, {
   cwd: workspaceRoot,
+  windowsHide: true,
   stdio: ['pipe', 'pipe', 'inherit'],
-});
-let buffer = '';
-engine.stdout.on('data', (chunk) => {
-  buffer += chunk.toString();
-  let idx;
-  while ((idx = buffer.indexOf('\n')) >= 0) {
-    const line = buffer.slice(0, idx).trim();
-    buffer = buffer.slice(idx + 1);
-    if (!line) continue;
-    for (const client of clients) {
-      if (client.readyState === WebSocket.OPEN) client.send(line);
-    }
-  }
 });
 engine.on('exit', (code) => {
   console.error('engine exited', code);
-  for (const client of clients) client.close();
+  for (const client of wss.clients) client.close();
   process.exit(code ?? 0);
 });
 
 const server = http.createServer();
 const wss = new WebSocket.Server({ server });
-const clients = new Set();
-wss.on('connection', (ws) => {
-  clients.add(ws);
-  ws.on('message', (data) => {
-    // Each WebSocket frame is one JSON request; forward it as a stdin line.
-    engine.stdin.write(data.toString() + '\n');
-  });
-  ws.on('close', () => clients.delete(ws));
-  ws.on('error', () => clients.delete(ws));
-});
+attachSessionBridge(engine, wss);
 server.listen(port, '127.0.0.1', () => {
   console.log(`SQRCTL WebSocket bridge on ws://127.0.0.1:${port}`);
 });
