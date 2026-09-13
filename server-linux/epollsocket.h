@@ -75,6 +75,8 @@ public:
 	// flush()s. (Mirrors the interface the HTTP server was written against.)
 	void *getWriteBuffer(int size)
 	{
+		if (getFd() == INVALID_SOCKET)
+			return nullptr;
 		if (writeBufferPos + size > WRITEBUFFERSIZE)
 			return nullptr;
 		auto p = &writeBuffer[writeBufferPos];
@@ -88,10 +90,17 @@ public:
 	{
 		if (len <= 0)
 			return 0;
+		// Guard against use-after-free: if the socket was closed (which may
+		// happen during a prior flush() via closeSocket -> delayedFree),
+		// the object may already be scheduled for deletion.
+		if (getFd() == INVALID_SOCKET)
+			return 0;
 		if (writeBufferPos + len > WRITEBUFFERSIZE)
 		{
 			// buffer full: flush what we have, then retry
 			flush();
+			if (getFd() == INVALID_SOCKET)
+				return 0; // socket was closed during flush
 			if (writeBufferPos + len > WRITEBUFFERSIZE)
 				return 0; // still no room (len > buffer)
 		}

@@ -49,7 +49,8 @@ void HTTPServerClient::createWebsocketHeader(uint8_t opcode, uint64_t length)
 void HTTPServerClient::sendWS(std::string str, bool binary, bool flush)
 {
 	createWebsocketHeader(binary ? 2 : 1, str.length());
-	write((void *)str.c_str(), (int)str.length(), flush);
+	if (!str.empty())
+		write((void *)str.data(), (int)std::min(str.length(), (size_t)INT_MAX), flush);
 }
 
 void HTTPServerClient::sendWSPing()
@@ -270,7 +271,7 @@ void HTTPServerClient::sendFile()
 			skipSendFile = true;
 			while ((bytesInWritebuffer() < WRITEBUFFERSIZE) && (getSocket() != INVALID_SOCKET) && (extrabuffer.length() > 0))
 			{
-				int s = std::min(extrabuffer.length(), WRITEBUFFERSIZE - extrabuffer.length());
+				int s = std::min((int)extrabuffer.length(), (int)WRITEBUFFERSIZE - (int)bytesInWritebuffer());
 				if (s == 0)
 					break;
 				auto buffer = getWriteBuffer(s);

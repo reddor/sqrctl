@@ -46,6 +46,11 @@ public:
 	}
 
 	SqrctlBridge *bridge;
+
+	// Unregister from the bridge before the base class schedules delete,
+	// so pollAll() doesn't dereference a freed client. Defined below
+	// SqrctlBridge so the type is complete.
+	virtual void onSocketClosed() override;
 };
 
 // One engine, shared by all clients. Maps each client to a session and drains
@@ -95,9 +100,13 @@ public:
 	}
 
 	// Drain and forward everything queued for each client.
+	// Snapshot the client list first so that a closeSocket() during poll()
+	// (which may erase from clients via unregisterClient) doesn't invalidate
+	// the iterator.
 	void pollAll()
 	{
-		for (auto &c : clients)
+		auto snapshot = clients;
+		for (auto &c : snapshot)
 			poll(c.first, c.second);
 	}
 
@@ -106,8 +115,12 @@ public:
 	// again.
 	void poll(SqrctlClient *c, const std::string &session)
 	{
+		if (c->getSocket() == INVALID_SOCKET)
+			return;
 		for (const char *m = sqr_poll(engine, session.c_str()); m != nullptr; m = sqr_poll(engine, session.c_str()))
 		{
+			if (c->getSocket() == INVALID_SOCKET)
+				break;
 			c->emit(m);
 		}
 	}
@@ -119,4 +132,13 @@ void SqrctlClient::websocketMessage(std::string message)
 {
 	if (bridge)
 		bridge->onMessage(this, message);
+}
+
+// Unregister from the bridge before the base class schedules delete,
+// so pollAll() doesn't dereference a freed client.
+void SqrctlClient::onSocketClosed()
+{
+	if (bridge)
+		bridge->unregisterClient(this);
+	HTTPServerClient::onSocketClosed();
 }
