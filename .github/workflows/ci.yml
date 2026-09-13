@@ -53,8 +53,9 @@ jobs:
       - run: node build/wasm/sqrctl_benchmark.js --patch examples/track.json 32
       - run: node scripts/parity-test.mjs
       - run: node scripts/parity-test.mjs examples/track.json 4
+      - run: node scripts/parity-test.mjs examples/feedback-delay.json 8
       - run: npm install && npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm ci --prefix web && npx --prefix web playwright install --with-deps chromium
       - run: npm --prefix web run typecheck && npm --prefix web test
-      - run: npm --prefix web run test:browser && npm --prefix web run test:midi
+      - run: npm --prefix web run test:browser && npm --prefix web run test:midi && npm --prefix web run test:signals

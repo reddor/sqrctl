@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import createModule from '../build/wasm/sqrctl.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const executable = path.join(root, 'build/native', process.platform === 'win32' ? 'sqrctl.exe' : 'sqrctl');
+const executable = process.env.SQRCTL_NATIVE || path.join(root, 'build/native', process.platform === 'win32' ? 'sqrctl.exe' : 'sqrctl');
 fs.mkdirSync(path.join(root, 'out'), { recursive: true });
 const wavPath = path.join(root, 'out/native-parity.wav');
 function native(args) {
@@ -28,7 +28,8 @@ function request(method, params, id) {
   if (!reply.ok) throw new Error(JSON.stringify(reply));
   return reply.result;
 }
-request('transaction', JSON.parse(fs.readFileSync(path.resolve(root, patch))), 'create');
+const patchData = JSON.parse(fs.readFileSync(path.resolve(root, patch)));
+request(patchData.format ? 'document.load' : 'transaction', patchData.format ? { document: patchData } : patchData, 'create');
 const actualDocument = request('snapshot', {}, 'snapshot');
 if (JSON.stringify(expectedDocument) !== JSON.stringify(actualDocument)) throw new Error('Native/WASM document mismatch');
 request('transport', { action: 'play' }, 'play');

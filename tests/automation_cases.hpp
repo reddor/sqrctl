@@ -16,6 +16,110 @@ Document automation_document(Json data, Json manual = {-1, -2}) {
                                  node("lane", "automation", Json::object(), "root", data)}));
 }
 void automation_tests() {
+    test("automation signal fans out in stereo and survives downstream deletion", [] {
+        Json data = {{"length", 8.0 / 24000}, {"points", {point(0, {0, 1}), point(8.0 / 24000, {1, 0})}}};
+        auto d = document(
+            Json::array({node("lane", "automation", Json::object(), "root", data), node("sum", "add"),
+                         node("out", "audio.output"), wire("a", "lane", "out", "sum", "a"),
+                         wire("b", "lane", "out", "sum", "b"), wire("c", "sum", "out", "out", "in")}));
+        CHECK(d.outputs(d.nodes.at("lane")).front().id == "out");
+        const auto plan = compile(d);
+        CHECK(decode_plan(encode_plan(plan)).automation == plan.automation);
+        auto r = std::make_unique<Renderer>();
+        r->submit(std::make_unique<PreparedPlan>(decode_plan(encode_plan(plan))));
+        CHECK(render(*r, 1)[1][0] == 2); // Stopped: first point.
+        start(*r);
+        const auto audio = render(*r, 12);
+        for (unsigned i = 0; i < 12; ++i) {
+            const float value = std::min(i / 8.0f, 1.0f);
+            CHECK(std::abs(audio[0][i] - value * 2) < 1e-6);
+            CHECK(std::abs(audio[1][i] - (1 - value) * 2) < 1e-6);
+        }
+        Event stop;
+        stop.kind = EventKind::stop;
+        CHECK(r->enqueue(stop));
+        const auto idle = render(*r, 1);
+        CHECK(idle[0][0] == 0 && idle[1][0] == 2);
+        d.nodes.at("lane").data["enabled"] = false;
+        r = renderer(d);
+        start(*r);
+        CHECK(render(*r, 32)[1].back() == 2);
+        d.apply(Json::array({{{"op", "node.delete"}, {"id", "sum"}}}), "test");
+        d.validate();
+        CHECK(d.nodes.contains("lane"));
+    });
+    test("automation signal inside an instrument follows transport and is shared by voices", [] {
+        auto d = document(instrument());
+        auto& osc = d.nodes.at("osc");
+        osc.type = "automation";
+        osc.parameters = Json::object();
+        osc.data = {{"length", 1}, {"points", {point(0, {0}), point(1, {1})}}};
+        d.edges.erase("b");
+        auto& env = d.nodes.at("env");
+        env.type = "adsr";
+        env.parameters = {{"attack", {0}}, {"decay", {0}}, {"sustain", {1}}, {"release", {0}}};
+        d.validate();
+        auto r = renderer(d);
+        start(*r);
+        for (unsigned i = 0; i < 3; ++i) {
+            Event on;
+            on.source = source(d, "keyboard");
+            on.frame = 6000 * i;
+            on.data = 0x90 | ((60 + i) << 8) | (100 << 16);
+            CHECK(r->enqueue(on));
+        }
+        const auto audio = render(*r, 12001, 1)[0];
+        CHECK(std::abs(audio[6000] - .5f) < 1e-6);
+        CHECK(std::abs(audio[12000] - 1.5f) < 1e-6);
+        d.revision = 1;
+        d.nodes.at("osc").data["points"] = {point(0, {.25}), point(1, {.25})};
+        r->submit(std::make_unique<PreparedPlan>(compile(d)));
+        CHECK(render(*r, 1, 1)[0][0] == .75f);
+    });
+    test("unconnected automation validates its output width", [] {
+        for (const Json values : {Json::array(), Json(std::vector<float>(33, 0)), Json::array({0})}) {
+            auto data = Json{{"length", 1}, {"points", {point(0, values), point(1, {0, 1})}}};
+            Engine e;
+            call(e, "transaction",
+                 {{"operations", {node("lane", "automation", Json::object(), "root", data)}}}, "test", false);
+            CHECK(e.document().nodes.size() == 1);
+        }
+    });
+    test("external stereo feedback loop has fading echoes at delay plus 32 sample intervals", [] {
+        auto d = document(Json::array(
+            {node("impulse", "automation", Json::object(), "root",
+                  {{"length", 1},
+                   {"interpolation", "hold"},
+                   {"points", {point(0, {1}), point(1.0 / 24000, {0})}}}),
+             node("sum", "add"),
+             node("delay", "delay", {{"seconds", {64.0 / 48000, 96.0 / 48000}}, {"feedback", {0}}}),
+             node("return", "gain", {{"gain", {.5}}}),
+             node("memory", "feedback", Json::object(), "root", {{"channels", 2}}),
+             node("out", "audio.output"), wire("a", "impulse", "out", "sum", "a"),
+             wire("b", "memory", "out", "sum", "b"), wire("c", "sum", "out", "delay", "in"),
+             wire("d", "delay", "out", "return", "in"), wire("e", "return", "out", "memory", "in"),
+             wire("f", "delay", "out", "out", "in")}));
+        auto a = renderer(d), b = renderer(d);
+        start(*a);
+        start(*b);
+        const auto expected = render(*a, 600);
+        for (unsigned c = 0; c < 2; ++c) {
+            const unsigned delay = c == 0 ? 64 : 96, period = delay + feedback_quantum;
+            for (unsigned i = 0; i < 600; ++i) {
+                const float value =
+                    i >= delay && (i - delay) % period == 0 ? std::pow(.5f, float((i - delay) / period)) : 0;
+                CHECK(std::abs(expected[c][i] - value) < 1e-6);
+            }
+        }
+        for (unsigned offset = 0; offset < 600;) {
+            const unsigned frames = std::min(17u, 600 - offset);
+            const auto actual = render(*b, frames);
+            for (unsigned c = 0; c < 2; ++c)
+                for (unsigned j = 0; j < frames; ++j)
+                    CHECK(actual[c][j] == expected[c][offset + j]);
+            offset += frames;
+        }
+    });
     test("automation linear channels have exact endpoints and bypass smoothing", [] {
         const auto d = automation_document(
             lane_data("value", "value", 8.0 / 24000, {point(0, {0, 1}), point(8.0 / 24000, {1, 0})}));

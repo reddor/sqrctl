@@ -280,3 +280,9 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   edits prepare and activate at a render boundary (the local host briefly
   suspends audio for that, matching the engine's contract).
 - The local host is silent until **Audible** is enabled.
+
+## Automation and feedback
+
+Automation nodes have an `out` signal: wire it to the input you want to control. Properties provides output channel count, curve preview, points, length, interpolation and looping. Play advances the curve; stopped or disabled it outputs its first point. Old direct-target lanes still load, with an undoable **Convert to signal output** action in Properties.
+
+For feedback, load `examples/feedback-delay.json` with **Load patch…**, then Play and enable Audible for local audio. Double-click its Feedback delay group to inspect the numbered loop. The same effect is available under **Presets → Feedback delay**. The feedback node remembers 32 samples; a separate delay sets the audible echo time, and the repeat gain controls decay.

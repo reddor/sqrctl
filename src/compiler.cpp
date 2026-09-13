@@ -161,6 +161,15 @@ class Builder {
                 }
             }
             result = cache.at(token);
+        } else if (n.type == "automation") {
+            const auto lane = compile_automation(d, n);
+            for (uint32_t c = 0; c < lane.targets.size(); ++c) {
+                Op op;
+                op.kernel = Kernel::parameter;
+                op.key = lane.targets[c];
+                op.value = lane.points.front().values[c];
+                result.push_back(emit(op));
+            }
         } else if (n.type == "constant")
             result = input(n, "value");
         else if (n.type == "channel.map") {

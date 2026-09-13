@@ -39,7 +39,10 @@ int main(int argc, char** argv) {
                 throw std::runtime_error("Cannot open benchmark patch");
             Json patch;
             file >> patch;
-            d.apply(patch.at("operations"), "bench");
+            if (patch.contains("format"))
+                d = Document::from_json(patch);
+            else
+                d.apply(patch.at("operations"), "bench");
         }
         auto node = [&](std::string id, std::string type, std::string parent,
                         Json parameters = Json::object(), Json data = Json::object()) {

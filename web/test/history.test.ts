@@ -33,12 +33,14 @@ describe('history', () => {
 });
 describe('node factories', () => {
   const types = new Map<string, NodeTypeDescriptor>([['oscillator', { type: 'oscillator', version: 1, inputs: [{ id: 'frequency', kind: 'signal', default: [440] }], outputs: [] }]]);
-  it('supplies valid channel maps, sequences and explicitly targeted automation', () => {
+  it('supplies channel maps, sequences and independent automation signals', () => {
     const doc = fixture();
     expect(initialNodeData('channel.map', doc, types, 'root', null)).toEqual({ channels: [0] });
     expect(initialNodeData('sequencer', doc, types, 'root', null)?.notes).toEqual([60, 64, 67, 72]);
-    expect(initialNodeData('automation', doc, types, 'root', 'osc')).toMatchObject({ target: { nodeId: 'osc', portId: 'frequency' }, points: [{ beat: 0, values: [440] }, { beat: 4, values: [440] }] });
+    expect(initialNodeData('automation', doc, types, 'root', 'osc')).toEqual({ length: 4, loop: true, points: [{ beat: 0, values: [0] }, { beat: 2, values: [1] }, { beat: 4, values: [0] }] });
     doc.connections.push({ id: 'mod', from: 'out', output: 'out', to: 'osc', input: 'frequency' });
-    expect(() => initialNodeData('automation', doc, types, 'root', 'osc')).toThrow(/unconnected/);
+    expect(initialNodeData('automation', doc, types, 'root', 'osc')).not.toHaveProperty('target');
+    doc.nodes = [doc.nodes[0]];
+    expect(initialNodeData('automation', doc, types, 'root', null)?.points).toHaveLength(3);
   });
 });

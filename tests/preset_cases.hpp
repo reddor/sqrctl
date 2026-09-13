@@ -1,5 +1,28 @@
 #include "sqrctl/preset.hpp"
 void preset_tests() {
+    test("presets capture and instantiate wired automation without target references", [] {
+        Engine e;
+        edit(e, Json::array({node("g", "group"),
+                             node("lane", "automation", Json::object(), "g",
+                                  {{"length", 4}, {"points", {point(0, {.25, .75}), point(4, {.75, .25})}}}),
+                             node("send", "group.output", Json::object(), "g", {{"port", "out"}}),
+                             wire("a", "lane", "out", "send", "in")}));
+        const auto preset =
+            call(e, "preset.capture", {{"nodeId", "g"}, {"presetId", "curve"}, {"title", "Curve"}})
+                .at("result")
+                .at("preset");
+        const std::string first =
+            call(e, "preset.instantiate", {{"preset", preset}}).at("result").at("rootId");
+        const std::string second =
+            call(e, "preset.instantiate", {{"preset", preset}}).at("result").at("rootId");
+        edit(e, Json::array({node("out", "audio.output"), wire("b", first, "out", "out", "in"),
+                             wire("c", second, "out", "out", "in")}));
+        const auto plan = compile(e.document());
+        CHECK(plan.automation.size() == 3);
+        CHECK(plan.automation[0].targets != plan.automation[1].targets);
+        const auto audio = render(*e.renderer(), 1);
+        CHECK(audio[0][0] == .5f && audio[1][0] == 1.5f);
+    });
     auto fixture = [] {
         auto operations = Json::array(
             {node("g", "group", {{"level", {0.3, 0.7}}}), node("tone", "group", Json::object(), "g"),

@@ -1,0 +1,337 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.feedback-delay",
+  "revision": "1",
+  "title": "Feedback delay",
+  "description": "Stereo echoes with an explicit feedback loop. Connect in and out. Seconds sets left/right echo times, repeats sets the return gain (keep below 1), and wet sets the echo level. Double-click to follow the numbered nodes: delay → repeat gain → 32-sample feedback → dry + return. Internal delay feedback is zero.",
+  "tags": [
+    "effect",
+    "delay",
+    "feedback",
+    "example"
+  ],
+  "assets": [],
+  "requirements": {
+    "nodeTypes": {
+      "group": 1,
+      "group.input": 1,
+      "add": 1,
+      "delay": 1,
+      "gain": 1,
+      "feedback": 1,
+      "group.output": 1
+    },
+    "context": "any"
+  },
+  "graph": {
+    "root": "echo",
+    "nodes": [
+      {
+        "id": "echo",
+        "type": "group",
+        "parent": "",
+        "name": "Feedback delay",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              0,
+              0
+            ],
+            "sliders": {
+              "seconds": {
+                "min": 0.01,
+                "max": 2,
+                "step": 0.01
+              },
+              "repeats": {
+                "min": 0,
+                "max": 0.95,
+                "step": 0.01
+              },
+              "wet": {
+                "min": 0,
+                "max": 1,
+                "step": 0.01
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "input",
+        "type": "group.input",
+        "parent": "echo",
+        "name": "Dry signal",
+        "parameters": {},
+        "data": {
+          "port": "in"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              -420,
+              0
+            ],
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "time",
+        "type": "group.input",
+        "parent": "echo",
+        "name": "Echo time (seconds)",
+        "parameters": {
+          "default": [
+            0.3,
+            0.45
+          ]
+        },
+        "data": {
+          "port": "seconds"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              0,
+              -150
+            ],
+            "portOrder": 1
+          }
+        }
+      },
+      {
+        "id": "repeats",
+        "type": "group.input",
+        "parent": "echo",
+        "name": "Repeat level (below 1)",
+        "parameters": {
+          "default": [
+            0.5
+          ]
+        },
+        "data": {
+          "port": "repeats"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              1260,
+              400
+            ],
+            "portOrder": 2
+          }
+        }
+      },
+      {
+        "id": "wet",
+        "type": "group.input",
+        "parent": "echo",
+        "name": "Wet level",
+        "parameters": {
+          "default": [
+            0.5
+          ]
+        },
+        "data": {
+          "port": "wet"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              420,
+              -150
+            ],
+            "portOrder": 3
+          }
+        }
+      },
+      {
+        "id": "sum",
+        "type": "add",
+        "parent": "echo",
+        "name": "1 · Dry + feedback return",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "id": "delay",
+        "type": "delay",
+        "parent": "echo",
+        "name": "2 · Audible echo time",
+        "parameters": {
+          "feedback": [
+            0
+          ]
+        },
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              420,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "id": "wet-gain",
+        "type": "gain",
+        "parent": "echo",
+        "name": "3 · Wet level",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              840,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "id": "return-gain",
+        "type": "gain",
+        "parent": "echo",
+        "name": "4 · Quieter on each repeat",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              840,
+              300
+            ]
+          }
+        }
+      },
+      {
+        "id": "memory",
+        "type": "feedback",
+        "parent": "echo",
+        "name": "5 · Return after 32 samples",
+        "parameters": {},
+        "data": {
+          "channels": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              420,
+              350
+            ]
+          }
+        }
+      },
+      {
+        "id": "output",
+        "type": "group.output",
+        "parent": "echo",
+        "name": "Dry + echoes",
+        "parameters": {},
+        "data": {
+          "port": "out"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "position": [
+              1260,
+              0
+            ]
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "echo-wire-1",
+        "from": "input",
+        "output": "out",
+        "to": "sum",
+        "input": "a"
+      },
+      {
+        "id": "echo-wire-2",
+        "from": "memory",
+        "output": "out",
+        "to": "sum",
+        "input": "b"
+      },
+      {
+        "id": "echo-wire-3",
+        "from": "sum",
+        "output": "out",
+        "to": "delay",
+        "input": "in"
+      },
+      {
+        "id": "echo-wire-4",
+        "from": "time",
+        "output": "out",
+        "to": "delay",
+        "input": "seconds"
+      },
+      {
+        "id": "echo-wire-5",
+        "from": "delay",
+        "output": "out",
+        "to": "wet-gain",
+        "input": "in"
+      },
+      {
+        "id": "echo-wire-6",
+        "from": "wet",
+        "output": "out",
+        "to": "wet-gain",
+        "input": "gain"
+      },
+      {
+        "id": "echo-wire-7",
+        "from": "delay",
+        "output": "out",
+        "to": "return-gain",
+        "input": "in"
+      },
+      {
+        "id": "echo-wire-8",
+        "from": "repeats",
+        "output": "out",
+        "to": "return-gain",
+        "input": "gain"
+      },
+      {
+        "id": "echo-wire-9",
+        "from": "return-gain",
+        "output": "out",
+        "to": "memory",
+        "input": "in"
+      },
+      {
+        "id": "echo-wire-10",
+        "from": "input",
+        "output": "out",
+        "to": "output",
+        "input": "in"
+      },
+      {
+        "id": "echo-wire-11",
+        "from": "wet-gain",
+        "output": "out",
+        "to": "output",
+        "input": "in"
+      }
+    ]
+  }
+}

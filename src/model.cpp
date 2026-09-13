@@ -64,7 +64,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("midi.filter", {midi_port("in")}, {midi_port("out")});
         add("midi.merge", {midi_port("in")}, {midi_port("out")});
         add("sequencer", {}, {midi_port("out")});
-        add("automation", {}, {});
+        add("automation", {}, {signal("out")});
         return r;
     }();
     return result;
@@ -151,19 +151,33 @@ Sequence compile_sequence(const Node& n) {
 }
 Automation compile_automation(const Document& document, const Node& node) {
     const auto& data = node.data;
-    const auto& target = data.at("target");
-    const std::string node_id = target.at("nodeId"), port_id = target.at("portId");
-    require(document.nodes.contains(node_id), "Missing automation target");
-    const auto& n = document.nodes.at(node_id);
-    require(!n.data.value("immutable", false), "Cannot automate an immutable parameter");
-    const auto ports = document.inputs(n);
-    const auto port =
-        std::find_if(ports.begin(), ports.end(), [&](const Port& p) { return p.id == port_id; });
-    require(port != ports.end() && port->kind == "signal", "Automation target must be a signal parameter");
-    if (data.value("enabled", true))
-        for (const auto& [id, edge] : document.edges)
-            require(edge.to != node_id || edge.input != port_id, "Automation target has a signal connection");
-    const auto width = document.values(n, *port).size();
+    const auto& points = data.at("points");
+    require(points.is_array() && !points.empty() && points.size() <= 4096,
+            "Expected 1..4096 automation points");
+    size_t width = points.front().at("values").get<std::vector<float>>().size();
+    const Node* binding = &node;
+    std::string port_id = "output/out";
+    // Older documents use a direct parameter override. New lanes bind their own
+    // output buffers, which can be routed and shared like any other signal.
+    if (data.contains("target")) {
+        const auto& target = data.at("target");
+        const std::string node_id = target.at("nodeId");
+        port_id = target.at("portId");
+        require(document.nodes.contains(node_id), "Missing automation target");
+        binding = &document.nodes.at(node_id);
+        require(!binding->data.value("immutable", false), "Cannot automate an immutable parameter");
+        const auto ports = document.inputs(*binding);
+        const auto port =
+            std::find_if(ports.begin(), ports.end(), [&](const Port& p) { return p.id == port_id; });
+        require(port != ports.end() && port->kind == "signal",
+                "Automation target must be a signal parameter");
+        if (data.value("enabled", true))
+            for (const auto& [id, edge] : document.edges)
+                require(edge.to != node_id || edge.input != port_id,
+                        "Automation target has a signal connection");
+        width = document.values(*binding, *port).size();
+    }
+    require(width > 0 && width <= max_channels, "Automation needs 1..32 output channels");
     Automation a;
     a.key = stable_key(node.id + ":" + std::to_string(node.incarnation));
     a.length = data.at("length");
@@ -173,17 +187,14 @@ Automation compile_automation(const Document& document, const Node& node) {
     require(interpolation == "linear" || interpolation == "hold", "Unknown automation interpolation");
     a.linear = interpolation == "linear";
     for (uint32_t c = 0; c < width; ++c)
-        a.targets.push_back(parameter_key(n, port_id, c));
-    const auto& points = data.at("points");
-    require(points.is_array() && !points.empty() && points.size() <= 4096,
-            "Expected 1..4096 automation points");
+        a.targets.push_back(parameter_key(*binding, port_id, c));
     double previous = -1;
     for (const auto& item : points) {
         AutomationPoint point{item.at("beat"), item.at("values").get<std::vector<float>>()};
         require(std::isfinite(point.beat) && point.beat >= 0 && point.beat > previous &&
                     point.beat <= a.length,
                 "Automation points must be increasing and within the lane length");
-        require(point.values.size() == width, "Automation values must match the parameter channel count");
+        require(point.values.size() == width, "Automation values must have a consistent channel count");
         for (float value : point.values)
             require(std::isfinite(value) && std::abs(value) <= 1e9f, "Invalid automation value");
         previous = point.beat;
@@ -262,6 +273,8 @@ std::vector<Port> Document::inputs(const Node& n) const {
     return it == registry().end() ? std::vector<Port>{} : it->second.inputs;
 }
 std::vector<Port> Document::outputs(const Node& n) const {
+    if (n.type == "automation" && n.data.contains("target"))
+        return {}; // Legacy override lanes have no signal output.
     if (n.type == "group" || n.type == "instrument") {
         std::vector<Port> out;
         for (const auto& [id, c] : nodes)
@@ -367,9 +380,10 @@ void Document::validate(bool allow_unknown) const {
             require(mode == "lowpass" || mode == "highpass" || mode == "bandpass" || mode == "notch",
                     "Unsupported filter mode");
         }
-        if (n.type == "audio.input")
-            require(n.data.value("channels", 2) > 0 && n.data.value("channels", 2) <= 32,
-                    "Invalid audio input width");
+        if (n.type == "audio.input" || n.type == "feedback") {
+            const auto channels = n.data.value("channels", n.type == "feedback" ? 1 : 2);
+            require(channels > 0 && channels <= 32, "Invalid signal channel count");
+        }
         if (n.type == "channel.map") {
             auto map = n.data.at("channels").get<std::vector<int>>();
             require(!map.empty() && map.size() <= 32, "Invalid channel map");
@@ -389,10 +403,12 @@ void Document::validate(bool allow_unknown) const {
             (void)compile_sequence(n);
         if (n.type == "automation") {
             // An opaque target may be retained by a listener lacking its DSP type.
-            const std::string target = n.data.at("target").at("nodeId");
-            require(nodes.contains(target), "Missing automation target");
-            if (allow_unknown && !registry().contains(nodes.at(target).type))
-                continue;
+            if (n.data.contains("target")) {
+                const std::string target = n.data.at("target").at("nodeId");
+                require(nodes.contains(target), "Missing automation target");
+                if (allow_unknown && !registry().contains(nodes.at(target).type))
+                    continue;
+            }
             const auto lane = compile_automation(*this, n);
             require(++automation_lanes <= 128, "Automation lane capacity exceeded");
             automation_points += lane.points.size();
@@ -455,7 +471,8 @@ Json Document::apply(const Json& operations, const std::string& session) {
                 if (descendant(nid, id))
                     removed.insert(nid);
             for (const auto& [nid, n] : nodes)
-                if (n.type == "automation" && removed.contains(n.data.at("target").at("nodeId")))
+                if (n.type == "automation" && n.data.contains("target") &&
+                    removed.contains(n.data.at("target").at("nodeId")))
                     removed.insert(nid);
             for (const auto& nid : removed)
                 nodes.erase(nid);

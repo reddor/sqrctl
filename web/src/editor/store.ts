@@ -21,6 +21,7 @@ import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
 import { contentKey, documentOperations, EditHistory } from './history';
 import { initialNodeData } from './factories';
+import { automationOutputOperations } from './automation';
 import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
 import { starterInstrument } from './presets';
@@ -112,6 +113,7 @@ interface EditorState {
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>): Promise<boolean>;
+  convertAutomation(id: string): Promise<boolean>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
@@ -605,6 +607,17 @@ export const useEditor = create<EditorState>((set, get) => {
 
     async setNodeData(id, data) {
       return sendTransaction([{ op: 'node.data', id, data }], 'Edit node settings');
+    },
+
+    async convertAutomation(id) {
+      let parent = get().currentGroup;
+      const ok = await sendTransaction(() => {
+        const conversion = automationOutputOperations(get().document!, id);
+        parent = conversion.parent;
+        return conversion.operations;
+      }, 'Convert automation to signal');
+      if (ok) { get().navigateToGroup(parent); get().select(id); }
+      return ok;
     },
 
     async persistPosition(id, position) {

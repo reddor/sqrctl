@@ -252,13 +252,12 @@ Transport timing stays in beats, including note-offs, so durations follow tempo 
 
 `examples/track.json` contains an eight-instrument, 64-beat arrangement at 128 BPM, including synthesized drums, shared effects, master fade, looping bass-filter and pulse-width automation, and stepped echo levels. It needs no sample assets. `node scripts/generate-track.mjs` regenerates it.
 
-### Parameter automation
+### Automation signals
 
-Create an `automation` node with the following `data`. It addresses a parameter directly and has no signal or MIDI ports:
+Create an `automation` node with the following `data`, then wire its `out` signal to an input such as a filter's `cutoff`. One output can drive multiple inputs, pass through groups, or be combined with other signals using ordinary math nodes. No target node or parameter is configured on the automation node.
 
 ```json
 {
-  "target": { "nodeId": "bass-filter", "portId": "cutoff" },
   "length": 16,
   "loop": true,
   "enabled": true,
@@ -271,13 +270,29 @@ Create an `automation` node with the following `data`. It addresses a parameter 
 }
 ```
 
-Points start at beat zero, have strictly increasing beat positions, and fit within `length`. Every values array must match the target parameter's channel count. `linear` interpolates each channel; `hold` keeps a point's value until the next point. A non-looping lane holds its last value. A looping lane returns to beat zero at its length; a point at the end serves as a ramp endpoint. `loop` defaults to false, `enabled` to true and interpolation to `linear`.
+Points start at beat zero, have strictly increasing beat positions, and fit within `length`. Every values array has the same width (1–32 channels), which determines the output width. The editor offers mono, stereo and multichannel output, a curve preview, and numeric point editing. `linear` interpolates each channel; `hold` keeps a point's value until the next point. A non-looping lane holds its last value. A looping lane returns to beat zero at its length; a point at the end serves as a ramp endpoint. `loop` defaults to false, `enabled` to true and interpolation to `linear`.
 
-During transport playback the lane supplies sample-accurate values, with no additional parameter smoothing. Tempo changes and seeks change its position on the beat timeline. When stopped, the renderer uses the manual parameter value, including edits or scheduled manual values made during playback. Those edits continue to update the manual state underneath automation. Lane output does not overwrite the saved parameter or generate per-sample JSON changes. Automation edits preserve held notes and evaluate the new curve at the current transport position on activation.
+During transport playback the output supplies sample-accurate values, with no additional parameter smoothing. Tempo changes and seeks change its position on the beat timeline. Stopped or disabled automation outputs the first point. All voices read the same transport-driven curve, including voices started partway through playback. Automation edits preserve held notes and evaluate the new curve at the current transport position on activation. Output does not overwrite saved parameters or generate per-sample JSON changes. Copying or saving an automation group as a preset creates independent instances as with any other signal source.
 
-One enabled lane may own a parameter. Its target must be an existing, mutable signal parameter with no incoming signal connection. Disabled lanes can be retained while a connection drives the input. Changing the parameter's width requires updating its lane's values in the same transaction. Deleting a target node also deletes dependent automation lanes, including lanes outside the target's subtree.
+Older patches with `data.target: { "nodeId": "…", "portId": "…" }` retain their original direct-override behavior and have no output port. These lanes require a mutable, unconnected parameter; only one enabled lane may own it. Stopping restores its manual value, and deleting the target also deletes its dependent lanes. The properties panel labels these as legacy targets and offers **Convert to signal output**: the lane moves beside its target and, when enabled, receives an ordinary connecting wire. Disabled lanes convert without adding a wire. Conversion changes the stopped value to the first point and can be undone.
 
 Lanes currently span the timeline from beat zero, with optional looping. Automation clip placements, curved interpolation, recording, touch/latch modes and note chasing remain future work.
+
+### Feedback delay example
+
+Load [`examples/feedback-delay.json`](examples/feedback-delay.json), press **Play**, and enable **Audible** when using the local browser engine. The patch plays a short pluck every four beats with fading stereo echoes. A wired automation node varies the wet level. Double-click **Feedback delay** to inspect the numbered nodes; the breadcrumb returns to Root.
+
+The **Feedback delay** preset in the editor's Presets tab provides the same effect for other patches. Connect `in` and `out`; `seconds` sets left/right delay times, `repeats` sets the return gain, and `wet` sets the echo level. Set repeats to 0 for a single echo or 0.5 for successively quieter repeats. Keep the return gain below 1 for a decaying loop.
+
+```text
+dry ──► add ──► delay ──┬──► wet gain ──► output (plus dry)
+         ▲             │
+         └─ feedback ◄─ repeat gain
+```
+
+`feedback` is a **32-sample memory**, about 0.67 ms at 48 kHz. It makes the cyclic wiring valid by returning earlier samples; the `delay` node supplies the audible echo time (up to two seconds). Repeats are separated by the delay time plus 32 samples. In this example the delay's own `feedback` parameter is 0 because repeats use the external loop. Set the feedback node's **Channels** to match the loop (2 in this stereo example); it defaults to mono.
+
+`node scripts/generate-feedback-delay.mjs` regenerates the example and its built-in preset together.
 
 ## Compiler and current bounds
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useEditor } from '../editor/store';
 import type { EngineNode } from '../editor/types';
 import { automationTargets } from '../editor/factories';
+import { AutomationPreview } from './AutomationPreview';
 
 type Field = { key: string; label: string; default: number | string; min?: number; max?: number; choices?: string[] };
 const fields: Record<string, Field[]> = {
@@ -9,6 +10,7 @@ const fields: Record<string, Field[]> = {
   'filter.svf': [{ key: 'mode', label: 'Filter mode', default: 'lowpass', choices: ['lowpass', 'highpass', 'bandpass', 'notch'] }],
   instrument: [{ key: 'voices', label: 'Voices', default: 16, min: 1, max: 32 }],
   'audio.input': [{ key: 'channels', label: 'Channels', default: 2, min: 1, max: 32 }],
+  feedback: [{ key: 'channels', label: 'Channels', default: 1, min: 1, max: 32 }],
   'midi.transpose': [{ key: 'semitones', label: 'Semitones', default: 0, min: -127, max: 127 }],
   'midi.filter': [{ key: 'channel', label: 'Channel (0–15, -1 = all)', default: -1, min: -1, max: 15 }, { key: 'low', label: 'Lowest note', default: 0, min: 0, max: 127 }, { key: 'high', label: 'Highest note', default: 127, min: 0, max: 127 }],
 };
@@ -31,7 +33,7 @@ export function NodeSettings({ node }: { node: EngineNode }) {
   const notes = (node.type === 'sequencer' && Array.isArray(data.notes) ? data.notes : []) as number[];
   const steps = notes.every((n) => typeof n === 'number' || typeof n === 'string');
   const points = (node.type === 'automation' && Array.isArray(data.points) ? data.points : []) as { beat: number; values: number[] }[];
-  const targets = node.type === 'automation' ? automationTargets(document, types, node.id) : [];
+  const targets = node.type === 'automation' && data.target ? automationTargets(document, types, node.id) : [];
   return <form className="prop-section node-settings" aria-label="Node settings" onSubmit={(e) => {
     e.preventDefault();
     if (source !== base && dirty) { setError('Settings changed elsewhere. Reload before applying this draft.'); return; }
@@ -50,7 +52,7 @@ export function NodeSettings({ node }: { node: EngineNode }) {
     } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
   }}>
     <fieldset disabled={pending}>
-    <div className="section-title">{node.type === 'sequencer' ? 'Step sequencer' : node.type === 'automation' ? 'Automation lane' : 'Settings'}</div>
+    <div className="section-title">{node.type === 'sequencer' ? 'Step sequencer' : node.type === 'automation' ? 'Automation signal' : 'Settings'}</div>
     {schema?.map((f) => <label key={f.key}>{f.label}{f.choices ? <select aria-label={f.label} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)}>{f.choices.map((c) => <option key={c}>{c}</option>)}</select> : <input aria-label={f.label} type="number" min={f.min} max={f.max} step={1} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)} required />}</label>)}
     {node.type === 'channel.map' && <label>Source channels (0–31)<input aria-label="Source channels" value={channels} onChange={(e) => setChannels(e.target.value)} /><span>Comma-separated; repeat a channel to duplicate it.</span></label>}
     {node.type === 'sequencer' && <>
@@ -64,7 +66,8 @@ export function NodeSettings({ node }: { node: EngineNode }) {
       <label className="checkbox-label"><input type="checkbox" checked={data.loop !== false} onChange={(e) => put('loop', e.target.checked)} />Loop</label>
     </>}
     {node.type === 'automation' && <>
-      <label>Target<select aria-label="Automation target" value={JSON.stringify(data.target)} onChange={(e) => {
+      {data.target ? <><p className="muted">This older lane overrides a parameter directly. New automation nodes have an out connector.</p>
+      <label>Legacy target<select aria-label="Automation target" value={JSON.stringify(data.target)} onChange={(e) => {
         const target = JSON.parse(e.target.value) as { nodeId: string; portId: string };
         const selected = targets.find((t) => t.nodeId === target.nodeId && t.portId === target.portId)!;
         setData((d) => ({ ...d, target, points: points.map((p) => ({ ...p, values: [...selected.values] })) }));
@@ -72,6 +75,18 @@ export function NodeSettings({ node }: { node: EngineNode }) {
         {!targets.some((t) => t.nodeId === (data.target as { nodeId: string }).nodeId && t.portId === (data.target as { portId: string }).portId) && <option value={JSON.stringify(data.target)}>Current target (connected or unavailable)</option>}
         {targets.map((t) => <option key={`${t.nodeId}/${t.portId}`} value={JSON.stringify({ nodeId: t.nodeId, portId: t.portId })}>{t.label} ({t.nodeId.slice(-6)})</option>)}
       </select><span>Changing targets resets point values to the new parameter’s default.</span></label>
+      <button className="tiny" type="button" disabled={dirty} onClick={() => {
+        setPending(true);
+        void useEditor.getState().convertAutomation(node.id).then((ok) => { if (!ok) setError(useEditor.getState().lastError ?? 'Conversion failed.'); }).finally(() => setPending(false));
+      }}>Convert to signal output</button>
+      <p className="muted">Moves beside the target and connects when enabled. After conversion, stopping outputs the first point. Undo restores the old behavior.</p></> : <>
+        <p className="muted">Connect out to any signal input, such as cutoff or gain. Play runs the curve in beats. Stopped or disabled, it outputs the first point.</p>
+        <label>Output channels<select aria-label="Automation output channels" value={points[0]?.values.length ?? 1} onChange={(e) => {
+          const width = Number(e.target.value);
+          put('points', points.map((p) => ({ ...p, values: Array.from({ length: width }, (_, c) => p.values[c % p.values.length]) })));
+        }}>{Array.from({ length: 32 }, (_, c) => <option key={c} value={c + 1}>{c === 0 ? 'Mono' : c === 1 ? 'Stereo' : `${c + 1} channels`}</option>)}</select></label>
+      </>}
+      <AutomationPreview points={points} length={Number(data.length)} linear={data.interpolation !== 'hold'} />
       <label>Length (beats)<input type="number" min={0.001} max={1e6} step="any" value={String(data.length)} onChange={(e) => put('length', e.target.value)} /></label>
       <label>Interpolation<select value={String(data.interpolation ?? 'linear')} onChange={(e) => put('interpolation', e.target.value)}><option value="linear">Linear</option><option value="hold">Hold</option></select></label>
       <label className="checkbox-label"><input type="checkbox" checked={data.loop === true} onChange={(e) => put('loop', e.target.checked)} />Loop</label>

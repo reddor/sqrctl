@@ -71,6 +71,9 @@ export function Properties() {
 
       <p className="muted">Inside {document?.nodes.find((n) => n.id === node.parent)?.name || (node.parent === 'root' ? 'Root' : document?.nodes.find((n) => n.id === node.parent)?.type)}</p>
 
+      {node.type === 'feedback' && <p className="muted">Outputs its input 32 samples later (about 0.67 ms at 48 kHz), allowing a wire to loop back. For audible echoes, put a delay in the loop and a gain below 1 on the return. Try the Feedback delay preset; double-click its group to inspect the wiring. Set Channels to match the loop’s signal width.</p>}
+      {node.type === 'delay' && <p className="muted">Seconds sets the echo time (up to 2 seconds). Feedback adds internal repeats. When building an external loop with a feedback node, set this internal feedback to 0.</p>}
+
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
