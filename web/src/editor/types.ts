@@ -67,9 +67,16 @@ export const EDITOR_METADATA_KEY = 'org.example.editor';
 
 export interface EditorMetadata {
   position?: [number, number];
+  sliders?: Record<string, SliderRange>;
   color?: string;
   collapsed?: boolean;
   [key: string]: unknown;
+}
+
+export interface SliderRange {
+  min: number;
+  max: number;
+  step: number | 'any';
 }
 
 // A transaction operation batch, matching the engine's `transaction` method.

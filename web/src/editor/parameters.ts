@@ -1,0 +1,24 @@
+import { EDITOR_METADATA_KEY, type EditorMetadata, type EngineNode, type PortDescriptor, type SliderRange } from './types';
+
+export function editorMetadata(node: EngineNode): EditorMetadata {
+  const value = node.metadata?.[EDITOR_METADATA_KEY];
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as EditorMetadata : {};
+}
+
+export function validRange(range: SliderRange): boolean {
+  return Number.isFinite(range.min) && Number.isFinite(range.max) && range.min < range.max
+    && Math.abs(range.min) <= 1e9 && Math.abs(range.max) <= 1e9
+    && (range.step === 'any' || (Number.isFinite(range.step) && range.step > 0 && range.step <= range.max - range.min));
+}
+
+// Defaults depend on the port definition, never on the changing parameter value.
+export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange {
+  const saved = editorMetadata(node).sliders?.[port.id];
+  if (saved && validRange(saved)) return saved;
+  if (['frequency', 'cutoff'].includes(port.id)) return { min: 0, max: 20000, step: 'any' };
+  if (['amplitude', 'gain', 'limit'].includes(port.id)) return { min: 0, max: 2, step: 'any' };
+  if (['width', 'sustain', 'gate', 'feedback'].includes(port.id)) return { min: 0, max: 1, step: 'any' };
+  if (['attack', 'decay', 'release', 'seconds'].includes(port.id)) return { min: 0, max: 10, step: 'any' };
+  const bound = Math.max(1, ...(port.default ?? [0]).map((v) => Math.abs(v) * 2));
+  return { min: -bound, max: bound, step: 'any' };
+}

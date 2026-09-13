@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { type NodeProps } from '@xyflow/react';
+import { memo, useEffect } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { categoryOf } from './nodeColors';
 import type { SqrctlNodeData } from '../editor/graph';
 
@@ -10,7 +10,9 @@ import type { SqrctlNodeData } from '../editor/graph';
 // and can be selected by clicking any of its empty interior.
 const GroupNode = (props: NodeProps) => {
   const { data, selected } = props;
-  const { engineNode } = data as unknown as SqrctlNodeData;
+  const { engineNode, descriptor } = data as unknown as SqrctlNodeData;
+  const updateInternals = useUpdateNodeInternals();
+  useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, updateInternals]);
   const category = categoryOf(engineNode.type);
   return (
     <div
@@ -27,6 +29,14 @@ const GroupNode = (props: NodeProps) => {
           {engineNode.type}
         </span>
       </div>
+      {descriptor?.inputs.map((port, i) => <div key={port.id} className="group-port input" style={{ top: 34 + i * 22 }}>
+        <Handle id={port.id} type="target" position={Position.Left} className={`handle ${port.kind}`} />
+        <span>{port.id}</span>
+      </div>)}
+      {descriptor?.outputs.map((port, i) => <div key={port.id} className="group-port output" style={{ top: 34 + i * 22 }}>
+        <span>{port.id}</span>
+        <Handle id={port.id} type="source" position={Position.Right} className={`handle ${port.kind}`} />
+      </div>)}
     </div>
   );
 };

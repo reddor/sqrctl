@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { extname, normalize, resolve } from 'node:path';
+import { extname, normalize, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 // Workspace root is the parent of the web/ project directory.
@@ -30,7 +30,7 @@ export const createEngineServer = (): Plugin => ({
         const rel = decodeURIComponent(pathname);
         const file = resolve(normalize(workspaceRoot), rel);
         // Guard against path traversal outside the workspace.
-        if (file === workspaceRoot || !file.startsWith(workspaceRoot + '/')) {
+        if (file === workspaceRoot || !file.startsWith(workspaceRoot + sep)) {
           res.writeHead(403);
           res.end('Forbidden');
           return;

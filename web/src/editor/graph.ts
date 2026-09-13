@@ -1,34 +1,25 @@
 import type { Node, Edge } from '@xyflow/react';
 import { layoutDocument, type Rect } from './layout';
-import type { EngineDocument, NodeTypeDescriptor } from './types';
+import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from './types';
+import { descriptorFor, isGroupType } from './ports';
+import { editorMetadata } from './parameters';
+export { isGroupType } from './ports';
 
 // The editor's metadata namespace, re-declared here to keep graph conversion
 // self-contained. Positions are absolute canvas coordinates (React Flow does
 // not nest group children as parent nodes; groups are large container boxes and
 // children sit at absolute positions inside them).
-export const EDITOR_KEY = 'org.example.editor';
+export const EDITOR_KEY = EDITOR_METADATA_KEY;
 
 const GROUP_W = 300;
 const GROUP_H = 150;
 
-export const isGroupType = (type: string | undefined): boolean =>
-  type === 'group' || type === 'instrument';
-
 export interface SqrctlNodeData {
-  engineNode: EngineNodeLike;
+  engineNode: EngineNode;
   descriptor?: NodeTypeDescriptor;
   isGroup: boolean;
   connectedInputs: Set<string>;
   connectedOutputs: Set<string>;
-}
-
-// A minimal view of an engine node, so the data type stays decoupled from the
-// full EngineNode shape without an extra import cycle.
-interface EngineNodeLike {
-  id: string;
-  type: string;
-  name: string;
-  parameters: Record<string, number[]>;
 }
 
 // Convert an engine document into React Flow nodes and edges, using persisted
@@ -37,7 +28,7 @@ export function toGraph(
   doc: EngineDocument,
   types: Map<string, NodeTypeDescriptor>,
 ): { nodes: Node[]; edges: Edge[]; rects: Map<string, Rect> } {
-  const layout = layoutDocument(doc);
+  const layout = layoutDocument(doc, types);
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
 
   // Depth = number of group/instrument ancestors. Container boxes must render
@@ -70,13 +61,11 @@ export function toGraph(
   const nodes: Node[] = [];
   for (const n of doc.nodes) {
     if (n.id === 'root') continue; // root is the canvas, not a drawn node
-    const editor = (n.metadata?.[EDITOR_KEY] ?? {}) as { position?: [number, number] };
     const isGroup = isGroupType(n.type);
     const rect =
       layout.get(n.id) ??
       { x: 0, y: 0, width: isGroup ? GROUP_W : 190, height: isGroup ? GROUP_H : 72 };
-    const meta = editor.position;
-    const position = meta ? { x: meta[0], y: meta[1] } : { x: rect.x, y: rect.y };
+    const position = { x: rect.x, y: rect.y };
     const d = depth.get(n.id) ?? 0;
 
     nodes.push({
@@ -85,13 +74,14 @@ export function toGraph(
       position,
       data: {
         engineNode: n,
-        descriptor: types.get(n.type),
+        descriptor: descriptorFor(doc, n, types),
         isGroup,
         connectedInputs: connectedIn.get(n.id) ?? new Set(),
         connectedOutputs: connectedOut.get(n.id) ?? new Set(),
       },
       // Groups sit behind their contents; nested containers stack by depth.
       zIndex: isGroup ? d : 100 + d,
+      ...(isGroup ? { dragHandle: '.group-title' } : {}),
       ...(isGroup ? { width: rect.width, height: rect.height } : {}),
     });
   }
@@ -111,16 +101,18 @@ export function toGraph(
 
 // Persist a node's current canvas position back into the document metadata so it
 // survives a snapshot and replicates to other clients.
-export function positionOp(nodeId: string, position: [number, number]) {
-  return { op: 'node.metadata.set', id: nodeId, key: EDITOR_KEY, value: { position } };
+export function positionOp(node: EngineNode, position: [number, number]) {
+  return { op: 'node.metadata.set' as const, id: node.id, key: EDITOR_KEY, value: { ...editorMetadata(node), position } };
 }
 
 // All node ids whose parent chain descends from `groupId` (recursive).
 export function descendantIds(doc: EngineDocument, groupId: string): string[] {
   const out: string[] = [];
+  const seen = new Set([groupId]);
   const visit = (id: string) => {
     for (const n of doc.nodes) {
-      if (n.parent === id) {
+      if (n.parent === id && !seen.has(n.id)) {
+        seen.add(n.id);
         out.push(n.id);
         visit(n.id);
       }

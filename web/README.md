@@ -112,11 +112,30 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
 ## Usage
 
 - **Palette** (left): drag a node type onto the canvas, or click to add it.
-- **Canvas**: drag to pan, scroll to zoom, drag a handle to connect, drag a
-  node to reposition (the position is persisted in the document metadata, so it
-  replicates to other clients).
+- **Canvas**: drag empty space to box-select; Shift/Ctrl/Cmd-click adds or removes
+  nodes from the selection. Space-drag or middle/right-drag pans; scroll zooms.
+  Drag a handle to connect. Drag selected nodes to move them together; drag a
+  group's title to move its entire nested contents. Positions persist in metadata.
+- **Group selection**: right-click the selection, use the Properties action, or
+  press Ctrl/Cmd+G. Selected siblings become a group with `group.input` and
+  `group.output` nodes for crossing signal and MIDI wires. Internal connections
+  and parameters are retained. Select the processing nodes: audio outputs stay
+  at root, and existing group interface nodes stay with their parent.
+- **Clipboard**: Ctrl/Cmd+C copies, X cuts, V pastes, and D duplicates. Groups
+  include all descendants and internal wires; new IDs and remapped parent/automation
+  references keep copies independent. The clipboard lasts for the editor session.
+  Right-click → **Paste here** places the copy at the cursor (inside a group when
+  right-clicking that group). Delete/Backspace deletes the selection in one edit.
+  Ctrl/Cmd+A selects all; Escape clears selection or closes the context menu.
+  These shortcuts apply to the canvas and leave text editing alone.
+- **Right-click** a node, selection, or empty canvas for graph actions; right-click
+  a wire to disconnect it. Menus support arrow keys, Enter, and Escape.
 - **Properties** (right): edit the selected node's name, signal parameters and
-  `data`.
+  `data`. Every signal input has **Min**, **Max**, and **Step** slider settings;
+  **Range** shows the span. Use `any` for continuous movement, then **Apply range**.
+  Bounds stay fixed while dragging and persist through moves, copies and save/load.
+  Numeric value fields support values outside the slider bounds without clipping
+  the stored parameter. Connected inputs show their stored defaults.
 - **Toolbar**: connect, load/save a patch, play/stop/panic, tempo, audible.
 
 ## Notes

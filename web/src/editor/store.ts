@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Operation as JsonPatchOperation } from 'fast-json-patch';
 import { SqrctlClient } from '../core/client';
 import { LocalEngineTransport } from '../core/localEngine';
 import { WsTransport } from '../core/wsTransport';
@@ -7,13 +8,15 @@ import type { Transport, ConnectionStatus } from '../core/transport';
 import { DocumentModel } from './model';
 import {
   type EngineDocument,
-  type EngineNode,
-  type EngineEdge,
   type NodeTypeDescriptor,
   type StatusResult,
   type Operation,
+  type SliderRange,
   EDITOR_METADATA_KEY,
 } from './types';
+import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
+import { positionOp } from './graph';
+import { editorMetadata, validRange } from './parameters';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -30,6 +33,8 @@ interface EditorState {
   document: EngineDocument | null;
   types: Map<string, NodeTypeDescriptor>;
   selected: string | null;
+  selectedIds: string[];
+  hasClipboard: boolean;
   audible: boolean;
   playing: boolean;
   lastError: string | null;
@@ -44,10 +49,13 @@ interface EditorState {
   // edits — each sends a transaction and waits for the engine's canonical state
   createNode(type: string, position: [number, number], parent?: string): Promise<void>;
   deleteNode(id: string): Promise<void>;
+  deleteSelection(ids: string[], edgeIds?: string[]): Promise<void>;
+  groupSelection(ids: string[]): Promise<void>;
   renameNode(id: string, name: string): Promise<void>;
   connectPorts(from: string, output: string, to: string, input: string): Promise<void>;
   disconnectEdge(id: string): Promise<void>;
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
+  setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>): Promise<void>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist several node positions in one transaction (multi-select drag,
@@ -57,8 +65,9 @@ interface EditorState {
   // clipboard; paste re-creates them with fresh ids, offset positions, and the
   // intra-clipboard connections re-wired.
   copySelection(nodeIds: string[]): void;
-  pasteSelection(): Promise<void>;
+  pasteSelection(position?: [number, number], parent?: string): Promise<void>;
   select(id: string | null): void;
+  selectMany(ids: string[]): void;
 
   // transport + document
   play(): Promise<void>;
@@ -77,39 +86,39 @@ export const useEditor = create<EditorState>((set, get) => {
   const model = new DocumentModel();
   let statusTimer: ReturnType<typeof setInterval> | null = null;
   // In-memory clipboard for copy/paste of node sub-graphs.
-  let clipboard: { nodes: EngineNode[]; connections: EngineEdge[] } | null = null;
+  let clipboard: GraphClipboard | null = null;
+  let pasteCount = 0;
+  let transactionQueue = Promise.resolve();
+  const parameterVersions = new Map<string, number>();
+  let parameterVersion = 0;
 
-  const sendTransaction = async (operations: Operation[]) => {
-    if (operations.length === 0 || !client) return;
-    const result = (await client.transaction(operations)) as {
-      revision: string;
-      operations: unknown;
-    };
-    // The canonical state arrives via the subscription; the result just confirms.
-    void result;
+  const reportError = (error: unknown) => set({ lastError: error instanceof Error ? error.message : String(error) });
+  // Serialize writes. Metadata builders read the latest document when their
+  // turn arrives, so moving a node cannot overwrite a just-edited slider range.
+  const sendTransaction = (build: Operation[] | (() => Operation[])): Promise<boolean> => {
+    const targetClient = client;
+    const task = transactionQueue.then(async () => {
+      if (!targetClient || targetClient !== client) throw new Error('The engine connection changed. Please retry the edit.');
+      const operations = typeof build === 'function' ? build() : build;
+      if (!operations.length) return;
+      if (operations.length > 512) throw new Error('This edit exceeds the engine limit of 512 operations. Select fewer nodes.');
+      await targetClient.transaction(operations);
+      set({ lastError: null });
+    });
+    transactionQueue = task.catch(() => {});
+    return task.then(() => true, (error) => { reportError(error); return false; });
   };
 
   const applyEvent = (event: { event: string; [k: string]: unknown }) => {
     if (event.event === 'state.snapshot') {
       const doc = event.document as EngineDocument;
-      if (typeof console !== 'undefined' && (window as unknown as { __DBG?: boolean }).__DBG) {
-        console.log('[SNAPSHOT] rev=', (doc as { revision?: string }).revision, 'nodes=', doc.nodes.length, 'conns=', doc.connections.length);
-      }
       model.set(doc);
-      set({ document: structuredCloneSafe(model.document), lastError: null });
+      publishDocument();
+      set({ lastError: null });
     } else if (event.event === 'state.changed') {
-      const patch = event.patch as Operation[] | undefined;
-      if (typeof console !== 'undefined' && (window as unknown as { __DBG?: boolean }).__DBG) {
-        const idsBefore = new Set(model.document?.nodes.map((n) => n.id));
-        const connBefore = new Set(model.document?.connections.map((c) => c.id));
-        const addNodes = (patch ?? []).filter((o) => o.op === 'add' && o.path === '/nodes/-').length;
-        const addConns = (patch ?? []).filter((o) => o.op === 'add' && o.path === '/connections/-').length;
-        const alreadyNode = (patch ?? []).some((o) => o.op === 'add' && o.path === '/nodes/-' && (o as { value?: { id?: string } }).value?.id && idsBefore.has((o as { value: { id: string } }).value.id!));
-        const alreadyConn = (patch ?? []).some((o) => o.op === 'add' && o.path === '/connections/-' && (o as { value?: { id?: string } }).value?.id && connBefore.has((o as { value: { id: string } }).value.id!));
-        console.log('[CHANGED] rev=', (event as { revision?: string }).revision, 'modelRev=', model.revision, 'addNodes=', addNodes, 'addConns=', addConns, 'alreadyNode=', alreadyNode, 'alreadyConn=', alreadyConn, 'patch=', JSON.stringify(patch).slice(0, 300));
-      }
-      model.applyPatch(patch as never);
-      set({ document: structuredCloneSafe(model.document) });
+      const patch = event.patch as JsonPatchOperation[] | undefined;
+      model.applyPatch(patch ?? []);
+      publishDocument();
     } else if (event.event === 'resync_required') {
       // Resubscribe to get a fresh snapshot.
       void get().connect(get().transportKind ?? 'local');
@@ -119,6 +128,12 @@ export const useEditor = create<EditorState>((set, get) => {
   const structuredCloneSafe = (doc: EngineDocument | null): EngineDocument | null =>
     doc ? (JSON.parse(JSON.stringify(doc)) as EngineDocument) : null;
 
+  const publishDocument = () => {
+    const document = structuredCloneSafe(model.document);
+    const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id));
+    set({ document, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+  };
+
   return {
     connected: false,
     transportKind: null,
@@ -127,6 +142,8 @@ export const useEditor = create<EditorState>((set, get) => {
     document: null,
     types: new Map(),
     selected: null,
+    selectedIds: [],
+    hasClipboard: false,
     audible: false,
     playing: false,
     lastError: null,
@@ -158,7 +175,7 @@ export const useEditor = create<EditorState>((set, get) => {
         try {
           const doc = await client.snapshot();
           model.set(doc as EngineDocument);
-          set({ document: structuredCloneSafe(model.document) });
+          publishDocument();
         } catch {
           /* subscription snapshot will populate the document */
         }
@@ -194,21 +211,32 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async createNode(type, position, parent = 'root') {
+      const id = freshId();
       const operations: Operation[] = [
         {
           op: 'node.create',
+          id,
           type,
           parent,
           metadata: { [EDITOR_METADATA_KEY]: { position } },
         },
       ];
-      await sendTransaction(operations);
-      set({ selected: null });
+      if (await sendTransaction(operations)) get().select(id);
     },
 
     async deleteNode(id) {
-      await sendTransaction([{ op: 'node.delete', id }]);
-      if (get().selected === id) set({ selected: null });
+      await get().deleteSelection([id]);
+    },
+
+    async deleteSelection(ids, edgeIds = []) {
+      if (await sendTransaction(() => get().document ? deleteOperations(get().document!, ids, edgeIds) : [])) {
+        get().selectMany(get().selectedIds.filter((id) => get().document?.nodes.some((n) => n.id === id)));
+      }
+    },
+
+    async groupSelection(ids) {
+      const id = freshId();
+      if (await sendTransaction(() => groupOperations(get().document!, ids, get().types, id).operations)) get().select(id);
     },
 
     async renameNode(id, name) {
@@ -224,7 +252,24 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async setParameter(nodeId, portId, values) {
-      await sendTransaction([{ op: 'parameter.set', nodeId, portId, values }]);
+      if (!values.length || values.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e9)) {
+        reportError('Parameter values must be finite and between -1e9 and 1e9.');
+        return;
+      }
+      const key = JSON.stringify([nodeId, portId]);
+      const version = ++parameterVersion;
+      parameterVersions.set(key, version);
+      await sendTransaction(() => parameterVersions.get(key) === version ? [{ op: 'parameter.set', nodeId, portId, values }] : []);
+      if (parameterVersions.get(key) === version) parameterVersions.delete(key);
+    },
+
+    async setSliderRange(nodeId, portId, range) {
+      await sendTransaction(() => {
+        if (!validRange(range)) throw new Error('Slider minimum must be below maximum; step must be positive and no larger than the range.');
+        const node = get().document!.nodes.find((n) => n.id === nodeId)!;
+        const meta = editorMetadata(node);
+        return [{ op: 'node.metadata.set', id: nodeId, key: EDITOR_METADATA_KEY, value: { ...meta, sliders: { ...meta.sliders, [portId]: range } } }];
+      });
     },
 
     async setNodeData(id, data) {
@@ -232,79 +277,54 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async persistPosition(id, position) {
-      // Metadata-only edits do not rebuild the audio plan, so they are cheap.
-      await sendTransaction([{ op: 'node.metadata.set', id, key: EDITOR_METADATA_KEY, value: { position } }]);
+      await get().persistPositions([{ id, position }]);
     },
 
     async persistPositions(items) {
       // One transaction for many moved nodes; metadata-only, so no audio rebuild.
       if (items.length === 0) return;
-      await sendTransaction(
-        items.map((it) => ({
-          op: 'node.metadata.set' as const,
-          id: it.id,
-          key: EDITOR_METADATA_KEY,
-          value: { position: it.position },
-        })),
-      );
+      await sendTransaction(() => items.flatMap((it) => {
+        const node = get().document?.nodes.find((n) => n.id === it.id);
+        return node ? [positionOp(node, it.position)] : [];
+      }));
     },
 
     copySelection(nodeIds) {
       const doc = get().document;
       if (!doc) return;
-      const set = new Set(nodeIds);
-      // Copy the selected nodes and only the wires that stay entirely inside the
-      // selection, so the pasted sub-graph is self-consistent and same-parent.
-      const nodes = doc.nodes.filter((n) => set.has(n.id) && n.id !== 'root');
-      const connections = doc.connections.filter((c) => set.has(c.from) && set.has(c.to));
-      if (nodes.length === 0) return;
-      clipboard = {
-        nodes: JSON.parse(JSON.stringify(nodes)),
-        connections: JSON.parse(JSON.stringify(connections)),
-      };
+      const copied = copyGraph(doc, nodeIds, get().types);
+      if (copied) {
+        clipboard = copied;
+        pasteCount = 0;
+        set({ hasClipboard: true });
+      }
     },
 
-    async pasteSelection() {
-      if (!clipboard || clipboard.nodes.length === 0) return;
-      // Map each clipboard node to a fresh id (random, so it never collides with
-      // the engine's generated ids), then re-wire the intra-clipboard wires.
-      const idMap = new Map<string, string>();
-      for (const n of clipboard.nodes) {
-        idMap.set(n.id, `pc-${Math.random().toString(36).slice(2, 8)}`);
-      }
-      const operations: Operation[] = [];
-      for (const n of clipboard.nodes) {
-        const newId = idMap.get(n.id)!;
-        const meta = (n.metadata?.[EDITOR_METADATA_KEY] ?? {}) as { position?: [number, number] };
-        const [px, py] = meta.position ?? [0, 0];
-        // Re-create flattened at root with a small cascade so repeated pastes
-        // don't stack exactly on the originals.
-        operations.push({
-          op: 'node.create',
-          id: newId,
-          type: n.type,
-          parent: 'root',
-          parameters: n.parameters,
-          data: n.data,
-          name: n.name,
-          metadata: { [EDITOR_METADATA_KEY]: { position: [px + 24, py + 24] } },
-        });
-      }
-      for (const c of clipboard.connections) {
-        const from = idMap.get(c.from);
-        const to = idMap.get(c.to);
-        if (from && to) {
-          operations.push({ op: 'connect', from, output: c.output, to, input: c.input });
-        }
-      }
-      await sendTransaction(operations);
-      set({ selected: null });
+    async pasteSelection(position, parent) {
+      if (!clipboard) return;
+      const copied = clipboard;
+      const count = ++pasteCount;
+      let ids: string[] = [];
+      if (await sendTransaction(() => {
+        const positions = copied.nodes.map((n) => editorMetadata(n).position!);
+        const offset: [number, number] = position
+          ? [position[0] - Math.min(...positions.map((p) => p[0])), position[1] - Math.min(...positions.map((p) => p[1]))]
+          : [count * 40, count * 40];
+        const result = pasteOperations(get().document!, copied, offset, parent);
+        ids = result.ids;
+        return result.operations;
+      })) get().selectMany(ids);
     },
 
     select(id) {
-      set({ selected: id });
+      get().selectMany(id ? [id] : []);
     },
 
+    selectMany(ids) {
+      const unique = [...new Set(ids)].filter((id) => id !== 'root');
+      if (unique.length === get().selectedIds.length && unique.every((id, i) => get().selectedIds[i] === id)) return;
+      set({ selectedIds: unique, selected: unique.at(-1) ?? null });
+    },
     async play() {
       if (client) await client.transport_('play');
       set({ playing: true });
@@ -352,8 +372,3 @@ export const useEditor = create<EditorState>((set, get) => {
     },
   };
 });
-
-// TEMP debug hook for manual verification; removed after testing.
-if (typeof window !== 'undefined') {
-  (window as unknown as { __editor?: typeof useEditor }).__editor = useEditor;
-}

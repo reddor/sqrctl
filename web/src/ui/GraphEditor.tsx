@@ -1,214 +1,180 @@
-import { useEffect, useMemo, useCallback, useRef } from 'react';
+import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  ReactFlowProvider,
-  useNodesState,
-  useEdgesState,
-  useReactFlow,
-  type Node,
-  type Edge,
-  type Connection,
+  ReactFlow, Background, Controls, MiniMap, ReactFlowProvider,
+  useNodesState, useEdgesState, useReactFlow, applyNodeChanges, SelectionMode,
+  type Node, type Edge, type Connection, type NodeChange,
 } from '@xyflow/react';
 import { useEditor } from '../editor/store';
-import { toGraph, descendantIds } from '../editor/graph';
+import { toGraph } from '../editor/graph';
+import { groupingError, selectionClosure } from '../editor/actions';
 import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
 
 const nodeTypes = { sqrctlNode: SqrctlNode, groupNode: GroupNode };
+const isEditing = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable="true"]');
 
-// The graph canvas. The engine document is the source of truth; we derive
-// React Flow nodes/edges from it and sync on every change. Local interactions
-// (drag, connect) are written back to the engine as transactions, which flow
-// back through the subscription as the next canonical state.
+type Menu = { x: number; y: number; position: [number, number]; edgeId?: string; parent?: string };
+
 function GraphCanvas() {
   const document = useEditor((s) => s.document);
   const types = useEditor((s) => s.types);
-  const connect = useEditor((s) => s.connectPorts);
-  const persistPositions = useEditor((s) => s.persistPositions);
-  const copySelection = useEditor((s) => s.copySelection);
-  const pasteSelection = useEditor((s) => s.pasteSelection);
-  const deleteNode = useEditor((s) => s.deleteNode);
-  const select = useEditor((s) => s.select);
+  const selectedIds = useEditor((s) => s.selectedIds);
+  const hasClipboard = useEditor((s) => s.hasClipboard);
+  const connected = useEditor((s) => s.connected);
   const { screenToFlowPosition } = useReactFlow();
-
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-
-  // Live refs so drag/selection handlers read current state without re-binding.
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
-  const selectedRef = useRef<Set<string>>(new Set());
-  // Drag bookkeeping: the dragged node's start position plus the start
-  // positions of every node that should move with it (the rest of the
-  // selection and, for a group, its descendants).
-  const dragRef = useRef<{
-    start: { x: number; y: number };
-    others: Map<string, { x: number; y: number }>;
-    moveSet: Set<string>;
-  } | null>(null);
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
+  const dragRef = useRef<{ anchor: { x: number; y: number }; starts: Map<string, { x: number; y: number }> } | null>(null);
+  const graph = useMemo(() => document ? toGraph(document, types) : { nodes: [] as Node[], edges: [] as Edge[] }, [document, types]);
 
-  // Derive the base graph from the document (positions from metadata or layout).
-  const graph = useMemo(
-    () => (document ? toGraph(document, types) : { nodes: [] as Node[], edges: [] as Edge[] }),
-    [document, types],
-  );
-
-  // Re-sync whenever the document-derived graph changes.
+  // Engine events update data and geometry while selection stays editor-owned.
   useEffect(() => {
-    setNodes(graph.nodes);
-    setEdges(graph.edges);
-  }, [graph, setNodes, setEdges]);
+    setNodes(graph.nodes.map((n) => ({ ...nodesRef.current.find((old) => old.id === n.id), ...n, selected: selectedIds.includes(n.id),
+      ...(dragRef.current?.starts.has(n.id) ? { position: nodesRef.current.find((p) => p.id === n.id)?.position ?? n.position } : {}),
+    })));
+    setEdges(graph.edges.map((e) => ({ ...e, selected: edgesRef.current.some((old) => old.id === e.id && old.selected) })));
+  }, [graph, selectedIds, setNodes, setEdges]);
 
-  // Keep the properties panel in sync with the React Flow selection: show the
-  // most recently selected node.
-  const onSelectionChange = useCallback(
-    (params: { nodes: Node[] }) => {
-      selectedRef.current = new Set(params.nodes.map((n) => n.id));
-      const last = params.nodes[params.nodes.length - 1];
-      void select(last ? last.id : null);
-    },
-    [select],
-  );
-
-  // Drag a node type from the palette onto the canvas to add it at the drop point.
-  const onDrop = useCallback(
-    (event: React.DragEvent) => {
-      const type = event.dataTransfer.getData('application/sqrctl-node');
-      if (!type) return;
-      const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-      void useEditor.getState().createNode(type, [position.x, position.y]);
-    },
-    [screenToFlowPosition],
-  );
-  const onDragOver = (event: React.DragEvent) => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-  };
-
-  const onConnect = (conn: Connection) => {
-    if (!conn.sourceHandle || !conn.targetHandle) return;
-    void connect(conn.source, conn.sourceHandle, conn.target, conn.targetHandle);
-  };
-
-  // --- Multi-select + group move -------------------------------------------
-  // Start a drag: snapshot the dragged node and everything that should travel
-  // with it (the rest of the selection, and a group's descendants).
-  const onNodeDragStart = useCallback((_: unknown, node: Node) => {
-    const moveSet = new Set(selectedRef.current);
-    moveSet.add(node.id);
-    if (node.type === 'groupNode') {
-      // A group moves as a unit with all of its nested contents.
-      if (document) {
-        for (const id of descendantIds(document, node.id)) moveSet.add(id);
-      }
-    }
-    const others = new Map<string, { x: number; y: number }>();
-    for (const n of nodesRef.current) {
-      if (moveSet.has(n.id) && n.id !== node.id) {
-        others.set(n.id, { x: n.position.x, y: n.position.y });
-      }
-    }
-    dragRef.current = {
-      start: { x: node.position.x, y: node.position.y },
-      others,
-      moveSet,
-    };
-  }, [document]);
-
-  // While dragging, slide the companion nodes by the same delta (React Flow
-  // moves only the grabbed node on its own).
-  const onNodeDrag = useCallback((_: unknown, node: Node) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const dx = node.position.x - drag.start.x;
-    const dy = node.position.y - drag.start.y;
-    if (dx === 0 && dy === 0) return;
-    setNodes((nds) =>
-      nds.map((n) => {
-        const start = drag.others.get(n.id);
-        return start ? { ...n, position: { x: start.x + dx, y: start.y + dy } } : n;
-      }),
-    );
+  const onNodesChange = useCallback((changes: NodeChange<Node>[]) => {
+    const next = applyNodeChanges(changes, nodesRef.current);
+    nodesRef.current = next;
+    setNodes(next);
+    if (changes.some((c) => c.type === 'select')) useEditor.getState().selectMany(next.filter((n) => n.selected).map((n) => n.id));
   }, [setNodes]);
 
-  // End the drag: persist every moved node (companions + the grabbed one) back
-  // to the engine metadata in a single transaction.
-  const onNodeDragStop = useCallback(
-    (_: unknown, node: Node) => {
-      const drag = dragRef.current;
-      dragRef.current = null;
-      if (!drag) return;
-      const ops: { id: string; position: [number, number] }[] = [];
-      for (const n of nodesRef.current) {
-        if (drag.moveSet.has(n.id)) ops.push({ id: n.id, position: [n.position.x, n.position.y] });
-      }
-      // The grabbed node may not be in the move set (e.g. dragged a lone node
-      // that wasn't selected); always persist it too.
-      if (!drag.moveSet.has(node.id)) ops.push({ id: node.id, position: [node.position.x, node.position.y] });
-      if (ops.length) void persistPositions(ops);
-    },
-    [persistPositions],
-  );
+  const onDrop = (event: React.DragEvent) => {
+    event.preventDefault();
+    const type = event.dataTransfer.getData('application/sqrctl-node');
+    if (!type) return;
+    const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const groups = nodesRef.current.filter((n) => n.type === 'groupNode' && p.x >= n.position.x && p.x <= n.position.x + (n.width ?? 0) && p.y >= n.position.y && p.y <= n.position.y + (n.height ?? 0));
+    void useEditor.getState().createNode(type, [p.x, p.y], groups.at(-1)?.id);
+  };
+  const onConnect = (conn: Connection) => {
+    if (conn.sourceHandle && conn.targetHandle) void useEditor.getState().connectPorts(conn.source, conn.sourceHandle, conn.target, conn.targetHandle);
+  };
 
-  // Keyboard shortcuts: copy / paste / delete the current selection. Guarded so
-  // typing in an input (sliders, property fields) is unaffected.
+  const beginDrag = (_: unknown, node: Node) => {
+    setMenu(null);
+    const selected = useEditor.getState().selectedIds;
+    const ids = selected.includes(node.id) ? selected : [node.id];
+    const moving = document ? selectionClosure(document, ids) : new Set(ids);
+    dragRef.current = { anchor: { ...node.position }, starts: new Map(nodesRef.current.filter((n) => moving.has(n.id)).map((n) => [n.id, { ...n.position }])) };
+  };
+  const moveDrag = (_: unknown, node: Node) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = node.position.x - drag.anchor.x, dy = node.position.y - drag.anchor.y;
+    setNodes((current) => current.map((n) => {
+      const start = drag.starts.get(n.id);
+      return start ? { ...n, position: { x: start.x + dx, y: start.y + dy } } : n;
+    }));
+  };
+  const endDrag = (_: unknown, node: Node) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = node.position.x - drag.anchor.x, dy = node.position.y - drag.anchor.y;
+    moveDrag(_, node);
+    dragRef.current = null;
+    if (dx || dy) void useEditor.getState().persistPositions([...drag.starts].map(([id, start]) => ({ id, position: [start.x + dx, start.y + dy] })));
+  };
+
+  const openMenu = (event: React.MouseEvent | MouseEvent, node?: Node, edge?: Edge) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (node && !useEditor.getState().selectedIds.includes(node.id)) useEditor.getState().select(node.id);
+    const bounds = wrapper.current!.getBoundingClientRect();
+    const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    setMenu({ x: Math.max(0, Math.min(event.clientX - bounds.left, bounds.width - 230)), y: Math.max(0, Math.min(event.clientY - bounds.top, bounds.height - 300)),
+      position: [p.x, p.y], edgeId: edge?.id,
+      parent: node?.type === 'groupNode' ? node.id : undefined,
+    });
+  };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 'c') {
-        e.preventDefault();
-        void copySelection([...selectedRef.current]);
-      } else if (mod && e.key.toLowerCase() === 'v') {
-        e.preventDefault();
-        void pasteSelection();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        e.preventDefault();
-        for (const id of selectedRef.current) void deleteNode(id);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [copySelection, pasteSelection, deleteNode]);
+    if (!menu) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    const close = (e: PointerEvent) => { if (!menuRef.current?.contains(e.target as globalThis.Node)) setMenu(null); };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [menu]);
+
+  const remove = () => void useEditor.getState().deleteSelection(useEditor.getState().selectedIds, edgesRef.current.filter((e) => e.selected).map((e) => e.id));
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (isEditing(e.target)) return;
+    const state = useEditor.getState();
+    const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
+      const buttons = [...menuRef.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+      const current = buttons.indexOf(globalThis.document.activeElement as HTMLButtonElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (current + (e.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length;
+      buttons[next]?.focus();
+      return;
+    }
+    if (mod && key === 'a') state.selectMany(nodesRef.current.map((n) => n.id));
+    else if (mod && key === 'c') state.copySelection(state.selectedIds);
+    else if (mod && key === 'v') void state.pasteSelection();
+    else if (mod && key === 'x') { state.copySelection(state.selectedIds); remove(); }
+    else if (mod && key === 'd') { state.copySelection(state.selectedIds); if (state.selectedIds.length) void state.pasteSelection(); }
+    else if (mod && key === 'g') void state.groupSelection(state.selectedIds);
+    else if (e.key === 'Delete' || e.key === 'Backspace') remove();
+    else if (e.key === 'Escape') { if (!menu) state.select(null); setMenu(null); wrapper.current?.focus(); }
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const run = (action: () => void) => { setMenu(null); action(); wrapper.current?.focus(); };
+  const groupError = document ? groupingError(document, selectedIds) : 'Not connected';
 
   return (
-    <div style={{ width: '100%', height: '100%' }} onDrop={onDrop} onDragOver={onDragOver}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        nodeTypes={nodeTypes}
-        onConnect={onConnect}
-        onSelectionChange={onSelectionChange}
-        onNodeDragStart={onNodeDragStart}
-        onNodeDrag={onNodeDrag}
-        onNodeDragStop={onNodeDragStop}
-        fitView
-        fitViewOptions={{ padding: 0.2 }}
-        proOptions={{ hideAttribution: true }}
-        defaultEdgeOptions={{ type: 'smoothstep', style: { stroke: '#5a6072' } }}
-      >
+    <div className="graph-canvas" ref={wrapper} tabIndex={0} aria-label="Node graph editor" onKeyDown={onKeyDown}
+      onMouseDownCapture={(e) => { if (!isEditing(e.target) && !(e.target as HTMLElement).closest('button')) wrapper.current?.focus({ preventScroll: true }); }}
+      onDrop={onDrop} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}>
+      <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+        nodeTypes={nodeTypes} onConnect={onConnect}
+        onNodeDragStart={beginDrag} onNodeDrag={moveDrag} onNodeDragStop={endDrag}
+        onSelectionDragStart={(e, ns) => ns[0] && beginDrag(e, ns[0])}
+        onSelectionDrag={(e, ns) => ns[0] && moveDrag(e, ns[0])}
+        onSelectionDragStop={(e, ns) => ns[0] && endDrag(e, ns[0])}
+        onNodeContextMenu={(e, n) => openMenu(e, n)} onPaneContextMenu={(e) => openMenu(e)}
+        onEdgeContextMenu={(e, edge) => openMenu(e, undefined, edge)}
+        onSelectionContextMenu={(e) => openMenu(e)}
+        onPaneClick={() => { setMenu(null); useEditor.getState().select(null); }}
+        onMoveStart={() => setMenu(null)}
+        selectionOnDrag selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
+        panOnDrag={[1, 2]} panActivationKeyCode="Space" deleteKeyCode={null}
+        elevateNodesOnSelect={false}
+        fitView fitViewOptions={{ padding: 0.2 }} proOptions={{ hideAttribution: true }}
+        defaultEdgeOptions={{ type: 'smoothstep', style: { stroke: '#5a6072' } }}>
         <Background color="#333a48" gap={22} size={1} />
         <Controls showInteractive={false} />
-        <MiniMap
-          nodeColor={(n) => (n.data?.isGroup ? '#2c303c' : '#4f9cf9')}
-          maskColor="rgba(20,22,28,0.7)"
-          style={{ background: '#1b1d24' }}
-        />
+        <MiniMap nodeColor={(n) => n.data?.isGroup ? '#2c303c' : '#4f9cf9'} maskColor="rgba(20,22,28,0.7)" style={{ background: '#1b1d24' }} />
       </ReactFlow>
+      <div className="canvas-hint">Drag to select · Shift-click to add · Space-drag to pan · Right-click for actions</div>
+      {menu && <div ref={menuRef} role="menu" aria-label="Graph actions" className="graph-menu" style={{ left: menu.x, top: menu.y }}>
+        {menu.edgeId ? <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button> : <>
+          <div className="menu-caption">{selectedIds.length ? `${selectedIds.length} selected` : 'Canvas'}</div>
+          <button role="menuitem" disabled={!selectedIds.length} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
+          <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); remove(); })}>Cut <kbd>Ctrl/Cmd X</kbd></button>
+          <button role="menuitem" disabled={!hasClipboard || !connected} onClick={() => run(() => void useEditor.getState().pasteSelection(menu.position, menu.parent))}>Paste here <kbd>Ctrl/Cmd V</kbd></button>
+          <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); void useEditor.getState().pasteSelection(); })}>Duplicate <kbd>Ctrl/Cmd D</kbd></button>
+          <button role="menuitem" disabled={!!groupError || !connected} title={groupError ?? 'Create group with boundary inputs and outputs'} onClick={() => run(() => void useEditor.getState().groupSelection(selectedIds))}>Group selection <kbd>Ctrl/Cmd G</kbd></button>
+          {groupError && selectedIds.length > 0 && <div className="menu-reason">{groupError}</div>}
+          <button role="menuitem" onClick={() => run(() => useEditor.getState().selectMany(nodes.map((n) => n.id)))}>Select all <kbd>Ctrl/Cmd A</kbd></button>
+          <button role="menuitem" className="delete-action" disabled={!selectedIds.length || !connected} onClick={() => run(remove)}>Delete selection <kbd>Del</kbd></button>
+        </>}
+      </div>}
     </div>
   );
 }
 
 export function GraphEditor() {
-  return (
-    <ReactFlowProvider>
-      <GraphCanvas />
-    </ReactFlowProvider>
-  );
+  return <ReactFlowProvider><GraphCanvas /></ReactFlowProvider>;
 }

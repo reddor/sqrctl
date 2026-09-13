@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from './editor/store';
 import { GraphEditor } from './ui/GraphEditor';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -13,6 +13,7 @@ export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
+  const seeded = useRef(false);
 
   // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
   // engine). Otherwise try the bundled local WASM engine; if that is not
@@ -21,8 +22,10 @@ export function App() {
   // editor is the same. Failures surface in the status bar and reopen the
   // connect dialog.
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       const cfg = await resolveConfig();
+      if (cancelled) return;
       if (cfg.localEngine === false) {
         try {
           await connect('ws', cfg.wsUrl ? { wsUrl: cfg.wsUrl } : undefined);
@@ -43,13 +46,15 @@ export function App() {
         }
       }
     })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Seed an empty document with a bare audio output so a fresh session is
   // not a blank canvas. Only runs once the document is loaded.
   useEffect(() => {
-    if (!document) return;
+    if (!document || seeded.current) return;
+    seeded.current = true;
     const hasOutput = document.nodes.some((n) => n.type === 'audio.output');
     if (!hasOutput) {
       void useEditor.getState().createNode('audio.output', [640, 220]);
