@@ -7,15 +7,20 @@ class SqrctlProcessor extends AudioWorkletProcessor {
     this.inputChannels = options.processorOptions.inputChannels ?? 2;
     this.maxFrames = 1024;
     this.frames = 0; this.peak = 0; this.ready = false;
+    this.midiPending = false;
     this.port.onmessage = async ({ data }) => {
       try {
+        if (data.type === 'midi-output-ack') { this.midiPending = false; return; }
         if (data.type === 'init') {
           const module = new WebAssembly.Module(data.bytes);
           this.wasm = await createModule({ instantiateWasm(imports, receive) {
             const instance = new WebAssembly.Instance(module, imports);
             receive(instance, module); return instance.exports;
           } });
-          this.renderer = this.wasm._sqr_render_create(0);
+          this.renderer = this.wasm._sqr_render_create(1);
+          this.midi = this.wasm._malloc(128 * 5 * 4);
+          if (!this.midi) throw new Error('MIDI output memory capacity exceeded');
+          this.midiView = new Uint32Array(this.wasm.HEAPU8.buffer, this.midi, 128 * 5);
           this.output = this.wasm._malloc(this.channels * this.maxFrames * 4);
           this.input = this.wasm._malloc(this.inputChannels * this.maxFrames * 4);
           if (!this.renderer || !this.output || !this.input) throw new Error('Render memory capacity exceeded');
@@ -46,6 +51,7 @@ class SqrctlProcessor extends AudioWorkletProcessor {
           this.ready = false;
           this.wasm._sqr_render_destroy(this.renderer);
           this.wasm._free(this.input); this.wasm._free(this.output);
+          this.wasm._free(this.midi);
           this.renderer = this.input = this.output = 0;
         }
         this.port.postMessage({ id: data.id, ok: true });
@@ -63,6 +69,20 @@ class SqrctlProcessor extends AudioWorkletProcessor {
       else this.inputViews[n][c].fill(0);
     }
     this.wasm._sqr_render_process_io(this.renderer, this.input, this.inputChannels, this.output, this.channels, n);
+    if (!this.midiPending) {
+      let midiCount = this.wasm._sqr_render_midi_output(this.renderer, this.midi, 128);
+      const midiPanic = this.wasm._sqr_render_midi_panic(this.renderer);
+      if (midiPanic) {
+        // Discard the remaining pre-panic events so delayed note-ons cannot
+        // restart a note after recovery. The renderer queue holds at most 4096.
+        for (let i = 0; i < 32 && this.wasm._sqr_render_midi_output(this.renderer, this.midi, 128); i++) {}
+        midiCount = 0;
+      }
+      if (midiCount || midiPanic) {
+        this.midiPending = true;
+        this.port.postMessage({ type: 'midi-output', records: this.midiView, count: midiCount, panic: midiPanic });
+      }
+    }
     let peak = 0;
     for (let c = 0; c < destination.length; c++) {
       destination[c].set(this.outputViews[n][c]);

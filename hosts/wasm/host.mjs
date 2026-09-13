@@ -18,6 +18,7 @@ export class SqrctlHost extends EventTarget {
     host.node.onprocessorerror = () => host.fail(new Error('AudioWorklet processor failed'));
     host.node.port.onmessageerror = () => host.fail(new Error('Worklet response deserialization failed'));
     host.node.port.onmessage = ({ data }) => {
+      if (data.type === 'midi-output') { host.worker?.postMessage(data); return; }
       if (data.error && !data.id) {
         host.fail(new Error(data.error));
       }
@@ -33,6 +34,7 @@ export class SqrctlHost extends EventTarget {
       host.worker.onmessageerror = () => { const error = new Error('Control worker message failed'); host.fail(error); reject(error); };
       host.worker.onmessage = ({ data }) => {
         if (data.type === 'ready') resolve();
+        else if (data.type === 'midi-output-ack') host.node.port.postMessage(data);
         else if (data.type === 'error') { const p = host.requests.get(data.requestId); if (p) { host.requests.delete(data.requestId); p.reject(new Error(data.message)); } else reject(new Error(data.message)); }
         else if (data.type === 'plan') {
           host.transfers = host.transfers.then(async () => {

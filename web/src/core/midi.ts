@@ -1,0 +1,180 @@
+import type { SqrctlClient } from './client';
+import type { Event } from './protocol';
+import type { EngineDocument } from '../editor/types';
+
+export interface MidiDevice {
+  id: string;
+  name: string;
+  direction: 'input' | 'output';
+  provider: 'browser' | 'native';
+}
+interface Binding {
+  nodeId: string;
+  owner: string;
+  key: string;
+  incarnation: string;
+  device: MidiDevice;
+  port?: MIDIInput | MIDIOutput;
+  listener?: (e: MIDIMessageEvent) => void;
+  pending: number[];
+  sending: boolean;
+  sequence: number;
+}
+
+// The bus transports MIDI 1 short messages, without SysEx or running status.
+export function midiBytes(data: number): number[] {
+  const status = data & 255;
+  const length = status >= 0xf8 || status === 0xf6 ? 1 : status === 0xf2 ? 3 :
+    status === 0xf1 || status === 0xf3 || (status & 0xe0) === 0xc0 ? 2 : 3;
+  return [status, (data >> 8) & 127, (data >> 16) & 127].slice(0, length);
+}
+export function packMidi(bytes: Uint8Array): number | undefined {
+  if (!bytes.length || bytes.length > 3 || bytes[0] < 0x80 || [0xf0, 0xf4, 0xf5, 0xf7, 0xf9, 0xfd].includes(bytes[0])) return;
+  if ([...bytes.slice(1)].some((b) => b > 127)) return;
+  const packed = bytes[0] | ((bytes[1] ?? 0) << 8) | ((bytes[2] ?? 0) << 16);
+  return midiBytes(packed).length === bytes.length ? packed : undefined;
+}
+
+export class MidiDevices {
+  private access?: MIDIAccess;
+  private closed = false;
+  private bindings = new Map<string, Binding>();
+  constructor(private client: SqrctlClient, private changed: () => void,
+    private error: (error: unknown) => void) {}
+
+  get enabled() { return !!this.access; }
+  get devices(): MidiDevice[] {
+    return this.access ? [...this.access.inputs.values(), ...this.access.outputs.values()]
+      .filter((p) => p.state === 'connected')
+      .map((p) => ({ id: p.id, name: p.name || p.manufacturer || 'Unnamed MIDI device', direction: p.type, provider: 'browser' })) : [];
+  }
+  get ownedNodes() { return [...this.bindings.keys()]; }
+
+  async enable() {
+    if (!navigator.requestMIDIAccess) throw new Error(window.isSecureContext ? 'This browser does not support Web MIDI.' : 'Browser MIDI needs HTTPS or localhost. Server MIDI is still available over WebSocket.');
+    const access = await navigator.requestMIDIAccess({ sysex: false });
+    if (this.closed) return;
+    this.access = access;
+    access.onstatechange = () => {
+      for (const b of this.bindings.values()) if (b.port?.state === 'disconnected') {
+        this.drop(b);
+        void this.unregister(b.nodeId).catch(this.error);
+      }
+      this.changed();
+    };
+    this.changed();
+  }
+
+  async bind(nodeId: string, incarnation: string, device: MidiDevice, takeOver: boolean) {
+    if (this.closed) throw new Error('The engine connection changed.');
+    const previous = this.bindings.get(nodeId);
+    const duplicate = [...this.bindings.values()].find((b) => b.nodeId !== nodeId && b.device.provider === device.provider && b.device.direction === device.direction && b.device.id === device.id);
+    if (duplicate) throw new Error('This device is already assigned to another node in this page. Release it there first.');
+    const port = device.provider === 'browser' ? (device.direction === 'input' ? this.access?.inputs.get(device.id) : this.access?.outputs.get(device.id)) : undefined;
+    if (device.provider === 'browser' && (!port || port.state !== 'connected')) throw new Error('The browser device is disconnected. Refresh devices and choose it again.');
+    if (previous?.port && previous.port === port) {
+      // Re-registering the same port releases held notes in the engine too.
+      this.silence(previous);
+    }
+    await port?.open();
+    try {
+      if (this.closed) throw new Error('The engine connection changed.');
+      const key = device.provider === 'native' ? device.id : `browser:${device.direction}:${device.id}`;
+      const result = await this.client.request<{ owner: string }>('device.register', {
+        nodeId, deviceKey: key, direction: device.direction, provider: device.provider, deviceName: device.name, takeOver,
+      });
+      if (this.closed) { await port?.close(); return; }
+      if (previous) this.drop(previous, previous.port !== port);
+      const b: Binding = { nodeId, incarnation, owner: result.owner, key, device, port, pending: [], sending: false, sequence: 0 };
+      this.bindings.set(nodeId, b);
+      if (port?.type === 'input') {
+        b.listener = (e) => {
+          const data = e.data && packMidi(e.data);
+          if (data === undefined || data === null || this.bindings.get(nodeId) !== b) return;
+          if (b.pending.length >= 1024) {
+            this.error(new Error('MIDI input overflow. The device was released to prevent stuck notes.'));
+            void this.release(nodeId).catch(this.error); return;
+          }
+          b.pending.push(data);
+          void this.flush(b);
+        };
+        port.addEventListener('midimessage', b.listener as EventListener);
+      }
+      this.changed();
+    } catch (error) {
+      if (port !== previous?.port) await port?.close();
+      throw error;
+    }
+  }
+
+  private async flush(b: Binding) {
+    if (b.sending) return;
+    b.sending = true;
+    try {
+      while (b.pending.length && this.bindings.get(b.nodeId) === b && !this.closed)
+        await this.client.sendMidi(b.nodeId, String(++b.sequence), b.pending.splice(0, 128).map((data) => ({ data })));
+    } catch (error) {
+      this.error(error);
+      if (this.bindings.get(b.nodeId) === b) await this.release(b.nodeId).catch(this.error);
+    } finally { b.sending = false; }
+  }
+
+  async release(nodeId: string) {
+    const b = this.bindings.get(nodeId);
+    if (b) this.drop(b);
+    await this.unregister(nodeId);
+  }
+  private async unregister(nodeId: string) {
+    try { await this.client.request('device.unregister', { nodeId }); }
+    catch (error) {
+      // An exhausted event queue can reject unregister. Still silence voices
+      // after stopping the physical input; surface the ownership-release error.
+      await this.client.request('transport', { action: 'panic' }).catch(() => {});
+      throw error;
+    }
+  }
+  private silence(b: Binding) {
+    if (b.port?.type !== 'output' || b.port.state !== 'connected') return;
+    try {
+      const output = b.port as MIDIOutput & { clear?: () => void };
+      output.clear?.();
+      for (let channel = 0; channel < 16; channel++) {
+        output.send([0xb0 | channel, 64, 0]);
+        output.send([0xb0 | channel, 120, 0]);
+      }
+    } catch (error) { this.error(error); }
+  }
+  private drop(b: Binding, close = true) {
+    if (this.bindings.get(b.nodeId) !== b) return;
+    this.bindings.delete(b.nodeId);
+    b.pending = [];
+    if (b.listener) b.port?.removeEventListener('midimessage', b.listener as EventListener);
+    this.silence(b);
+    if (close) void b.port?.close().catch(this.error);
+    this.changed();
+  }
+  reconcile(document: EngineDocument) {
+    for (const b of this.bindings.values()) {
+      const node = document.nodes.find((n) => n.id === b.nodeId);
+      if (!node || node.incarnation !== b.incarnation || !node.data.available || node.data.owner !== b.owner || node.data.deviceKey !== b.key) this.drop(b);
+    }
+  }
+  event(event: Event) {
+    if (event.event === 'midi.output') {
+      const b = this.bindings.get(String(event.nodeId));
+      if (b?.port?.type === 'output' && typeof event.data === 'number') {
+        try { (b.port as MIDIOutput).send(midiBytes(event.data)); }
+        catch (error) { this.error(error); void this.release(b.nodeId).catch(this.error); }
+      }
+    } else if (event.event === 'device.released') {
+      const b = this.bindings.get(String(event.nodeId)); if (b) this.drop(b);
+    } else if (event.event === 'midi.panic' || event.event === 'resync_required') {
+      for (const b of this.bindings.values()) this.silence(b);
+    }
+  }
+  close() {
+    this.closed = true;
+    if (this.access) this.access.onstatechange = null;
+    for (const b of this.bindings.values()) this.drop(b);
+  }
+}

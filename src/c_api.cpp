@@ -212,4 +212,34 @@ void sqr_render_collect(void* renderer) {
     if (renderer)
         static_cast<sqrctl::Renderer*>(renderer)->collect();
 }
+uint32_t sqr_render_midi_output(void* renderer, uint32_t* records, uint32_t capacity) {
+    if (!renderer || !records || capacity > sqrctl::max_events)
+        return 0;
+    sqrctl::Event event;
+    uint32_t count = 0;
+    while (count < capacity && static_cast<sqrctl::Renderer*>(renderer)->poll_midi(event)) {
+        auto* out = records + count++ * 5;
+        out[0] = uint32_t(event.source);
+        out[1] = uint32_t(event.source >> 32);
+        out[2] = uint32_t(event.frame);
+        out[3] = uint32_t(event.frame >> 32);
+        out[4] = event.data;
+    }
+    return count;
+}
+int sqr_render_midi_panic(void* renderer) {
+    return renderer && static_cast<sqrctl::Renderer*>(renderer)->poll_output_panic();
+}
+void sqr_receive_midi_output(void* engine, uint64_t source, uint64_t frame, uint32_t data, int panic) {
+    if (!engine)
+        return;
+    try {
+        auto& target = static_cast<Handle*>(engine)->engine;
+        if (panic)
+            target.midi_output_panic();
+        else
+            target.midi_output(source, frame, data);
+    } catch (...) {
+    }
+}
 }

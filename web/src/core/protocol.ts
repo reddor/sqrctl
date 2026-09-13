@@ -16,6 +16,7 @@ export type Method =
   | 'parameter.schedule'
   | 'transport'
   | 'device.register'
+  | 'device.list'
   | 'device.unregister'
   | 'midi.send'
   | 'asset.put'

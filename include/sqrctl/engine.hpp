@@ -114,6 +114,9 @@ class Engine {
     bool poll(const std::string& session, Json&);
     void disconnect(const std::string& session);
     void service();
+    // Host-only return path for a renderer on another thread/process (e.g. WASM).
+    void midi_output(uint64_t source, uint64_t frame, uint32_t data);
+    void midi_output_panic();
     const Document& document() const {
         return document_;
     }

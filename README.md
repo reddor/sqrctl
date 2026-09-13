@@ -40,6 +40,11 @@ open `http://127.0.0.1:8080/`; omit `--live` for a control-only server, or add
 `scripts/build.ps1 -Target native -Web -Test`. See the
 [server guide](hosts/server/README.md) for build options, audio devices and tests.
 
+MIDI input/output nodes can select browser-local devices or devices attached to
+the live native server. Linux server MIDI uses ALSA (`libasound2-dev` at build
+time); Windows uses WinMM. The [editor guide](web/README.md#midi-devices-and-parameter-controls)
+also documents Ctrl/Alt stereo parameter editing and the updated properties panel.
+
 With an activated Emscripten SDK:
 
 ```sh

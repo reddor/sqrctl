@@ -51,7 +51,7 @@ describe('hierarchy navigation', () => {
     doc.nodes.find((n) => n.id === 'gain')!.metadata[KEY] = { position: [9000, 9000] };
     const after = layoutDocument(doc);
     expect(after.get('Effects')).toEqual(before.get('Effects'));
-    expect(after.get('Synth')!.width).toBe(300);
+    expect(after.get('Synth')!.width).toBe(340);
     expect(after.get('Synth')!.height).toBe(before.get('Synth')!.height);
     expect(defaultAddPosition(doc, 'empty')).toEqual([40, 40]);
     expect(defaultAddPosition(doc, 'root')[0]).toBeLessThan(9000);

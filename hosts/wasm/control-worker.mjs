@@ -41,6 +41,16 @@ onmessage = async ({ data }) => {
       // Plan/event messages precede the acknowledgement, allowing hosts to await activation.
       sessions.add(data.session);
       drain('@runtime'); for (const session of sessions) drain(session);
+    } else if (data.type === 'midi-output') {
+      for (let i = 0; i < Math.min(128, data.count); i++) {
+        const offset = i * 5;
+        const source = BigInt(data.records[offset]) | (BigInt(data.records[offset + 1]) << 32n);
+        const frame = BigInt(data.records[offset + 2]) | (BigInt(data.records[offset + 3]) << 32n);
+        wasm._sqr_receive_midi_output(engine, source, frame, data.records[offset + 4], 0);
+      }
+      if (data.panic) wasm._sqr_receive_midi_output(engine, 0n, 0n, 0, 1);
+      for (const session of sessions) drain(session);
+      postMessage({ type: 'midi-output-ack' });
     } else if (data.type === 'close') {
       if (engine) wasm._sqr_destroy(engine); engine = 0; close();
     }

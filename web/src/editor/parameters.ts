@@ -11,6 +11,22 @@ export function validRange(range: SliderRange): boolean {
     && (range.step === 'any' || (Number.isFinite(range.step) && range.step > 0 && range.step <= range.max - range.min));
 }
 
+// Linked stereo edits move both channels by the same amount, preserving their
+// offset. Ctrl/Alt address L/R regardless of which visible slider was grabbed.
+export function editSliderValues(values: number[], value: number, channel: number,
+  ctrl: boolean, alt: boolean, range: SliderRange): number[] {
+  const clamp = (v: number) => Math.max(range.min, Math.min(range.max, v));
+  if (values.length > 2) return values.map((v, i) => i === channel ? clamp(value) : v);
+  if (ctrl && alt) return [values[0]];
+  const next = values.length === 1 && (ctrl || alt) ? [values[0], values[0]] : [...values];
+  if (ctrl || alt) next[alt ? 1 : 0] = clamp(value);
+  else {
+    const delta = value - next[channel];
+    for (let i = 0; i < next.length; i++) next[i] = clamp(next[i] + delta);
+  }
+  return next;
+}
+
 // Defaults depend on the port definition, never on the changing parameter value.
 export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange {
   const saved = editorMetadata(node).sliders?.[port.id];

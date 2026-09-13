@@ -7,8 +7,9 @@ const keys = ['a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k'];
 export function Keyboard({ node }: { node: EngineNode }) {
   const keyboardNode = useEditor((s) => s.keyboardNode);
   const connected = useEditor((s) => s.connected);
+  const ownDevice = useEditor((s) => s.midiOwnedNodes.includes(node.id));
   const enabled = connected && keyboardNode === node.id && node.data.available === true;
-  const occupied = !enabled && node.data.available === true && !!node.data.owner;
+  const occupied = !enabled && !ownDevice && node.data.available === true && !!node.data.owner;
   const [pending, setPending] = useState(false);
   const bind = async () => {
     setPending(true);

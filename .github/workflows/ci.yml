@@ -14,6 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install Linux MIDI headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_WEB=ON
       - run: cmake --build build/native --config Release --parallel 4
       - run: ctest --test-dir build/native -C Release --output-on-failure
@@ -52,3 +55,6 @@ jobs:
       - run: node scripts/parity-test.mjs examples/track.json 4
       - run: npm install && npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm ci --prefix web && npx --prefix web playwright install --with-deps chromium
+      - run: npm --prefix web run typecheck && npm --prefix web test
+      - run: npm --prefix web run test:browser && npm --prefix web run test:midi

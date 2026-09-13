@@ -3,13 +3,9 @@ import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflo
 import { categoryOf } from './nodeColors';
 import { ParameterSliders } from './ParameterControl';
 import type { SqrctlNodeData } from '../editor/graph';
+import { NODE_HEADER_HEIGHT, portRowHeights } from '../editor/layout';
 
-// Fixed row geometry so the absolutely-positioned handles line up with their
-// rows: the header is HEADER_H tall, each port row ROW_H tall, so row i is
-// vertically centred at HEADER_H + ROW_H * i + ROW_H / 2. The CSS mirrors this.
-const HEADER_H = 34;
-const ROW_H = 22;
-const rowCenter = (i: number) => HEADER_H + ROW_H * i + ROW_H / 2;
+// Shared row geometry keeps ports aligned when a parameter expands to stereo.
 
 // A single node in the graph. Inputs get a slider control; an input that is
 // wired to a source has no control at all (its value comes from the connection).
@@ -20,11 +16,14 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
   const { data, selected, footer } = props;
   const { engineNode, descriptor, connectedInputs, isGroup } = data as unknown as SqrctlNodeData;
   const updateInternals = useUpdateNodeInternals();
-  useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, updateInternals]);
 
   const inputs = descriptor?.inputs ?? [];
   const outputs = descriptor?.outputs ?? [];
   const rows = Math.max(inputs.length, outputs.length);
+  const heights = portRowHeights(engineNode, inputs, outputs, connectedInputs);
+  const geometry = heights.join(',');
+  useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, geometry, updateInternals]);
+  const rowCenter = (i: number) => NODE_HEADER_HEIGHT + heights.slice(0, i).reduce((sum, h) => sum + h, 0) + heights[i] / 2;
   const category = categoryOf(engineNode.type);
   const name = engineNode.name || (engineNode.type === 'group.input' || engineNode.type === 'group.output' ? String(engineNode.data.port ?? engineNode.type) : engineNode.type);
 
@@ -41,7 +40,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
           const input = inputs[i];
           const output = outputs[i];
           return (
-            <div className="row" key={i}>
+            <div className="row" key={i} style={{ height: heights[i] }}>
               {input && (
                 <div className="cell in">
                   <Handle
@@ -49,6 +48,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     type="target"
                     position={Position.Left}
                     className={`handle ${input.kind}`}
+                    title={`${input.id} · ${input.kind} input`}
                     style={{ top: rowCenter(i) }}
                   />
                   <span className="label">{input.id}</span>
@@ -63,6 +63,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     type="source"
                     position={Position.Right}
                     className={`handle ${output.kind}`}
+                    title={`${output.id} · ${output.kind} output`}
                     style={{ top: rowCenter(i) }}
                   />
                 </div>
@@ -71,6 +72,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
           );
         })}
       </div>
+      {['midi.input', 'midi.output'].includes(engineNode.type) && <div className="node-device-status" title="Select this node to choose its MIDI device"><span className={`device-dot ${engineNode.data.available ? 'online' : ''}`} />{String(engineNode.data.deviceName ?? 'Choose MIDI device')}{engineNode.data.provider === 'native' && <span className="badge">Server</span>}</div>}
       {footer}
     </div>
   );

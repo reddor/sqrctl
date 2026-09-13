@@ -39,7 +39,46 @@ same. To connect, pick a transport in the **Connect** dialog.
    compiled SQRCTL (WASM)                 compiled SQRCTL (native)
 ```
 
-## Layout
+## MIDI devices and parameter controls
+
+Select a `midi.input` or `midi.output` node to choose its device in Properties.
+**Enable browser MIDI** requests Web MIDI access, then lists devices on the
+browser computer. This works with the local WASM engine and a WebSocket engine.
+Web MIDI requires a supporting browser and a secure context (HTTPS or localhost).
+Plain HTTP on a LAN address can still use devices attached to the native server.
+
+A live native server advertises its own device list separately. Choose a device
+under **Native devices · engine server**, then **Connect device**. **Release
+device** closes the binding; **Take over & connect** releases the previous
+session's notes and claims the endpoint. Browser devices update on plug/unplug;
+use **Refresh server devices** after attaching native hardware. Each physical
+port is assigned to one node per page/native host; branch its MIDI connection
+to feed several instruments. A device's input and output are separate ports.
+
+Bindings are session-owned and released on disconnect/reload. Patches retain the
+device description, but loading a patch does not automatically open hardware.
+Native audio is played on the server; MIDI output from the local engine keeps
+processing even with audio muted. This currently transports MIDI 1 short
+messages, without SysEx. See [Web MIDI](https://webaudio.github.io/web-midi-api/).
+
+Signal input sliders support the original stereo gestures:
+
+- Ctrl-click/drag creates stereo if needed and edits the left channel.
+- Alt-click/drag creates stereo if needed and edits the right channel.
+- Dragging without modifiers moves both stereo values by the same amount,
+  preserving their offset until either reaches its slider limit.
+- Ctrl+Alt-click returns to mono, keeping the left value.
+
+Properties also provides explicit Mono/Stereo buttons and separate numeric L/R
+values. Expand **Slider range** for minimum, maximum and step. Wider channel
+vectors retain independent controls. Raw node data is under **Advanced settings**;
+MIDI endpoint data is managed by the device selector.
+
+`npm run test:midi` exercises browser MIDI input/output through the actual
+WASM/AudioWorklet graph using test ports, including transpose, note release,
+unplug and stereo gestures. Run it after building WASM, with Playwright installed.
+
+## Source layout
 
 ```
 web/

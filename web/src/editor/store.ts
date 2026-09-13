@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Operation as JsonPatchOperation } from 'fast-json-patch';
 import { SqrctlClient } from '../core/client';
+import { MidiDevices, type MidiDevice } from '../core/midi';
 import { LocalEngineTransport } from '../core/localEngine';
 import { WsTransport } from '../core/wsTransport';
 import { guessWsUrl } from '../core/config';
@@ -35,6 +36,15 @@ interface ConnectOptions {
 }
 
 interface EditorState {
+  midiDevices: MidiDevice[];
+  browserMidiEnabled: boolean;
+  nativeMidiAvailable: boolean;
+  nativeMidiReason: string;
+  midiOwnedNodes: string[];
+  enableBrowserMidi(): Promise<void>;
+  refreshMidiDevices(): Promise<void>;
+  bindMidi(nodeId: string, device: MidiDevice, takeOver?: boolean): Promise<boolean>;
+  releaseMidi(nodeId: string): Promise<void>;
   presetsSupported: boolean;
   presetToSave: string | null;
   requestPresetSave(id: string | null): void;
@@ -146,6 +156,7 @@ export const useEditor = create<EditorState>((set, get) => {
   let connectionOptions: ConnectOptions = {};
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let midiSequence = 0;
+  let midi: MidiDevices | undefined;
   let midiQueue = Promise.resolve();
   let keyboardOwner: unknown;
   let selectionVersion = 0;
@@ -230,6 +241,8 @@ export const useEditor = create<EditorState>((set, get) => {
     finally { resynchronizing = false; }
   };
   const applyEvent = (event: { event: string; [k: string]: unknown }) => {
+    midi?.event(event as import('../core/protocol').Event);
+    if (event.event === 'midi.error') reportError(event.message);
     if (event.subscriptionId && subscriptionId && event.subscriptionId !== subscriptionId) return;
     if (event.event === 'state.snapshot') {
       subscriptionId = event.subscriptionId as string;
@@ -263,7 +276,8 @@ export const useEditor = create<EditorState>((set, get) => {
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
     set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
     const keyboard = document?.nodes.find((n) => n.id === get().keyboardNode);
-    if (!keyboard?.data.available || keyboard.data.owner !== keyboardOwner) set({ keyboardNode: null });
+    if (!keyboard?.data.available || keyboard.data.owner !== keyboardOwner || keyboard.data.deviceKey !== `editor-keyboard-${keyboard.id}`) set({ keyboardNode: null });
+    if (document) midi?.reconcile(document);
     if (document) {
       const key = contentKey(document);
       if (!writing && historyKey && key !== historyKey) clearHistory();
@@ -275,6 +289,38 @@ export const useEditor = create<EditorState>((set, get) => {
   };
 
   return {
+    midiDevices: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '', midiOwnedNodes: [],
+    async enableBrowserMidi() {
+      try { await midi?.enable(); set({ lastError: null }); } catch (error) { reportError(error); }
+    },
+    async refreshMidiDevices() {
+      const target = client;
+      if (!target || !get().connected || !get().nativeMidiAvailable) return;
+      try {
+        const result = await target.request<{ devices: MidiDevice[] }>('device.list');
+        if (target === client) set({ midiDevices: [...(midi?.devices ?? []), ...result.devices], lastError: null });
+      } catch (error) { reportError(error); }
+    },
+    async bindMidi(nodeId, device, takeOver = false) {
+      return enqueue(async (target) => {
+        await midiQueue;
+        const node = get().document?.nodes.find((n) => n.id === nodeId);
+        if (!node || !midi) throw new Error('MIDI node is unavailable.');
+        await midi.bind(nodeId, node.incarnation, device, takeOver);
+        await synchronize(target);
+        // MIDI output needs the local renderer's clock even when audio is muted.
+        if (transport?.audio) await transport.audio.start({ audible: get().audible });
+        clearHistory(); historyKey = contentKey(get().document!);
+      });
+    },
+    async releaseMidi(nodeId) {
+      if (get().keyboardNode === nodeId) { await get().releaseKeyboard(); return; }
+      await enqueue(async (target) => {
+        await midi?.release(nodeId);
+        await synchronize(target);
+        clearHistory(); historyKey = contentKey(get().document!);
+      });
+    },
     presetsSupported: false, presetToSave: null,
     requestPresetSave(id) { set({ presetToSave: id }); },
     async capturePreset(nodeId) {
@@ -323,7 +369,7 @@ export const useEditor = create<EditorState>((set, get) => {
       await enqueue(async (target) => {
         await midiQueue;
         const previous = get().keyboardNode;
-        const binding = await target.request<{ owner?: string }>('device.register', { nodeId, deviceKey: `editor-keyboard-${nodeId}`, direction: 'input', takeOver });
+        const binding = await target.request<{ owner?: string }>('device.register', { nodeId, deviceKey: `editor-keyboard-${nodeId}`, direction: 'input', provider: 'keyboard', deviceName: 'Virtual keyboard', takeOver });
         if (previous && previous !== nodeId) await target.request('device.unregister', { nodeId: previous });
         await synchronize(target);
         clearHistory(); historyKey = contentKey(get().document!);
@@ -331,6 +377,7 @@ export const useEditor = create<EditorState>((set, get) => {
         keyboardOwner = binding.owner ?? node?.data.owner;
         if (!node?.data.available || node.data.owner !== keyboardOwner) throw new Error('The keyboard was released or taken over before it could be enabled.');
         set({ keyboardNode: nodeId });
+        if (transport?.audio) await transport.audio.start({ audible: get().audible });
       });
     },
     async releaseKeyboard() {
@@ -378,6 +425,8 @@ export const useEditor = create<EditorState>((set, get) => {
       // Tear down any existing connection first.
       get().flushRecovery();
       set({ connected: false });
+      midi?.close(); midi = undefined;
+      set({ midiDevices: [], midiOwnedNodes: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '' });
       if (transport) await transport.close();
       if (statusTimer) clearInterval(statusTimer);
       clearTimeout(recoveryTimer);
@@ -391,13 +440,15 @@ export const useEditor = create<EditorState>((set, get) => {
 
       transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : new WsTransport(opts.wsUrl ?? guessWsUrl());
       const thisTransport = transport;
-      transport.onStatus((s) => { if (transport === thisTransport) set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); });
+      transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false, keyboardNode: null } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
       client = new SqrctlClient(transport, 'client');
+      midi = new MidiDevices(client, () => set({ browserMidiEnabled: midi?.enabled ?? false, midiOwnedNodes: midi?.ownedNodes ?? [], midiDevices: [...(midi?.devices ?? []), ...get().midiDevices.filter((d) => d.provider === 'native')] }), reportError);
 
       try {
         await client.connect();
-        const capabilities = await client.hello() as { presetFormats?: number[]; library?: { id: string; name: string } };
+        const capabilities = await client.hello() as { presetFormats?: number[]; library?: { id: string; name: string }; midi?: { native: boolean; reason?: string } };
+        set({ nativeMidiAvailable: !!capabilities.midi?.native, nativeMidiReason: capabilities.midi?.reason ?? 'Native MIDI is not available on this engine.' });
         set({ presetsSupported: capabilities.presetFormats?.includes(1) ?? false });
         if (kind === 'ws' && capabilities.library) discoverServerLibrary(endpoint, capabilities.library);
         // Registry of node types (stable; used for port handles and validation).
@@ -424,6 +475,7 @@ export const useEditor = create<EditorState>((set, get) => {
         await get().refreshStatus();
         savedKey = get().document ? contentKey(get().document!) : '';
         set({ dirty: false, connected: true });
+        await get().refreshMidiDevices();
       } catch (error) {
         set({
           connected: false,
@@ -436,6 +488,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     async disconnect() {
       get().flushRecovery();
+      midi?.close(); midi = undefined;
       if (statusTimer) clearInterval(statusTimer);
       if (transport) await transport.close();
       transport = null;

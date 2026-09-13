@@ -80,6 +80,7 @@ const fixture = { operations: [
     checks.push('box selection and dragging multiple selected nodes together');
 
     await head('gain').click();
+    await page.locator('.parameter-card').filter({ has: page.getByRole('heading', { name: 'gain', exact: true }) }).getByText('Slider range', { exact: true }).click();
     await page.getByRole('textbox', { name: 'gain step', exact: true }).fill('0.25');
     await page.getByRole('spinbutton', { name: 'gain minimum', exact: true }).fill('-2');
     await page.getByRole('spinbutton', { name: 'gain maximum', exact: true }).fill('3');
@@ -88,6 +89,7 @@ const fixture = { operations: [
     const slider = page.locator('[data-id="gain"]').getByRole('slider', { name: 'gain channel 1', exact: true });
     const nodeBefore = (await doc()).nodes.find((n) => n.id === 'gain');
     const sliderBox = await slider.boundingBox();
+    await page.keyboard.down('Control');
     await page.mouse.move(sliderBox.x + sliderBox.width * 0.6, sliderBox.y + sliderBox.height / 2);
     await page.mouse.down();
     await page.mouse.move(sliderBox.x + sliderBox.width * 0.85, sliderBox.y + sliderBox.height / 2, { steps: 8 });
@@ -97,6 +99,7 @@ const fixture = { operations: [
     assert.ok(Math.abs(updatedSliderBox.y - sliderBox.y) < 1, 'Tuning must not move the slider row');
     assert.ok(Math.abs(updatedSliderBox.width - sliderBox.width) < 1, 'Readout changes must not resize the slider');
     await page.mouse.click(updatedSliderBox.x + updatedSliderBox.width * 0.2, updatedSliderBox.y + updatedSliderBox.height / 2);
+    await page.keyboard.up('Control');
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'gain').parameters.gain[0] < 0);
     const tuned = (await doc()).nodes.find((n) => n.id === 'gain');
     assert.equal(tuned.parameters.gain[1], 0.5);
@@ -377,6 +380,7 @@ const fixture = { operations: [
     }
     checks.push('channel map, sequencer and automation palette entries create valid nodes');
     await page.evaluate(() => window.__editor.getState().select('osc'));
+    await page.getByText('Advanced settings', { exact: true }).click();
     await page.getByText('Data (oscillator)', { exact: true }).waitFor();
     const draft = '{"wave":"saw"}';
     await page.getByRole('textbox', { name: 'Node data JSON' }).fill(draft);

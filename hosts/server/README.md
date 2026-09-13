@@ -88,6 +88,30 @@ The optional **server filesystem preset library** remains in the Node bridge
 (`web/scripts/ws-bridge.cjs --preset-dir DIR`); this build change does not port
 that storage provider into the C++ host.
 
+## Native MIDI
+
+Live/capture servers advertise `hello.result.midi.native`. The editor's MIDI
+input and output nodes can select devices connected to the server, alongside
+the separate browser-local device list. Windows uses WinMM and Linux uses ALSA
+through the vendored RtMidi 6.0.0 adapter. Install `libasound2-dev` before CMake
+configuration on Debian/Ubuntu; otherwise the server builds with native MIDI
+unavailable. `-DSQRCTL_NATIVE_MIDI=OFF` explicitly disables this adapter.
+Control-only servers do not open MIDI hardware. WASM does not link RtMidi.
+
+`device.list` returns `{ devices: [{ id, name, direction, provider: "native" }] }`.
+Pass the returned ID as `deviceKey`, an existing endpoint `nodeId`, `direction`,
+and `provider: "native"` to `device.register`. Optional `takeOver: true` explicitly
+replaces another session's endpoint binding. The host verifies device identity
+again before opening it; callers cannot supply an arbitrary hardware path.
+
+The host buffers input on the driver callback and submits it from the control
+loop; output events are sent from that loop too. Device switching, deletion,
+document reload, unplug and session disconnect close hardware and release notes.
+One physical port can belong to one node at a time; input/output directions are
+independent. MIDI endpoints preserve their names and wires after release.
+Native bindings belong to the WebSocket session that selected them, so a page
+reload releases them and the new page can connect again.
+
 ## Event loop and lifetime
 
 `eventloop.cpp` uses epoll on Linux, Winsock `WSAPoll` on Windows, and POSIX poll

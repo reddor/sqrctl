@@ -29,6 +29,12 @@ void sqr_render_process_io(void* renderer, const float* planar_input, uint32_t i
 int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
                      float value, uint32_t data, uint64_t revision, uint64_t barrier);
 void sqr_render_collect(void* renderer);
+// Bounded, allocation-free renderer output: five uint32 words per message
+// (source low/high, frame low/high, packed MIDI). Poll on one consumer thread.
+uint32_t sqr_render_midi_output(void* renderer, uint32_t* records, uint32_t capacity);
+int sqr_render_midi_panic(void* renderer);
+// Control-thread delivery to the current endpoint owner. Stale sources are ignored.
+void sqr_receive_midi_output(void* engine, uint64_t source, uint64_t frame, uint32_t data, int panic);
 #ifdef __cplusplus
 }
 #endif

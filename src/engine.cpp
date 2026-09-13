@@ -326,7 +326,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 std::string port = op.at("portId");
                 uint32_t channel = 0;
                 const auto ports = document_.inputs(n);
-                const auto it = std::find_if(ports.begin(), ports.end(), [&](const Port& x) { return x.id == port; });
+                const auto it =
+                    std::find_if(ports.begin(), ports.end(), [&](const Port& x) { return x.id == port; });
                 for (float value : document_.values(n, *it)) {
                     Event e;
                     e.kind = EventKind::parameter;
@@ -425,6 +426,12 @@ Json Engine::execute(const std::string& session, const Json& request) {
     }
     if (m == "device.register") {
         const std::string key = p.at("deviceKey"), direction = p.at("direction");
+        const std::string provider = p.value("provider", std::string("external"));
+        const std::string device_name = p.value("deviceName", key);
+        if ((provider != "external" && provider != "keyboard" && provider != "browser" &&
+             provider != "native") ||
+            device_name.size() > 512)
+            throw Error("invalid_device", "Invalid MIDI device provider or name");
         if (key.empty() || key.size() > 128 || (direction != "input" && direction != "output"))
             throw Error("invalid_device", "Invalid device descriptor");
         Document candidate = document_;
@@ -458,6 +465,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
                           (!renderer_ && sessions_["@runtime"].outbox.size() + 2 > config_.outbox_limit)))
             throw Error("capacity", "Runtime event queue full");
         n.data = {{"owner", session}, {"deviceKey", key}, {"available", true}, {"format", "midi1-short"}};
+        n.data["provider"] = provider;
+        n.data["deviceName"] = device_name;
         n.name = p.value("name", n.name);
         commit(std::move(candidate));
         if (releasing) {
@@ -679,34 +688,38 @@ bool Engine::poll(const std::string& id, Json& message) {
     it->second.outbox.pop_front();
     return true;
 }
+void Engine::midi_output(uint64_t source, uint64_t frame, uint32_t data) {
+    for (const auto& [id, n] : document_.nodes)
+        if (n.type == "midi.output" && n.data.value("available", false) &&
+            stable_key(id + ":" + std::to_string(n.incarnation)) == source) {
+            auto owner = n.data.value("owner", std::string());
+            if (!owner.empty())
+                send(owner, {{"v", 1},
+                             {"kind", "event"},
+                             {"event", "midi.output"},
+                             {"nodeId", id},
+                             {"frame", std::to_string(frame)},
+                             {"data", data}});
+        }
+}
+void Engine::midi_output_panic() {
+    std::set<std::string> owners;
+    for (const auto& [id, node] : document_.nodes)
+        if (node.type == "midi.output" && node.data.value("available", false))
+            owners.insert(node.data.value("owner", std::string()));
+    for (const auto& owner : owners)
+        if (!owner.empty())
+            send(owner, {{"v", 1}, {"kind", "event"}, {"event", "midi.panic"}});
+}
 void Engine::service() {
     if (!renderer_)
         return;
     renderer_->collect();
     Event e;
-    for (uint32_t count = 0; count < max_events && renderer_->poll_midi(e); ++count) {
-        for (const auto& [id, n] : document_.nodes)
-            if (n.type == "midi.output" && n.data.value("available", false) &&
-                stable_key(id + ":" + std::to_string(n.incarnation)) == e.source) {
-                auto owner = n.data.value("owner", std::string());
-                if (!owner.empty())
-                    send(owner, {{"v", 1},
-                                 {"kind", "event"},
-                                 {"event", "midi.output"},
-                                 {"nodeId", id},
-                                 {"frame", std::to_string(e.frame)},
-                                 {"data", e.data}});
-            }
-    }
-    if (renderer_->poll_output_panic()) {
-        std::set<std::string> owners;
-        for (const auto& [id, node] : document_.nodes)
-            if (node.type == "midi.output" && node.data.value("available", false))
-                owners.insert(node.data.value("owner", std::string()));
-        for (const auto& owner : owners)
-            if (!owner.empty())
-                send(owner, {{"v", 1}, {"kind", "event"}, {"event", "midi.panic"}});
-    }
+    for (uint32_t count = 0; count < max_events && renderer_->poll_midi(e); ++count)
+        midi_output(e.source, e.frame, e.data);
+    if (renderer_->poll_output_panic())
+        midi_output_panic();
     auto rev = renderer_->active_revision();
     if (rev != last_active_revision_) {
         last_active_revision_ = rev;

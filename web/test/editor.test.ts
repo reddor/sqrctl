@@ -83,7 +83,7 @@ describe('toGraph', () => {
     const { nodes } = toGraph(fixture(), types);
     const inst = nodes.find((n) => n.id === 'inst');
     expect(inst?.type).toBe('groupNode');
-    expect(inst?.width).toBe(300);
+    expect(inst?.width).toBe(340);
     const osc = nodes.find((n) => n.id === 'osc');
     expect(osc?.type).toBe('sqrctlNode');
   });

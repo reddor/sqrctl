@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
-import { sliderRange, validRange } from '../editor/parameters';
+import { editSliderValues, sliderRange, validRange } from '../editor/parameters';
 import type { EngineNode, PortDescriptor } from '../editor/types';
 
 export function ParameterSliders({ node, port }: { node: EngineNode; port: PortDescriptor }) {
@@ -8,26 +8,38 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
   const values = node.parameters[port.id] ?? port.default ?? [0];
   const [draft, setDraft] = useState<number[] | null>(null);
   const latest = useRef(0);
+  const immediate = useRef<number[] | null>(null);
+  const modifiers = useRef({ ctrl: false, alt: false, collapse: false });
   const current = draft ?? values;
   const range = sliderRange(node, port);
-  return <span className="parameter-sliders nodrag nopan nowheel">
+  const change = (next: number[]) => {
+    immediate.current = next; setDraft(next);
+    const version = ++latest.current;
+    void setParameter(node.id, port.id, next).then(() => { if (version === latest.current) { immediate.current = null; setDraft(null); } });
+  };
+  const hint = 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
+  return <span className="parameter-sliders nodrag nopan nowheel" title={hint} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
     {current.map((value, channel) => <span className="slider-wrap" key={channel}>
-      {current.length > 1 && <span className="chan">{channel + 1}</span>}
+      {current.length > 1 && <span className="chan">{current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}
       <input className="slider nodrag nopan" type="range" min={range.min} max={range.max} step={range.step}
-        aria-label={`${port.id}${current.length > 1 ? ` channel ${channel + 1}` : ''}`} title={`${port.id}: ${value} (${range.min} to ${range.max})`}
+        aria-label={`${port.id}${current.length > 1 ? ` channel ${channel + 1}` : ''}`} title={`${port.id}: ${value} (${range.min} to ${range.max}) · ${hint}`}
         value={Math.max(range.min, Math.min(range.max, value))}
-        onPointerDown={() => useEditor.getState().beginGesture()}
-        onPointerUp={() => useEditor.getState().endGesture()}
+        onPointerDown={(e) => {
+          useEditor.getState().beginGesture();
+          modifiers.current = { ctrl: e.ctrlKey, alt: e.altKey, collapse: e.ctrlKey && e.altKey && current.length <= 2 };
+          if (modifiers.current.collapse) { e.preventDefault(); change([current[0]]); useEditor.getState().endGesture(); }
+          else if (current.length === 1 && (e.ctrlKey || e.altKey)) change([current[0], current[0]]);
+        }}
+        onPointerMove={(e) => { if (e.buttons) { modifiers.current.ctrl = e.ctrlKey; modifiers.current.alt = e.altKey; } }}
+        onPointerUp={() => { modifiers.current.collapse = false; useEditor.getState().endGesture(); }}
         onPointerCancel={() => useEditor.getState().endGesture()}
-        onKeyDown={(e) => { if (!e.repeat && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) useEditor.getState().beginGesture(); }}
+        onKeyDown={(e) => { modifiers.current = { ctrl: e.ctrlKey, alt: e.altKey, collapse: false }; if (!e.repeat && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) useEditor.getState().beginGesture(); }}
         onKeyUp={() => useEditor.getState().endGesture()}
         onBlur={() => useEditor.getState().endGesture()}
         onChange={(e) => {
-          const next = current.slice();
-          next[channel] = Number(e.target.value);
-          setDraft(next);
-          const version = ++latest.current;
-          void setParameter(node.id, port.id, next).then(() => { if (version === latest.current) setDraft(null); });
+          if (modifiers.current.collapse) return;
+          change(editSliderValues(immediate.current ?? current, Number(e.target.value), channel,
+            modifiers.current.ctrl, modifiers.current.alt, range));
         }} />
       <span className="value" title={String(value)}>{Number(value.toPrecision(5))}</span>
     </span>)}

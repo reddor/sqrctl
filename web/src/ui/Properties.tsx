@@ -6,7 +6,7 @@ import { ParameterNumber, ParameterSliders, SliderSettings } from './ParameterCo
 import { DataEditor } from './DataEditor';
 import { GroupInterface, PortProperties, MoveSelection } from './GroupProperties';
 import { NodeSettings } from './NodeSettings';
-import { Keyboard } from './Keyboard';
+import { MidiProperties } from './MidiProperties';
 
 // Full editor for the selected node: name, signal parameters (per-channel), and
 // the raw `data` block for node types with operator settings.
@@ -51,7 +51,7 @@ export function Properties() {
 
   return (
     <div className="panel properties">
-      <h3>Properties</h3>
+      <div className="properties-heading"><span className="category-dot" style={{ background: category.color }} /><div><h3>{node.name || node.type}</h3><span className="muted">{node.type}</span></div></div>
 
       {isGroupType(node.type) && <button className="open-group-property" onClick={() => useEditor.getState().navigateToGroup(node.id)}>
         Open {node.type} →
@@ -61,6 +61,7 @@ export function Properties() {
         <span className="label">Name</span>
         <input
           value={node.name}
+          aria-label="Node name"
           placeholder={node.type}
           onFocus={() => useEditor.getState().beginGesture()}
           onBlur={() => useEditor.getState().endGesture()}
@@ -68,35 +69,30 @@ export function Properties() {
         />
       </div>
 
-      <div className="prop-row">
-        <span className="label">Type</span>
-        <span className="badge" style={{ background: `${category.color}22`, color: category.color }}>
-          {node.type}
-        </span>
-        <span className="badge">{node.parent === 'root' ? 'root' : `→ ${node.parent}`}</span>
-      </div>
+      <p className="muted">Inside {document?.nodes.find((n) => n.id === node.parent)?.name || (node.parent === 'root' ? 'Root' : document?.nodes.find((n) => n.id === node.parent)?.type)}</p>
 
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
-      {node.type === 'midi.input' && <Keyboard key={`keyboard-${node.id}`} node={node} />}
+      {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}
       {descriptor?.inputs.some((p) => p.kind === 'signal') && (
         <div className="prop-section">
           <div className="section-title">Parameters</div>
+          <p className="muted stereo-hint">Ctrl: left · Alt: right · Drag: both<br />Ctrl+Alt-click: mono (keeps left)</p>
           {descriptor.inputs
             .filter((p) => p.kind === 'signal')
             .map((port) => {
               const values = node.parameters[port.id] ?? port.default ?? [0];
               return (
-                <div key={port.id} style={{ marginBottom: 8 }}>
-                  <label>{port.id}</label>
+                <div key={`${node.id}/${port.id}`} className="parameter-card">
+                  <div className="section-heading"><h4>{port.id}</h4>{values.length <= 2 ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}
                   {values.map((v, i) => (
                     <div className="prop-row" key={i}>
-                      {values.length > 1 && <span className="label">ch{i}</span>}
+                      <span className="label">{values.length === 2 ? i === 0 ? 'Left' : 'Right' : values.length > 1 ? `Channel ${i + 1}` : 'Value'}</span>
                       <ParameterNumber
                         value={v} label={`${port.id} value${values.length > 1 ? ` channel ${i + 1}` : ''}`}
                         onCommit={(value) => {
@@ -107,7 +103,7 @@ export function Properties() {
                       />
                     </div>
                   ))}
-                  <SliderSettings node={node} port={port} />
+                  <details className="property-details"><summary>Slider range</summary><SliderSettings node={node} port={port} /></details>
                   {node.parent !== 'root' && !['group.input', 'group.output'].includes(node.type) && !document?.connections.some((e) => e.to === node.id && e.input === port.id) && <button className="tiny" onClick={() => void useEditor.getState().exposeParameter(node.id, port.id)}>Expose {port.id} on group</button>}
                 </div>
               );
@@ -115,8 +111,11 @@ export function Properties() {
         </div>
       )}
 
-      <DataEditor key={`data-${node.id}`} node={node} />
-      <MoveSelection ids={selectedIds} />
+      <details className="property-details advanced-properties" key={`advanced-${node.id}`}><summary>Advanced settings</summary>
+        {!['midi.input', 'midi.output'].includes(node.type) && <DataEditor key={`data-${node.id}`} node={node} />}
+        <MoveSelection ids={selectedIds} />
+        <p className="muted node-id">Node ID: {node.id}</p>
+      </details>
 
       <div className="prop-section" style={{ display: 'flex', gap: 8 }}>
         <button

@@ -1,9 +1,17 @@
-import type { EngineDocument, NodeTypeDescriptor } from './types';
+import type { EngineDocument, EngineNode, NodeTypeDescriptor, PortDescriptor } from './types';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata } from './parameters';
 
 export interface Rect { x: number; y: number; width: number; height: number }
-export const NODE_WIDTH = 300;
+export const NODE_WIDTH = 340;
+export const NODE_HEADER_HEIGHT = 40;
+export function portRowHeights(node: EngineNode, inputs: PortDescriptor[], outputs: PortDescriptor[], connected = new Set<string>()): number[] {
+  return Array.from({ length: Math.max(inputs.length, outputs.length) }, (_, i) => {
+    const port = inputs[i];
+    const channels = port?.kind === 'signal' && !connected.has(port.id) ? (node.parameters[port.id] ?? port.default ?? [0]).length : 1;
+    return Math.max(38, channels * 28 + 8);
+  });
+}
 
 // Every parent is an independent canvas. Existing saved coordinates remain
 // valid, but moving a group card never changes the layout inside that group.
@@ -37,8 +45,9 @@ export function layoutDocument(doc: EngineDocument, types = new Map<string, Node
         const saved = editorMetadata(n).position;
         const rect: Rect = { x: saved?.[0] ?? x, y: saved?.[1] ?? y, width: NODE_WIDTH, height: 80 };
         const desc = descriptorFor(doc, n, types);
-        const rows = Math.max(desc?.inputs.length ?? 0, desc?.outputs.length ?? 0);
-        rect.height = 36 + 22 * rows;
+        const connected = new Set(doc.connections.filter((e) => e.to === n.id).map((e) => e.input));
+        rect.height = NODE_HEADER_HEIGHT + 2 + portRowHeights(n, desc?.inputs ?? [], desc?.outputs ?? [], connected).reduce((sum, h) => sum + h, 0);
+        if (n.type === 'midi.input' || n.type === 'midi.output') rect.height += 32;
         if (isGroupType(n.type)) {
           rect.height += 30;
           place(n.id);

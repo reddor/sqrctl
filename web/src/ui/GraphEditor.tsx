@@ -200,6 +200,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         onPaneClick={() => { setMenu(null); useEditor.getState().select(null); }}
         onMoveStart={() => setMenu(null)}
         onMoveEnd={(_, viewport) => onViewportChange(viewport)}
+        connectionRadius={28}
         selectionOnDrag selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
         panOnDrag={[1, 2]} panActivationKeyCode="Space" deleteKeyCode={null}
         elevateNodesOnSelect={false}

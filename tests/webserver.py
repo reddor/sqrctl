@@ -153,7 +153,12 @@ def run(executable):
             initial = request("hello")
             first = Client(port, initial)
             clients.append(first)
-            assert first.response(initial["requestId"])["ok"]
+            hello = first.response(initial["requestId"])
+            assert hello["ok"]
+            assert hello["result"]["midi"]["native"] is False
+            unavailable = request("device.list")
+            first.socket.sendall(frame(json.dumps(unavailable)))
+            assert first.response(unavailable["requestId"])["error"]["code"] == "unavailable"
             second = Client(port)
             clients.append(second)
             second.call("subscribe", {"target": {"kind": "document", "id": "root"}, "recursive": True})

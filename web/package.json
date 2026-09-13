@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "test:ws": "node scripts/remote-browser-test.cjs",
     "test:server": "node scripts/native-server-browser-test.cjs",
-    "test:browser": "node scripts/browser-test.cjs"
+    "test:browser": "node scripts/browser-test.cjs",
+    "test:midi": "node scripts/midi-browser-test.cjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.6.0",

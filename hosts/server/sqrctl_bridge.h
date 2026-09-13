@@ -8,6 +8,7 @@
 // outbox after any submit (this is what makes multiple editors converge on one
 // document — the engine itself does the relay/replication).
 #include "httpserver.h"
+#include "native_midi.hpp"
 #include "sqrctl/c_api.h"
 #include <map>
 #include <string>
@@ -60,18 +61,59 @@ class SqrctlBridge {
     void* engine;
     std::map<SqrctlClient*, std::string> clients;
     uint64_t counter = 0;
+    uint64_t request_counter = 0;
+    bool live;
+    std::unique_ptr<sqrctl::NativeMidi> midi;
+    std::vector<std::pair<std::string, sqrctl::Json>> deferred;
+    sqrctl::Json request(const std::string& session, const std::string& method, const sqrctl::Json& params) {
+        const auto id = "native-midi-" + std::to_string(++request_counter);
+        auto message = sqrctl::Json{
+            {"v", 1}, {"kind", "request"}, {"requestId", id}, {"method", method}, {"params", params}};
+        sqr_submit(engine, session.c_str(), message.dump().c_str());
+        while (const char* text = sqr_poll(engine, session.c_str())) {
+            auto response = sqrctl::Json::parse(text);
+            if (response.value("requestId", std::string()) == id) {
+                if (!response.at("ok"))
+                    throw sqrctl::Error(response.at("error").at("code"), response.at("error").at("message"));
+                return response.at("result");
+            }
+            if (session != "@native-midi")
+                deferred.emplace_back(session, std::move(response));
+        }
+        throw sqrctl::Error("device_error", "Native MIDI engine request failed");
+    }
+    void emit(const std::string& session, const sqrctl::Json& message) {
+        if (midi)
+            midi->deliver(session, message);
+        for (const auto& [client, owner] : clients)
+            if (owner == session) {
+                client->emit(message.dump().c_str());
+                break;
+            }
+    }
     std::string makeSession(uint64_t n) {
         return "client-" + std::to_string(n);
     }
 
   public:
     SqrctlBridge(bool render, float sampleRate = 48000.f)
-        : engine(sqr_create(sampleRate, render ? 1 : 0, /*follower=*/0)) {}
+        : engine(sqr_create(sampleRate, render ? 1 : 0, /*follower=*/0)), live(render) {
+        if (render && sqrctl::native_midi_compiled())
+            midi = std::make_unique<sqrctl::NativeMidi>(
+                sqrctl::make_midi_backend(),
+                [this](const auto& session, const auto& method, const auto& params) {
+                    return request(session, method, params);
+                },
+                [this](const auto& session, const auto& message) {
+                    deferred.emplace_back(session, message);
+                });
+    }
     SqrctlBridge(const SqrctlBridge&) = delete;
     SqrctlBridge& operator=(const SqrctlBridge&) = delete;
     ~SqrctlBridge() {
         while (!clients.empty())
             clients.begin()->first->closeSocket("server shutdown");
+        midi.reset();
         if (engine)
             sqr_destroy(engine);
     }
@@ -91,6 +133,8 @@ class SqrctlBridge {
         auto it = clients.find(c);
         if (it == clients.end())
             return;
+        if (midi)
+            midi->disconnect(it->second);
         sqr_disconnect_session(engine, it->second.c_str());
         clients.erase(it);
     }
@@ -101,8 +145,41 @@ class SqrctlBridge {
         auto it = clients.find(sender);
         if (it == clients.end())
             return;
+        const auto session = it->second;
+        auto message = sqrctl::Json::parse(json, nullptr, false);
+        if (message.is_object() && message.value("v", sqrctl::Json()) == 1 &&
+            message.value("kind", sqrctl::Json()) == "request" && message.contains("requestId") &&
+            message["requestId"].is_string()) {
+            const auto method = message.value("method", sqrctl::Json());
+            const auto params = message.value("params", sqrctl::Json::object());
+            if (method == "device.list" || (method == "device.register" && params.is_object() &&
+                                            params.value("provider", sqrctl::Json()) == "native")) {
+                sqrctl::Json response = {{"v", 1}, {"kind", "response"}, {"requestId", message["requestId"]}};
+                try {
+                    if (!midi)
+                        throw sqrctl::Error(
+                            "unavailable",
+                            live ? "This build has no native MIDI backend"
+                                 : "Start the native server with --live to use its MIDI devices");
+                    response["result"] =
+                        method == "device.list" ? midi->devices() : midi->bind(session, params);
+                    response["ok"] = true;
+                } catch (const sqrctl::Error& error) {
+                    response["ok"] = false;
+                    response["error"] = {{"code", error.code}, {"message", error.what()}};
+                } catch (const std::exception& error) {
+                    response["ok"] = false;
+                    response["error"] = {{"code", "device_error"}, {"message", error.what()}};
+                }
+                deferred.emplace_back(session, std::move(response));
+                pollAll();
+                return;
+            }
+        }
         // The host assigns ownership; client JSON cannot choose another session.
-        sqr_submit(engine, it->second.c_str(), json.c_str());
+        sqr_submit(engine, session.c_str(), json.c_str());
+        if (midi && midi->active())
+            midi->reconcile(request("@native-midi", "snapshot", sqrctl::Json::object()));
         pollAll();
     }
 
@@ -111,6 +188,12 @@ class SqrctlBridge {
     // (which may erase from clients via unregisterClient) doesn't invalidate
     // the iterator.
     void pollAll() {
+        if (midi)
+            midi->service();
+        auto pending = std::move(deferred);
+        deferred.clear();
+        for (const auto& [session, message] : pending)
+            emit(session, message);
         auto snapshot = clients;
         for (auto& c : snapshot) {
             c.first->checkTimeout();
@@ -132,7 +215,15 @@ class SqrctlBridge {
             const char* m = sqr_poll(engine, session.c_str());
             if (!m)
                 break;
-            c->emit(m);
+            auto message = sqrctl::Json::parse(m);
+            if (message.value("ok", false) && message.contains("result") && message["result"].is_object() &&
+                message["result"].contains("presetFormats") && message["result"].contains("epoch"))
+                message["result"]["midi"] = {
+                    {"native", midi != nullptr},
+                    {"reason", midi   ? ""
+                               : live ? "Native MIDI backend is not included in this build."
+                                      : "Start the native server with --live to use its MIDI devices."}};
+            emit(session, message);
         }
     }
 };
