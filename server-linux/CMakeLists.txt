@@ -15,6 +15,7 @@ set(SQRCTL_CORE_SOURCES
   ${SQRCTL_ROOT}/src/engine.cpp
   ${SQRCTL_ROOT}/src/model.cpp
   ${SQRCTL_ROOT}/src/compiler.cpp
+  ${SQRCTL_ROOT}/src/preset.cpp
   ${SQRCTL_ROOT}/src/render.cpp
   ${SQRCTL_ROOT}/src/plan_codec.cpp
   ${SQRCTL_ROOT}/src/layout.cpp
