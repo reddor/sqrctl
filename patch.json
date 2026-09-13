@@ -1,0 +1,1453 @@
+{
+  "connections": [
+    {
+      "from": "editor-1t6deo7-hh2fgr-1o0siia-1k350u9",
+      "id": "c-11",
+      "input": "midi",
+      "output": "out",
+      "to": "editor-u122nv-90si64-eluojs-1buuj5"
+    },
+    {
+      "from": "editor-ip013v-10qp5rh-7t63bx-1t2wjkq",
+      "id": "c-12",
+      "input": "frequency",
+      "output": "pitch",
+      "to": "editor-1lt09pg-1tc2f94-h7un9e-p3g3xk"
+    },
+    {
+      "from": "editor-ip013v-10qp5rh-7t63bx-1t2wjkq",
+      "id": "c-13",
+      "input": "gate",
+      "output": "gate",
+      "to": "editor-1iu3hj-11af210-jc28mx-cuwdo8"
+    },
+    {
+      "from": "editor-1iu3hj-11af210-jc28mx-cuwdo8",
+      "id": "c-15",
+      "input": "gain",
+      "output": "out",
+      "to": "editor-1kiszw9-aussww-134ak40-151bh10"
+    },
+    {
+      "from": "editor-1kiszw9-aussww-134ak40-151bh10",
+      "id": "c-16",
+      "input": "in",
+      "output": "out",
+      "to": "editor-8k8emy-1f7qib3-123wl9w-1x3y97h"
+    },
+    {
+      "from": "editor-u122nv-90si64-eluojs-1buuj5",
+      "id": "c-17",
+      "input": "in",
+      "output": "audio",
+      "to": "editor-pc9igo-oqzv5z-ojyza0-q66ctf"
+    },
+    {
+      "from": "editor-uduokw-c1m78k-1j0pq88-ob6ew4",
+      "id": "c-23",
+      "input": "a",
+      "output": "out",
+      "to": "editor-cku3x9-1iaalfu-87qqpx-11dficx"
+    },
+    {
+      "from": "editor-cku3x9-1iaalfu-87qqpx-11dficx",
+      "id": "c-25",
+      "input": "b",
+      "output": "out",
+      "to": "editor-1yfiey6-1hxgv84-cgdnm2-1wv4w7i"
+    },
+    {
+      "from": "editor-ip013v-10qp5rh-7t63bx-1t2wjkq",
+      "id": "c-32",
+      "input": "frequency",
+      "output": "pitch",
+      "to": "editor-zd8dfu-1nyo4xu-1wr122e-1kl47zk"
+    },
+    {
+      "from": "editor-zd8dfu-1nyo4xu-1wr122e-1kl47zk",
+      "id": "c-33",
+      "input": "in",
+      "output": "out",
+      "to": "editor-uduokw-c1m78k-1j0pq88-ob6ew4"
+    },
+    {
+      "from": "editor-zd8dfu-1nyo4xu-1wr122e-1kl47zk",
+      "id": "c-34",
+      "input": "a",
+      "output": "out",
+      "to": "editor-1yfiey6-1hxgv84-cgdnm2-1wv4w7i"
+    },
+    {
+      "from": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "id": "c-36",
+      "input": "cutoff",
+      "output": "output",
+      "to": "editor-uduokw-c1m78k-1j0pq88-ob6ew4"
+    },
+    {
+      "from": "editor-u122nv-90si64-eluojs-1buuj5",
+      "id": "c-50",
+      "input": "in",
+      "output": "audio",
+      "to": "preset-17"
+    },
+    {
+      "from": "preset-17",
+      "id": "c-51",
+      "input": "in",
+      "output": "out",
+      "to": "editor-pc9igo-oqzv5z-ojyza0-q66ctf"
+    },
+    {
+      "from": "editor-1a3zes3-knzcu9-14zd5uj-1lnosqq",
+      "id": "c-59",
+      "input": "b",
+      "output": "out",
+      "to": "editor-19pe4jr-zdk4v3-h981qy-1dla7en"
+    },
+    {
+      "from": "editor-hvw13w-1ilc985-1lkqde1-1qrul92",
+      "id": "c-60",
+      "input": "a",
+      "output": "out",
+      "to": "editor-19pe4jr-zdk4v3-h981qy-1dla7en"
+    },
+    {
+      "from": "editor-19pe4jr-zdk4v3-h981qy-1dla7en",
+      "id": "c-63",
+      "input": "b",
+      "output": "out",
+      "to": "editor-1ebmqih-1yiixmb-sqrl9r-rpv1tw"
+    },
+    {
+      "from": "editor-1ebmqih-1yiixmb-sqrl9r-rpv1tw",
+      "id": "c-66",
+      "input": "in",
+      "output": "out",
+      "to": "editor-1idnzac-jmlaa1-9dh4h0-1lcksq8"
+    },
+    {
+      "from": "editor-14rklfj-6sva3e-yk262s-utxnan",
+      "id": "c-67",
+      "input": "in",
+      "output": "out",
+      "to": "editor-1idnzac-jmlaa1-9dh4h0-1lcksq8"
+    },
+    {
+      "from": "editor-14rklfj-6sva3e-yk262s-utxnan",
+      "id": "c-68",
+      "input": "b",
+      "output": "out",
+      "to": "editor-hvw13w-1ilc985-1lkqde1-1qrul92"
+    },
+    {
+      "from": "editor-10iz7j0-1pruey2-1uihrsv-yc9o6b",
+      "id": "c-69",
+      "input": "a",
+      "output": "out",
+      "to": "editor-1ebmqih-1yiixmb-sqrl9r-rpv1tw"
+    },
+    {
+      "from": "editor-1rzdcc3-19noxs8-13b8hqr-1vw18au",
+      "id": "c-72",
+      "input": "midi",
+      "output": "out",
+      "to": "editor-u122nv-90si64-eluojs-1buuj5"
+    },
+    {
+      "from": "editor-129j13h-19s75cf-1v0ylzn-1v6eupa",
+      "id": "c-73",
+      "input": "input",
+      "output": "out",
+      "to": "preset-56"
+    },
+    {
+      "from": "editor-uduokw-c1m78k-1j0pq88-ob6ew4",
+      "id": "c-74",
+      "input": "in",
+      "output": "out",
+      "to": "editor-1kiszw9-aussww-134ak40-151bh10"
+    },
+    {
+      "from": "editor-170zczz-f8def1-dtq1q-155vp51",
+      "id": "c-76",
+      "input": "midi",
+      "output": "out",
+      "to": "editor-u122nv-90si64-eluojs-1buuj5"
+    },
+    {
+      "from": "editor-k1xjq5-gttusk-46nxkj-couqj2",
+      "id": "c-78",
+      "input": "input",
+      "output": "out",
+      "to": "editor-7oxdhw-x91cg0-vk26bp-10hhtak"
+    },
+    {
+      "from": "preset-18",
+      "id": "preset-39",
+      "input": "a",
+      "output": "out",
+      "to": "preset-22"
+    },
+    {
+      "from": "preset-26",
+      "id": "preset-40",
+      "input": "b",
+      "output": "out",
+      "to": "preset-22"
+    },
+    {
+      "from": "preset-22",
+      "id": "preset-41",
+      "input": "in",
+      "output": "out",
+      "to": "preset-23"
+    },
+    {
+      "from": "preset-19",
+      "id": "preset-42",
+      "input": "seconds",
+      "output": "out",
+      "to": "preset-23"
+    },
+    {
+      "from": "preset-23",
+      "id": "preset-43",
+      "input": "in",
+      "output": "out",
+      "to": "preset-24"
+    },
+    {
+      "from": "preset-21",
+      "id": "preset-44",
+      "input": "gain",
+      "output": "out",
+      "to": "preset-24"
+    },
+    {
+      "from": "preset-23",
+      "id": "preset-45",
+      "input": "in",
+      "output": "out",
+      "to": "preset-25"
+    },
+    {
+      "from": "preset-20",
+      "id": "preset-46",
+      "input": "gain",
+      "output": "out",
+      "to": "preset-25"
+    },
+    {
+      "from": "preset-25",
+      "id": "preset-47",
+      "input": "in",
+      "output": "out",
+      "to": "preset-26"
+    },
+    {
+      "from": "preset-18",
+      "id": "preset-48",
+      "input": "in",
+      "output": "out",
+      "to": "preset-27"
+    },
+    {
+      "from": "preset-24",
+      "id": "preset-49",
+      "input": "in",
+      "output": "out",
+      "to": "preset-27"
+    },
+    {
+      "from": "preset-53",
+      "id": "preset-66",
+      "input": "b",
+      "output": "out",
+      "to": "preset-52"
+    },
+    {
+      "from": "preset-57",
+      "id": "preset-67",
+      "input": "a",
+      "output": "out",
+      "to": "preset-52"
+    },
+    {
+      "from": "preset-52",
+      "id": "preset-68",
+      "input": "b",
+      "output": "out",
+      "to": "preset-54"
+    },
+    {
+      "from": "preset-54",
+      "id": "preset-69",
+      "input": "in",
+      "output": "out",
+      "to": "preset-55"
+    },
+    {
+      "from": "preset-51",
+      "id": "preset-70",
+      "input": "in",
+      "output": "out",
+      "to": "preset-55"
+    },
+    {
+      "from": "preset-51",
+      "id": "preset-71",
+      "input": "b",
+      "output": "out",
+      "to": "preset-57"
+    },
+    {
+      "from": "preset-50",
+      "id": "preset-72",
+      "input": "a",
+      "output": "out",
+      "to": "preset-54"
+    }
+  ],
+  "data": {},
+  "format": 1,
+  "nextId": "74",
+  "nodes": [
+    {
+      "data": {
+        "kind": "signal",
+        "port": "input"
+      },
+      "id": "editor-10iz7j0-1pruey2-1uihrsv-yc9o6b",
+      "incarnation": "1",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            7.976660770397018,
+            71.58354952766575
+          ]
+        }
+      },
+      "name": "Input",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "group.input"
+    },
+    {
+      "data": {},
+      "id": "editor-129j13h-19s75cf-1v0ylzn-1v6eupa",
+      "incarnation": "40",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            488.027145923572,
+            -443.05894849680874
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-1xvsdoz-8swkjy-1d6gvxk-damuh5",
+      "type": "envelope"
+    },
+    {
+      "data": {
+        "available": false,
+        "deviceKey": "native:output:14841937509227502246:0",
+        "deviceName": "Microsoft GS Wavetable Synth 0",
+        "format": "midi1-short",
+        "provider": "native"
+      },
+      "id": "editor-13tb2ot-1d3r2h2-1fb8f0y-yyipad",
+      "incarnation": "2",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            784.553661954153,
+            643.658645052549
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "root",
+      "type": "midi.output"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "min"
+      },
+      "id": "editor-14rklfj-6sva3e-yk262s-utxnan",
+      "incarnation": "3",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            -3.945307586511362,
+            271.37138856150335
+          ]
+        }
+      },
+      "name": "Min",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "group.input"
+    },
+    {
+      "data": {
+        "available": false,
+        "deviceKey": "editor-keyboard-editor-170zczz-f8def1-dtq1q-155vp51",
+        "deviceName": "Virtual keyboard",
+        "format": "midi1-short",
+        "provider": "keyboard"
+      },
+      "id": "editor-170zczz-f8def1-dtq1q-155vp51",
+      "incarnation": "4",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            18.13333333333334,
+            -70.13333333333333
+          ]
+        }
+      },
+      "name": "Keyboard",
+      "parameters": {},
+      "parent": "root",
+      "type": "midi.input"
+    },
+    {
+      "data": {},
+      "id": "editor-19pe4jr-zdk4v3-h981qy-1dla7en",
+      "incarnation": "5",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            585.9256240174271,
+            618.637047956548
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "add"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "max"
+      },
+      "id": "editor-1a3zes3-knzcu9-14zd5uj-1lnosqq",
+      "incarnation": "6",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            37.633181014145066,
+            575.4556063286185
+          ]
+        }
+      },
+      "name": "Max",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "group.input"
+    },
+    {
+      "data": {},
+      "id": "editor-1ebmqih-1yiixmb-sqrl9r-rpv1tw",
+      "incarnation": "7",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            848.7715998433874,
+            320.9560632861832
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "multiply"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "output"
+      },
+      "id": "editor-1idnzac-jmlaa1-9dh4h0-1lcksq8",
+      "incarnation": "8",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            881.4953960305556,
+            142.5585937496878
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "group.output"
+    },
+    {
+      "data": {},
+      "id": "editor-1iu3hj-11af210-jc28mx-cuwdo8",
+      "incarnation": "9",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            308.9893358923521,
+            339.38950546108236
+          ]
+        }
+      },
+      "name": "Envelope",
+      "parameters": {
+        "attack": [
+          0.01
+        ],
+        "decay": [
+          2.84895833333333
+        ],
+        "release": [
+          0.2
+        ],
+        "sustain": [
+          0.432849702380952
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "adsr"
+    },
+    {
+      "data": {},
+      "id": "editor-1kiszw9-aussww-134ak40-151bh10",
+      "incarnation": "10",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            875.2728578641761,
+            253.4865861716966
+          ]
+        }
+      },
+      "name": "Voice level",
+      "parameters": {},
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "gain"
+    },
+    {
+      "data": {
+        "wave": "sine"
+      },
+      "id": "editor-1lt09pg-1tc2f94-h7un9e-p3g3xk",
+      "incarnation": "11",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            431.3195079107729,
+            24.78804908594502
+          ]
+        }
+      },
+      "name": "Oscillator",
+      "parameters": {
+        "amplitude": [
+          0.12
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "oscillator"
+    },
+    {
+      "data": {
+        "semitones": -12
+      },
+      "id": "editor-1rzdcc3-19noxs8-13b8hqr-1vw18au",
+      "incarnation": "12",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            -118.34158456318328,
+            77.48997773744988
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "root",
+      "type": "midi.transpose"
+    },
+    {
+      "data": {
+        "beatsPerStep": 0.25,
+        "gate": 0.7,
+        "length": 2,
+        "loop": true,
+        "notes": [
+          {
+            "beat": 0,
+            "channel": 0,
+            "duration": 0.5,
+            "note": 48,
+            "velocity": 100
+          },
+          {
+            "beat": 0,
+            "channel": 0,
+            "duration": 0.5,
+            "note": 51,
+            "velocity": 100
+          },
+          {
+            "beat": 0,
+            "channel": 0,
+            "duration": 0.5,
+            "note": 55,
+            "velocity": 100
+          },
+          {
+            "beat": 0.5,
+            "channel": 0,
+            "duration": 0.5,
+            "note": 58,
+            "velocity": 100
+          },
+          {
+            "beat": 1,
+            "channel": 0,
+            "duration": 0.175,
+            "note": 67,
+            "velocity": 100
+          },
+          {
+            "beat": 1.25,
+            "channel": 0,
+            "duration": 0.175,
+            "note": 64,
+            "velocity": 100
+          },
+          {
+            "beat": 1.5,
+            "channel": 0,
+            "duration": 0.175,
+            "note": 62,
+            "velocity": 100
+          },
+          {
+            "beat": 1.75,
+            "channel": 0,
+            "duration": 0.175,
+            "note": 67,
+            "velocity": 100
+          }
+        ]
+      },
+      "id": "editor-1t6deo7-hh2fgr-1o0siia-1k350u9",
+      "incarnation": "13",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            -59.00443504506539,
+            229.27126845819203
+          ]
+        }
+      },
+      "name": "Melody",
+      "parameters": {},
+      "parent": "root",
+      "type": "sequencer"
+    },
+    {
+      "data": {},
+      "id": "editor-1xvsdoz-8swkjy-1d6gvxk-damuh5",
+      "incarnation": "37",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            -102.52920162233829,
+            -508.1948458709257
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "root",
+      "type": "instrument"
+    },
+    {
+      "data": {},
+      "id": "editor-1yfiey6-1hxgv84-cgdnm2-1wv4w7i",
+      "incarnation": "14",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1210.010259784587,
+            -67.04631074835649
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {
+        "a": [
+          1
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "add"
+    },
+    {
+      "data": {},
+      "id": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "incarnation": "15",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            789.3166054376167,
+            -650.054929086145
+          ],
+          "sliders": {
+            "input": {
+              "max": 20000,
+              "min": 0,
+              "step": "any"
+            },
+            "max": {
+              "max": 20000,
+              "min": 20,
+              "step": "any"
+            },
+            "min": {
+              "max": 20000,
+              "min": 20,
+              "step": "any"
+            }
+          }
+        }
+      },
+      "name": "Scale",
+      "parameters": {
+        "max": [
+          10416.9587053571
+        ],
+        "min": [
+          885.948660714286
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "group"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "audio"
+      },
+      "id": "editor-8k8emy-1f7qib3-123wl9w-1x3y97h",
+      "incarnation": "16",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1230,
+            140
+          ]
+        }
+      },
+      "name": "Audio",
+      "parameters": {},
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "group.output"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "output-1"
+      },
+      "id": "editor-9mchyi-q7jupt-aaa7kg-1e5ez5i",
+      "incarnation": "38",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            750.4,
+            168
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-1xvsdoz-8swkjy-1d6gvxk-damuh5",
+      "type": "group.output"
+    },
+    {
+      "data": {},
+      "id": "editor-cku3x9-1iaalfu-87qqpx-11dficx",
+      "incarnation": "17",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1229.1892894108466,
+            -210.83300874031647
+          ],
+          "sliders": {
+            "b": {
+              "max": 1,
+              "min": -1,
+              "step": "any"
+            }
+          }
+        }
+      },
+      "name": "",
+      "parameters": {
+        "b": [
+          -1
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "multiply"
+    },
+    {
+      "data": {},
+      "id": "editor-hvw13w-1ilc985-1lkqde1-1qrul92",
+      "incarnation": "18",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            432.0295253536263,
+            439.84393671381684
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {
+        "a": [
+          -1
+        ]
+      },
+      "parent": "editor-7oxdhw-x91cg0-vk26bp-10hhtak",
+      "type": "multiply"
+    },
+    {
+      "data": {},
+      "id": "editor-ip013v-10qp5rh-7t63bx-1t2wjkq",
+      "incarnation": "19",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            -28.2072454929679,
+            75.74853493583365
+          ]
+        }
+      },
+      "name": "Voice",
+      "parameters": {},
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "note"
+    },
+    {
+      "data": {
+        "length": 4,
+        "loop": true,
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 2,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 4,
+            "values": [
+              0.5
+            ]
+          }
+        ]
+      },
+      "id": "editor-k1xjq5-gttusk-46nxkj-couqj2",
+      "incarnation": "20",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            185.71428571428584,
+            -482.80849541711615
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "automation"
+    },
+    {
+      "data": {},
+      "id": "editor-pc9igo-oqzv5z-ojyza0-q66ctf",
+      "incarnation": "21",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            900,
+            100
+          ]
+        }
+      },
+      "name": "Output",
+      "parameters": {},
+      "parent": "root",
+      "type": "audio.output"
+    },
+    {
+      "data": {},
+      "id": "editor-rc5rxw-1o7qdgx-1sod7vh-jag04p",
+      "incarnation": "39",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            788.9546632345176,
+            -76.56355784365493
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "editor-1xvsdoz-8swkjy-1d6gvxk-damuh5",
+      "type": "oscillator"
+    },
+    {
+      "data": {
+        "voices": 8
+      },
+      "id": "editor-u122nv-90si64-eluojs-1buuj5",
+      "incarnation": "22",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            464.4669308854251,
+            27.664823588186707
+          ],
+          "sliders": {}
+        }
+      },
+      "name": "Starter synth",
+      "parameters": {},
+      "parent": "root",
+      "type": "instrument"
+    },
+    {
+      "data": {},
+      "id": "editor-uduokw-c1m78k-1j0pq88-ob6ew4",
+      "incarnation": "23",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            794.9377285634532,
+            -360.9292898490055
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {
+        "cutoff": [
+          8443.08035714286
+        ],
+        "q": [
+          0.244646315196795
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "filter.svf"
+    },
+    {
+      "data": {},
+      "id": "editor-zd8dfu-1nyo4xu-1wr122e-1kl47zk",
+      "incarnation": "24",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            390.8607913227974,
+            -223.05601037313463
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {
+        "amplitude": [
+          0.0771949404761905
+        ],
+        "width": [
+          0.515625
+        ]
+      },
+      "parent": "editor-u122nv-90si64-eluojs-1buuj5",
+      "type": "pulse"
+    },
+    {
+      "data": {},
+      "id": "preset-17",
+      "incarnation": "25",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            47.134688897677734,
+            591.8327085715293
+          ],
+          "sliders": {
+            "repeats": {
+              "max": 0.95,
+              "min": 0,
+              "step": 0.01
+            },
+            "seconds": {
+              "max": 2,
+              "min": 0.01,
+              "step": 0.01
+            },
+            "wet": {
+              "max": 1,
+              "min": 0,
+              "step": 0.01
+            }
+          }
+        },
+        "org.sqrctl.preset": {
+          "id": "sqrctl.feedback-delay",
+          "revision": "1"
+        }
+      },
+      "name": "Feedback delay",
+      "parameters": {
+        "repeats": [
+          0.56
+        ],
+        "seconds": [
+          0.72,
+          0.72
+        ],
+        "wet": [
+          0
+        ]
+      },
+      "parent": "root",
+      "type": "group"
+    },
+    {
+      "data": {
+        "port": "in"
+      },
+      "id": "preset-18",
+      "incarnation": "26",
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "position": [
+            -420,
+            0
+          ]
+        }
+      },
+      "name": "Dry signal",
+      "parameters": {},
+      "parent": "preset-17",
+      "type": "group.input"
+    },
+    {
+      "data": {
+        "port": "seconds"
+      },
+      "id": "preset-19",
+      "incarnation": "27",
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "position": [
+            0,
+            -150
+          ]
+        }
+      },
+      "name": "Echo time (seconds)",
+      "parameters": {
+        "default": [
+          0.3,
+          0.45
+        ]
+      },
+      "parent": "preset-17",
+      "type": "group.input"
+    },
+    {
+      "data": {
+        "port": "repeats"
+      },
+      "id": "preset-20",
+      "incarnation": "28",
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "position": [
+            1260,
+            400
+          ]
+        }
+      },
+      "name": "Repeat level (below 1)",
+      "parameters": {
+        "default": [
+          0.5
+        ]
+      },
+      "parent": "preset-17",
+      "type": "group.input"
+    },
+    {
+      "data": {
+        "port": "wet"
+      },
+      "id": "preset-21",
+      "incarnation": "29",
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "position": [
+            420,
+            -150
+          ]
+        }
+      },
+      "name": "Wet level",
+      "parameters": {
+        "default": [
+          0.5
+        ]
+      },
+      "parent": "preset-17",
+      "type": "group.input"
+    },
+    {
+      "data": {},
+      "id": "preset-22",
+      "incarnation": "30",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      },
+      "name": "1 · Dry + feedback return",
+      "parameters": {},
+      "parent": "preset-17",
+      "type": "add"
+    },
+    {
+      "data": {},
+      "id": "preset-23",
+      "incarnation": "31",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            0
+          ]
+        }
+      },
+      "name": "2 · Audible echo time",
+      "parameters": {
+        "feedback": [
+          0
+        ]
+      },
+      "parent": "preset-17",
+      "type": "delay"
+    },
+    {
+      "data": {},
+      "id": "preset-24",
+      "incarnation": "32",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            840,
+            0
+          ]
+        }
+      },
+      "name": "3 · Wet level",
+      "parameters": {},
+      "parent": "preset-17",
+      "type": "gain"
+    },
+    {
+      "data": {},
+      "id": "preset-25",
+      "incarnation": "33",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            840,
+            300
+          ]
+        }
+      },
+      "name": "4 · Quieter on each repeat",
+      "parameters": {},
+      "parent": "preset-17",
+      "type": "gain"
+    },
+    {
+      "data": {
+        "channels": 2
+      },
+      "id": "preset-26",
+      "incarnation": "34",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            350
+          ]
+        }
+      },
+      "name": "5 · Return after 32 samples",
+      "parameters": {},
+      "parent": "preset-17",
+      "type": "feedback"
+    },
+    {
+      "data": {
+        "port": "out"
+      },
+      "id": "preset-27",
+      "incarnation": "35",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1260,
+            0
+          ]
+        }
+      },
+      "name": "Dry + echoes",
+      "parameters": {},
+      "parent": "preset-17",
+      "type": "group.output"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "input"
+      },
+      "id": "preset-50",
+      "incarnation": "58",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            7.976660770397018,
+            71.58354952766575
+          ]
+        }
+      },
+      "name": "Input",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "parent": "preset-56",
+      "type": "group.input"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "min"
+      },
+      "id": "preset-51",
+      "incarnation": "59",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            -3.945307586511362,
+            271.37138856150335
+          ]
+        }
+      },
+      "name": "Min",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "parent": "preset-56",
+      "type": "group.input"
+    },
+    {
+      "data": {},
+      "id": "preset-52",
+      "incarnation": "60",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            585.9256240174271,
+            618.637047956548
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "preset-56",
+      "type": "add"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "max"
+      },
+      "id": "preset-53",
+      "incarnation": "61",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            37.633181014145066,
+            575.4556063286185
+          ]
+        }
+      },
+      "name": "Max",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "parent": "preset-56",
+      "type": "group.input"
+    },
+    {
+      "data": {},
+      "id": "preset-54",
+      "incarnation": "62",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            848.7715998433874,
+            320.9560632861832
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "preset-56",
+      "type": "multiply"
+    },
+    {
+      "data": {
+        "kind": "signal",
+        "port": "output"
+      },
+      "id": "preset-55",
+      "incarnation": "63",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            719.8277570309425,
+            166.80873959962975
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {},
+      "parent": "preset-56",
+      "type": "group.output"
+    },
+    {
+      "data": {},
+      "id": "preset-56",
+      "incarnation": "64",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            935.8976716751677,
+            -434.29520922610607
+          ],
+          "sliders": {
+            "input": {
+              "max": 1,
+              "min": 0,
+              "step": "any"
+            },
+            "max": {
+              "max": 20000,
+              "min": 0,
+              "step": "any"
+            },
+            "min": {
+              "max": 20000,
+              "min": 0,
+              "step": "any"
+            }
+          }
+        },
+        "org.sqrctl.preset": {
+          "id": "editor-v58ey8-y3joi0-noirsv-7uh9i5",
+          "revision": "editor-1qt90g4-vk2py3-1fbc329-1f3lz3g"
+        }
+      },
+      "name": "Scale2",
+      "parameters": {},
+      "parent": "editor-1xvsdoz-8swkjy-1d6gvxk-damuh5",
+      "type": "group"
+    },
+    {
+      "data": {},
+      "id": "preset-57",
+      "incarnation": "65",
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            432.0295253536263,
+            439.84393671381684
+          ]
+        }
+      },
+      "name": "",
+      "parameters": {
+        "a": [
+          -1
+        ]
+      },
+      "parent": "preset-56",
+      "type": "multiply"
+    },
+    {
+      "data": {},
+      "id": "root",
+      "incarnation": "0",
+      "metadata": {},
+      "name": "Root",
+      "parameters": {},
+      "parent": "",
+      "type": "group"
+    }
+  ],
+  "revision": "955",
+  "transport": {
+    "tempo": 120
+  }
+}

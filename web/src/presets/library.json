@@ -38,7 +38,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "attack": {
                   "min": 0,
@@ -392,7 +392,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "attack": {
                   "min": 0,
@@ -766,7 +766,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "attack": {
                   "min": 0,
@@ -1120,7 +1120,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "attack": {
                   "min": 0,
@@ -1519,7 +1519,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "decay": {
                   "min": 0.05,
@@ -1764,7 +1764,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "tune": {
                   "min": 25,
@@ -2212,7 +2212,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "attack": {
                   "min": 0,
@@ -2620,7 +2620,7 @@
             "voices": 8
           },
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "attack": {
                   "min": 0,
@@ -2958,7 +2958,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "time": {
                   "min": 0.0001,
@@ -3156,7 +3156,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "time": {
                   "min": 0.0001,
@@ -3357,7 +3357,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "time": {
                   "min": 0.0001,
@@ -3630,7 +3630,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "time": {
                   "min": 0.0001,
@@ -3900,7 +3900,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "decay": {
                   "min": 0.1,
@@ -4075,7 +4075,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "decay": {
                   "min": 0.1,
@@ -4250,7 +4250,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "drive": {
                   "min": 0,
@@ -4469,7 +4469,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "drive": {
                   "min": 0,
@@ -4661,7 +4661,7 @@
     "id": "sqrctl.bus-compressor",
     "revision": "1",
     "title": "Bus compressor",
-    "description": "Stereo-linked peak compressor. Connect Sidechain to duck from another source; leave it disconnected to follow the audio input. Gain output includes makeup.",
+    "description": "Stereo-linked peak compressor following the audio input. Gain output includes makeup. Open the group to wire an external sidechain directly to the compressor.",
     "tags": [
       "effect",
       "dynamics",
@@ -4688,7 +4688,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "threshold": {
                   "min": -60,
@@ -4738,18 +4738,6 @@
           "name": "compressor",
           "parameters": {},
           "data": {},
-          "metadata": {}
-        },
-        {
-          "id": "sidechain",
-          "type": "group.input",
-          "parent": "unit",
-          "name": "sidechain",
-          "parameters": {},
-          "data": {
-            "port": "sidechain",
-            "kind": "signal"
-          },
           "metadata": {}
         },
         {
@@ -4867,62 +4855,48 @@
         },
         {
           "id": "wire-2",
-          "from": "input",
-          "output": "out",
-          "to": "sidechain",
-          "input": "default"
-        },
-        {
-          "id": "wire-3",
-          "from": "sidechain",
-          "output": "out",
-          "to": "compressor",
-          "input": "sidechain"
-        },
-        {
-          "id": "wire-4",
           "from": "control-threshold",
           "output": "out",
           "to": "compressor",
           "input": "threshold"
         },
         {
-          "id": "wire-5",
+          "id": "wire-3",
           "from": "control-ratio",
           "output": "out",
           "to": "compressor",
           "input": "ratio"
         },
         {
-          "id": "wire-6",
+          "id": "wire-4",
           "from": "control-attack",
           "output": "out",
           "to": "compressor",
           "input": "attack"
         },
         {
-          "id": "wire-7",
+          "id": "wire-5",
           "from": "control-release",
           "output": "out",
           "to": "compressor",
           "input": "release"
         },
         {
-          "id": "wire-8",
+          "id": "wire-6",
           "from": "control-makeup",
           "output": "out",
           "to": "compressor",
           "input": "makeup"
         },
         {
-          "id": "wire-9",
+          "id": "wire-7",
           "from": "compressor",
           "output": "gain",
           "to": "gain-out",
           "input": "in"
         },
         {
-          "id": "wire-10",
+          "id": "wire-8",
           "from": "compressor",
           "output": "out",
           "to": "output",
@@ -4964,7 +4938,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "ceiling": {
                   "min": -24,
@@ -5116,7 +5090,7 @@
           "parameters": {},
           "data": {},
           "metadata": {
-            "sqrctl.editor": {
+            "org.example.editor": {
               "sliders": {
                 "inputGain": {
                   "min": -24,

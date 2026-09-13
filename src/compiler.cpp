@@ -192,7 +192,11 @@ class Builder {
             auto peak = emit_node(Kernel::max_abs, {detector[0], detector[0]}, "detector/0");
             for (size_t c = 1; c < detector.size(); ++c)
                 peak = emit_node(Kernel::max_abs, {peak, detector[c]}, "detector/" + std::to_string(c));
-            auto scalar = [&](const std::string& name) { return input(n, name).front(); };
+            auto scalar = [&](const std::string& name) {
+                auto values = input(n, name);
+                if (values.size() != 1) throw Error("invalid_channel", "Linked dynamics controls require mono signals: " + name);
+                return values.front();
+            };
             uint32_t gain;
             uint32_t latency = 0;
             if (n.type == "compressor") {

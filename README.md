@@ -313,6 +313,8 @@ dry ──► add ──► delay ──┬──► wet gain ──► output (
 
 ## Compiler and current bounds
 
+The [audio toolkit and factory library](docs/audio-toolkit.md) adds linked dynamics, anti-aliased shaping, fractional rubberband delays, string synthesis, modulation and stereo reverb. Load `examples/factory-showcase.json` to try a complete arrangement, or insert individual groups from the preset browser.
+
 The compiler follows output dependencies, eliminates group/routing wrappers, expands channels, inserts adds and MIDI fan-in routes, and folds immutable constant math. Mutable parameters remain runtime bindings. Ordinary signal inputs expand cyclically to the widest input; merging/reduction is explicit. The renderer executes operators in blocks of up to 32 samples, splitting at MIDI, parameter and sequencer event boundaries. Signals still support per-sample modulation and irregular host callbacks. Feedback retains a fixed 32-sample delay.
 
 Preparation binds parameter inputs to shared buffers and removes parameter instructions from per-voice execution. Manual smoothing and automation run once per parameter/channel per block, then all voices read those buffers. The `plan` response includes `sharedParameters`, `expandedOperators`, `renderCalls` and `automationLanes` for diagnosing the resulting workload. Timed manual updates find their parameter by stable key rather than scanning every voice.
@@ -321,7 +323,7 @@ Default limits: 512 document nodes, 2048 connections, 32 channels, 2048 instruct
 
 Automation is bounded to 128 lanes, 4096 points per lane, 16,384 points and 262,144 scalar values in total. These limits also apply when decoding and preparing a transferred render plan. There are no per-point allocations in the audio callback.
 
-The internal binary render-plan format is now version 4 (including connection probe metadata); rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
+The internal binary render-plan format is now version 5 (including dynamics, modulation and physical-model kernels); rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
 
 Current boundaries: no nested instruments, zero-delay feedback, SysEx/UMP, third-party plugin hosting, automatic clock synchronization, automatic physical-device rebinding, remote audio streaming, or asset transfer protocol. The web editor and native HTTP/WebSocket server are included. Physical MIDI is Windows-only in the CLI host adapter. Broader DSP coverage, tighter CPU budgets, and more optimizer passes remain extensions.
 

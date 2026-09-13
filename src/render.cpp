@@ -599,7 +599,7 @@ void Renderer::midi(const Event& input) noexcept {
                 for (size_t i = 0; i < program.ops.size(); ++i) {
                     if (program.ops[i].kernel != Kernel::parameter)
                         voice->states[i].current = 0;
-                    if (program.ops[i].kernel == Kernel::noise) {
+                    if (program.ops[i].kernel == Kernel::noise || program.ops[i].kernel == Kernel::string_resonator || program.ops[i].kernel == Kernel::random_smooth) {
                         // Silent release padding depends on block boundaries. Seed each
                         // new note independently so that padding cannot alter its sound.
                         const uint64_t seed = program.ops[i].key ^ (note_age * 0x9e3779b97f4a7c15ull);

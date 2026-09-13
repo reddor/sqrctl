@@ -380,6 +380,10 @@ void Document::validate(bool allow_unknown) const {
             const double ms = n.data.value("lookaheadMs", 5.0);
             require(std::isfinite(ms) && ms >= 0 && ms <= 20, "Lookahead must be 0..20 ms");
         }
+        if (n.type == "compressor" || n.type == "limiter")
+            for (const auto& [port, value] : n.parameters.items())
+                if (port != "in" && port != "sidechain")
+                    require(value.size() == 1, "Linked dynamics controls require mono values: " + port);
         if (n.type == "filter.svf") {
             const auto mode = n.data.value("mode", std::string("lowpass"));
             require(mode == "lowpass" || mode == "highpass" || mode == "bandpass" || mode == "notch",

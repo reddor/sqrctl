@@ -9,6 +9,7 @@
 #include <iostream>
 #include <limits>
 #include <new>
+#include <numeric>
 using namespace sqrctl;
 namespace {
 thread_local bool guard_audio = false;
@@ -158,10 +159,12 @@ void test(const char* name, const std::function<void()>& run) {
 #include "sharing_cases.hpp"
 #include "metadata_cases.hpp"
 #include "preset_cases.hpp"
+#include "effects_cases.hpp"
 // clang-format on
 int main() {
     try {
         dsp_tests();
+        effects_tests();
         automation_tests();
         sharing_tests();
         metadata_tests();

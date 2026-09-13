@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const metadataKey = 'sqrctl.editor';
+const metadataKey = 'org.example.editor';
 const library = [];
 function preset(id, title, description, tags, instrument = false) {
   const nodes = [], connections = [];
@@ -107,10 +107,8 @@ for (const [id,title,type,drive] of [['warm-drive','Warm drive','saturator',9],[
   add('shape',type); wire('input','shape'); control('drive',drive,0,36,'shape'); control('bias',0,-2,2,'shape'); control('trim',-6,-24,12,'shape'); control('mix',1,0,1,'shape'); add('dc','dc.block'); wire('shape','dc'); finish('dc');
 }
 {
-  const { add,wire,control,finish } = preset('bus-compressor','Bus compressor','Stereo-linked peak compressor. Connect Sidechain to duck from another source; leave it disconnected to follow the audio input. Gain output includes makeup.', ['effect','dynamics','mastering']);
+  const { add,wire,control,finish } = preset('bus-compressor','Bus compressor','Stereo-linked peak compressor following the audio input. Gain output includes makeup. Open the group to wire an external sidechain directly to the compressor.', ['effect','dynamics','mastering']);
   add('compressor','compressor'); wire('input','compressor');
-  // Public sidechain defaults to the audio, while an external wire overrides that default.
-  add('sidechain','group.input',{}, {port:'sidechain',kind:'signal'}); wire('input','sidechain','default'); wire('sidechain','compressor','sidechain');
   for (const [port,value,min,max] of [['threshold',-18,-60,0],['ratio',2,1,20],['attack',.02,0,.2],['release',.2,.01,2],['makeup',0,-12,24]]) control(port,value,min,max,'compressor');
   add('gain-out','group.output',{}, {port:'gain',kind:'signal'},'Gain control'); wire('compressor','gain-out','in','gain'); finish('compressor');
 }
@@ -126,3 +124,34 @@ for (const [id,title,type,drive] of [['warm-drive','Warm drive','saturator',9],[
 }
 fs.writeFileSync(path.join(root,'web/src/presets/library.json'), JSON.stringify(library,null,2)+'\n');
 console.log(`Generated ${library.length} factory presets.`);
+const operations = [];
+const instances = new Map();
+function insert(id) {
+  const p = library.find(p => p.id === `sqrctl.${id}`);
+  const name = local => `${id}.${local}`;
+  for (const n of p.graph.nodes) operations.push({ op:'node.create', ...structuredClone(n), id:name(n.id), parent:n.parent ? name(n.parent) : 'root' });
+  for (const e of p.graph.connections) operations.push({ op:'connect', ...e, id:name(e.id), from:name(e.from), to:name(e.to) });
+  instances.set(id,name('unit')); return name('unit');
+}
+const connect = (from,to,input='in',output='out') => operations.push({op:'connect',id:`showcase-${operations.length}`,from,to,input,output});
+const hall = insert('soft-hall'), master = insert('gentle-master'), echo = insert('rubber-echo');
+operations.push({op:'parameter.set',nodeId:hall,portId:'mix',values:[.15]});
+connect(echo,hall); connect(hall,master);
+operations.push({op:'node.create',id:'speakers',type:'audio.output',name:'Output'}); connect(master,'speakers');
+for (const [index,id] of ['round-bass','wide-pad','plucked-string','deep-kick','noise-snare','crisp-hat'].entries()) {
+  const instrument = insert(id), notes = [];
+  const note = (beat,duration,pitch,velocity=85) => notes.push({beat,duration,note:pitch,velocity});
+  if (id === 'wide-pad') { for (const p of [48,55,60,64]) note(0,7,p,55); for (const p of [45,52,57,60]) note(8,7,p,55); }
+  if (id === 'round-bass') for (let i=0;i<16;i++) note(i,.65,i<8 ? 36 : 33,95);
+  if (id === 'plucked-string') for (let i=0;i<32;i++) note(i*.5,.22,[60,64,67,71,67,64,62,67][i%8]-(i>=16?3:0),70+(i%3)*8);
+  if (id === 'deep-kick') for (let i=0;i<16;i++) note(i,.15,36,105);
+  if (id === 'noise-snare') for (let i=1;i<16;i+=2) note(i,.18,38,80);
+  if (id === 'crisp-hat') for (let i=0;i<32;i++) note(i*.5,.04,42,i%2?50:65);
+  operations.push({op:'node.create',id:`sequence-${id}`,type:'sequencer',name:id,data:{notes,length:16,loop:false},metadata:{[metadataKey]:{position:[0,index*250]}}});
+  operations.push({op:'node.metadata.set',id:instrument,key:metadataKey,value:{position:[500,index*700],...library.find(p=>p.id===`sqrctl.${id}`).graph.nodes[0].metadata[metadataKey]}});
+  connect(`sequence-${id}`,instrument,'midi'); connect(instrument,id==='plucked-string'?echo:hall,'in','audio');
+}
+operations.push({op:'node.create',id:'tape-motion',type:'automation',name:'Rubber echo time',data:{length:16,loop:false,interpolation:'hold',points:[{beat:0,values:[.25]},{beat:7,values:[.42]},{beat:11,values:[.2]}]}});
+connect('tape-motion',echo,'time');
+fs.writeFileSync(path.join(root,'examples/factory-showcase.json'),JSON.stringify({operations},null,2)+'\n');
+console.log(`Generated showcase (${operations.length} operations).`);
