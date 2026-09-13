@@ -91,10 +91,24 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const applyEvent = (event: { event: string; [k: string]: unknown }) => {
     if (event.event === 'state.snapshot') {
-      model.set(event.document as EngineDocument);
+      const doc = event.document as EngineDocument;
+      if (typeof console !== 'undefined' && (window as unknown as { __DBG?: boolean }).__DBG) {
+        console.log('[SNAPSHOT] rev=', (doc as { revision?: string }).revision, 'nodes=', doc.nodes.length, 'conns=', doc.connections.length);
+      }
+      model.set(doc);
       set({ document: structuredCloneSafe(model.document), lastError: null });
     } else if (event.event === 'state.changed') {
-      model.applyPatch(event.patch as never);
+      const patch = event.patch as Operation[] | undefined;
+      if (typeof console !== 'undefined' && (window as unknown as { __DBG?: boolean }).__DBG) {
+        const idsBefore = new Set(model.document?.nodes.map((n) => n.id));
+        const connBefore = new Set(model.document?.connections.map((c) => c.id));
+        const addNodes = (patch ?? []).filter((o) => o.op === 'add' && o.path === '/nodes/-').length;
+        const addConns = (patch ?? []).filter((o) => o.op === 'add' && o.path === '/connections/-').length;
+        const alreadyNode = (patch ?? []).some((o) => o.op === 'add' && o.path === '/nodes/-' && (o as { value?: { id?: string } }).value?.id && idsBefore.has((o as { value: { id: string } }).value.id!));
+        const alreadyConn = (patch ?? []).some((o) => o.op === 'add' && o.path === '/connections/-' && (o as { value?: { id?: string } }).value?.id && connBefore.has((o as { value: { id: string } }).value.id!));
+        console.log('[CHANGED] rev=', (event as { revision?: string }).revision, 'modelRev=', model.revision, 'addNodes=', addNodes, 'addConns=', addConns, 'alreadyNode=', alreadyNode, 'alreadyConn=', alreadyConn, 'patch=', JSON.stringify(patch).slice(0, 300));
+      }
+      model.applyPatch(patch as never);
       set({ document: structuredCloneSafe(model.document) });
     } else if (event.event === 'resync_required') {
       // Resubscribe to get a fresh snapshot.
@@ -338,3 +352,8 @@ export const useEditor = create<EditorState>((set, get) => {
     },
   };
 });
+
+// TEMP debug hook for manual verification; removed after testing.
+if (typeof window !== 'undefined') {
+  (window as unknown as { __editor?: typeof useEditor }).__editor = useEditor;
+}
