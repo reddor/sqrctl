@@ -23,7 +23,6 @@ const fixture = (): EngineDocument => ({
     { id: 'c2', from: 'gain', output: 'out', to: 'out', input: 'in' },
     { id: 'c3', from: 'inst-note', output: 'pitch', to: 'inst', input: 'midi' },
   ],
-  transport: { tempo: 120 },
   data: {},
 });
 

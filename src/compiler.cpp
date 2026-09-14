@@ -422,11 +422,17 @@ PlanSpec compile(const Document& d, float sr, bool optimize, const Assets& asset
         visit(id);
     PlanSpec p;
     p.sample_rate = sr;
-    p.tempo = d.transport.value("tempo", 120.0f);
+    const auto& master = d.nodes.at("master");
+    p.tempo = d.values(master, Port{"bpm", "signal", {120}})[0];
     p.revision = d.revision;
     std::map<std::string, uint32_t> instruments;
     Builder b(d, p, assets, optimize, instruments);
     std::vector<Signal> sinks;
+    // Additional audio.output nodes remain available as additive output sinks.
+    if (master.parameters.contains("audio") || std::any_of(d.edges.begin(), d.edges.end(), [](const auto& pair) {
+            return pair.second.to == "master" && pair.second.input == "audio";
+        }))
+        sinks.push_back(b.input(master, "audio"));
     for (const auto& [id, n] : d.nodes)
         if (n.type == "audio.output") {
             if (n.parent != "root")
@@ -442,6 +448,7 @@ PlanSpec compile(const Document& d, float sr, bool optimize, const Assets& asset
             v = b.add(v, sinks[i][c % sinks[i].size()], true);
         b.program.outputs.push_back(v);
     }
+    p.bpm = int32_t(b.input(master, "bpm")[0]);
     b.finish_feedback();
     b.probes();
     p.root = std::move(b.program);

@@ -5,6 +5,7 @@ export function StatusBar() {
   const connected = useEditor((s) => s.connected);
   const connectionStatus = useEditor((s) => s.connectionStatus);
   const transportKind = useEditor((s) => s.transportKind);
+  const localAudio = useEditor((s) => s.localAudio);
   const engineStatus = useEditor((s) => s.engineStatus);
   const document = useEditor((s) => s.document);
   const lastError = useEditor((s) => s.lastError);
@@ -17,7 +18,7 @@ export function StatusBar() {
     <div className="statusbar">
       <span className="pill">
         <span className={`dot ${ok ? 'ok' : 'err'}`} />
-        {transportKind === 'local' ? 'Local WASM engine' : transportKind === 'ws' ? 'WebSocket' : 'Not connected'}
+        {transportKind === 'local' ? 'Local WASM engine' : transportKind === 'ws' ? localAudio ? 'WebSocket · browser audio' : 'WebSocket · server audio' : 'Not connected'}
         {!connected && <span> · {connectionStatus}</span>}
       </span>
 

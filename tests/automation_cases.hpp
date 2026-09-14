@@ -81,7 +81,7 @@ void automation_tests() {
             Engine e;
             call(e, "transaction",
                  {{"operations", {node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}}}, "test", false);
-            CHECK(e.document().nodes.size() == 1);
+        CHECK(e.document().nodes.size() == 2);
         }
     });
     test("external stereo feedback loop has fading echoes at delay plus 32 sample intervals", [] {
@@ -150,13 +150,14 @@ void automation_tests() {
         auto r = renderer(d);
         start(*r);
         Event tempo;
-        tempo.kind = EventKind::tempo;
+        tempo.kind = EventKind::parameter;
+        tempo.key = parameter_key(d.nodes.at("master"), "bpm", 0);
         tempo.frame = 6000;
         tempo.value = 60;
         CHECK(r->enqueue(tempo));
         const auto audio = render(*r, 42001, 1)[0];
         CHECK(std::abs(audio[6000] - .25f) < 1e-6);
-        CHECK(std::abs(audio[18000] - .5f) < 1e-6);
+        CHECK(std::abs(audio[18000] - .5f) < .004);
         CHECK(audio[42000] == 1);
         Event seek;
         seek.kind = EventKind::seek;
@@ -241,7 +242,7 @@ void automation_tests() {
     test("looping ramps agree across scalar and irregular block execution", [] {
         auto d = automation_document(lane_data(
             1, {point(0, {.1, .9}), point(.125, {.8, .2}), point(.75, {.2, .8})}, true));
-        d.transport["tempo"] = 137;
+        d.nodes.at("master").parameters["bpm"] = {137};
         auto a = std::make_unique<Renderer>(false, 1), b = std::make_unique<Renderer>(false, 32);
         for (auto* r : {a.get(), b.get()}) {
             r->submit(std::make_unique<PreparedPlan>(compile(d)));

@@ -39,7 +39,6 @@ Sequence compile_sequence(const Node&);
 struct Document {
     std::map<std::string, Node> nodes;
     std::map<std::string, Edge> edges;
-    Json transport = {{"tempo", 120.0}};
     Json data = Json::object();
     uint64_t revision{};
     uint64_t next_id{1};
@@ -93,6 +92,8 @@ class Engine {
     std::deque<Json> upstream_outbox_;
     std::map<std::string, std::pair<std::string, Json>> relays_;
     std::map<std::string, std::pair<std::string, std::string>> relay_owners_;
+    // Endpoints registered through this follower, with their authoritative owner.
+    std::map<std::string, std::pair<std::string, std::string>> local_devices_;
     Json last_plan_;
     std::vector<uint8_t> plan_bytes_;
     Assets assets_;

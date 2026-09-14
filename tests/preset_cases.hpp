@@ -120,7 +120,7 @@ void preset_tests() {
         pump(master, slave);
         slave.submit("alice", request("preset.instantiate", {{"preset", preset}, {"parent", "root"}}));
         pump(master, slave);
-        CHECK(master.document().nodes.size() == 16);
+        CHECK(master.document().nodes.size() == 17);
         CHECK(master.document().json() == slave.document().json());
     });
 }

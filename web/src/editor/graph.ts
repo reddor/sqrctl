@@ -47,6 +47,7 @@ export function toGraph(
 
     nodes.push({
       id: n.id,
+      deletable: n.id !== 'master',
       type: isGroup ? 'groupNode' : 'sqrctlNode',
       position,
       data: {

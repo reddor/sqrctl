@@ -27,7 +27,6 @@ export interface EngineDocument {
   nextId: string;
   nodes: EngineNode[];
   connections: EngineEdge[];
-  transport: { tempo: number; [key: string]: unknown };
   data: Record<string, unknown>;
 }
 
@@ -94,5 +93,4 @@ export type Operation =
   | { op: 'parameter.delete'; nodeId: string; portId: string }
   | { op: 'connect'; id?: string; from: string; output: string; to: string; input: string }
   | { op: 'disconnect'; id: string }
-  | { op: 'document.data'; data: Record<string, unknown> }
-  | { op: 'transport.tempo'; value: number };
+  | { op: 'document.data'; data: Record<string, unknown> };

@@ -53,7 +53,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     title={`${input.id} · ${input.kind} input`}
                     style={{ top: rowCenter(i) }}
                   />
-                  <span className="label">{input.id}</span>
+                  <span className="label">{engineNode.type === 'master' && input.id === 'audio' ? 'audio out' : input.id}</span>
                   {connectedInputs.has(input.id) ? <span className="linked" title="Connected to a source">↗</span> : input.kind === 'signal' ? <ParameterSliders node={engineNode} port={input} /> : <span className="value">midi</span>}
                 </div>
               )}

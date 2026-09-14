@@ -29,6 +29,9 @@ bool local_method(const std::string& m) {
     return m == "hello" || m == "types" || m == "snapshot" || m == "subscribe" || m == "unsubscribe" ||
            m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read";
 }
+bool local_performance(const std::string& m) {
+    return m == "transport" || m == "midi.send" || m == "parameter.schedule";
+}
 bool only_metadata_changed(const Document& before, const Document& after) {
     auto without_metadata = [](const Document& document) {
         auto value = document.json();
@@ -38,6 +41,34 @@ bool only_metadata_changed(const Document& before, const Document& after) {
         return value;
     };
     return without_metadata(before) == without_metadata(after);
+}
+bool parameter_changes(const Document& before, const Document& after, std::vector<Event>& events) {
+    auto structure = [](const Document& document) {
+        auto value = document.json();
+        value.erase("revision");
+        for (auto& node : value["nodes"]) { node.erase("metadata"); node.erase("parameters"); }
+        return value;
+    };
+    if (structure(before) != structure(after)) return false;
+    for (const auto& [id, next] : after.nodes) {
+        const auto& old = before.nodes.at(id);
+        if (old.parameters == next.parameters) continue;
+        if (next.data.value("immutable", false) || next.type == "group.input") return false;
+        for (const auto& port : after.inputs(next)) {
+            if (port.kind != "signal") continue;
+            const auto a = before.values(old, port), b = after.values(next, port);
+            if (a.size() != b.size()) return false;
+            for (uint32_t channel = 0; channel < b.size(); ++channel) if (a[channel] != b[channel]) {
+                Event event;
+                event.kind = EventKind::parameter;
+                event.key = parameter_key(next, port.id, channel);
+                event.value = b[channel];
+                event.revision = after.revision;
+                events.push_back(event);
+            }
+        }
+    }
+    return true;
 }
 } // namespace
 Json monitor_read(Renderer* renderer, const Json& params, const std::string& session) {
@@ -80,7 +111,7 @@ Engine::Engine(EngineConfig config) : config_(config) {
     epoch_ = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" +
              std::to_string(++counter);
     if (config.render)
-        renderer_ = std::make_unique<Renderer>(!config.follower);
+        renderer_ = std::make_unique<Renderer>();
     if (!config.follower)
         prepare();
 }
@@ -243,6 +274,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
     }
     if (m == "hello")
         return {{"protocol", 1},
+                {"audio", {{"live", renderer_ != nullptr}}},
                 {"presetFormats", {1}},
                 {"role", config_.follower ? "slave" : "master"},
                 {"epoch", config_.follower ? upstream_epoch_ : epoch_},
@@ -448,7 +480,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
         if (total > 8 * 1024 * 1024)
             throw Error("capacity", "Asset store full");
         assets_[id] = std::move(samples);
-        if (config_.follower && synchronized_ && renderer_) {
+        if (config_.follower && synchronized_) {
             try {
                 prepare();
             } catch (const std::exception& error) {
@@ -547,7 +579,11 @@ Json Engine::execute(const std::string& session, const Json& request) {
     if (m == "midi.send") {
         std::string id = p.at("nodeId");
         const auto& n = document_.nodes.at(id);
-        if (n.type != "midi.input" || n.data.value("owner", std::string()) != session ||
+        const bool owned = config_.follower
+            ? local_devices_.contains(id) && local_devices_.at(id).first == session &&
+              local_devices_.at(id).second == n.data.value("owner", std::string())
+            : n.data.value("owner", std::string()) == session;
+        if (n.type != "midi.input" || !owned ||
             !n.data.value("available", false))
             throw Error("ownership", "Session does not own an available MIDI input");
         uint64_t sequence = std::stoull(p.at("sequence").get<std::string>());
@@ -583,24 +619,6 @@ Json Engine::execute(const std::string& session, const Json& request) {
         return {{"accepted", events.size()}};
     }
     if (m == "transport") {
-        if (p.at("action") == "tempo") {
-            float tempo = p.at("value");
-            if (!std::isfinite(tempo) || tempo < 1 || tempo > 1000)
-                throw Error("invalid_tempo", "Tempo must be 1..1000");
-            if (renderer_ && !renderer_->event_capacity())
-                throw Error("capacity", "Event queue full");
-            Event e;
-            e.kind = EventKind::tempo;
-            e.value = tempo;
-            e.barrier = structure_revision_;
-            e.revision = document_.revision + 1;
-            runtime_event(e);
-            document_.transport["tempo"] = tempo;
-            ++document_.revision;
-            plan_dirty_ = true;
-            publish();
-            return {{"revision", std::to_string(document_.revision)}};
-        }
         std::string action = p.at("action");
         Event e;
         e.frame = renderer_ ? renderer_->frame() : 0;
@@ -622,11 +640,6 @@ Json Engine::execute(const std::string& session, const Json& request) {
             e.value = p.at("beat");
             if (!std::isfinite(e.value) || e.value < 0 || e.value > 1e9f)
                 throw Error("invalid_time", "Invalid beat position");
-        } else if (action == "tempo") {
-            e.kind = EventKind::tempo;
-            e.value = p.at("value");
-            if (!std::isfinite(e.value) || e.value < 1 || e.value > 1000)
-                throw Error("invalid_tempo", "Tempo must be 1..1000");
         } else
             throw Error("unknown_action", "Unknown transport action");
         runtime_event(e);
@@ -659,7 +672,9 @@ void Engine::submit(const std::string& session, const Json& request) {
             send(session, state.requests.at(id).second);
             return;
         }
-        if (config_.follower && !local_method(m)) {
+        if (config_.follower && local_performance(m) && !synchronized_)
+            throw Error("offline", "Follower is not synchronized with server");
+        if (config_.follower && !local_method(m) && !local_performance(m)) {
             if (!synchronized_)
                 throw Error("offline", "Slave is not synchronized with master");
             if (relays_.size() >= 128 || upstream_outbox_.size() >= 256)
@@ -732,6 +747,11 @@ void Engine::midi_output(uint64_t source, uint64_t frame, uint32_t data) {
         if (n.type == "midi.output" && n.data.value("available", false) &&
             stable_key(id + ":" + std::to_string(n.incarnation)) == source) {
             auto owner = n.data.value("owner", std::string());
+            if (config_.follower) {
+                const auto local = local_devices_.find(id);
+                if (local == local_devices_.end() || local->second.second != owner) return;
+                owner = local->second.first;
+            }
             if (!owner.empty())
                 send(owner, {{"v", 1},
                              {"kind", "event"},
@@ -744,8 +764,11 @@ void Engine::midi_output(uint64_t source, uint64_t frame, uint32_t data) {
 void Engine::midi_output_panic() {
     std::set<std::string> owners;
     for (const auto& [id, node] : document_.nodes)
-        if (node.type == "midi.output" && node.data.value("available", false))
-            owners.insert(node.data.value("owner", std::string()));
+        if (node.type == "midi.output" && node.data.value("available", false)) {
+            if (config_.follower) {
+                if (local_devices_.contains(id)) owners.insert(local_devices_.at(id).first);
+            } else owners.insert(node.data.value("owner", std::string()));
+        }
     for (const auto& owner : owners)
         if (!owner.empty())
             send(owner, {{"v", 1}, {"kind", "event"}, {"event", "midi.panic"}});
@@ -818,7 +841,9 @@ void Engine::connect_upstream() {
     if (!config_.follower)
         throw Error("role", "Only a slave can connect upstream");
     auto previous = upstream_subscription_;
+    auto devices = std::move(local_devices_); // Keep bindings across a subscription resnapshot.
     disconnect_upstream();
+    local_devices_ = std::move(devices);
     if (!previous.empty())
         upstream_outbox_.push_back({{"v", 1},
                                     {"kind", "request"},
@@ -846,8 +871,14 @@ void Engine::disconnect_upstream() {
               {"error",
                {{"code", "offline"}, {"message", "Upstream disconnected; reconcile before retrying"}}}});
     relays_.clear();
+    local_devices_.clear();
     if (renderer_)
         renderer_->panic();
+    else {
+        Event event;
+        event.kind = EventKind::panic;
+        runtime_event(event);
+    }
 }
 bool Engine::poll_upstream(Json& message) {
     if (upstream_outbox_.empty())
@@ -869,6 +900,18 @@ void Engine::receive_upstream(const Json& message) {
         if (it == relays_.end())
             return;
         auto [session, original] = it->second;
+        if (message.value("ok", false) && original.at("method") == "device.register") {
+            const auto& result = message.at("result");
+            const std::string node = result.at("nodeId");
+            if (local_devices_.contains(node)) {
+                Event event;
+                event.kind = EventKind::source_offline;
+                event.source = std::stoull(result.at("source").get<std::string>());
+                runtime_event(event);
+            }
+            local_devices_[node] = {session, result.at("owner")};
+            sessions_[session].last_midi_sequence.erase(node);
+        }
         Json response = message;
         response["requestId"] = original.at("requestId");
         auto& state = sessions_[session];
@@ -915,10 +958,36 @@ void Engine::receive_upstream(const Json& message) {
             return;
         candidate.validate(true);
         const bool metadata_only = type == "state.changed" && only_metadata_changed(document_, candidate);
+        std::vector<Event> parameters;
+        const bool fast = type == "state.changed" && !plan_bytes_.empty() &&
+            parameter_changes(document_, candidate, parameters) && parameters.size() <= 128 &&
+            (renderer_ ? renderer_->event_capacity() >= parameters.size()
+                       : sessions_["@runtime"].outbox.size() + parameters.size() < config_.outbox_limit);
+        for (auto it = local_devices_.begin(); it != local_devices_.end();) {
+            const auto before = document_.nodes.find(it->first), after = candidate.nodes.find(it->first);
+            if (after == candidate.nodes.end() || !after->second.data.value("available", false) ||
+                after->second.data.value("owner", std::string()) != it->second.second ||
+                (before != document_.nodes.end() && before->second.incarnation != after->second.incarnation)) {
+                if (before != document_.nodes.end()) {
+                    Event event;
+                    event.kind = EventKind::source_offline;
+                    event.source = stable_key(before->first + ":" + std::to_string(before->second.incarnation));
+                    runtime_event(event);
+                }
+                it = local_devices_.erase(it);
+            } else ++it;
+        }
         document_ = std::move(candidate);
         synchronized_ = true;
         publish();
-        if (renderer_ && !metadata_only)
+        if (fast) {
+            plan_dirty_ |= !parameters.empty();
+            for (auto event : parameters) {
+                event.frame = renderer_ ? renderer_->frame() : 0;
+                event.barrier = structure_revision_;
+                runtime_event(event);
+            }
+        } else if (!metadata_only)
             try {
                 prepare();
             } catch (const std::exception& e) {

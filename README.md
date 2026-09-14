@@ -40,6 +40,12 @@ open `http://127.0.0.1:8080/`; omit `--live` for a control-only server, or add
 `scripts/build.ps1 -Target native -Web -Test`. See the
 [server guide](hosts/server/README.md) for build options, audio devices and tests.
 
+Build `build/wasm/sqrctl.mjs` and `sqrctl.wasm` before building the web target
+(the Windows `-Web` script does this automatically). Production editor bundles
+include these files. A server without `--live` owns the shared patch while each
+browser creates a WASM follower with independent playback, MIDI and metering.
+With `--live`, playback stays on the native server.
+
 MIDI input/output nodes can select browser-local devices or devices attached to
 the live native server. Linux server MIDI uses ALSA (`libasound2-dev` at build
 time); Windows uses WinMM. The [editor guide](web/README.md#midi-devices-and-parameter-controls)
@@ -107,7 +113,7 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 
 | Method | Parameters / result |
 | --- | --- |
-| `hello` | Protocol, role, epoch, revision, limits |
+| `hello` | Protocol, role, epoch, revision, limits, `audio.live` renderer capability |
 | `types` | Available node types and signal/MIDI ports |
 | `snapshot` | Complete serializable document |
 | `status` | Desired/active revisions, local frame position, dropped-event count |
@@ -117,7 +123,7 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 | `subscribe` | `target: {kind: node/group/document, id}`, optional `recursive` |
 | `unsubscribe` | `subscriptionId` |
 | `parameter.schedule` | `nodeId`, `portId`, full-width `values`, decimal-string local `frame`; transient |
-| `transport` | `action: play/stop/panic/seek/tempo`; seek uses `beat`, tempo uses `value` |
+| `transport` | Local `action: play/stop/panic/seek`; seek uses `beat` |
 | `device.register` | `deviceKey`, `direction: input/output`, optional `name`, `parent`, `nodeId` for rebinding; `takeOver: true` explicitly replaces an existing endpoint's active owner |
 | `device.unregister` | `nodeId`; owning session releases the endpoint and its notes, retaining the node and wiring |
 | `midi.send` | `nodeId`, decimal-string producer `sequence`, `events: [{data, frame?}]` |
@@ -144,7 +150,18 @@ that owner. Later MIDI sends from the old session are rejected. Registration
 returns `nodeId`, `source`, and the host-assigned `owner`; omitting `name` preserves
 the existing node name.
 
-Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `parameter.delete`, `connect`, `disconnect`, `document.data`, and `transport.tempo`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
+Transactions support `node.create`, `node.delete`, `node.move`, `node.rename`, `node.data`, `node.metadata.set`, `node.metadata.delete`, `parameter.set`, `parameter.delete`, `connect`, `disconnect`, and `document.data`. See the example patches for exact construction fields. Connected input defaults remain stored but do not contribute to the connected signal. Moving connected nodes across group boundaries requires rewiring in the same transaction.
+
+Every document includes a permanent `master` node under `root`. It cannot be
+created, deleted, reparented or included in a preset. Its `audio` input feeds the
+audio output, and its mono `bpm` input defaults to 120 (stored range 1–1000).
+Set tempo using `parameter.set` with `nodeId: "master"`, `portId: "bpm"`, and
+`values: [137]`, or connect any signal, including automation, to that input.
+The renderer samples the first signal channel after each render quantum, clamps
+finite values to 1–1000, and retains the previous tempo for non-finite signals.
+BPM changes are not sample accurate. Documents no longer contain `transport`,
+and transport tempo commands are removed. Additional `audio.output` nodes
+remain additive output sinks.
 
 `parameter.delete` takes `nodeId` and `portId` and removes a stored override, restoring the port's default. It rejects an absent override. When the effective channel width is unchanged it uses the same parameter event path as `parameter.set`. When removing or renaming a group input, remove its old parent override and update external connections in the same atomic transaction.
 
@@ -191,9 +208,9 @@ while (slave.poll_upstream(message)) master.submit("peer", message);
 while (master.poll("peer", message)) slave.receive_upstream(message);
 ```
 
-Repeat that pump after changes. `master.disconnect("peer")` marks its contributed devices offline; call `slave.disconnect_upstream()` on link loss. Reconnection creates a new snapshot subscription. The internal `relay` envelope scopes each slave client beneath its transport session so one client cannot send to another client's device. MIDI output travels back to the owning client through the same relay. A simple client can instead speak directly to the master without instantiating a slave.
+Repeat that pump after changes. `master.disconnect("peer")` marks its contributed devices offline; call `slave.disconnect_upstream()` on link loss. Reconnection creates a new snapshot subscription. The internal `relay` envelope scopes each follower client beneath its connection. Graph edits, document loads, preset insertions and device registration go upstream. `transport`, `midi.send`, `parameter.schedule`, monitoring and status stay local. Device bindings are shared; MIDI performance is accepted only for endpoints registered through that follower, and its MIDI output is delivered only to those local owners. A simple client can instead speak directly to the server without instantiating a follower.
 
-Set `render: true` on a C++ slave to compile and render its mirrored tree locally. It never duplicates the master's external MIDI outputs. Tree replication is sufficient by itself and does not exchange call lists or DSP state. Live performance-event fan-out to additional local renderers is not implemented; their performance clocks remain independent. `asset.put` supplies assets locally to each instance; only references are replicated. Supplying a missing asset retries a rendering follower's local preparation. The C API includes upstream connect/disconnect/poll/receive calls for native or WASM state listeners.
+Set `render: true` on a C++ follower to render its mirrored tree locally. With `render: false`, it prepares binary plans and emits runtime events for an external renderer, as used by the browser worker/AudioWorklet. Tree replication does not exchange call lists or DSP state. Performance clocks remain independent. `asset.put` supplies assets locally to each instance; only references are replicated. The browser adapter sends uploaded assets to both its follower and server. Supplying a missing asset retries local preparation. The C API includes upstream connect/disconnect/poll/receive calls.
 
 ## Browser host
 
@@ -216,11 +233,11 @@ JSON handling/compilation happens in the worker. The worklet receives a validate
 
 The current priority is complete-track synthesis: DSP quality, many-instrument performance, and sequencing. Sample playback remains secondary. [DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the algorithms, numerical checks, benchmark procedure, and remaining work.
 
-There are 32 node types:
+Core node types include:
 
 | Function | Types |
 | --- | --- |
-| Structure | `group`, `instrument`, `group.input`, `group.output` |
+| Structure | `master`, `group`, `instrument`, `group.input`, `group.output` |
 | Sources | `constant`, `oscillator` (sine/PolyBLEP saw), `pulse` (PolyBLEP), `noise`, `sample` |
 | Math and effects | `add`, `multiply`, `gain`, `clip`, `filter` (one-pole lowpass), `filter.svf` (resonant lowpass/highpass/bandpass/notch), `delay`, `feedback` |
 | Voice control | `note` (pitch/gate/velocity), `envelope` (exponential AR), `adsr` (linear stages) |

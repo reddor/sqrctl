@@ -160,9 +160,11 @@ void test(const char* name, const std::function<void()>& run) {
 #include "metadata_cases.hpp"
 #include "preset_cases.hpp"
 #include "effects_cases.hpp"
+#include "follower_cases.hpp"
 // clang-format on
 int main() {
     try {
+        follower_tests();
         dsp_tests();
         effects_tests();
         automation_tests();
@@ -250,7 +252,7 @@ int main() {
             auto create = node("unused", "constant");
             create.erase("id");
             d.apply(Json::array({create}), "test");
-            CHECK(d.nodes.size() == 5);
+            CHECK(d.nodes.size() == 6);
             d.validate();
         });
         test("feedback delay independent of callback size", [] {
@@ -713,9 +715,9 @@ int main() {
             Engine master({48000, false, false}), slave({48000, false, true});
             slave.connect_upstream();
             pump(master, slave);
-            call(master, "transport", {{"action", "tempo"}, {"value", 137}});
+            edit(master, Json::array({{{"op", "parameter.set"}, {"nodeId", "master"}, {"portId", "bpm"}, {"values", {137}}}}));
             pump(master, slave);
-            CHECK(slave.document().transport.at("tempo") == 137);
+            CHECK(slave.document().nodes.at("master").parameters.at("bpm")[0] == 137);
             CHECK(compile(master.document()).tempo == 137);
         });
         test("instrument external signal ports", [] {

@@ -164,6 +164,8 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         sine_table[i] = float(std::sin(double(i) * 2 * pi / 4096));
     if (!std::isfinite(spec.tempo) || spec.tempo < 1 || spec.tempo > 1000)
         throw std::runtime_error("Invalid tempo");
+    if (spec.bpm < -1 || (spec.bpm >= 0 && size_t(spec.bpm) >= spec.root.ops.size()))
+        throw std::runtime_error("Invalid master BPM reference");
     if (!std::isfinite(spec.sample_rate) || spec.sample_rate < 8000 || spec.sample_rate > 192000 ||
         spec.instruments.size() > 32 || spec.routes.size() > 512 || spec.sequences.size() > 64 ||
         spec.samples.size() > 128)
@@ -1150,6 +1152,10 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
             const double next = beat_ + increment;
             beat_error_ = (next - beat_) - increment;
             beat_ = next;
+        }
+        if (active_ && active_->spec.bpm >= 0) {
+            const float bpm = active_->buffers[active_->spec.bpm][count - 1];
+            if (std::isfinite(bpm)) tempo_ = std::clamp(bpm, 1.0f, 1000.0f);
         }
         render_frame_ += count;
         offset += count;

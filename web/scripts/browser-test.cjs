@@ -48,7 +48,7 @@ const fixture = { operations: [
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (/same key|Encountered two children/i.test(message.text())) errors.push(message.text()); });
     await page.goto(url);
-    await page.waitForFunction(() => window.__editor?.getState().document?.nodes.some((n) => n.type === 'audio.output'), null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().document?.nodes.some((n) => n.type === 'master'), null, { timeout: 40000 });
     await page.evaluate(async (data) => {
       const s = window.__editor.getState();
       await s.deleteSelection(s.document.nodes.filter((n) => n.id !== 'root').map((n) => n.id));
@@ -464,7 +464,7 @@ const fixture = { operations: [
     checks.push('autosave survives a page reload and restores the complete patch on request');
     await page.evaluate(async () => {
       const s = window.__editor.getState();
-      await s.loadDocument(JSON.stringify({ ...s.document, nodes: s.document.nodes.filter((n) => n.id === 'root'), connections: [] }));
+      await s.loadDocument(JSON.stringify({ ...s.document, nodes: s.document.nodes.filter((n) => ['root', 'master'].includes(n.id)), connections: [] }));
       await s.loadDocument(JSON.stringify({ operations: [
         { op: 'node.create', id: 'parallel-source', type: 'constant', parameters: { value: [0.2] } },
         { op: 'node.create', id: 'parallel-group', type: 'group', parameters: { a: [0.3], b: [0.4] } },
@@ -492,7 +492,7 @@ const fixture = { operations: [
     await page.waitForFunction(() => Math.abs(window.__editor.getState().audioPeak - 0.7) < 0.001);
     checks.push('ungroup preserves parallel signal contributions and unconnected public input defaults in rendered audio');
     // Start from an empty patch to prove the starter preset can make sound by itself.
-    await page.evaluate(async () => { const s = window.__editor.getState(); await s.loadDocument(JSON.stringify({ ...s.document, nodes: s.document.nodes.filter((n) => n.id === 'root'), connections: [] })); });
+    await page.evaluate(async () => { const s = window.__editor.getState(); if (!await s.loadDocument(JSON.stringify({ ...s.document, nodes: s.document.nodes.filter((n) => ['root', 'master'].includes(n.id)), connections: [] }))) throw new Error(window.__editor.getState().lastError); });
     await page.getByRole('button', { name: '+ Starter instrument', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === window.__editor.getState().selected)?.type === 'instrument');
     const preset = await doc();
@@ -500,7 +500,7 @@ const fixture = { operations: [
     const melody = preset.nodes.find((n) => n.type === 'sequencer');
     const keyboard = preset.nodes.find((n) => n.type === 'midi.input');
     await page.evaluate(() => window.__editor.getState().undo());
-    assert.equal((await doc()).nodes.length, 1);
+    assert.equal((await doc()).nodes.length, 2);
     await page.evaluate(() => window.__editor.getState().redo());
     assert.equal(shape(await doc()), shape(preset));
     await page.evaluate((id) => window.__editor.getState().select(id), melody.id);
@@ -544,7 +544,7 @@ const fixture = { operations: [
     await assertHealthy();
     checks.push('releasing a keyboard stops held notes, clears ownership and permits re-enabling');
 
-    const output = (await doc()).nodes.find((n) => n.type === 'audio.output');
+    const output = (await doc()).nodes.find((n) => n.type === 'master');
     const audioWire = (await doc()).connections.find((e) => e.from === synth.id && e.to === output.id);
     await page.evaluate(async ({ id, synth }) => { const s = window.__editor.getState(); await s.createNode('gain', [900, 500]); await s.reconnectEdge(id, synth.id, 'audio', window.__editor.getState().selected, 'in'); }, { id: audioWire.id, synth });
     assert.notEqual((await doc()).connections.find((e) => e.id === audioWire.id).to, output.id);

@@ -9,7 +9,7 @@ import { PatternField } from './PatternField';
 export function PatternEditor({ initialNode }: { initialNode: EngineNode }) {
   const node = useEditor((s) => s.document?.nodes.find((n) => n.id === initialNode.id));
   const connected = useEditor((s) => s.connected);
-  const playing = useEditor((s) => s.playing), audible = useEditor((s) => s.audible), local = useEditor((s) => s.transportKind === 'local');
+  const playing = useEditor((s) => s.playing), audible = useEditor((s) => s.audible), local = useEditor((s) => s.localAudio);
   const automation = initialNode.type === 'automation', dialog = useRef<HTMLDialogElement>(null);
   const source = JSON.stringify(node?.data);
   const [base, setBase] = useState(source), [data, setData] = useState(() => patternDraft(initialNode.type, initialNode.data));

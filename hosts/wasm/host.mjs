@@ -1,6 +1,6 @@
 // Thin host binding. All node semantics and JSON command handling live in C++/WASM.
 export class SqrctlHost extends EventTarget {
-  static async create({ context = new AudioContext(), channels = 2, inputChannels = 2 } = {}) {
+  static async create({ context = new AudioContext(), channels = 2, inputChannels = 2, upstream } = {}) {
     if (channels < 1 || channels > 32 || inputChannels < 1 || inputChannels > 32) throw new Error('Channel count must be 1..32');
     if (context.state !== 'suspended') await context.suspend();
     const host = new SqrctlHost();
@@ -30,12 +30,21 @@ export class SqrctlHost extends EventTarget {
     await host.worklet({ type: 'init', bytes }, [bytes]);
     host.worker = new Worker(new URL('./control-worker.mjs', import.meta.url), { type: 'module' });
     await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Engine initialization timed out')), 15000);
+      host.initTimer = timer;
+      host.removeUpstream = upstream?.onEvent(message => host.worker.postMessage({ type: 'upstream', message }));
       host.worker.onerror = event => { const error = new Error(event.message || 'Control worker failed'); host.fail(error); reject(error); };
       host.worker.onmessageerror = () => { const error = new Error('Control worker message failed'); host.fail(error); reject(error); };
       host.worker.onmessage = ({ data }) => {
-        if (data.type === 'ready') resolve();
+        if (data.type === 'ready') { clearTimeout(timer); resolve(); }
+        else if (data.type === 'upstream') {
+          upstream.request(data.message).then(message => {
+            if (!message.ok && data.message.method === 'subscribe') throw new Error(message.error?.message || 'Follower subscription failed');
+            host.worker.postMessage({ type: 'upstream', message });
+          }).catch(error => { host.fail(error); reject(error); });
+        }
         else if (data.type === 'midi-output-ack') host.node.port.postMessage(data);
-        else if (data.type === 'error') { const p = host.requests.get(data.requestId); if (p) { host.requests.delete(data.requestId); p.reject(new Error(data.message)); } else reject(new Error(data.message)); }
+        else if (data.type === 'error') { const error = new Error(data.message); host.fail(error); reject(error); }
         else if (data.type === 'plan') {
           host.transfers = host.transfers.then(async () => {
             const resume = context.state === 'running';
@@ -43,8 +52,10 @@ export class SqrctlHost extends EventTarget {
             try { await host.worklet(data, [data.buffer]); }
             finally { if (resume) await context.resume(); }
           });
+          host.transfers.catch(error => host.fail(error));
         } else if (data.type === 'runtime') {
           host.transfers = host.transfers.then(() => host.worklet(data));
+          host.transfers.catch(error => host.fail(error));
         } else if (data.type === 'message') {
           host.dispatchEvent(new CustomEvent('message', { detail: data }));
           const m = data.message, pending = host.requests.get(m.requestId);
@@ -55,11 +66,12 @@ export class SqrctlHost extends EventTarget {
           }
         }
       };
-      host.worker.postMessage({ type: 'init', module, sampleRate: context.sampleRate });
+      host.worker.postMessage({ type: 'init', module, sampleRate: context.sampleRate, follower: !!upstream });
     });
     await host.transfers;
     return host;
     } catch (error) {
+      clearTimeout(host.initTimer); host.removeUpstream?.();
       host.worker?.terminate(); host.node?.disconnect(); host.gain?.disconnect();
       if (context.state !== 'closed') await context.close();
       throw error;
@@ -70,6 +82,7 @@ export class SqrctlHost extends EventTarget {
     for (const pending of this.workletRequests.values()) pending.reject(error);
     for (const pending of this.requests.values()) pending.reject(error);
     this.workletRequests.clear(); this.requests.clear();
+    if (!this.closed) this.dispatchEvent(new CustomEvent('error', { detail: error }));
   }
   worklet(message, transfer = []) {
     if (this.failure || this.closed) return Promise.reject(this.failure || new Error('Host is closed'));
@@ -80,10 +93,14 @@ export class SqrctlHost extends EventTarget {
     if (this.failure || this.closed) return Promise.reject(this.failure || new Error('Host is closed'));
     if (method === 'monitor.read') return this.transfers.then(() => this.worklet({ type: 'monitor', params, session })).then((data) => data.result);
     const requestId = `r-${++this.counter}`;
-    return new Promise((resolve, reject) => {
+    const response = new Promise((resolve, reject) => {
       this.requests.set(requestId, { resolve, reject });
       this.worker.postMessage({ type: 'request', session, message: { v: 1, kind: 'request', requestId, method, params } });
     });
+    return method === 'status' ? response.then(async result => {
+      const stats = await this.stats();
+      return { ...result, frame: stats.frame, activeRevision: stats.activeRevision, droppedEvents: stats.droppedEvents };
+    }) : response;
   }
   async start({ audible = false } = {}) { await this.transfers; this.gain.gain.value = audible ? 1 : 0; await this.context.resume(); }
   async stop() { await this.context.suspend(); }
@@ -93,6 +110,7 @@ export class SqrctlHost extends EventTarget {
     try {
       await this.transfers; await this.context.suspend(); await this.worklet({ type: 'close' });
     } finally {
+      this.removeUpstream?.();
       this.closed = true; this.fail(new Error('Host is closed'));
       this.worker.terminate(); this.node.disconnect(); this.gain.disconnect();
       if (this.context.state !== 'closed') await this.context.close();

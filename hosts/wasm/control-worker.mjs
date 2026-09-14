@@ -1,5 +1,6 @@
 import createModule from '../../build/wasm/sqrctl.mjs';
 let wasm, engine;
+let follower = false, ready = false;
 const sessions = new Set();
 function withString(text, fn) {
   const pointer = wasm._malloc(wasm.lengthBytesUTF8(text) + 1);
@@ -19,11 +20,21 @@ function drain(session) {
           const data = wasm._sqr_export_plan(engine);
           if (!bytes || !data) throw new Error('Plan export failed');
           const buffer = wasm.HEAPU8.slice(data, data + bytes).buffer;
-          postMessage({ type: 'plan', buffer }, [buffer]);
+          postMessage({ type: 'plan', buffer, revision: message.revision }, [buffer]);
         } else if (message.event === 'runtime.event') postMessage({ type: 'runtime', event: message.data });
+        else if (message.event === 'runtime.error') throw new Error(message.message);
       } else postMessage({ type: 'message', session, message });
     }
   });
+}
+function drainAll() {
+  drain('@runtime');
+  for (const session of sessions) drain(session);
+  for (;;) {
+    const pointer = wasm._sqr_poll_upstream(engine);
+    if (!pointer) break;
+    postMessage({ type: 'upstream', message: JSON.parse(wasm.UTF8ToString(pointer)) });
+  }
 }
 onmessage = async ({ data }) => {
   try {
@@ -32,15 +43,22 @@ onmessage = async ({ data }) => {
         const instance = new WebAssembly.Instance(data.module, imports);
         receive(instance, data.module); return instance.exports;
       } });
-      engine = wasm._sqr_create(data.sampleRate, 0, 0);
+      follower = !!data.follower;
+      engine = wasm._sqr_create(data.sampleRate, 0, follower ? 1 : 0);
       if (!engine) throw new Error('Control engine initialization failed');
-      drain('@runtime'); postMessage({ type: 'ready' });
+      if (follower && !wasm._sqr_connect_upstream(engine)) throw new Error('Follower connection failed');
+      drainAll();
+      if (!follower) { ready = true; postMessage({ type: 'ready' }); }
+    } else if (data.type === 'upstream') {
+      if (!withString(JSON.stringify(data.message), pointer => wasm._sqr_receive_upstream(engine, pointer))) throw new Error('Follower synchronization failed');
+      drainAll();
+      if (!ready && data.message.event === 'state.snapshot') { ready = true; postMessage({ type: 'ready' }); }
     } else if (data.type === 'request') {
       if (!engine) throw new Error('Control engine is not ready');
       withString(data.session, session => withString(JSON.stringify(data.message), message => wasm._sqr_submit(engine, session, message)));
       // Plan/event messages precede the acknowledgement, allowing hosts to await activation.
       sessions.add(data.session);
-      drain('@runtime'); for (const session of sessions) drain(session);
+      drainAll();
     } else if (data.type === 'midi-output') {
       for (let i = 0; i < Math.min(128, data.count); i++) {
         const offset = i * 5;

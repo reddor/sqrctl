@@ -49,7 +49,7 @@ export function readPreset(value: unknown): Preset {
 export function presetError(p: Preset, doc: EngineDocument | null, parent: string, types: Map<string, NodeTypeDescriptor>, supported = true): string | null {
   if (!supported) return 'This engine needs an update to support presets.';
   if (p.assets.length || p.graph.nodes.some((n) => n.type === 'sample')) return 'Sample-backed presets require asset transfer support.';
-  if (p.graph.nodes.some((n) => ['audio.input', 'audio.output', 'midi.input', 'midi.output'].includes(n.type))) return 'Use group ports for hardware connections.';
+  if (p.graph.nodes.some((n) => ['master', 'audio.input', 'audio.output', 'midi.input', 'midi.output'].includes(n.type))) return 'Use group ports for hardware connections.';
   for (const [type, version] of Object.entries(p.requirements.nodeTypes)) if (types.get(type)?.version !== version) return `Requires ${type} version ${version}.`;
   let node = doc?.nodes.find((n) => n.id === parent), voice = false;
   const seen = new Set<string>();

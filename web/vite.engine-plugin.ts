@@ -20,6 +20,13 @@ const MIME: Record<string, string> = {
 // resolve against this served tree.
 export const createEngineServer = (): Plugin => ({
   name: 'sqrctl-engine',
+  async generateBundle() {
+    // Preserve the host module's relative URLs in production, including on
+    // control-only native servers where every editor needs its own renderer.
+    for (const file of ['hosts/wasm/host.mjs', 'hosts/wasm/control-worker.mjs', 'hosts/wasm/worklet.mjs', 'build/wasm/sqrctl.mjs', 'build/wasm/sqrctl.wasm']) {
+      this.emitFile({ type: 'asset', fileName: `engine/${file}`, source: await readFile(resolve(workspaceRoot, file)) });
+    }
+  },
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const url = req.url ?? '';

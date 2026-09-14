@@ -63,13 +63,18 @@ const { chromium } = require('playwright');
     await page.evaluate(async (id) => { const s = window.__editor.getState(); s.select(id); await s.setParameter(id, 'gain', [0.5]); }, ids.gain);
     const canvas = page.locator(`[data-id="${ids.gain}"]`);
     const values = () => page.evaluate((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).parameters.gain, ids.gain);
-    await canvas.getByRole('slider', { name: 'gain', exact: true }).click({ modifiers: ['Control'], position: { x: 60, y: 13 } });
+    const clickSlider = async (name, modifiers) => {
+      const slider = canvas.getByRole('slider', { name, exact: true });
+      const box = await slider.boundingBox();
+      await slider.click({ modifiers, position: { x: box.width * .8, y: box.height / 2 } });
+    };
+    await clickSlider('gain', ['Control']);
     // Stereo creation and the pointer's value edit are separate serialized
     // writes. Await both before using the left value as the next assertion's baseline.
     await page.waitForFunction((id) => { const values = window.__editor.getState().document.nodes.find((n) => n.id === id).parameters.gain; return values.length === 2 && values[0] !== 0.5; }, ids.gain);
     assert.equal((await values())[1], 0.5);
     const leftBefore = (await values())[0];
-    await canvas.getByRole('slider', { name: 'gain channel 2', exact: true }).click({ modifiers: ['Alt'], position: { x: 90, y: 13 } });
+    await clickSlider('gain channel 2', ['Alt']);
     await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).parameters.gain[1] !== 0.5, ids.gain);
     assert.equal((await values())[0], leftBefore);
     const before = await values();

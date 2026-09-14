@@ -71,6 +71,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("note", {}, {signal("pitch"), signal("gate"), signal("velocity")});
         add("audio.input", {}, {signal("out")});
         add("audio.output", {signal("in")}, {});
+        add("master", {signal("audio"), signal("bpm", {120})}, {});
         add("channel.map", {signal("in")}, {signal("out")});
         add("channel.merge", {signal("a"), signal("b")}, {signal("out")});
         add("channel.sum", {signal("in")}, {signal("out")});
@@ -201,6 +202,7 @@ Automation compile_automation(const Node& node) {
 }
 Document::Document() {
     nodes.emplace("root", Node{"root", "group", "", 0, Json::object(), Json::object(), "Root"});
+    nodes.emplace("master", Node{"master", "master", "root", next_id++, Json::object(), Json::object(), "Master"});
 }
 Json Document::json() const {
     Json ns = Json::array(), es = Json::array();
@@ -220,7 +222,6 @@ Json Document::json() const {
             {"nextId", std::to_string(next_id)},
             {"nodes", ns},
             {"connections", es},
-            {"transport", transport},
             {"data", data}};
 }
 Document Document::from_json(const Json& j) {
@@ -248,7 +249,6 @@ Document Document::from_json(const Json& j) {
         Edge edge{e.at("id"), e.at("from"), e.at("output"), e.at("to"), e.at("input")};
         require(d.edges.emplace(edge.id, edge).second, "Duplicate connection ID");
     }
-    d.transport = j.value("transport", Json{{"tempo", 120.0}});
     d.data = j.value("data", Json::object());
     return d;
 }
@@ -302,9 +302,9 @@ void Document::validate(bool allow_unknown) const {
     require(nodes.size() <= 512 && edges.size() <= 2048, "Graph capacity exceeded");
     require(nodes.contains("root") && nodes.at("root").type == "group" && nodes.at("root").parent.empty(),
             "Missing root group");
-    require(data.is_object() && transport.is_object(), "Document data must be objects");
-    const float bpm = transport.value("tempo", 120.0f);
-    require(std::isfinite(bpm) && bpm >= 1 && bpm <= 1000, "Tempo out of range");
+    require(nodes.contains("master") && nodes.at("master").type == "master" && nodes.at("master").parent == "root",
+            "Missing root master node");
+    require(data.is_object(), "Document data must be an object");
     std::set<uint64_t> incarnations;
     size_t automation_lanes = 0, automation_points = 0, automation_values = 0;
     for (const auto& [id, n] : nodes) {
@@ -318,6 +318,11 @@ void Document::validate(bool allow_unknown) const {
         }
         require(incarnations.insert(n.incarnation).second, "Duplicate node incarnation");
         require(allow_unknown || registry().contains(n.type), "Unknown node type: " + n.type);
+        if (n.type == "master") {
+            require(id == "master" && n.parent == "root", "Master must be the permanent root master node");
+            const auto bpm = values(n, Port{"bpm", "signal", {120}});
+            require(bpm.size() == 1 && bpm[0] >= 1 && bpm[0] <= 1000, "BPM must be a mono value in 1..1000");
+        }
         if (id != "root") {
             require(nodes.contains(n.parent), "Missing parent");
             const auto& parent = nodes.at(n.parent);
@@ -444,6 +449,7 @@ Json Document::apply(const Json& operations, const std::string& session) {
     for (const auto& op : operations) {
         const std::string kind = op.at("op");
         if (kind == "node.create") {
+            require(op.at("type") != "master", "The master node cannot be created");
             auto incarnation = next_id++;
             if (!op.contains("id"))
                 while (nodes.contains("n-" + std::to_string(incarnation)))
@@ -466,7 +472,7 @@ Json Document::apply(const Json& operations, const std::string& session) {
             results.push_back({{"id", id}});
         } else if (kind == "node.delete") {
             std::string id = op.at("id");
-            require(id != "root" && nodes.contains(id), "Cannot delete node");
+            require(id != "root" && id != "master" && nodes.contains(id), "Cannot delete node");
             std::set<std::string> removed;
             for (const auto& [nid, n] : nodes)
                 if (descendant(nid, id))
@@ -479,7 +485,7 @@ Json Document::apply(const Json& operations, const std::string& session) {
             results.push_back({{"removed", removed}});
         } else if (kind == "node.move") {
             std::string id = op.at("id");
-            require(id != "root" && nodes.contains(id), "Cannot move node");
+            require(id != "root" && id != "master" && nodes.contains(id), "Cannot move node");
             nodes.at(id).parent = op.at("parent");
             results.push_back({{"id", id}});
         } else if (kind == "node.rename") {
@@ -523,9 +529,6 @@ Json Document::apply(const Json& operations, const std::string& session) {
             results.push_back(Json::object());
         } else if (kind == "document.data") {
             data = op.at("data");
-            results.push_back(Json::object());
-        } else if (kind == "transport.tempo") {
-            transport["tempo"] = op.at("value");
             results.push_back(Json::object());
         } else
             throw Error("unknown_operation", "Unknown operation: " + kind);

@@ -3,7 +3,7 @@ import type { Operation as JsonPatchOperation } from 'fast-json-patch';
 import { SqrctlClient } from '../core/client';
 import { MidiDevices, type MidiDevice } from '../core/midi';
 import { LocalEngineTransport } from '../core/localEngine';
-import { WsTransport } from '../core/wsTransport';
+import { ServerEngineTransport } from '../core/serverEngine';
 import { guessWsUrl } from '../core/config';
 import type { Transport, ConnectionStatus } from '../core/transport';
 import { DocumentModel } from './model';
@@ -58,6 +58,7 @@ interface EditorState {
   insertPreset(preset: Preset, position: [number, number], parent?: string): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
+  localAudio: boolean;
   connectionStatus: ConnectionStatus;
   engineStatus: StatusResult | null;
   document: EngineDocument | null;
@@ -353,6 +354,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     connected: false,
     transportKind: null,
+    localAudio: false,
     connectionStatus: 'idle',
     engineStatus: null,
     document: null,
@@ -452,7 +454,7 @@ export const useEditor = create<EditorState>((set, get) => {
       try { set({ recoveryDraft: readRecovery(endpoint) }); }
       catch (error) { set({ recoveryError: String(error) }); }
 
-      transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : new WsTransport(opts.wsUrl ?? guessWsUrl());
+      transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : ServerEngineTransport.websocket(opts.wsUrl ?? guessWsUrl(), opts.audioContext);
       const thisTransport = transport;
       transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false, keyboardNode: null } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
@@ -470,6 +472,7 @@ export const useEditor = create<EditorState>((set, get) => {
         set({
           connected: false,
           transportKind: kind,
+          localAudio: !!transport.audio,
           connectionStatus: 'connected',
           types: new Map(types.map((t) => [t.type, t])),
           lastError: null,
@@ -507,7 +510,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (transport) await transport.close();
       transport = null;
       client = null;
-      set({ connected: false, connectionStatus: 'closed', engineStatus: null });
+      set({ connected: false, localAudio: false, playing: false, audible: false, connectionStatus: 'closed', engineStatus: null });
     },
     async reconnect() { try { await get().connect(get().transportKind ?? 'local', connectionOptions); } catch (error) { reportError(error); } },
 
@@ -641,6 +644,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const doc = get().document;
       if (!doc) return;
       const copied = copyGraph(doc, nodeIds, get().types);
+      if (!copied) { clipboard = null; set({ hasClipboard: false }); return; }
       if (copied) {
         clipboard = copied;
         pasteCount = 0;
@@ -695,7 +699,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (client) await client.transport_('seek', { beat });
     },
     async setTempo(bpm) {
-      await sendTransaction([{ op: 'transport.tempo', value: bpm }]);
+      await sendTransaction([{ op: 'parameter.set', nodeId: 'master', portId: 'bpm', values: [bpm] }]);
     },
     async setAudible(value) {
       try {

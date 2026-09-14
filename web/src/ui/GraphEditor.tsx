@@ -227,14 +227,14 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
           {menu.groupId && <button role="menuitem" onClick={() => run(() => navigate(menu.groupId!))}>Open {document?.nodes.find((n) => n.id === menu.groupId)?.type} <kbd>Enter</kbd></button>}
           {menu.groupId && <button role="menuitem" disabled={!connected || !useEditor.getState().presetsSupported} onClick={() => run(() => useEditor.getState().requestPresetSave(menu.groupId!))}>Save as preset…</button>}
           {menu.groupId && document?.nodes.find((n) => n.id === menu.groupId)?.type === 'group' && <button role="menuitem" onClick={() => run(() => void useEditor.getState().ungroup(menu.groupId!))}>Ungroup</button>}
-          <button role="menuitem" disabled={!selectedIds.length} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
-          <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); remove(); })}>Cut <kbd>Ctrl/Cmd X</kbd></button>
+          <button role="menuitem" disabled={!selectedIds.some((id) => id !== 'master')} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
+          <button role="menuitem" disabled={!selectedIds.some((id) => id !== 'master') || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); remove(); })}>Cut <kbd>Ctrl/Cmd X</kbd></button>
           <button role="menuitem" disabled={!hasClipboard || !connected} onClick={() => run(() => void useEditor.getState().pasteSelection(menu.position, groupId))}>Paste here <kbd>Ctrl/Cmd V</kbd></button>
-          <button role="menuitem" disabled={!selectedIds.length || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); void useEditor.getState().pasteSelection(); })}>Duplicate <kbd>Ctrl/Cmd D</kbd></button>
+          <button role="menuitem" disabled={!selectedIds.some((id) => id !== 'master') || !connected} onClick={() => run(() => { useEditor.getState().copySelection(selectedIds); void useEditor.getState().pasteSelection(); })}>Duplicate <kbd>Ctrl/Cmd D</kbd></button>
           <button role="menuitem" disabled={!!groupError || !connected} title={groupError ?? 'Create group with boundary inputs and outputs'} onClick={() => run(() => void useEditor.getState().groupSelection(selectedIds))}>Group selection <kbd>Ctrl/Cmd G</kbd></button>
           {groupError && selectedIds.length > 0 && <div className="menu-reason">{groupError}</div>}
           <button role="menuitem" onClick={() => run(() => useEditor.getState().selectMany(nodes.map((n) => n.id)))}>Select all <kbd>Ctrl/Cmd A</kbd></button>
-          <button role="menuitem" className="delete-action" disabled={!selectedIds.length || !connected} onClick={() => run(remove)}>Delete selection <kbd>Del</kbd></button>
+          <button role="menuitem" className="delete-action" disabled={!selectedIds.some((id) => id !== 'master') || !connected} onClick={() => run(remove)}>Delete selection <kbd>Del</kbd></button>
         </>}
       </div>}
     </div>

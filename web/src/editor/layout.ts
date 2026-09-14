@@ -62,5 +62,13 @@ export function layoutDocument(doc: EngineDocument, types = new Map<string, Node
     }
   };
   place('root');
+  // A fresh master has no saved position. Keep the output sink to the right
+  // of the other root cards, including nodes with explicit saved coordinates.
+  const master = doc.nodes.find((n) => n.id === 'master');
+  const masterRect = rects.get('master');
+  if (master && masterRect && !editorMetadata(master).position) {
+    const siblings = doc.nodes.filter((n) => n.parent === 'root' && n.id !== 'master');
+    if (siblings.length) masterRect.x = Math.max(...siblings.map((n) => { const r = rects.get(n.id)!; return r.x + r.width; })) + 80;
+  }
   return rects;
 }

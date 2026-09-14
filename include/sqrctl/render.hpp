@@ -141,6 +141,7 @@ struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
     float tempo{120};
+    int32_t bpm{-1}; // Root signal sampled after each render quantum; -1 for host-authored plans.
     Program root;
     std::vector<InstrumentSpec> instruments;
     std::vector<Route> routes;

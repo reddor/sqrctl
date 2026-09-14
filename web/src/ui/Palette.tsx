@@ -15,6 +15,7 @@ export function Palette() {
 
   const byCategory = new Map<string, string[]>();
   for (const t of types.values()) {
+    if (t.type === 'master') continue;
     const cat = categoryOf(t.type).name;
     if (!byCategory.has(cat)) byCategory.set(cat, []);
     byCategory.get(cat)!.push(t.type);

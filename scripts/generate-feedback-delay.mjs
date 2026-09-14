@@ -45,7 +45,7 @@ const demoConnections = [...connections, wire('pattern', 'out', 'pluck', 'midi')
   wire('voice', 'gate', 'env', 'gate'), wire('osc', 'out', 'level', 'in'), wire('env', 'out', 'level', 'gain'),
   wire('level', 'out', 'voice-out', 'in'), wire('pluck', 'audio', 'echo', 'in'), wire('echo-motion', 'out', 'echo', 'wet'), wire('echo', 'out', 'audio-out', 'in')];
 // A snapshot loads as a complete patch, replacing the editor's starter graph.
-const document = { format: 1, revision: '0', nextId: String(demoNodes.length + 1), transport: { tempo: 100 },
+const document = { format: 1, revision: '0', nextId: String(demoNodes.length + 2),
   data: { title: 'Feedback delay', description: 'Press Play and enable Audible (local engine). A short pluck repeats through a stereo delay. Double-click Feedback delay to inspect the numbered loop. Set repeats to 0 for one echo, 0.5 for fading repeats. The automation output controls wet level through an ordinary wire.' },
-  nodes: [n('root', 'group', '', 'Root', 0, 0), ...demoNodes].map((node, i) => ({ ...node, incarnation: String(i) })), connections: demoConnections };
+  nodes: [n('root', 'group', '', 'Root', 0, 0), n('master', 'master', 'root', 'Master', 1500, 160, { bpm: [100] }), ...demoNodes].map((node, i) => ({ ...node, incarnation: String(i) })), connections: demoConnections };
 fs.writeFileSync(new URL('../examples/feedback-delay.json', import.meta.url), JSON.stringify(document, null, 2) + '\n');

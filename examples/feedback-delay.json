@@ -1,10 +1,7 @@
 {
   "format": 1,
   "revision": "0",
-  "nextId": "21",
-  "transport": {
-    "tempo": 100
-  },
+  "nextId": "22",
   "data": {
     "title": "Feedback delay",
     "description": "Press Play and enable Audible (local engine). A short pluck repeats through a stereo delay. Double-click Feedback delay to inspect the numbered loop. Set repeats to 0 for one echo, 0.5 for fading repeats. The automation output controls wet level through an ordinary wire."
@@ -474,6 +471,20 @@
         }
       },
       "incarnation": "20"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "incarnation": "21",
+      "parameters": {
+        "bpm": [
+          100
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "name": "Master"
     }
   ],
   "connections": [

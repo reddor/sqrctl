@@ -9,7 +9,7 @@ export function stable(value: unknown): string {
 }
 export const contentKey = (doc: EngineDocument) => stable({
   nodes: doc.nodes.map(({ incarnation: _, ...n }) => n).sort((a, b) => a.id.localeCompare(b.id)),
-  connections: [...doc.connections].sort((a, b) => a.id.localeCompare(b.id)), data: doc.data, transport: doc.transport,
+  connections: [...doc.connections].sort((a, b) => a.id.localeCompare(b.id)), data: doc.data,
 });
 
 // Restore through ordinary atomic operations so surviving nodes keep their DSP
@@ -45,7 +45,6 @@ export function documentOperations(current: EngineDocument, target: EngineDocume
   ops.push(...removed.map((n): Operation => ({ op: 'node.delete', id: n.id })));
   for (const edge of target.connections) if (!retained.has(edge.id)) ops.push({ op: 'connect', ...edge });
   if (stable(current.data) !== stable(target.data)) ops.push({ op: 'document.data', data: target.data });
-  if (current.transport.tempo !== target.transport.tempo) ops.push({ op: 'transport.tempo', value: target.transport.tempo });
   return ops;
 }
 

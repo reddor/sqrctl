@@ -3,7 +3,7 @@ import { builtins, gainPreset, starterSynthPreset } from '../src/presets/builtin
 import { readPreset, presetError } from '../src/presets/model';
 import type { EngineDocument, NodeTypeDescriptor } from '../src/editor/types';
 const types = new Map(Object.keys({ ...gainPreset.requirements.nodeTypes, ...starterSynthPreset.requirements.nodeTypes }).map((type) => [type, { type, version: 1, inputs: [], outputs: [] } as NodeTypeDescriptor]));
-const doc: EngineDocument = { format: 1, revision: '0', nextId: '2', transport: { tempo: 120 }, data: {}, connections: [], nodes: [{ id: 'root', type: 'group', parent: '', incarnation: '0', name: 'Root', parameters: {}, data: {}, metadata: {} }, { id: 'synth', type: 'instrument', parent: 'root', incarnation: '1', name: 'Synth', parameters: {}, data: {}, metadata: {} }] };
+const doc: EngineDocument = { format: 1, revision: '0', nextId: '2', data: {}, connections: [], nodes: [{ id: 'root', type: 'group', parent: '', incarnation: '0', name: 'Root', parameters: {}, data: {}, metadata: {} }, { id: 'synth', type: 'instrument', parent: 'root', incarnation: '1', name: 'Synth', parameters: {}, data: {}, metadata: {} }] };
 describe('portable presets', () => {
   it('accepts built-ins and returns independent copies', () => {
     for (const preset of builtins) expect(readPreset(preset)).toEqual(preset);

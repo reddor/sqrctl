@@ -19,10 +19,17 @@ know how the bytes move. Two concrete transports implement the same interface:
 | Transport | What it is | Audio | Use |
 | --- | --- | --- | --- |
 | `LocalEngineTransport` | Bundles the engine as a control worker + a WASM **AudioWorklet** in the page | yes | default, in-browser synth + editing |
-| `WsTransport` | A WebSocket to the native `sqrctl_webserver` or the development Node bridge | server-side | remote editing, a tablet control surface, a native server |
+| `ServerEngineTransport` | A WebSocket plus a WASM follower when `hello.audio.live` is false | browser for control-only servers; server for `--live` | shared editing with local or native playback |
 
 Both speak identical JSON, so the editor, its model and its tests behave the
 same. To connect, pick a transport in the **Connect** dialog.
+
+A shared patch has one permanent **Master** node on the root canvas. Connect
+audio to **audio out**, and set or wire **bpm** there. The toolbar tempo edits
+the same parameter and is disabled when BPM is wired. Master cannot be copied,
+deleted, grouped or added from the palette. BPM is evaluated after each render
+quantum. Playback controls and MIDI stay local on a browser follower; BPM and
+other document edits are shared with the server and other editors.
 
 ```
                         ┌──────────────┐
@@ -32,11 +39,12 @@ same. To connect, pick a transport in the **Connect** dialog.
                                  │ Transport
              ┌───────────────────┴───────────────────┐
              ▼                                         ▼
-   LocalEngineTransport                     WsTransport
-   (AudioWorklet + control worker)         (WebSocket → server)
+   LocalEngineTransport                   ServerEngineTransport
+   (AudioWorklet + control worker)         (WebSocket + optional follower)
              │                                         │
              ▼                                         ▼
-   compiled SQRCTL (WASM)                 compiled SQRCTL (native)
+   compiled SQRCTL (WASM)                 native --live: server audio
+                                         control-only: WASM browser audio
 ```
 
 ## MIDI devices and parameter controls

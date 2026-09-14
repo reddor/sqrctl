@@ -63,7 +63,10 @@ class SqrctlProcessor extends AudioWorkletProcessor {
           } finally { this.wasm._free(input); this.wasm._free(session); }
           return;
         } else if (data.type === 'stats') {
-          this.port.postMessage({ id: data.id, frames: this.frames, peak: this.peak, ready: this.ready }); return;
+          const pointer = this.wasm._sqr_render_status(this.renderer);
+          if (!pointer) throw new Error('Renderer status unavailable');
+          const status = JSON.parse(this.wasm.UTF8ToString(pointer));
+          this.port.postMessage({ id: data.id, frames: this.frames, peak: this.peak, ready: this.ready, ...status }); return;
         } else if (data.type === 'close') {
           this.ready = false;
           this.wasm._sqr_render_destroy(this.renderer);

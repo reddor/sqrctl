@@ -94,7 +94,7 @@ export function Properties() {
               const values = node.parameters[port.id] ?? port.default ?? [0];
               return (
                 <div key={`${node.id}/${port.id}`} className="parameter-card">
-                  <div className="section-heading"><h4>{port.id}</h4>{values.length <= 2 ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
+                  <div className="section-heading"><h4>{port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}
@@ -121,13 +121,14 @@ export function Properties() {
 
       <details className="property-details advanced-properties" key={`advanced-${node.id}`}><summary>Advanced settings</summary>
         {!['midi.input', 'midi.output'].includes(node.type) && <DataEditor key={`data-${node.id}`} node={node} />}
-        <MoveSelection ids={selectedIds} />
+        {node.type !== 'master' && <MoveSelection ids={selectedIds} />}
         <p className="muted node-id">Node ID: {node.id}</p>
       </details>
 
       <div className="prop-section" style={{ display: 'flex', gap: 8 }}>
         <button
           className="danger"
+          disabled={node.type === 'master'}
           onClick={() => {
             void deleteNode(node.id);
           }}

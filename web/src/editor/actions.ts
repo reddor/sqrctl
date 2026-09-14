@@ -12,7 +12,7 @@ export function selectionRoots(doc: EngineDocument, ids: string[]): EngineNode[]
   const selected = new Set(ids);
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
   return doc.nodes.filter((n) => {
-    if (n.id === 'root' || !selected.has(n.id)) return false;
+    if (n.id === 'root' || n.id === 'master' || !selected.has(n.id)) return false;
     let parent = n.parent;
     const seen = new Set<string>();
     while (parent && !seen.has(parent)) {
@@ -29,6 +29,7 @@ export function selectionClosure(doc: EngineDocument, ids: string[]): Set<string
 }
 
 export function groupingError(doc: EngineDocument, ids: string[]): string | null {
+  if (ids.includes('master')) return 'The master node must stay on the root canvas.';
   const roots = selectionRoots(doc, ids);
   if (!roots.length) return 'Select nodes to group.';
   if (new Set(roots.map((n) => n.parent)).size !== 1) return 'Select nodes in the same parent group.';

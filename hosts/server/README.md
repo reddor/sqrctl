@@ -10,6 +10,9 @@ that project for compatibility. Both the CLI and server link the same
 From the repository root, with CMake 3.24+, a C++20 compiler, and Node/npm:
 
 ```sh
+# With an activated Emscripten SDK, build the browser renderer first:
+emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_NATIVE_HOST=OFF
+cmake --build build/wasm --target sqrctl_wasm --parallel 4
 cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_WEB=ON
 cmake --build build/native --config Release --parallel 4
 ctest --test-dir build/native -C Release --output-on-failure
@@ -34,6 +37,11 @@ With Visual Studio's multi-configuration generator, the executable is under
 `build/native/Release`. Open **http://127.0.0.1:8080/**. The editor automatically
 connects to `/sqrctl` using the server's `/sqrctl.config.json` response.
 
+Without `--live`, every browser runs its own WASM follower. Graph edits and
+master BPM are shared; playback, seek, panic, MIDI performance and meters are
+local to each browser. With `--live`, the native server handles playback.
+Browser audio requires localhost or HTTPS, and starts from a user gesture.
+
 `SQRCTL_BUILD_WEB=ON` runs `npm ci` when the package manifests change, then builds
 the editor into `<build-directory>/web`. Dependencies and npm cache are local to
 the checkout/build; subsequent builds are incremental. It does not overwrite the
@@ -57,13 +65,15 @@ server-package/
   bin/sqrctl_webserver[.exe]
   share/sqrctl/web/index.html
   share/sqrctl/web/assets/...
+  share/sqrctl/web/engine/hosts/wasm/...
+  share/sqrctl/web/engine/build/wasm/sqrctl.{mjs,wasm}
 ```
 
 The executable finds these assets relative to itself, including when launched
 from another working directory. Build-tree binaries also find their adjacent
 `web` directory. `--webroot` always overrides discovery. The package contains the
-remote editor; browser-local WASM development remains available through the
-existing WASM build and Vite workflow described in `web/README.md`.
+editor and browser renderer. WASM development also remains available through
+the Vite workflow described in `web/README.md`.
 
 ## Options
 

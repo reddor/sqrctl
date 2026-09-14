@@ -15,10 +15,8 @@ export function starterInstrument(doc: EngineDocument) {
   }
   add(ids.keys, 'midi.input', 'root', 80, y, 'Keyboard');
   add(ids.sequence, 'sequencer', 'root', 80, y + 150, 'Melody', { notes: [60, 64, 67, 72, 67, 64, 62, 67], beatsPerStep: 0.25, gate: 0.7, loop: true });
-  const out = doc.nodes.find((n) => n.type === 'audio.output' && n.parent === 'root')?.id ?? freshId();
-  if (!doc.nodes.some((n) => n.id === out)) add(out, 'audio.output', 'root', 900, y, 'Output');
   wire(ids.keys, 'out', ids.instrument, 'midi'); wire(ids.sequence, 'out', ids.instrument, 'midi');
   for (const edge of starterSynthPreset.graph.connections) wire(presetIds[edge.from], edge.output, presetIds[edge.to], edge.input);
-  wire(ids.instrument, 'audio', out, 'in');
+  wire(ids.instrument, 'audio', 'master', 'audio');
   return { operations: ops, ids };
 }

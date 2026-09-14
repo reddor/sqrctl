@@ -17,6 +17,15 @@ jobs:
       - name: Install Linux MIDI headers
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Build browser renderer
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git .tools/emsdk
+          .tools/emsdk/emsdk install 4.0.23
+          .tools/emsdk/emsdk activate 4.0.23
+          source .tools/emsdk/emsdk_env.sh
+          emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_NATIVE_HOST=OFF
+          cmake --build build/wasm --target sqrctl_wasm --parallel 4
       - run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DSQRCTL_BUILD_WEB=ON
       - run: cmake --build build/native --config Release --parallel 4
       - run: ctest --test-dir build/native -C Release --output-on-failure
@@ -26,8 +35,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             node web/scripts/native-server-browser-test.cjs "$PWD/build/native/Release/sqrctl_webserver.exe" "$PWD/build/native/web"
+            node web/scripts/follower-browser-test.cjs "$PWD/build/native/Release/sqrctl_webserver.exe" "$PWD/build/native/web"
           else
             node web/scripts/native-server-browser-test.cjs "$PWD/build/native/sqrctl_webserver" "$PWD/build/native/web"
+            node web/scripts/follower-browser-test.cjs "$PWD/build/native/sqrctl_webserver" "$PWD/build/native/web"
           fi
   wasm:
     runs-on: ubuntu-latest

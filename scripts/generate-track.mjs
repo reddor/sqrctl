@@ -8,18 +8,18 @@ const wire = (from, output, to, input) =>
   operations.push({ op: 'connect', id: `wire-${++connection}`, from, output, to, input });
 const note = (beat, duration, pitch, velocity = 100) => ({ beat, duration, note: pitch, velocity });
 
-operations.push({ op: 'transport.tempo', value: 128 });
+operations.push({ op: 'parameter.set', nodeId: 'master', portId: 'bpm', values: [128] });
 operations.push({ op: 'document.data', data: {
   title: 'Eight instruments', description: '64 beats: synthesized drums, bass, chords, plucks and lead. No samples.',
   beats: 64, instruments: 8,
 } });
 node('out', 'audio.output');
-node('master', 'gain', { gain: [0.65] });
-wire('master', 'out', 'out', 'in');
+node('master-level', 'gain', { gain: [0.65] });
+wire('master-level', 'out', 'out', 'in');
 node('echo', 'delay', { seconds: [0.3515625, 0.234375], feedback: [0.3] });
 node('echo-level', 'gain', { gain: [0.16] });
 wire('echo', 'out', 'echo-level', 'in');
-wire('echo-level', 'out', 'master', 'in');
+wire('echo-level', 'out', 'master-level', 'in');
 node('movement', 'oscillator', { frequency: [0.08], amplitude: [650] });
 node('brightness', 'add', { b: [2100] });
 wire('movement', 'out', 'brightness', 'a');
@@ -44,7 +44,7 @@ function synth(id, { wave = 'saw', level = .055, cutoff = 1800, mode = 'lowpass'
   wire(`${id}-filter`, 'out', `${id}-amp`, 'in');
   wire(`${id}-velocity`, 'out', `${id}-amp`, 'gain');
   wire(`${id}-amp`, 'out', `${id}-send`, 'in');
-  wire(id, 'audio', 'master', 'in');
+  wire(id, 'audio', 'master-level', 'in');
   if (detune) {
     node(`${id}-detune`, 'gain', { gain: [.997, 1.003] }, id);
     node(`${id}-second`, wave === 'pulse' ? 'pulse' : 'oscillator', { amplitude: [level * .6] }, id,
@@ -99,7 +99,7 @@ const automate = (id, nodeId, portId, length, points, extra = {}) => {
   node(id, 'automation', {}, parent, { length, points: points.map(([beat, values]) => ({ beat, values })), ...extra });
   wire(id, 'out', nodeId, portId);
 };
-automate('master-fade', 'master', 'gain', 64,
+automate('master-fade', 'master-level', 'gain', 64,
          [[0,[0]], [2,[.65]], [56,[.65]], [64,[0]]]);
 automate('bass-brightness', 'bass-filter', 'cutoff', 16,
          [[0,[450]], [8,[1600]], [12,[900]], [16,[450]]], { loop: true });

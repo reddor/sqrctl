@@ -2,7 +2,7 @@ import type { Request, Response, Event } from './protocol';
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'closed';
 
-// Optional audio control. Only the local engine transport has one; a remote
+// Optional browser audio control, including a WebSocket-connected follower. A live remote
 // WebSocket server renders audio on the server side, so this is absent there.
 export interface AudioControl {
   start(opts?: { audible?: boolean }): Promise<void>;

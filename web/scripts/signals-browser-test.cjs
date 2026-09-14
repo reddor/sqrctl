@@ -21,7 +21,7 @@ const url = 'http://127.0.0.1:5211';
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(url);
-    await page.waitForFunction(() => window.__editor?.getState().document?.nodes.some((n) => n.type === 'audio.output'), null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().document?.nodes.some((n) => n.type === 'master'), null, { timeout: 40000 });
     const state = () => page.evaluate(() => ({ document: window.__editor.getState().document, error: window.__editor.getState().lastError }));
     const select = async (id) => { await page.evaluate((id) => window.__editor.getState().select(id), id); await page.waitForFunction((id) => window.__editor.getState().selected === id, id); };
     await page.locator('.toolbar input[type=file]').setInputFiles(path.join(webRoot, '../examples/feedback-delay.json'));

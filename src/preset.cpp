@@ -16,7 +16,7 @@ bool group(const Node& n) {
     return n.type == "group" || n.type == "instrument";
 }
 bool hardware(const std::string& t) {
-    return t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output";
+    return t == "master" || t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output";
 }
 struct Definition {
     Document graph;
@@ -63,7 +63,7 @@ Definition definition(const Json& preset) {
             "Preset root must be a group or instrument");
     require(result.graph.nodes.at(result.root).parent.empty(), "Preset root must have no external parent");
     for (const auto& [id, n] : result.graph.nodes) {
-        if (id == "root")
+        if (id == "root" || id == "master")
             continue;
         auto parent = n.parent;
         std::set<std::string> seen{id};
@@ -88,7 +88,7 @@ Definition definition(const Json& preset) {
     }
     Json types = Json::object();
     for (const auto& [id, n] : result.graph.nodes)
-        if (id != "root")
+        if (id != "root" && id != "master")
             types[n.type] = 1;
     result.requirements = {{"nodeTypes", types},
                            {"context", result.voice         ? "instrument"

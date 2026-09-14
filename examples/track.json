@@ -1,8 +1,12 @@
 {
   "operations": [
     {
-      "op": "transport.tempo",
-      "value": 128
+      "op": "parameter.set",
+      "nodeId": "master",
+      "portId": "bpm",
+      "values": [
+        128
+      ]
     },
     {
       "op": "document.data",
@@ -23,7 +27,7 @@
     },
     {
       "op": "node.create",
-      "id": "master",
+      "id": "master-level",
       "type": "gain",
       "parent": "root",
       "parameters": {
@@ -36,7 +40,7 @@
     {
       "op": "connect",
       "id": "wire-1",
-      "from": "master",
+      "from": "master-level",
       "output": "out",
       "to": "out",
       "input": "in"
@@ -82,7 +86,7 @@
       "id": "wire-3",
       "from": "echo-level",
       "output": "out",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -284,7 +288,7 @@
       "id": "wire-13",
       "from": "kick",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -551,7 +555,7 @@
       "id": "wire-25",
       "from": "snare",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -755,7 +759,7 @@
       "id": "wire-34",
       "from": "hat",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -997,7 +1001,7 @@
       "id": "wire-44",
       "from": "bass",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -1337,7 +1341,7 @@
       "id": "wire-54",
       "from": "pad",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -1704,7 +1708,7 @@
       "id": "wire-69",
       "from": "pluck",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -2098,7 +2102,7 @@
       "id": "wire-80",
       "from": "lead",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -2411,7 +2415,7 @@
       "id": "wire-94",
       "from": "shimmer",
       "output": "audio",
-      "to": "master",
+      "to": "master-level",
       "input": "in"
     },
     {
@@ -2530,7 +2534,7 @@
       "id": "wire-96",
       "from": "master-fade",
       "output": "out",
-      "to": "master",
+      "to": "master-level",
       "input": "gain"
     },
     {

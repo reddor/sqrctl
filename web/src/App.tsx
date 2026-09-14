@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useEditor } from './editor/store';
 import { GraphEditor } from './ui/GraphEditor';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -22,7 +22,6 @@ export function App() {
   const patternNode = useEditor((s) => s.patternNode);
   const pattern = document?.nodes.find((n) => n.id === patternNode);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
-  const seeded = useRef(false);
 
   // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
   // engine). Otherwise try the bundled local WASM engine; if that is not
@@ -58,18 +57,6 @@ export function App() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Seed an empty document with a bare audio output so a fresh session is
-  // not a blank canvas. Only runs once the document is loaded.
-  useEffect(() => {
-    if (!document || !connected || recovery || seeded.current) return;
-    seeded.current = true;
-    const hasOutput = document.nodes.some((n) => n.type === 'audio.output');
-    if (!hasOutput) {
-      void useEditor.getState().createNode('audio.output', [640, 220]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [document, connected, recovery]);
 
   useEffect(() => {
     const flush = () => useEditor.getState().flushRecovery();

@@ -4,7 +4,7 @@ import { initialNodeData } from '../src/editor/factories';
 import type { EngineDocument, EngineNode } from '../src/editor/types';
 
 const node = (id: string, type: string, parent = 'root'): EngineNode => ({ id, type, parent, incarnation: id, name: '', parameters: {}, data: {}, metadata: {} });
-const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '10', nodes: [node('root', 'group', ''), node('osc', 'oscillator'), node('out', 'audio.output')], connections: [{ id: 'w', from: 'osc', output: 'out', to: 'out', input: 'in' }], transport: { tempo: 120 }, data: {} });
+const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '10', nodes: [node('root', 'group', ''), node('osc', 'oscillator'), node('out', 'audio.output')], connections: [{ id: 'w', from: 'osc', output: 'out', to: 'out', input: 'in' }], data: {} });
 describe('history', () => {
   it('restores missing parameters and metadata without recreating surviving nodes', () => {
     const before = fixture(), after = structuredClone(before);

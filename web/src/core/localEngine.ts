@@ -27,6 +27,7 @@ export class LocalEngineTransport implements Transport {
   constructor(
     private readonly audioContext?: AudioContext,
     private readonly moduleUrl: string = '/engine/hosts/wasm/host.mjs',
+    private readonly upstream?: Transport,
   ) {}
 
   get status() {
@@ -42,9 +43,12 @@ export class LocalEngineTransport implements Transport {
     };
     // The host exposes a static async create(); the ES module import returns the class.
     const create = (mod.SqrctlHost as unknown as {
-      create: (opts?: { context?: AudioContext }) => Promise<SqrctlHost>;
+      create: (opts?: { context?: AudioContext; upstream?: Transport }) => Promise<SqrctlHost>;
     }).create;
-    this.host = await create({ context: this.audioContext });
+    const host = await create({ context: this.audioContext, upstream: this.upstream });
+    if (this.status_ === 'closed') { await host.close(); throw new Error('Engine connection closed during startup'); }
+    this.host = host;
+    this.host.addEventListener('error', () => this.setStatus('error'));
     // Forward engine events (state.*, runtime.*, status) to listeners. Responses
     // are already correlated by the host's request() promise, so we ignore them.
     this.host.addEventListener('message', (e) => {
@@ -116,7 +120,7 @@ export class LocalEngineTransport implements Transport {
 
   async close() {
     this.setStatus('closed');
-    await this.host?.close();
-    this.host = undefined;
+    try { await this.host?.close(); }
+    finally { this.host = undefined; }
   }
 }

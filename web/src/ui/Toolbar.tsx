@@ -82,9 +82,10 @@ function TransportBar() {
   const status = useEditor((s) => s.engineStatus);
   const audible = useEditor((s) => s.audible);
   const playing = useEditor((s) => s.playing);
-  const localAudio = useEditor((s) => s.transportKind === 'local');
+  const localAudio = useEditor((s) => s.localAudio);
 
-  const tempo = (document?.transport?.tempo ?? 120) as number;
+  const tempo = document?.nodes.find((n) => n.id === 'master')?.parameters.bpm?.[0] ?? 120;
+  const tempoWired = document?.connections.some((e) => e.to === 'master' && e.input === 'bpm');
   void status;
 
   return (
@@ -102,6 +103,8 @@ function TransportBar() {
         <input
           type="number"
           value={tempo}
+          disabled={tempoWired}
+          title={tempoWired ? 'BPM is driven by the master node connection' : 'Master BPM'}
           min={1}
           max={1000}
           style={{ width: 64 }}

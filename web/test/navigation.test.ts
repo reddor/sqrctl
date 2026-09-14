@@ -6,7 +6,7 @@ import { useEditor } from '../src/editor/store';
 import { EDITOR_METADATA_KEY as KEY, type EngineNode, type EngineDocument } from '../src/editor/types';
 
 const node = (id: string, type: string, parent: string): EngineNode => ({ id, type, parent, incarnation: id, name: id, data: {}, metadata: {}, parameters: {} });
-const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '10', transport: { tempo: 120 }, data: {},
+const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '10', data: {},
   nodes: [node('root', 'group', ''), node('Synth', 'instrument', 'root'), node('Effects', 'group', 'Synth'), node('gain', 'gain', 'Effects'), node('out', 'audio.output', 'root')], connections: [],
 });
 const initialState = useEditor.getState();

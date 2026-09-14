@@ -259,7 +259,7 @@ void dsp_tests() {
         for (double beat : {0., .75, 1.5, 2., 2.75, 3.5})
             notes.push_back(pattern_note(beat, .35, 60));
         auto d = sequence_document({{"length", 4}, {"notes", notes}});
-        d.transport["tempo"] = 128;
+        d.nodes.at("master").parameters["bpm"] = {128};
         const auto sequence = compile(d).sequences.front();
         for (uint32_t quantum : {1u, 32u}) {
             auto r = std::make_unique<Renderer>(true, quantum);
@@ -280,13 +280,14 @@ void dsp_tests() {
         auto r = renderer(d);
         start(*r);
         Event tempo;
-        tempo.kind = EventKind::tempo;
+        tempo.kind = EventKind::parameter;
+        tempo.key = parameter_key(d.nodes.at("master"), "bpm", 0);
         tempo.frame = 6000;
         tempo.value = 60;
         CHECK(r->enqueue(tempo));
         render(*r, 42001, 1);
         const auto events = midi_events(*r);
-        CHECK(events.size() == 2 && events[0].frame == 0 && events[1].frame == 42000);
+        CHECK(events.size() == 2 && events[0].frame == 0 && events[1].frame > 41600 && events[1].frame <= 42000);
     });
     test("loop boundaries and plan replacement do not retrigger held notes", [] {
         auto d = sequence_document({{"length", .25}, {"notes", {pattern_note(0, .25, 60)}}});

@@ -311,7 +311,7 @@
   ],
   "data": {},
   "format": 1,
-  "nextId": "74",
+  "nextId": "75",
   "nodes": [
     {
       "data": {
@@ -1444,10 +1444,21 @@
       "parameters": {},
       "parent": "",
       "type": "group"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "incarnation": "74",
+      "parameters": {
+        "bpm": [
+          120
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "name": "Master"
     }
   ],
-  "revision": "955",
-  "transport": {
-    "tempo": 120
-  }
+  "revision": "955"
 }

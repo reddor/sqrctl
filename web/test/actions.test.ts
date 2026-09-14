@@ -10,7 +10,7 @@ const types = new Map<string, NodeTypeDescriptor>([
   ['gain', { type: 'gain', version: 1, inputs: [{ id: 'in', kind: 'signal', default: [0] }, { id: 'gain', kind: 'signal', default: [1] }], outputs: [{ id: 'out', kind: 'signal' }] }],
   ['midi.transpose', { type: 'midi.transpose', version: 1, inputs: [{ id: 'in', kind: 'midi' }], outputs: [{ id: 'out', kind: 'midi' }] }],
 ]);
-const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '100', data: {}, transport: { tempo: 120 },
+const fixture = (): EngineDocument => ({ format: 1, revision: '1', nextId: '100', data: {},
   nodes: [node('root', 'group', ''), node('a', 'gain'), node('b', 'gain'), node('c', 'gain'), node('d', 'gain'), node('e', 'gain')],
   connections: [
     { id: 'ab', from: 'a', output: 'out', to: 'b', input: 'in' },

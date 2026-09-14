@@ -7,15 +7,26 @@ const localMethods = new Set(['hello', 'types', 'snapshot', 'subscribe', 'unsubs
 
 function attachSessionBridge(engine, wss, onRequest = () => {}, library = null) {
   const clients = new Map(), pending = new Map(), subscriptions = new Map();
+  const followers = new Map();
   const prefix = randomUUID();
   let counter = 0, buffer = '';
   const send = (client, message) => { if (client?.socket.readyState === WebSocket.OPEN) client.socket.send(JSON.stringify(message)); };
   const forward = (client, request, internal = false) => {
+    let relayClient = client.id, inner = request;
+    if (request.method === 'relay') {
+      const id = request.params?.client;
+      inner = request.params?.request;
+      if (typeof id !== 'string' || !id.length || id.length > 128 || /[/@]/.test(id) ||
+          !inner || inner.v !== 1 || inner.kind !== 'request' || typeof inner.requestId !== 'string' ||
+          inner.method === 'relay' || localMethods.has(inner.method)) throw new Error('Invalid follower relay');
+      relayClient = createHash('sha256').update(`${client.id}/${id}`).digest('hex');
+      followers.set(relayClient, { client, id });
+    }
     const requestId = createHash('sha256').update(`${prefix}/${client.id}/${internal ? 'host' : 'client'}/${request.requestId}`).digest('hex');
     pending.set(requestId, { client, request, internal, events: [] });
     const message = localMethods.has(request.method)
       ? { ...request, requestId }
-      : { v: 1, kind: 'request', requestId, method: 'relay', params: { client: client.id, request } };
+      : { v: 1, kind: 'request', requestId, method: 'relay', params: { client: relayClient, request: inner } };
     engine.stdin.write(JSON.stringify(message) + '\n');
   };
   const internalRequest = (method, params) => ({ v: 1, kind: 'request', requestId: `internal-${++counter}`, method, params });
@@ -41,7 +52,9 @@ function attachSessionBridge(engine, wss, onRequest = () => {}, library = null) 
       if (message.ok && request.method === 'unsubscribe') subscriptions.delete(request.params.subscriptionId);
       if (!item.internal) send(client, { ...message, requestId: request.requestId });
     } else if (message.event === 'relay.event') {
-      send(clients.get(message.client), message.message);
+      const follower = followers.get(message.client);
+      if (follower) send(follower.client, { v: 1, kind: 'event', event: 'relay.event', client: follower.id, message: message.message });
+      else send(clients.get(message.client), message.message);
     } else if (message.subscriptionId) {
       const client = subscriptions.get(message.subscriptionId);
       if (client) {
@@ -74,7 +87,7 @@ function attachSessionBridge(engine, wss, onRequest = () => {}, library = null) 
       try {
         request = JSON.parse(data.toString());
         if (request?.v !== 1 || request.kind !== 'request' || typeof request.requestId !== 'string' || request.requestId.length > 128 ||
-            typeof request.method !== 'string' || ['relay', 'session.close'].includes(request.method)) throw new Error('Expected a client request');
+            typeof request.method !== 'string' || request.method === 'session.close') throw new Error('Expected a client request');
         if (request.method === 'unsubscribe' && subscriptions.get(request.params?.subscriptionId) !== client) throw new Error('Subscription belongs to another session');
         delete request.session;
         onRequest(request);
@@ -100,6 +113,10 @@ function attachSessionBridge(engine, wss, onRequest = () => {}, library = null) 
     const close = () => {
       if (!clients.delete(client.id)) return;
       for (const [id, owner] of subscriptions) if (owner === client) unsubscribe(client, id);
+      for (const [alias, follower] of followers) if (follower.client === client) {
+        forward(client, internalRequest('relay', { client: follower.id, request: internalRequest('session.close') }), true);
+        followers.delete(alias);
+      }
       forward(client, internalRequest('session.close'), true);
     };
     socket.on('close', close);

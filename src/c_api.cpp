@@ -212,6 +212,17 @@ void sqr_render_collect(void* renderer) {
     if (renderer)
         static_cast<sqrctl::Renderer*>(renderer)->collect();
 }
+const char* sqr_render_status(void* renderer) {
+    static thread_local std::string response;
+    try {
+        if (!renderer) return nullptr;
+        const auto* r = static_cast<sqrctl::Renderer*>(renderer);
+        response = sqrctl::Json{{"frame", std::to_string(r->frame())},
+                               {"activeRevision", std::to_string(r->active_revision())},
+                               {"droppedEvents", r->dropped_events()}}.dump();
+        return response.c_str();
+    } catch (...) { return nullptr; }
+}
 const char* sqr_render_monitor(void* renderer, const char* session, const char* json) {
     static thread_local std::string response;
     try {
