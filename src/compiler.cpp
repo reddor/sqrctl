@@ -291,7 +291,7 @@ class Builder {
                 Op op;
                 op.kernel = Kernel::parameter;
                 op.key = lane.targets[c];
-                op.value = lane.points.front().values[c];
+                op.value = lane.idle.empty() ? lane.points.front().values[c] : lane.idle[c];
                 result.push_back(emit(op));
             }
         } else if (n.type == "compressor" || n.type == "limiter") {
@@ -496,11 +496,16 @@ void trace_midi(const Document& d, const std::string& id, const std::string& por
         throw Error("cycle", "MIDI cycle at " + token);
     const auto& n = d.nodes.at(id);
     if (n.type == "midi.input" || n.type == "sequencer") {
-        route.source = stable_key(id + ":" + std::to_string(n.incarnation));
-        std::reverse(route.steps.begin(), route.steps.end());
-        out.push_back(std::move(route));
+        auto source = route;
+        source.source = stable_key(id + ":" + std::to_string(n.incarnation));
+        std::reverse(source.steps.begin(), source.steps.end());
+        out.push_back(std::move(source));
         if (out.size() > 512)
             throw Error("capacity", "Too many MIDI routes");
+        if (n.type == "sequencer")
+            for (const auto& [eid, e] : d.edges)
+                if (e.to == id && e.input == "in")
+                    trace_midi(d, e.from, e.output, route, path, out);
         return;
     }
     std::string target = id, input = "in";
@@ -599,6 +604,10 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
             endpoint = stable_key(id + ":" + std::to_string(n.incarnation));
         else if (n.type == "sequencer") {
             p.sequences.push_back(compile_sequence(n));
+            for (const auto& [eid, e] : d.edges)
+                if (e.to == id && e.input == "in")
+                    trace_midi(d, e.from, e.output, Route{0, -1, 0, {}, p.sequences.back().source}, {},
+                               p.routes);
             continue;
         } else if (n.type == "automation") {
             if (n.data.value("enabled", true))

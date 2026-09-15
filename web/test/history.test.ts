@@ -35,11 +35,13 @@ describe('node factories', () => {
   it('supplies channel maps, sequences and independent automation signals', () => {
     const doc = fixture();
     expect(initialNodeData('channel.map', doc, 'root')).toEqual({ channels: [0] });
-    expect(initialNodeData('sequencer', doc, 'root')?.notes).toEqual([60, 64, 67, 72]);
-    expect(initialNodeData('automation', doc, 'root')).toEqual({ length: 4, loop: true, points: [{ beat: 0, values: [0] }, { beat: 2, values: [1] }, { beat: 4, values: [0] }] });
+    const sequence = initialNodeData('sequencer', doc, 'root') as import('../src/editor/sequencing').PatternBank;
+    expect(sequence.patterns[0].notes?.map(n => n.note)).toEqual([60, 64, 67, 72]);
+    expect(sequence.slots).toEqual([sequence.patterns[0].id]);
+    expect(initialNodeData('automation', doc, 'root')).toMatchObject({ clips: [], idle: [0], patterns: [{ length: 4, points: [{ beat: 0, values: [0] }, { beat: 4, values: [1] }] }] });
     doc.connections.push({ id: 'mod', from: 'out', output: 'out', to: 'osc', input: 'frequency' });
     expect(initialNodeData('automation', doc, 'root')).not.toHaveProperty('target');
     doc.nodes = [doc.nodes[0]];
-    expect(initialNodeData('automation', doc, 'root')?.points).toHaveLength(3);
+    expect((initialNodeData('automation', doc, 'root')?.patterns as unknown[])).toHaveLength(1);
   });
 });

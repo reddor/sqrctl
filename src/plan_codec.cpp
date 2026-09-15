@@ -86,7 +86,7 @@ struct Reader {
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     Writer w;
     w.u32(0x53515250);
-    w.u32(8);
+    w.u32(9);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -107,6 +107,7 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
         w.u64(r.source);
         w.u32(uint32_t(r.instrument));
         w.u64(r.endpoint);
+        w.u64(r.capture);
         w.u32(uint32_t(r.steps.size()));
         for (const auto& s : r.steps) {
             w.u32(uint32_t(s.transpose));
@@ -126,6 +127,17 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
             w.u64(e.note_key);
             w.u32(e.data);
         }
+        w.u32(uint32_t(s.patterns.size()));
+        for (const auto& pattern : s.patterns) {
+            w.u64(pattern.key);
+            w.f64(pattern.length);
+            w.u32(uint32_t(pattern.events.size()));
+            for (const auto& e : pattern.events) {
+                w.f64(e.beat);
+                w.u64(e.note_key);
+                w.u32(e.data);
+            }
+        }
     }
     w.u32(uint32_t(p.automation.size()));
     for (const auto& lane : p.automation) {
@@ -142,6 +154,30 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
             for (float value : point.values)
                 w.f32(value);
         }
+        w.u32(uint32_t(lane.patterns.size()));
+        for (const auto& pattern : lane.patterns) {
+            w.u64(pattern.key);
+            w.f64(pattern.length);
+            w.u32(pattern.linear);
+            w.u32(uint32_t(pattern.points.size()));
+            for (const auto& point : pattern.points) {
+                w.f64(point.beat);
+                for (auto v : point.values)
+                    w.f32(v);
+            }
+        }
+        w.u32(uint32_t(lane.clips.size()));
+        for (const auto& c : lane.clips) {
+            w.u64(c.pattern);
+            w.f64(c.beat);
+            w.f64(c.length);
+            w.f64(c.offset);
+            w.u32(c.loop);
+            w.u32(uint32_t(c.transpose));
+        }
+        w.u32(uint32_t(lane.idle.size()));
+        for (float v : lane.idle)
+            w.f32(v);
     }
     w.u32(uint32_t(p.samples.size()));
     for (const auto& s : p.samples) {
@@ -174,7 +210,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
     if (bytes.size() > 40 * 1024 * 1024)
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
-    if (r.u32() != 0x53515250 || r.u32() != 8)
+    if (r.u32() != 0x53515250 || r.u32() != 9)
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -200,6 +236,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         route.source = r.u64();
         route.instrument = int32_t(r.u32());
         route.endpoint = r.u64();
+        route.capture = r.u64();
         auto n = r.count(32);
         for (uint32_t k = 0; k < n; ++k)
             route.steps.push_back({int32_t(r.u32()), int32_t(r.u32()), int32_t(r.u32()), int32_t(r.u32())});
@@ -218,6 +255,19 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
             throw std::runtime_error("Sequence event capacity exceeded");
         for (uint32_t k = 0; k < n; ++k)
             s.events.push_back({r.f64(), r.u64(), r.u32()});
+        const auto patterns = r.count(64);
+        for (uint32_t k = 0; k < patterns; ++k) {
+            NotePattern pattern;
+            pattern.key = r.u64();
+            pattern.length = r.f64();
+            const auto events = r.count(2048);
+            sequence_events += events;
+            if (sequence_events > 131072)
+                throw std::runtime_error("Pattern bank capacity exceeded");
+            for (uint32_t e = 0; e < events; ++e)
+                pattern.events.push_back({r.f64(), r.u64(), r.u32()});
+            s.patterns.push_back(std::move(pattern));
+        }
         p.sequences.push_back(std::move(s));
     }
     count = r.count(128);
@@ -243,6 +293,32 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
                 point.values.push_back(r.f32());
             lane.points.push_back(std::move(point));
         }
+        const auto patterns = r.count(64);
+        for (uint32_t k = 0; k < patterns; ++k) {
+            CurvePattern pattern;
+            pattern.key = r.u64();
+            pattern.length = r.f64();
+            pattern.linear = r.count(1) != 0;
+            const auto points = r.count(4096);
+            automation_points += points;
+            automation_values += size_t(points) * width;
+            if (automation_points > 32768 || automation_values > 524288)
+                throw std::runtime_error("Curve bank capacity exceeded");
+            for (uint32_t i = 0; i < points; ++i) {
+                AutomationPoint point;
+                point.beat = r.f64();
+                for (uint32_t c = 0; c < width; ++c)
+                    point.values.push_back(r.f32());
+                pattern.points.push_back(std::move(point));
+            }
+            lane.patterns.push_back(std::move(pattern));
+        }
+        const auto clips = r.count(256);
+        for (uint32_t k = 0; k < clips; ++k)
+            lane.clips.push_back({r.u64(), r.f64(), r.f64(), r.f64(), r.count(1) != 0, int32_t(r.u32())});
+        const auto idle = r.count(max_channels);
+        for (uint32_t k = 0; k < idle; ++k)
+            lane.idle.push_back(r.f32());
         p.automation.push_back(std::move(lane));
     }
     count = r.count(128);

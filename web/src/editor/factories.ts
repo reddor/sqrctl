@@ -1,5 +1,6 @@
 import type { EngineDocument } from './types';
 import { inInstrument } from './mixer';
+import { initialBank } from './sequencing';
 
 export function initialNodeData(type: string, doc: EngineDocument, parent: string): Record<string, unknown> | undefined {
   if (type === 'master') throw new Error('Every patch already has its permanent master node.');
@@ -8,8 +9,7 @@ export function initialNodeData(type: string, doc: EngineDocument, parent: strin
   if (type === 'mixer.channel') return { target: 'mixer-sum' };
   if (type === 'mixer.sendto') return {};
   if (type === 'channel.map') return { channels: [0] };
-  if (type === 'sequencer') return { notes: [60, 64, 67, 72], beatsPerStep: 0.25, gate: 0.75, loop: true };
-  if (type === 'automation') return { length: 4, loop: true, points: [{ beat: 0, values: [0] }, { beat: 2, values: [1] }, { beat: 4, values: [0] }] };
+  if (type === 'sequencer' || type === 'automation') return initialBank(type);
   if (type === 'group.input' || type === 'group.output') {
     if (parent === 'root') throw new Error('Open a group or instrument before adding a group port.');
     const prefix = type === 'group.input' ? 'input' : 'output';

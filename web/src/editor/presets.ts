@@ -1,21 +1,34 @@
 import { freshId } from './actions';
-import { EDITOR_METADATA_KEY, type EngineDocument, type Operation } from './types';
+import { EDITOR_METADATA_KEY, type EngineDocument, type Operation, type NodeTypeDescriptor } from './types';
 import { starterSynthPreset } from '../presets/builtins';
+import { initialBank } from './sequencing';
+import { layoutDocument } from './layout';
+import { editorMetadata } from './parameters';
 
-export function starterInstrument(doc: EngineDocument) {
+export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()) {
   const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'note', 'osc', 'env', 'gain', 'send', 'channel'].map((key) => [key, freshId()]));
   const ops: Operation[] = [];
   const add = (id: string, type: string, parent: string, x: number, y: number, name: string, data = {}, parameters = {}) => ops.push({ op: 'node.create', id, type, parent, name, data, parameters, metadata: { [EDITOR_METADATA_KEY]: { position: [x, y] } } });
   const wire = (from: string, output: string, to: string, input: string) => ops.push({ op: 'connect', from, output, to, input });
-  const y = 100 + doc.nodes.filter((n) => n.parent === 'root').length * 80;
+  const layout = layoutDocument(doc, types);
+  const existing = doc.nodes.filter(n => n.parent === 'root');
+  // Freeze unsaved source positions before adding cards changes auto-layout.
+  // In particular Mixer Sum must not slide over the playable keyboard.
+  for (const node of existing) {
+    const rect = layout.get(node.id);
+    if (rect && node.id !== 'master' && !editorMetadata(node).position) ops.push({ op: 'node.metadata.set', id: node.id, key: EDITOR_METADATA_KEY, value: { ...editorMetadata(node), position: [rect.x, rect.y] } });
+  }
+  const y = Math.max(20, ...existing.map(node => { const rect = layout.get(node.id); return rect ? rect.y + rect.height : 0; })) + 80;
   const presetIds: Record<string, string> = { synth: ids.instrument, note: ids.note, osc: ids.osc, env: ids.env, gain: ids.gain, send: ids.send };
   for (const node of starterSynthPreset.graph.nodes) {
     ops.push({ op: 'node.create', ...structuredClone(node), id: presetIds[node.id], parent: node.id === 'synth' ? 'root' : presetIds[node.parent],
       ...(node.id === 'synth' ? { metadata: { [EDITOR_METADATA_KEY]: { position: [500, y] } } } : {}) });
   }
   add(ids.keys, 'midi.input', 'root', 80, y, 'Keyboard');
-  add(ids.sequence, 'sequencer', 'root', 80, y + 320, 'Melody', { notes: [60, 64, 67, 72, 67, 64, 62, 67], beatsPerStep: 0.25, gate: 0.7, loop: true });
-  wire(ids.keys, 'out', ids.instrument, 'midi'); wire(ids.sequence, 'out', ids.instrument, 'midi');
+  const bank = initialBank('sequencer');
+  bank.clips = [{ id: freshId(), pattern: bank.patterns[0].id, beat: 0, length: 16, loop: true }];
+  add(ids.sequence, 'sequencer', 'root', 80, y + 320, 'Melody', bank);
+  wire(ids.keys, 'out', ids.sequence, 'in'); wire(ids.sequence, 'out', ids.instrument, 'midi');
   for (const edge of starterSynthPreset.graph.connections) wire(presetIds[edge.from], edge.output, presetIds[edge.to], edge.input);
   add(ids.channel, 'mixer.channel', 'root', 920, y, starterSynthPreset.title);
   wire(ids.instrument, 'audio', ids.channel, 'in');

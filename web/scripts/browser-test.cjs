@@ -509,13 +509,13 @@ const fixture = { operations: [
     await page.evaluate((id) => window.__editor.getState().openPattern(id), melody.id);
     await page.getByRole('spinbutton', { name: 'MIDI note', exact: true }).fill('65');
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
-    await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.notes[0].note === 65, melody.id);
+    await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.patterns[0].notes[0].note === 65, melody.id);
     await page.getByRole('button', { name: 'Close editor', exact: true }).click();
     await page.evaluate(() => window.__editor.getState().play());
     await page.waitForFunction(() => window.__editor.getState().audioPeak > 0.001);
     await page.evaluate(() => window.__editor.getState().stop());
     await assertHealthy();
-    checks.push('starter instrument is one undoable edit; step sequencer editing and playback produce audio');
+    checks.push('starter instrument is one undoable edit; bank pattern editing and arrangement playback produce audio');
 
     await page.evaluate((id) => window.__editor.getState().select(id), keyboard.id);
     await page.getByRole('button', { name: /fit view/i }).click();

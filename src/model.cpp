@@ -85,13 +85,17 @@ const std::map<std::string, Descriptor>& registry() {
         add("midi.transpose", {midi_port("in")}, {midi_port("out")});
         add("midi.filter", {midi_port("in")}, {midi_port("out")});
         add("midi.merge", {midi_port("in")}, {midi_port("out")});
-        add("sequencer", {}, {midi_port("out")});
+        add("sequencer", {midi_port("in")}, {midi_port("out")});
         add("automation", {}, {signal("out")});
         return r;
     }();
     return result;
 }
+Sequence compile_sequence_bank(const Node&);
+Automation compile_automation_bank(const Node&);
 Sequence compile_sequence(const Node& n) {
+    if (n.data.contains("patterns"))
+        return compile_sequence_bank(n);
     const auto& data = n.data;
     const auto& notes = data.at("notes");
     require(notes.is_array() && notes.size() <= 1024,
@@ -172,6 +176,8 @@ Sequence compile_sequence(const Node& n) {
     return sequence;
 }
 Automation compile_automation(const Node& node) {
+    if (node.data.contains("patterns"))
+        return compile_automation_bank(node);
     const auto& data = node.data;
     require(!data.contains("target"), "Automation uses an out signal; target references are not supported");
     const auto& points = data.at("points");
@@ -204,6 +210,7 @@ Automation compile_automation(const Node& node) {
     require(a.points.front().beat == 0, "Automation must begin at beat zero");
     return a;
 }
+#include "sequence_model.inc"
 Document::Document() {
     nodes.emplace("root", Node{"root", "group", "", 0, Json::object(), Json::object(), "Root"});
     nodes.emplace("master", Node{"master", "master", "root", next_id++, Json::object(), Json::object(), "Master"});

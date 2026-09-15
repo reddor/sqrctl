@@ -29,6 +29,7 @@ import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
 import { mixerChannels, setMixerSendOperations } from './mixer';
+import { bankFor, type LaneAction, type RecordedTake } from './sequencing';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -41,7 +42,16 @@ interface EditorState {
   selectedConnection: string | null;
   readConnections(edges: string[], scope: string): Promise<MonitorResponse>;
   patternNode: string | null;
-  openPattern(id: string): void;
+  patternId: string | null;
+  workspace: 'patch' | 'arrange' | 'live';
+  setWorkspace(view: 'patch' | 'arrange' | 'live'): void;
+  openPattern(id: string, patternId?: string): void;
+  sequenceBusy: boolean;
+  committedTake: string | null;
+  launchPatterns(actions: LaneAction[], quantization?: number): Promise<void>;
+  recordPerformance(nodeId?: string): Promise<void>;
+  finishRecording(): Promise<void>;
+  sequenceEdit(operations: Operation[], label: string): Promise<boolean>;
   closePattern(): void;
   midiDevices: MidiDevice[];
   browserMidiEnabled: boolean;
@@ -175,7 +185,8 @@ export const useEditor = create<EditorState>((set, get) => {
   const historyState = () => set({ canUndo: !!history.undo.length, canRedo: !!history.redo.length, undoLabel: history.undo.at(-1)?.label ?? '', redoLabel: history.redo.at(-1)?.label ?? '' });
   const clearHistory = () => { history.clear(); historyState(); };
 
-  const reportError = (error: unknown) => set({ lastError: error instanceof Error ? error.message : String(error) });
+  let errorGeneration = 0;
+  const reportError = (error: unknown) => { ++errorGeneration; set({ lastError: error instanceof Error ? error.message : String(error) }); };
   // Serialize writes. Metadata builders read the latest document when their
   // turn arrives, so moving a node cannot overwrite a just-edited slider range.
   const enqueue = (action: (target: SqrctlClient) => Promise<void>): Promise<boolean> => {
@@ -183,7 +194,8 @@ export const useEditor = create<EditorState>((set, get) => {
     const task = transactionQueue.then(async () => {
       if (!targetClient || targetClient !== client || !get().connected) throw new Error('The engine connection changed. Please retry the edit.');
       writing = true;
-      try { await action(targetClient); set({ lastError: null }); }
+      const errorsBefore = errorGeneration;
+      try { await action(targetClient); if (errorGeneration === errorsBefore) set({ lastError: null }); }
       finally {
         writing = false;
         const expected = history.redo.at(-1)?.before ?? history.undo.at(-1)?.after;
@@ -365,7 +377,58 @@ export const useEditor = create<EditorState>((set, get) => {
       return client.request<MonitorResponse>('monitor.read', { edges, scope });
     },
     patternNode: null,
-    openPattern(id) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); set({ patternNode: id }); } },
+    patternId: null,
+    workspace: 'patch',
+    setWorkspace(workspace) { set({ workspace }); },
+    sequenceBusy: false,
+    committedTake: null,
+    sequenceEdit(operations, label) { return sendTransaction(operations, label); },
+    openPattern(id, patternId) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0]?.id ?? null : null) }); } },
+    async launchPatterns(actions, quantization = 4) {
+      try {
+        if (!client) return;
+        const nodes = get().document?.nodes ?? [];
+        const convert = actions.flatMap(a => { const node = nodes.find(n => n.id === a.nodeId); return node && !Array.isArray(node.data.patterns) ? [{ op: 'node.data' as const, id: node.id, data: bankFor(node) }] : []; });
+        if (convert.length && !await sendTransaction(convert, 'Create pattern bank')) return;
+        await transport?.audio?.start({ audible: get().audible });
+        await client.request('sequencer.launch', { actions, quantization });
+        await get().refreshStatus();
+      } catch (error) { reportError(error); }
+    },
+    async recordPerformance(nodeId) {
+      if (get().sequenceBusy || !client) return;
+      set({ sequenceBusy: true });
+      try {
+        if (nodeId) { const node = get().document?.nodes.find(n => n.id === nodeId); if (node && !Array.isArray(node.data.patterns) && !await sendTransaction([{ op: 'node.data', id: node.id, data: bankFor(node) }], 'Create pattern bank')) return; }
+        await transport?.audio?.start({ audible: get().audible });
+        await client.request('sequencer.record', { action: 'start', ...(nodeId ? { nodeId } : {}) });
+        await get().refreshStatus();
+      } catch (error) { reportError(error); }
+      finally { set({ sequenceBusy: false }); }
+    },
+    async finishRecording() {
+      if (get().sequenceBusy || !client) return;
+      const target = client;
+      set({ sequenceBusy: true });
+      try {
+        await target.request('sequencer.record', { action: 'stop' });
+        let take: RecordedTake = {};
+        for (let i = 0; i < 60; i++) {
+          if (client !== target) throw new Error('The engine connection changed.');
+          take = await target.request<RecordedTake>('sequencer.take');
+          if (take.state === 'ready' || !take.id) break;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        if (take.id && take.state !== 'ready') throw new Error('The renderer has not finished the take. Resume audio and finish recording again.');
+        if (take.id && take.id !== get().committedTake) {
+          if (take.incomplete) throw new Error('Recording was interrupted or exceeded capacity. The take is retained in the engine; it has not replaced the arrangement.');
+          if (take.operations?.length && !await sendTransaction(take.operations, 'Record performance')) return;
+          set({ committedTake: take.id });
+        }
+        await get().refreshStatus();
+      } catch (error) { reportError(error); }
+      finally { set({ sequenceBusy: false }); }
+    },
     closePattern() { set({ patternNode: null }); },
     selectedIds: [],
     currentGroup: 'root',
@@ -378,7 +441,7 @@ export const useEditor = create<EditorState>((set, get) => {
     audioPeak: null,
     async addStarterInstrument() {
       let instrumentId = '';
-      if (await sendTransaction(() => { const result = starterInstrument(get().document!); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
+      if (await sendTransaction(() => { const result = starterInstrument(get().document!, get().types); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
     },
     async sendNote(nodeId, note, on, incarnation = get().document?.nodes.find((n) => n.id === nodeId)?.incarnation) {
       const target = client;
@@ -700,7 +763,13 @@ export const useEditor = create<EditorState>((set, get) => {
       try { if (client && get().connected) { await transport?.audio?.start({ audible: get().audible }); await client.transport_('play'); set({ playing: true }); await get().refreshStatus(); } } catch (error) { reportError(error); }
     },
     async stop() {
-      try { if (client) await client.transport_('stop'); set({ playing: false }); await get().refreshStatus(); } catch (error) { reportError(error); }
+      try {
+        const take = get().engineStatus?.sequencing?.take;
+        if (client) await client.transport_('stop');
+        set({ playing: false });
+        if (take && ['pending', 'recording', 'finishing'].includes(take.state)) await get().finishRecording();
+        await get().refreshStatus();
+      } catch (error) { reportError(error); }
     },
     async panic() {
       try { if (client) await client.transport_('panic'); } catch (error) { reportError(error); }

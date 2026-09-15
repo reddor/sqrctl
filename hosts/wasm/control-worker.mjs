@@ -1,5 +1,5 @@
 import createModule from '../../build/wasm/sqrctl.mjs';
-let wasm, engine;
+let wasm, engine, performanceRecords;
 let follower = false, ready = false;
 const sessions = new Set();
 function withString(text, fn) {
@@ -45,6 +45,8 @@ onmessage = async ({ data }) => {
       } });
       follower = !!data.follower;
       engine = wasm._sqr_create(data.sampleRate, 0, follower ? 1 : 0);
+      performanceRecords = wasm._malloc(128 * 56);
+      if (!performanceRecords) throw new Error('Sequencing output memory capacity exceeded');
       if (!engine) throw new Error('Control engine initialization failed');
       if (follower && !wasm._sqr_connect_upstream(engine)) throw new Error('Follower connection failed');
       drainAll();
@@ -59,6 +61,12 @@ onmessage = async ({ data }) => {
       // Plan/event messages precede the acknowledgement, allowing hosts to await activation.
       sessions.add(data.session);
       drainAll();
+    } else if (data.type === 'performance') {
+      if (data.count > 128 || data.records.byteLength !== 128 * 56) throw new Error('Invalid sequencing output');
+      wasm.HEAPU8.set(data.records, performanceRecords);
+      wasm._sqr_receive_performance(engine, performanceRecords, data.count, data.overflow ? 1 : 0);
+      drainAll();
+      postMessage({ type: 'performance-ack' });
     } else if (data.type === 'midi-output') {
       for (let i = 0; i < Math.min(128, data.count); i++) {
         const offset = i * 5;

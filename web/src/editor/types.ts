@@ -56,6 +56,7 @@ export interface HelloResult {
 }
 
 export interface StatusResult {
+  sequencing?: import('./sequencing').SequencingStatus;
   revision: string;
   activeRevision: string | null;
   frame: string | null;

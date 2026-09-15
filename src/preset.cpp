@@ -89,7 +89,7 @@ Definition definition(const Json& preset) {
     Json types = Json::object();
     for (const auto& [id, n] : result.graph.nodes)
         if (id != "root" && id != "master" && id != "mixer-sum")
-            types[n.type] = 1;
+            types[n.type] = node_type_version(n.type);
     result.requirements = {{"nodeTypes", types},
                            {"context", result.voice         ? "instrument"
                                        : result.instruments ? "outside-instrument"
@@ -203,7 +203,7 @@ Json capture_preset(const Document& document, const Json& options) {
         }
         voice |= n.type == "note" && !in_voice;
         instruments |= n.type == "instrument" || n.type == "mixer.channel" || n.type == "mixer.sendto";
-        types[n.type] = 1;
+        types[n.type] = node_type_version(n.type);
         nodes.push_back({{"id", local},
                          {"type", n.type},
                          {"parent", id == root ? "" : ids.at(n.parent)},

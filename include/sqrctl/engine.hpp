@@ -24,6 +24,9 @@ struct Descriptor {
     std::vector<Port> outputs;
 };
 const std::map<std::string, Descriptor>& registry();
+inline uint32_t node_type_version(const std::string& type) {
+    return type == "sequencer" || type == "automation" ? 2 : 1;
+}
 struct Node {
     std::string id, type, parent;
     uint64_t incarnation{};
@@ -102,6 +105,15 @@ class Engine {
     uint64_t last_active_revision_{};
     uint64_t structure_revision_{};
     bool plan_dirty_{};
+    uint64_t performance_counter_{};
+    Json performance_state_ = Json::object();
+    Json take_ = Json::object();
+    std::map<uint64_t, Json> take_open_;
+    std::map<int, std::deque<size_t>> take_notes_;
+    std::array<bool, 16> take_sustain_{};
+    std::array<std::vector<size_t>, 16> take_released_;
+    Json sequence_request(const std::string&, const Json&);
+    Json take_operations() const;
     void send(const std::string&, Json);
     Json execute(const std::string&, const Json&);
     void commit(Document candidate);
@@ -121,6 +133,7 @@ class Engine {
     // Host-only return path for a renderer on another thread/process (e.g. WASM).
     void midi_output(uint64_t source, uint64_t frame, uint32_t data);
     void midi_output_panic();
+    void performance_output(const PerformanceEvent&);
     const Document& document() const {
         return document_;
     }

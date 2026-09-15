@@ -11,9 +11,11 @@ class SqrctlProcessor extends AudioWorkletProcessor {
     this.maxFrames = 1024;
     this.frames = 0; this.peak = 0; this.ready = false;
     this.midiPending = false;
+    this.performancePending = false;
     this.port.onmessage = async ({ data }) => {
       try {
         if (data.type === 'midi-output-ack') { this.midiPending = false; return; }
+        if (data.type === 'performance-ack') { this.performancePending = false; return; }
         if (data.type === 'init') {
           const module = new WebAssembly.Module(data.bytes);
           this.wasm = await createModule({ instantiateWasm(imports, receive) {
@@ -24,6 +26,9 @@ class SqrctlProcessor extends AudioWorkletProcessor {
           this.midi = this.wasm._malloc(128 * 5 * 4);
           if (!this.midi) throw new Error('MIDI output memory capacity exceeded');
           this.midiView = new Uint32Array(this.wasm.HEAPU8.buffer, this.midi, 128 * 5);
+          this.performanceRecords = this.wasm._malloc(128 * 56);
+          if (!this.performanceRecords) throw new Error('Sequencing output memory capacity exceeded');
+          this.performanceView = new Uint8Array(this.wasm.HEAPU8.buffer, this.performanceRecords, 128 * 56);
           this.output = this.wasm._malloc(this.channels * this.maxFrames * 4);
           this.input = this.wasm._malloc(this.inputChannels * this.maxFrames * 4);
           if (!this.renderer || !this.output || !this.input) throw new Error('Render memory capacity exceeded');
@@ -72,6 +77,7 @@ class SqrctlProcessor extends AudioWorkletProcessor {
           this.wasm._sqr_render_destroy(this.renderer);
           this.wasm._free(this.input); this.wasm._free(this.output);
           this.wasm._free(this.midi);
+          this.wasm._free(this.performanceRecords);
           this.renderer = this.input = this.output = 0;
         }
         this.port.postMessage({ id: data.id, ok: true });
@@ -89,6 +95,14 @@ class SqrctlProcessor extends AudioWorkletProcessor {
       else this.inputViews[n][c].fill(0);
     }
     this.wasm._sqr_render_process_io(this.renderer, this.input, this.inputChannels, this.output, this.channels, n);
+    if (!this.performancePending) {
+      const count = this.wasm._sqr_render_performance(this.renderer, this.performanceRecords, 128);
+      const overflow = this.wasm._sqr_render_performance_overflow(this.renderer);
+      if (count || overflow) {
+        this.performancePending = true;
+        this.port.postMessage({ type: 'performance', records: this.performanceView, count, overflow });
+      }
+    }
     if (!this.midiPending) {
       let midiCount = this.wasm._sqr_render_midi_output(this.renderer, this.midi, 128);
       const midiPanic = this.wasm._sqr_render_midi_panic(this.renderer);

@@ -81,6 +81,7 @@ struct Route {
     int32_t instrument{-1};
     uint64_t endpoint{};
     std::vector<MidiStep> steps;
+    uint64_t capture{}; // Sequencer input tap; audible pass-through has its own route.
 };
 struct InstrumentSpec {
     uint64_t key{};
@@ -94,22 +95,57 @@ struct SequenceEvent {
     uint32_t data{};
     bool operator==(const SequenceEvent&) const = default;
 };
+struct ClipPlacement {
+    uint64_t pattern{};
+    double beat{}, length{}, offset{};
+    bool loop{true};
+    int32_t transpose{};
+    bool operator==(const ClipPlacement&) const = default;
+};
+struct NotePattern {
+    uint64_t key{};
+    double length{};
+    std::vector<SequenceEvent> events;
+    bool operator==(const NotePattern&) const = default;
+};
 struct Sequence {
     uint64_t source{};
     double length{};
     bool loop{true};
     std::vector<SequenceEvent> events;
+    std::vector<NotePattern> patterns;
     bool operator==(const Sequence&) const = default;
+};
+// mode: 0 follows arrangement, 1 plays a live pattern, 2 is stopped in Live.
+struct ClipPlayer {
+    uint32_t mode{}, pending_mode{};
+    uint64_t pattern{}, pending_pattern{}, pending_batch{};
+    double start{}, pending_beat{};
+    bool loop{true}, pending_loop{true}, pending{};
+};
+struct HeldSequenceNote {
+    uint64_t key{};
+    uint32_t data{};
 };
 struct SequenceRuntime {
     uint32_t cursor{};
     uint64_t cycle{};
     bool initialized{};
+    ClipPlayer player;
+    std::array<HeldSequenceNote, 1024> held{};
+    uint32_t held_count{};
 };
 struct AutomationPoint {
     double beat{};
     std::vector<float> values;
     bool operator==(const AutomationPoint&) const = default;
+};
+struct CurvePattern {
+    uint64_t key{};
+    double length{};
+    bool linear{true};
+    std::vector<AutomationPoint> points;
+    bool operator==(const CurvePattern&) const = default;
 };
 struct Automation {
     uint64_t key{};
@@ -117,12 +153,16 @@ struct Automation {
     bool loop{}, linear{true};
     std::vector<uint64_t> targets;
     std::vector<AutomationPoint> points;
+    std::vector<CurvePattern> patterns;
+    std::vector<ClipPlacement> clips;
+    std::vector<float> idle;
     bool operator==(const Automation&) const = default;
 };
 struct AutomationRuntime {
     std::vector<uint32_t> parameters;
     uint32_t cursor{};
     double last_beat{-1};
+    ClipPlayer player;
 };
 struct ParameterRuntime {
     uint64_t key{}, target_revision{};
@@ -152,7 +192,28 @@ struct PlanSpec {
     std::vector<ProbeSpec> probes;
     uint32_t implicit_adds{};
 };
-enum class EventKind : uint32_t { midi, parameter, panic, play, stop, seek, tempo, source_offline };
+enum class EventKind : uint32_t {
+    midi,
+    parameter,
+    panic,
+    play,
+    stop,
+    seek,
+    tempo,
+    source_offline,
+    clip,
+    record,
+    clip_commit
+};
+enum class PerformanceKind : uint32_t { queued, applied, record_start, record_end, reset, overflow, note };
+struct PerformanceEvent {
+    PerformanceKind kind{};
+    uint32_t mode{};
+    uint64_t source{}, pattern{}, frame{};
+    double beat{}, start{};
+    bool loop{true};
+    uint32_t data{};
+};
 struct Event {
     uint64_t frame{};
     uint64_t source{};
@@ -287,6 +348,8 @@ class Renderer {
     PreparedPlan* active_{};
     SpscQueue<Event, max_events> incoming_;
     SpscQueue<Event, max_events> outgoing_;
+    std::unique_ptr<SpscQueue<PerformanceEvent, max_events>> performance_;
+    std::atomic<bool> performance_overflow_{};
     std::array<Event, max_events> scheduled_{};
     uint32_t scheduled_count_{};
     std::atomic<bool> panic_{};
@@ -304,6 +367,8 @@ class Renderer {
     double beat_{}, beat_error_{};
     float tempo_{120};
     bool playing_{};
+    bool recording_{};
+    uint64_t record_source_{};
     bool external_output_{true};
     uint32_t quantum_{render_quantum};
     void activate() noexcept;
@@ -312,6 +377,11 @@ class Renderer {
     void midi(const Event&) noexcept;
     void all_notes_off(uint64_t source = 0, uint64_t origin = 0) noexcept;
     void render_parameters(uint32_t) noexcept;
+    void sequence_event(const Sequence&, SequenceRuntime&, const SequenceEvent&) noexcept;
+    void release_sequence(uint64_t, SequenceRuntime&) noexcept;
+    void performance(PerformanceKind, uint64_t source = 0, const ClipPlayer* player = nullptr) noexcept;
+    void clip_players(uint32_t&) noexcept;
+    void reset_players(bool interrupted = false) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,
                      const std::vector<float*>&, CoefficientBank&, Voice*, const float* const*, uint32_t,
                      uint32_t, uint32_t, const float* const*) noexcept;
@@ -349,9 +419,21 @@ class Renderer {
     uint64_t dropped_events() const noexcept {
         return dropped_.load(std::memory_order_relaxed);
     }
-    double beat() const noexcept { return published_beat_.load(std::memory_order_relaxed); }
-    float tempo() const noexcept { return published_tempo_.load(std::memory_order_relaxed); }
-    bool playing() const noexcept { return published_playing_.load(std::memory_order_relaxed); }
+    bool poll_performance(PerformanceEvent& event) noexcept {
+        return performance_->pop(event);
+    }
+    bool poll_performance_overflow() noexcept {
+        return performance_overflow_.exchange(false);
+    }
+    double beat() const noexcept {
+        return published_beat_.load(std::memory_order_relaxed);
+    }
+    float tempo() const noexcept {
+        return published_tempo_.load(std::memory_order_relaxed);
+    }
+    bool playing() const noexcept {
+        return published_playing_.load(std::memory_order_relaxed);
+    }
 };
 std::vector<uint8_t> encode_plan(const PlanSpec&);
 PlanSpec decode_plan(std::span<const uint8_t>);

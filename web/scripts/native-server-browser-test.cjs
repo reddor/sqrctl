@@ -52,6 +52,7 @@ const { chromium } = require('playwright');
       saved.nextId = String(BigInt(saved.nextId) + 100n);
       await get().loadDocument(JSON.stringify(saved));
       check();
+      const baselineConnections = JSON.stringify(get().document.connections);
       for (let i = 0; i < 64; ++i) {
         await get().connectPorts(source, 'out', target, 'in');
         check();
@@ -66,7 +67,7 @@ const { chromium } = require('playwright');
           if (!get().document.connections.some((e) => e.id === edge.id && e.input === 'gain')) throw new Error('Undo lost wire');
           await get().redo(); check();
         }
-        if (get().document.connections.length !== 1 || get().document.connections[0].id !== occupied) throw new Error('Wire state diverged');
+        if (JSON.stringify(get().document.connections) !== baselineConnections) throw new Error('Wire state diverged');
       }
     });
     const second = await browser.newPage();
@@ -99,18 +100,33 @@ const { chromium } = require('playwright');
     const editor = first.getByRole('dialog', { name: 'Automation editor', exact: true });
     await editor.getByRole('spinbutton', { name: 'Channel 1 value', exact: true }).fill('0.75');
     await editor.getByRole('button', { name: 'Apply changes', exact: true }).click();
-    await second.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id)?.data.points[0].values[0] === .75, lane);
+    await second.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id)?.data.patterns[0].points[0].values[0] === .75, lane);
     await editor.getByRole('spinbutton', { name: 'Channel 1 value', exact: true }).fill('0.5');
-    await second.evaluate(async (id) => { const s = window.__editor.getState(); const n = s.document.nodes.find((n) => n.id === id); await s.setNodeData(id, { ...n.data, loop: !n.data.loop }); }, lane);
+    await second.evaluate(async (id) => { const s = window.__editor.getState(); const n = s.document.nodes.find((n) => n.id === id); await s.setNodeData(id, { ...n.data, patterns: n.data.patterns.map((p, i) => i === 0 ? { ...p, loop: !p.loop } : p) }); }, lane);
     await editor.getByText(/Settings changed elsewhere/).waitFor();
     assert.equal(await editor.getByRole('button', { name: 'Apply changes', exact: true }).isDisabled(), true);
     await editor.getByRole('button', { name: 'Reload settings', exact: true }).click();
     assert.equal(await editor.getByRole('spinbutton', { name: 'Channel 1 value', exact: true }).inputValue(), '0.75');
     await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
+    const recording = await first.evaluate(async () => {
+      const get = () => window.__editor.getState();
+      await get().createNode('midi.input', [100, 600]); const keys = get().selected;
+      await get().createNode('sequencer', [500, 600]); const sequence = get().selected;
+      await get().connectPorts(keys, 'out', sequence, 'in');
+      await get().recordPerformance(sequence);
+      return { keys, sequence };
+    });
+    await first.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.take?.state === 'recording');
+    await first.evaluate(keys => window.__editor.getState().sendNote(keys, 65, true), recording.keys);
+    await first.waitForTimeout(150);
+    await first.evaluate(async keys => { await window.__editor.getState().sendNote(keys, 65, false); await window.__editor.getState().finishRecording(); }, recording.keys);
+    await second.waitForFunction(id => window.__editor.getState().document.nodes.find(n => n.id === id)?.data.patterns.length === 2, recording.sequence);
+    assert.equal(await second.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id).data.patterns[1].notes[0].note, recording.sequence), 65);
+    assert.equal(await second.evaluate(() => window.__editor.getState().engineStatus?.sequencing?.take), null);
     assert.equal(await first.evaluate(() => window.__editor.getState().lastError), null);
     assert.deepEqual(errors, []);
     await first.screenshot({ path: path.join(root, 'build/native-server-browser.png') });
-    console.log('Native server browser: production assets, 64 loaded-patch connect/reconnect/disconnect cycles with undo/redo, two editors, MIDI reload, preset insertion, and pattern editing with concurrent drafts passed.');
+    console.log('Native server browser: production assets, 64 loaded-patch connection cycles with undo/redo, two editors, MIDI reload, preset insertion, concurrent pattern drafts, and local MIDI recording replicated as a shared pattern passed.');
   } finally {
     if (browser) await browser.close();
     if (server.exitCode === null) { server.kill(); await once(server, 'exit'); }

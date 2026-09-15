@@ -127,6 +127,9 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 | `unsubscribe` | `subscriptionId` |
 | `parameter.schedule` | `nodeId`, `portId`, full-width `values`, decimal-string local `frame`; transient |
 | `transport` | Local `action: play/stop/panic/seek`; seek uses `beat` |
+| `sequencer.launch` | Local `actions: [{nodeId, action: launch/stop/return, patternId?, loop?}]`, `quantization` in beats (0 = now) |
+| `sequencer.record` | Local `action: start/stop`; optional `nodeId` records that sequencer's MIDI input instead of Live launches |
+| `sequencer.take` | Latest local take, including ready-to-apply transaction `operations` when finished |
 | `device.register` | `deviceKey`, `direction: input/output`, optional `name`, `parent`, `nodeId` for rebinding; `takeOver: true` explicitly replaces an existing endpoint's active owner |
 | `device.unregister` | `nodeId`; owning session releases the endpoint and its notes, retaining the node and wiring |
 | `midi.note` | `nodeId`, decimal-string `incarnation`, integer `note` and `velocity` (0..127; velocity 0 releases). Session-local virtual notes; no device registration required. |
@@ -250,28 +253,27 @@ Core node types include:
 | Channels and I/O | `channel.map`, `channel.merge`, `channel.sum`, `audio.input`, `audio.output` |
 | MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `automation` |
 
-`sequencer` accepts the original numeric step format, or polyphonic notes with beat positions, durations, velocities and channels. Store the following object in its `data` and connect its MIDI `out` port to an instrument:
+`sequencer` has MIDI `in` and `out` ports. Connect a keyboard to `in` and an instrument to `out` for live monitoring and note recording. Its pattern bank is shared by the global **Live** and **Arrange** workspaces:
 
 ```json
 {
-  "length": 4,
-  "notes": [
-    { "beat": 0, "duration": 2, "note": 60, "velocity": 100 },
-    { "beat": 0, "duration": 3, "note": 64, "velocity": 85 },
-    { "beat": 2, "duration": 1, "note": 67, "channel": 0 }
-  ],
-  "clips": [
-    { "beat": 0, "repeats": 4 },
-    { "beat": 24, "repeats": 2, "transpose": 12 }
-  ],
-  "songLength": 32,
-  "loop": false
+  "patterns": [{
+    "id": "a", "name": "Verse", "length": 4, "loop": true,
+    "notes": [
+      { "beat": 0, "duration": 2, "note": 60, "velocity": 100, "channel": 0 },
+      { "beat": 2, "duration": 1, "note": 67, "velocity": 85, "channel": 0 }
+    ]
+  }],
+  "slots": ["a", null, "a"],
+  "clips": [{ "id": "intro", "pattern": "a", "beat": 0, "length": 16, "offset": 0, "loop": true, "transpose": 0 }]
 }
 ```
 
-`length` is the pattern duration in beats. Each note must fit within that pattern. An empty `notes` array with an explicit length is a silent pattern. Clips place repeated/transposed copies on the timeline; `songLength` optionally extends its end. Without clips the pattern loops by default; with clips it plays once by default. Same-beat note-offs precede note-ons within each sequencer. Overlapping notes of the same pitch have separate identities for internal voice release. MIDI 1.0 output cannot carry those identities to external hardware.
+`length` and placements use beats. Each note fits within its pattern; empty patterns are valid. Live slots reference pattern IDs; empty slots leave playback unchanged. Arrangement clips reference the same patterns and cannot overlap in one lane. Clip length can repeat or trim a pattern. **Make unique** creates an independent variation. Same-beat note-offs precede note-ons; identical pitches have separate identities for internal voice release. External MIDI 1.0 cannot carry those identities.
 
-Transport timing stays in beats, including note-offs, so durations follow tempo changes. Stop and seek clear held notes. Seek skips notes that started before the seek position; note chasing is not implemented. Unchanged patterns keep their playback cursors across graph replacement. Editing a note pattern or MIDI routing currently resets held voices. Notes, clips and automation lanes live in the shared node tree and replicate normally. Recording, swing, reusable shared pattern assets, and seamless note-pattern edits remain future work.
+Live launches use the renderer's shared clock and can be quantized individually or as a scene. Live takes over a lane until **Return to arrangement**; stopped Live lanes stay silent. Stop and seek clear overrides and held notes. Seek/offsets skip notes whose onset is earlier; note chasing is not implemented. Unchanged lanes and Live patterns retain playback across graph replacement, including saving a take. Editing the playing pattern releases that sequencer's notes while preserving unrelated MIDI voices when routing is unchanged.
+
+**Record** captures Live launches and stops into arrangement clips, copying the played pattern contents. Finishing inserts the complete take as one undoable edit. The red button in a MIDI lane header records incoming notes into a new pattern, including velocity, channel and sustain duration. Recording currently uses fixed tempo and locks patch edits. See [the sequencing guide](docs/sequencing.md) for the workflow, schema, limits and remaining work.
 
 `examples/track.json` contains an eight-instrument, 64-beat arrangement at 128 BPM, including synthesized drums, shared effects, master fade, looping bass-filter and pulse-width automation, and stepped echo levels. It needs no sample assets. `node scripts/generate-track.mjs` regenerates it.
 
@@ -299,7 +301,7 @@ During transport playback the output supplies sample-accurate values, with no ad
 
 Automation has only the signal-output form. Direct-target automation is not supported. The bundled track uses ordinary wires for every automation connection.
 
-Lanes currently span the timeline from beat zero, with optional looping. Automation clip placements, curved interpolation, recording, touch/latch modes and note chasing remain future work.
+Automation also supports `patterns`, `slots` and `clips` in the bank shape above. Each pattern contains `length`, `points` and `interpolation` instead of notes, and every pattern has the same channel width. Bank `idle` values define the output when stopped or outside clips. Automation can launch independently or with the note patterns in a scene. A Live one-shot returns to the arranged curve at the current song position; explicit Stop uses idle values. Recording Live automation launches creates arrangement clips. Recording knob gestures, curved interpolation and touch/latch modes remain future work.
 
 ### Pattern editors
 

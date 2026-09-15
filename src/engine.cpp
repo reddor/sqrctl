@@ -1,6 +1,6 @@
 #include "sqrctl/engine.hpp"
-#include "sqrctl/preset.hpp"
 #include "sqrctl/monitor.hpp"
+#include "sqrctl/preset.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -31,7 +31,8 @@ bool local_method(const std::string& m) {
            m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read";
 }
 bool local_performance(const std::string& m) {
-    return m == "transport" || m == "midi.send" || m == "midi.note" || m == "parameter.schedule";
+    return m == "transport" || m == "midi.send" || m == "midi.note" || m == "parameter.schedule" ||
+           m.starts_with("sequencer.");
 }
 bool only_metadata_changed(const Document& before, const Document& after) {
     auto without_metadata = [](const Document& document) {
@@ -260,6 +261,11 @@ void Engine::publish() {
 Json Engine::execute(const std::string& session, const Json& request) {
     const auto m = method(request);
     const auto& p = request.value("params", Json::object());
+    const auto take_state = take_.value("state", std::string());
+    if ((take_state == "pending" || take_state == "recording" || take_state == "finishing") &&
+        (m == "transaction" || m == "document.load" || m == "preset.instantiate" ||
+         m == "parameter.schedule"))
+        throw Error("recording", "Finish recording before editing the patch or parameters");
     if (m == "relay") {
         std::string client = p.at("client");
         if (client.empty() || client.size() > 128 || client.find_first_of("/@") != std::string::npos)
@@ -301,6 +307,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
         insertion.result["revision"] = std::to_string(document_.revision);
         return insertion.result;
     }
+    if (m.starts_with("sequencer."))
+        return sequence_request(m, p);
     if (m == "types") {
         Json result = Json::array();
         for (const auto& [type, desc] : registry()) {
@@ -309,7 +317,10 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 in.push_back({{"id", port.id}, {"kind", port.kind}, {"default", port.defaults}});
             for (const auto& port : desc.outputs)
                 out.push_back({{"id", port.id}, {"kind", port.kind}});
-            result.push_back({{"type", type}, {"version", 1}, {"inputs", in}, {"outputs", out}});
+            result.push_back({{"type", type},
+                              {"version", node_type_version(type)},
+                              {"inputs", in},
+                              {"outputs", out}});
         }
         return result;
     }
@@ -324,6 +335,13 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 {"tempo", renderer_ ? Json(renderer_->tempo()) : Json(nullptr)},
                 {"playing", renderer_ ? Json(renderer_->playing()) : Json(nullptr)},
                 {"droppedEvents", renderer_ ? renderer_->dropped_events() : 0},
+                {"sequencing",
+                 {{"lanes", performance_state_},
+                  {"take", take_.empty() ? Json(nullptr)
+                                         : Json{{"id", take_.at("id")},
+                                                {"state", take_.at("state")},
+                                                {"mode", take_.at("mode")},
+                                                {"incomplete", take_.value("incomplete", false)}}}}},
                 {"synchronized", config_.follower ? synchronized_ : true}};
     if (m == "plan")
         return last_plan_;
@@ -825,6 +843,11 @@ void Engine::service() {
     if (!renderer_)
         return;
     renderer_->collect();
+    PerformanceEvent performance_event;
+    for (uint32_t count = 0; count < max_events && renderer_->poll_performance(performance_event); ++count)
+        performance_output(performance_event);
+    if (renderer_->poll_performance_overflow())
+        performance_output({PerformanceKind::overflow});
     Event e;
     for (uint32_t count = 0; count < max_events && renderer_->poll_midi(e); ++count)
         midi_output(e.source, e.frame, e.data);
@@ -837,6 +860,7 @@ void Engine::service() {
              {{"v", 1}, {"kind", "event"}, {"event", "runtime.active"}, {"revision", std::to_string(rev)}});
     }
 }
+#include "sequence_engine.inc"
 void Engine::disconnect(const std::string& session) {
     if (const auto found = sessions_.find(session); found != sessions_.end()) {
         for (const auto& [id, held] : found->second.virtual_notes) {
@@ -1028,6 +1052,14 @@ void Engine::receive_upstream(const Json& message) {
             return;
         candidate.validate(true);
         const bool metadata_only = type == "state.changed" && only_metadata_changed(document_, candidate);
+        const auto take_state = take_.value("state", std::string());
+        if (!metadata_only &&
+            (take_state == "pending" || take_state == "recording" || take_state == "finishing")) {
+            // A peer can change the shared graph during a local take. Stop the
+            // capture and retain its raw data instead of inserting a false replay.
+            take_["incomplete"] = true;
+            sequence_request("sequencer.record", {{"action", "stop"}});
+        }
         std::vector<Event> parameters;
         const bool fast = type == "state.changed" && !plan_bytes_.empty() &&
             parameter_changes(document_, candidate, parameters) && parameters.size() <= 128 &&

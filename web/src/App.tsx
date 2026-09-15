@@ -12,6 +12,7 @@ import { SavePresetDialog } from './ui/PresetLibrary';
 import { PatternEditor } from './ui/PatternEditor';
 import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
+import { SequencingWorkspace } from './ui/SequencingWorkspace';
 
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -25,6 +26,7 @@ export function App() {
   const localRecovery = useEditor((s) => s.transportKind === 'local');
   const presetToSave = useEditor((s) => s.presetToSave);
   const patternNode = useEditor((s) => s.patternNode);
+  const patternId = useEditor(s => s.patternId), workspace = useEditor(s => s.workspace);
   const pattern = document?.nodes.find((n) => n.id === patternNode);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
 
@@ -85,17 +87,17 @@ export function App() {
         {localRecovery && recoveryError && <div className="recovery-banner prop-error" role="alert">{recoveryError}</div>}
       </div>
       <ErrorBoundary><Mixer open={mixerOpen} /></ErrorBoundary>
-      <div className="body">
+      {workspace === 'patch' ? <div className="body">
         <Palette />
         <ErrorBoundary>
           <GraphEditor />
         </ErrorBoundary>
         <Properties />
-      </div>
+      </div> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
-      {pattern && <PatternEditor key={pattern.id + ':' + pattern.incarnation} initialNode={pattern} />}
+      {pattern && workspace === 'patch' && <PatternEditor key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} />}
       {needsAudioActivation && <AudioActivation />}
     </div>
   );

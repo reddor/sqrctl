@@ -301,6 +301,7 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
                 throw std::runtime_error("Invalid MIDI transform");
     }
     size_t sequence_count = 0;
+    size_t bank_events = 0;
     for (const auto& s : spec.sequences) {
         sequence_count += s.events.size();
         if (!std::isfinite(s.length) || s.length <= 0 || s.length > 1e6 || s.events.size() > 16384 ||
@@ -312,6 +313,23 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
                 !e.note_key || (e.data & 0xff808000u) || ((e.data & 0xf0) != 0x80 && (e.data & 0xf0) != 0x90))
                 throw std::runtime_error("Invalid sequence event");
             previous = e.beat;
+        }
+        if (s.patterns.size() > 64)
+            throw std::runtime_error("Too many note patterns");
+        std::set<uint64_t> ids;
+        for (const auto& p : s.patterns) {
+            bank_events += p.events.size();
+            if (!p.key || !ids.insert(p.key).second || !std::isfinite(p.length) || p.length < .015625 ||
+                p.length > 65536 || p.events.size() > 2048 || bank_events > 65536)
+                throw std::runtime_error("Invalid note pattern");
+            double last = -1;
+            for (const auto& e : p.events) {
+                if (!std::isfinite(e.beat) || e.beat < last || e.beat < 0 || e.beat > p.length + 1e-10 ||
+                    !e.note_key || (e.data & 0xff808000u) ||
+                    ((e.data & 0xf0) != 0x80 && (e.data & 0xf0) != 0x90))
+                    throw std::runtime_error("Invalid pattern event");
+                last = e.beat;
+            }
         }
     }
     sequences.resize(spec.sequences.size());
@@ -340,6 +358,44 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         }
         if (lane.points.front().beat != 0)
             throw std::runtime_error("Automation must begin at zero");
+        if (lane.patterns.size() > 64 || lane.clips.size() > 256 ||
+            (!lane.patterns.empty() && lane.idle.size() != lane.targets.size()))
+            throw std::runtime_error("Invalid curve bank");
+        std::set<uint64_t> ids;
+        for (const auto& pattern : lane.patterns) {
+            if (!pattern.key || !ids.insert(pattern.key).second || !std::isfinite(pattern.length) ||
+                pattern.length <= 0 || pattern.length > 1e6 || pattern.points.empty() ||
+                pattern.points.front().beat != 0)
+                throw std::runtime_error("Invalid curve pattern");
+            points += pattern.points.size();
+            scalars += pattern.points.size() * lane.targets.size();
+            if (points > 32768 || scalars > 524288)
+                throw std::runtime_error("Curve bank capacity exceeded");
+            double last = -1;
+            for (const auto& point : pattern.points) {
+                if (!std::isfinite(point.beat) || point.beat <= last || point.beat > pattern.length ||
+                    point.values.size() != lane.targets.size())
+                    throw std::runtime_error("Invalid curve pattern point");
+                for (float v : point.values)
+                    if (!std::isfinite(v) || std::abs(v) > 1e9f)
+                        throw std::runtime_error("Invalid curve value");
+                last = point.beat;
+            }
+        }
+        for (float v : lane.idle)
+            if (!std::isfinite(v) || std::abs(v) > 1e9f)
+                throw std::runtime_error("Invalid idle value");
+        double end = 0;
+        for (const auto& clip : lane.clips) {
+            const auto pattern = std::find_if(lane.patterns.begin(), lane.patterns.end(),
+                                              [&](const auto& p) { return p.key == clip.pattern; });
+            if (pattern == lane.patterns.end() || !std::isfinite(clip.beat) || clip.beat < end - 1e-10 ||
+                !std::isfinite(clip.length) || clip.length <= 0 || clip.beat + clip.length > 1e6 ||
+                !std::isfinite(clip.offset) || clip.offset < 0 || clip.offset >= pattern->length ||
+                clip.transpose)
+                throw std::runtime_error("Invalid automation placement");
+            end = clip.beat + clip.length;
+        }
         AutomationRuntime runtime;
         for (auto key : lane.targets) {
             if (!key || !bound.insert(key).second)
@@ -353,7 +409,9 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
     }
 }
 Renderer::Renderer(bool external_output, uint32_t quantum)
-    : monitor_(std::make_unique<Monitor>()), external_output_(external_output),
+    : monitor_(std::make_unique<Monitor>()),
+      performance_(std::make_unique<SpscQueue<PerformanceEvent, max_events>>()),
+      external_output_(external_output),
       quantum_(quantum > 0 && quantum <= render_quantum ? quantum : render_quantum) {}
 Renderer::~Renderer() {
     delete pending_.exchange(nullptr);
@@ -455,14 +513,13 @@ void Renderer::activate() noexcept {
             ++new_parameter;
         }
         // MIDI wiring changes reset note ownership; unrelated audio changes preserve voices.
-        const bool same_sequences = active_->spec.sequences == next->spec.sequences;
-        bool same_routes = same_sequences && active_->spec.routes.size() == next->spec.routes.size();
+        bool same_routes = active_->spec.routes.size() == next->spec.routes.size();
         if (same_routes)
             for (size_t i = 0; i < active_->spec.routes.size(); ++i) {
                 auto& x = active_->spec.routes[i];
                 auto& y = next->spec.routes[i];
                 if (x.source != y.source || x.instrument != y.instrument || x.endpoint != y.endpoint ||
-                    x.steps.size() != y.steps.size()) {
+                    x.capture != y.capture || x.steps.size() != y.steps.size()) {
                     same_routes = false;
                     break;
                 }
@@ -473,7 +530,43 @@ void Renderer::activate() noexcept {
                         same_routes = false;
             }
         if (same_routes) {
-            std::copy(active_->sequences.begin(), active_->sequences.end(), next->sequences.begin());
+            // Saving a take or editing another pattern must not interrupt a
+            // Live pattern whose compiled content and pending launch are intact.
+            const auto live_unchanged = [](const auto& before, const auto& after, const ClipPlayer& player) {
+                const auto same_pattern = [&](uint64_t key) {
+                    const auto a = std::find_if(before.patterns.begin(), before.patterns.end(), [&](const auto& p) { return p.key == key; });
+                    const auto b = std::find_if(after.patterns.begin(), after.patterns.end(), [&](const auto& p) { return p.key == key; });
+                    return a != before.patterns.end() && b != after.patterns.end() && *a == *b;
+                };
+                return player.mode && (player.mode == 2 || same_pattern(player.pattern)) &&
+                    (!player.pending || player.pending_mode != 1 || same_pattern(player.pending_pattern));
+            };
+            for (size_t old = 0; old < active_->spec.sequences.size(); ++old) {
+                const auto& source = active_->spec.sequences[old];
+                auto found = std::find_if(next->spec.sequences.begin(), next->spec.sequences.end(),
+                                          [&](const auto& s) { return s.source == source.source; });
+                if (found != next->spec.sequences.end() &&
+                    (*found == source || live_unchanged(source, *found, active_->sequences[old].player)))
+                    next->sequences[size_t(found - next->spec.sequences.begin())] = active_->sequences[old];
+                else {
+                    release_sequence(source.source, active_->sequences[old]);
+                    ClipPlayer reset;
+                    performance(PerformanceKind::applied, source.source, &reset);
+                }
+            }
+            for (size_t old = 0; old < active_->spec.automation.size(); ++old) {
+                const auto& source = active_->spec.automation[old];
+                auto found = std::find_if(next->spec.automation.begin(), next->spec.automation.end(),
+                                          [&](const auto& a) { return a.key == source.key; });
+                if (found != next->spec.automation.end() && source.targets == found->targets &&
+                    (*found == source || live_unchanged(source, *found, active_->automation[old].player)))
+                    next->automation[size_t(found - next->spec.automation.begin())].player =
+                        active_->automation[old].player;
+                else {
+                    ClipPlayer reset;
+                    performance(PerformanceKind::applied, source.key, &reset);
+                }
+            }
             for (size_t i = 0; i < next->instruments.size(); ++i)
                 for (size_t j = 0; j < active_->instruments.size(); ++j)
                     if (next->spec.instruments[i].key == active_->spec.instruments[j].key) {
@@ -498,8 +591,10 @@ void Renderer::activate() noexcept {
                             dest.tail_level = src.tail_level;
                         }
                     }
-        } else
+        } else {
             all_notes_off();
+            reset_players(true);
+        }
     }
     if (tempo_revision_ <= next->spec.revision) {
         tempo_ = next->spec.tempo;
@@ -553,6 +648,15 @@ void Renderer::midi(const Event& input) noexcept {
             if (!accepted)
                 continue;
             e.data = status | channel | (d1 << 8) | (d2 << 16);
+            if (route.capture) {
+                if (recording_ && record_source_ == route.capture) {
+                    PerformanceEvent note{
+                        PerformanceKind::note, 0, route.capture, 0, render_frame_, beat_, 0, true, e.data};
+                    if (!performance_->push(note))
+                        performance_overflow_.store(true, std::memory_order_release);
+                }
+                continue;
+            }
             if (route.endpoint && external_output_) {
                 e.source = route.endpoint;
                 if (!outgoing_.push(e)) {
@@ -682,6 +786,7 @@ void Renderer::dispatch(const Event& e) noexcept {
         break;
     case EventKind::panic:
         all_notes_off();
+        reset_players(true);
         scheduled_count_ = 0;
         break;
     case EventKind::source_offline:
@@ -701,19 +806,78 @@ void Renderer::dispatch(const Event& e) noexcept {
         playing_ = true;
         break;
     case EventKind::stop:
+        reset_players();
         playing_ = false;
         all_notes_off();
         scheduled_count_ = 0;
-        if (active_)
-            std::fill(active_->sequences.begin(), active_->sequences.end(), SequenceRuntime{});
         break;
     case EventKind::seek:
+        reset_players();
         beat_ = std::max(0.0f, e.value);
         beat_error_ = 0;
         all_notes_off();
         scheduled_count_ = 0;
-        if (active_)
-            std::fill(active_->sequences.begin(), active_->sequences.end(), SequenceRuntime{});
+        break;
+    case EventKind::clip:
+        if (active_) {
+            auto stage = [&](ClipPlayer& p) {
+                p.pending = true;
+                p.pending_mode = e.data & 3;
+                p.pending_pattern = e.key;
+                p.pending_loop = !(e.data & 4);
+                p.pending_beat = INFINITY;
+                p.pending_batch = e.origin;
+            };
+            for (size_t i = 0; i < active_->spec.sequences.size(); ++i)
+                if (active_->spec.sequences[i].source == e.source)
+                    stage(active_->sequences[i].player);
+            for (size_t i = 0; i < active_->spec.automation.size(); ++i)
+                if (active_->spec.automation[i].key == e.source)
+                    stage(active_->automation[i].player);
+        }
+        break;
+    case EventKind::clip_commit:
+        if (active_) {
+            const double when =
+                playing_ && e.value > 0 ? std::ceil((beat_ - 1e-9) / e.value) * e.value : beat_;
+            auto admit = [&](uint64_t source, ClipPlayer& p) {
+                if (!p.pending || p.pending_batch != e.origin)
+                    return;
+                p.pending_beat = std::max(beat_, when);
+                ClipPlayer queued;
+                queued.mode = p.pending_mode;
+                queued.pattern = p.pending_pattern;
+                queued.start = p.pending_beat;
+                queued.loop = p.pending_loop;
+                performance(PerformanceKind::queued, source, &queued);
+            };
+            for (size_t i = 0; i < active_->spec.sequences.size(); ++i)
+                admit(active_->spec.sequences[i].source, active_->sequences[i].player);
+            for (size_t i = 0; i < active_->spec.automation.size(); ++i)
+                admit(active_->spec.automation[i].key, active_->automation[i].player);
+            playing_ = true;
+        }
+        break;
+    case EventKind::record:
+        if (e.value > 0 && !recording_) {
+            recording_ = true;
+            record_source_ = e.source;
+            playing_ = true;
+            performance(PerformanceKind::record_start, record_source_);
+            if (!record_source_ && active_) {
+                for (size_t i = 0; i < active_->sequences.size(); ++i)
+                    if (active_->sequences[i].player.mode)
+                        performance(PerformanceKind::applied, active_->spec.sequences[i].source,
+                                    &active_->sequences[i].player);
+                for (size_t i = 0; i < active_->automation.size(); ++i)
+                    if (active_->automation[i].player.mode)
+                        performance(PerformanceKind::applied, active_->spec.automation[i].key,
+                                    &active_->automation[i].player);
+            }
+        } else if (e.value <= 0 && recording_) {
+            performance(PerformanceKind::record_end, record_source_);
+            recording_ = false;
+        }
         break;
     case EventKind::tempo:
         tempo_ = std::clamp(e.value, 1.0f, 1000.0f);
@@ -723,6 +887,7 @@ void Renderer::dispatch(const Event& e) noexcept {
         break;
     }
 }
+#include "sequence_render.inc"
 void Renderer::render_parameters(uint32_t frames) noexcept {
     const float smoothing = std::min(1.0f, 1.0f / (0.003f * active_->spec.sample_rate));
     for (auto& parameter : active_->parameters) {
@@ -740,6 +905,67 @@ void Renderer::render_parameters(uint32_t frames) noexcept {
     for (size_t lane_index = 0; lane_index < active_->automation.size(); ++lane_index) {
         const auto& lane = active_->spec.automation[lane_index];
         auto& runtime = active_->automation[lane_index];
+        if (!lane.patterns.empty()) {
+            auto next_clip = std::upper_bound(lane.clips.begin(), lane.clips.end(), beat_,
+                                              [](double beat, const auto& clip) { return beat < clip.beat; });
+            const ClipPlacement* clip = next_clip == lane.clips.begin() ? nullptr : &*std::prev(next_clip);
+            const CurvePattern* pattern = nullptr;
+            uint64_t previous_key = 0;
+            double previous_local = -1;
+            size_t point_index = 0;
+            for (uint32_t j = 0; j < frames; ++j) {
+                double local = beat_ + j * step;
+                uint64_t key = 0;
+                bool loop = false;
+                if (runtime.player.mode == 1) {
+                    key = runtime.player.pattern;
+                    local -= runtime.player.start;
+                    loop = runtime.player.loop;
+                } else if (runtime.player.mode == 0) {
+                    while (next_clip != lane.clips.end() && next_clip->beat <= local)
+                        clip = &*next_clip++;
+                    if (clip && local < clip->beat + clip->length) {
+                        key = clip->pattern;
+                        local = local - clip->beat + clip->offset;
+                        loop = clip->loop;
+                    }
+                }
+                if (key != previous_key) {
+                    const auto found = std::find_if(lane.patterns.begin(), lane.patterns.end(),
+                                                    [&](const auto& p) { return p.key == key; });
+                    pattern = found == lane.patterns.end() ? nullptr : &*found;
+                    previous_key = key;
+                    previous_local = -1;
+                }
+                if (pattern) {
+                    if (loop)
+                        local = std::fmod(std::max(0.0, local), pattern->length);
+                    if (previous_local < 0 || local < previous_local) {
+                        const auto after =
+                            std::upper_bound(pattern->points.begin(), pattern->points.end(), local + 1e-10,
+                                             [](double b, const auto& p) { return b < p.beat; });
+                        point_index = after == pattern->points.begin()
+                                          ? 0
+                                          : size_t(after - pattern->points.begin() - 1);
+                    }
+                    while (point_index + 1 < pattern->points.size() &&
+                           pattern->points[point_index + 1].beat <= local + 1e-10)
+                        ++point_index;
+                    previous_local = local;
+                    const auto& a = pattern->points[point_index];
+                    const auto& b = pattern->points[std::min(point_index + 1, pattern->points.size() - 1)];
+                    const double t = pattern->linear && b.beat > a.beat
+                                         ? std::clamp((local - a.beat) / (b.beat - a.beat), 0.0, 1.0)
+                                         : 0;
+                    for (size_t c = 0; c < runtime.parameters.size(); ++c)
+                        if (runtime.parameters[c] != UINT32_MAX)
+                            active_->parameters[runtime.parameters[c]].values[j] =
+                                float(a.values[c] + (b.values[c] - a.values[c]) * t);
+                }
+                // No active curve uses the node's authored idle output.
+            }
+            continue;
+        }
         for (uint32_t j = 0; j < frames; ++j) {
             double local = beat_ + j * step;
             if (lane.loop) {
@@ -1103,6 +1329,7 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
     activate();
     if (panic_.exchange(false, std::memory_order_acq_rel)) {
         all_notes_off();
+        reset_players(true);
         scheduled_count_ = 0;
         Event discard;
         const auto cutoff = panic_through_.load(std::memory_order_acquire);
@@ -1122,41 +1349,47 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
         }
         uint32_t count = std::min(quantum_, frames - offset);
         if (active_ && playing_)
+            clip_players(count);
+        if (active_ && playing_)
             for (size_t i = 0; i < active_->spec.sequences.size(); ++i) {
                 const auto& sequence = active_->spec.sequences[i];
                 auto& state = active_->sequences[i];
-                if (sequence.events.empty())
+                const auto& player = state.player;
+                const auto pattern = std::find_if(sequence.patterns.begin(), sequence.patterns.end(),
+                                                  [&](const auto& p) { return p.key == player.pattern; });
+                if (player.mode == 2 || (player.mode == 1 && pattern == sequence.patterns.end()))
+                    continue;
+                const auto& events = player.mode == 1 ? pattern->events : sequence.events;
+                const double length = player.mode == 1 ? pattern->length : sequence.length;
+                const bool loop = player.mode == 1 ? player.loop : sequence.loop;
+                const double origin = player.mode == 1 ? player.start : 0;
+                if (events.empty())
                     continue;
                 if (!state.initialized) {
-                    state.cycle = sequence.loop ? uint64_t(std::floor(beat_ / sequence.length)) : 0;
-                    const double local = beat_ - state.cycle * sequence.length;
+                    state.cycle = loop ? uint64_t(std::floor(std::max(0.0, beat_ - origin) / length)) : 0;
+                    const double local = beat_ - origin - state.cycle * length;
                     state.cursor = uint32_t(
-                        std::lower_bound(sequence.events.begin(), sequence.events.end(), local - 1e-10,
+                        std::lower_bound(events.begin(), events.end(), local - 1e-10,
                                          [](const SequenceEvent& e, double beat) { return e.beat < beat; }) -
-                        sequence.events.begin());
+                        events.begin());
                     state.initialized = true;
                 }
                 for (;;) {
-                    if (state.cursor == sequence.events.size()) {
-                        if (!sequence.loop)
+                    if (state.cursor == events.size()) {
+                        if (!loop)
                             break;
                         state.cursor = 0;
                         ++state.cycle;
                     }
-                    const auto& note = sequence.events[state.cursor];
-                    const double position = state.cycle * sequence.length + note.beat;
+                    const auto& note = events[state.cursor];
+                    const double position = origin + state.cycle * length + note.beat;
                     if (position > beat_ + 1e-10) {
                         const double distance = (position - beat_) * 60 * active_->spec.sample_rate / tempo_;
                         count = std::min(count, uint32_t(std::clamp(std::ceil(distance - 1e-7), 1.0,
                                                                     double(render_quantum))));
                         break;
                     }
-                    Event event;
-                    event.source = sequence.source;
-                    event.key = note.note_key;
-                    event.data = note.data;
-                    event.frame = render_frame_;
-                    midi(event);
+                    sequence_event(sequence, state, note);
                     ++state.cursor;
                 }
             }

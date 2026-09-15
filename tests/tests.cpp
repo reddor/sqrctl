@@ -155,6 +155,7 @@ void test(const char* name, const std::function<void()>& run) {
 // clang-format off
 #include "dsp_cases.hpp"
 #include "automation_cases.hpp"
+#include "sequencing_cases.hpp"
 #include "monitor_cases.hpp"
 #include "sharing_cases.hpp"
 #include "metadata_cases.hpp"
@@ -166,6 +167,7 @@ void test(const char* name, const std::function<void()>& run) {
 // clang-format on
 int main() {
     try {
+        sequencing_tests();
         mixer_tests();
         follower_tests();
         virtual_keyboard_tests();

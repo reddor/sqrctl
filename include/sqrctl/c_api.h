@@ -39,6 +39,10 @@ uint32_t sqr_render_midi_output(void* renderer, uint32_t* records, uint32_t capa
 int sqr_render_midi_panic(void* renderer);
 // Control-thread delivery to the current endpoint owner. Stale sources are ignored.
 void sqr_receive_midi_output(void* engine, uint64_t source, uint64_t frame, uint32_t data, int panic);
+// Applied sequencing events: 56 bytes per record, fixed little-endian words.
+uint32_t sqr_render_performance(void* renderer, uint8_t* records, uint32_t capacity);
+int sqr_render_performance_overflow(void* renderer);
+void sqr_receive_performance(void* engine, const uint8_t* records, uint32_t count, int overflow);
 #ifdef __cplusplus
 }
 #endif

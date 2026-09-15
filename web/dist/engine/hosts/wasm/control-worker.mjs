@@ -1,0 +1,84 @@
+import createModule from '../../build/wasm/sqrctl.mjs';
+let wasm, engine, performanceRecords;
+let follower = false, ready = false;
+const sessions = new Set();
+function withString(text, fn) {
+  const pointer = wasm._malloc(wasm.lengthBytesUTF8(text) + 1);
+  if (!pointer) throw new Error('Control memory capacity exceeded');
+  try { wasm.stringToUTF8(text, pointer, wasm.lengthBytesUTF8(text) + 1); return fn(pointer); }
+  finally { wasm._free(pointer); }
+}
+function drain(session) {
+  withString(session, pointer => {
+    for (;;) {
+      const value = wasm._sqr_poll(engine, pointer);
+      if (!value) break;
+      const message = JSON.parse(wasm.UTF8ToString(value));
+      if (session === '@runtime') {
+        if (message.event === 'runtime.plan' || message.event === 'resync_required') {
+          const bytes = wasm._sqr_plan_size(engine);
+          const data = wasm._sqr_export_plan(engine);
+          if (!bytes || !data) throw new Error('Plan export failed');
+          const buffer = wasm.HEAPU8.slice(data, data + bytes).buffer;
+          postMessage({ type: 'plan', buffer, revision: message.revision }, [buffer]);
+        } else if (message.event === 'runtime.event') postMessage({ type: 'runtime', event: message.data });
+        else if (message.event === 'runtime.error') throw new Error(message.message);
+      } else postMessage({ type: 'message', session, message });
+    }
+  });
+}
+function drainAll() {
+  drain('@runtime');
+  for (const session of sessions) drain(session);
+  for (;;) {
+    const pointer = wasm._sqr_poll_upstream(engine);
+    if (!pointer) break;
+    postMessage({ type: 'upstream', message: JSON.parse(wasm.UTF8ToString(pointer)) });
+  }
+}
+onmessage = async ({ data }) => {
+  try {
+    if (data.type === 'init') {
+      wasm = await createModule({ instantiateWasm(imports, receive) {
+        const instance = new WebAssembly.Instance(data.module, imports);
+        receive(instance, data.module); return instance.exports;
+      } });
+      follower = !!data.follower;
+      engine = wasm._sqr_create(data.sampleRate, 0, follower ? 1 : 0);
+      performanceRecords = wasm._malloc(128 * 56);
+      if (!performanceRecords) throw new Error('Sequencing output memory capacity exceeded');
+      if (!engine) throw new Error('Control engine initialization failed');
+      if (follower && !wasm._sqr_connect_upstream(engine)) throw new Error('Follower connection failed');
+      drainAll();
+      if (!follower) { ready = true; postMessage({ type: 'ready' }); }
+    } else if (data.type === 'upstream') {
+      if (!withString(JSON.stringify(data.message), pointer => wasm._sqr_receive_upstream(engine, pointer))) throw new Error('Follower synchronization failed');
+      drainAll();
+      if (!ready && data.message.event === 'state.snapshot') { ready = true; postMessage({ type: 'ready' }); }
+    } else if (data.type === 'request') {
+      if (!engine) throw new Error('Control engine is not ready');
+      withString(data.session, session => withString(JSON.stringify(data.message), message => wasm._sqr_submit(engine, session, message)));
+      // Plan/event messages precede the acknowledgement, allowing hosts to await activation.
+      sessions.add(data.session);
+      drainAll();
+    } else if (data.type === 'performance') {
+      if (data.count > 128 || data.records.byteLength !== 128 * 56) throw new Error('Invalid sequencing output');
+      wasm.HEAPU8.set(data.records, performanceRecords);
+      wasm._sqr_receive_performance(engine, performanceRecords, data.count, data.overflow ? 1 : 0);
+      drainAll();
+      postMessage({ type: 'performance-ack' });
+    } else if (data.type === 'midi-output') {
+      for (let i = 0; i < Math.min(128, data.count); i++) {
+        const offset = i * 5;
+        const source = BigInt(data.records[offset]) | (BigInt(data.records[offset + 1]) << 32n);
+        const frame = BigInt(data.records[offset + 2]) | (BigInt(data.records[offset + 3]) << 32n);
+        wasm._sqr_receive_midi_output(engine, source, frame, data.records[offset + 4], 0);
+      }
+      if (data.panic) wasm._sqr_receive_midi_output(engine, 0n, 0n, 0, 1);
+      for (const session of sessions) drain(session);
+      postMessage({ type: 'midi-output-ack' });
+    } else if (data.type === 'close') {
+      if (engine) wasm._sqr_destroy(engine); engine = 0; close();
+    }
+  } catch (error) { postMessage({ type: 'error', message: String(error), requestId: data.message?.requestId }); }
+};

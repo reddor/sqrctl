@@ -190,7 +190,7 @@ void sqr_render_process_io(void* renderer, const float* input, uint32_t input_ch
 }
 int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
                      float value, uint32_t data, uint64_t revision, uint64_t barrier, uint64_t origin) {
-    if (!renderer || kind > uint32_t(sqrctl::EventKind::source_offline))
+    if (!renderer || kind > uint32_t(sqrctl::EventKind::clip_commit))
         return 0;
     auto* r = static_cast<sqrctl::Renderer*>(renderer);
     if (kind == uint32_t(sqrctl::EventKind::panic)) {
@@ -260,6 +260,57 @@ void sqr_receive_midi_output(void* engine, uint64_t source, uint64_t frame, uint
             target.midi_output_panic();
         else
             target.midi_output(source, frame, data);
+    } catch (...) {
+    }
+}
+uint32_t sqr_render_performance(void* renderer, uint8_t* records, uint32_t capacity) {
+    if (!renderer || !records || capacity > 128)
+        return 0;
+    auto* r = static_cast<sqrctl::Renderer*>(renderer);
+    sqrctl::PerformanceEvent e;
+    uint32_t count = 0;
+    while (count < capacity && r->poll_performance(e)) {
+        auto* out = records + count++ * 56;
+        uint32_t kind = uint32_t(e.kind), loop = e.loop;
+        std::memcpy(out, &kind, 4);
+        std::memcpy(out + 4, &e.mode, 4);
+        std::memcpy(out + 8, &e.source, 8);
+        std::memcpy(out + 16, &e.pattern, 8);
+        std::memcpy(out + 24, &e.frame, 8);
+        std::memcpy(out + 32, &e.beat, 8);
+        std::memcpy(out + 40, &e.start, 8);
+        std::memcpy(out + 48, &loop, 4);
+        std::memcpy(out + 52, &e.data, 4);
+    }
+    return count;
+}
+int sqr_render_performance_overflow(void* renderer) {
+    return renderer && static_cast<sqrctl::Renderer*>(renderer)->poll_performance_overflow();
+}
+void sqr_receive_performance(void* engine, const uint8_t* records, uint32_t count, int overflow) {
+    if (!engine || count > 128 || (count && !records))
+        return;
+    try {
+        auto& target = static_cast<Handle*>(engine)->engine;
+        for (uint32_t i = 0; i < count; ++i) {
+            const auto* in = records + i * 56;
+            sqrctl::PerformanceEvent e;
+            uint32_t kind, loop;
+            std::memcpy(&kind, in, 4);
+            std::memcpy(&e.mode, in + 4, 4);
+            std::memcpy(&e.source, in + 8, 8);
+            std::memcpy(&e.pattern, in + 16, 8);
+            std::memcpy(&e.frame, in + 24, 8);
+            std::memcpy(&e.beat, in + 32, 8);
+            std::memcpy(&e.start, in + 40, 8);
+            std::memcpy(&loop, in + 48, 4);
+            std::memcpy(&e.data, in + 52, 4);
+            e.kind = sqrctl::PerformanceKind(kind);
+            e.loop = loop != 0;
+            target.performance_output(e);
+        }
+        if (overflow)
+            target.performance_output({sqrctl::PerformanceKind::overflow});
     } catch (...) {
     }
 }
