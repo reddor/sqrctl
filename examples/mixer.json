@@ -1,0 +1,758 @@
+{
+  "operations": [
+    {
+      "op": "disconnect",
+      "id": "mixer-master"
+    },
+    {
+      "op": "node.metadata.set",
+      "id": "mixer-sum",
+      "key": "org.example.editor",
+      "value": {
+        "position": [
+          880,
+          0
+        ]
+      }
+    },
+    {
+      "op": "node.metadata.set",
+      "id": "master",
+      "key": "org.example.editor",
+      "value": {
+        "position": [
+          1740,
+          0
+        ]
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass",
+      "type": "group",
+      "parent": "root",
+      "name": "Bass",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-sequence",
+      "type": "sequencer",
+      "parent": "bass",
+      "name": "Pattern",
+      "parameters": {},
+      "data": {
+        "notes": [
+          36,
+          36,
+          43,
+          36,
+          41,
+          41,
+          43,
+          43
+        ],
+        "beatsPerStep": 0.5,
+        "gate": 0.65,
+        "loop": true
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-voice",
+      "type": "instrument",
+      "parent": "bass",
+      "name": "Voice",
+      "parameters": {},
+      "data": {
+        "voices": 4
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            430,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-note",
+      "type": "note",
+      "parent": "bass-voice",
+      "name": "Note",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-osc",
+      "type": "oscillator",
+      "parent": "bass-voice",
+      "name": "Oscillator",
+      "parameters": {
+        "amplitude": [
+          0.22
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-env",
+      "type": "envelope",
+      "parent": "bass-voice",
+      "name": "Envelope",
+      "parameters": {
+        "attack": [
+          0.008
+        ],
+        "release": [
+          0.09
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            230
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-gain",
+      "type": "gain",
+      "parent": "bass-voice",
+      "name": "Envelope gain",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            860,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-audio",
+      "type": "group.output",
+      "parent": "bass-voice",
+      "name": "Audio",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1280,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-channel",
+      "type": "mixer.channel",
+      "parent": "bass",
+      "name": "",
+      "parameters": {
+        "gain": [
+          0.85
+        ],
+        "pan": [
+          -0.15
+        ]
+      },
+      "data": {
+        "target": "music"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            860,
+            0
+          ],
+          "mixerOrder": 0
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "bass-send",
+      "type": "mixer.sendto",
+      "parent": "bass",
+      "name": "Room send",
+      "parameters": {
+        "gain": [
+          0.12
+        ]
+      },
+      "data": {
+        "target": "room-input"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1280,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "connect",
+      "id": "bass-midi",
+      "from": "bass-sequence",
+      "output": "out",
+      "to": "bass-voice",
+      "input": "midi"
+    },
+    {
+      "op": "connect",
+      "id": "bass-pitch",
+      "from": "bass-note",
+      "output": "pitch",
+      "to": "bass-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "bass-gate",
+      "from": "bass-note",
+      "output": "gate",
+      "to": "bass-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "bass-tone",
+      "from": "bass-osc",
+      "output": "out",
+      "to": "bass-gain",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "bass-envelope",
+      "from": "bass-env",
+      "output": "out",
+      "to": "bass-gain",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "bass-output",
+      "from": "bass-gain",
+      "output": "out",
+      "to": "bass-audio",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "bass-channel-in",
+      "from": "bass-voice",
+      "output": "audio",
+      "to": "bass-channel",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "bass-send-in",
+      "from": "bass-channel",
+      "output": "out",
+      "to": "bass-send",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "lead",
+      "type": "group",
+      "parent": "root",
+      "name": "Lead",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            160
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-sequence",
+      "type": "sequencer",
+      "parent": "lead",
+      "name": "Pattern",
+      "parameters": {},
+      "data": {
+        "notes": [
+          60,
+          64,
+          67,
+          72,
+          69,
+          67,
+          64,
+          62
+        ],
+        "beatsPerStep": 0.25,
+        "gate": 0.65,
+        "loop": true
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-voice",
+      "type": "instrument",
+      "parent": "lead",
+      "name": "Voice",
+      "parameters": {},
+      "data": {
+        "voices": 4
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            430,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-note",
+      "type": "note",
+      "parent": "lead-voice",
+      "name": "Note",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-osc",
+      "type": "oscillator",
+      "parent": "lead-voice",
+      "name": "Oscillator",
+      "parameters": {
+        "amplitude": [
+          0.1
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-env",
+      "type": "envelope",
+      "parent": "lead-voice",
+      "name": "Envelope",
+      "parameters": {
+        "attack": [
+          0.008
+        ],
+        "release": [
+          0.18
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            230
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-gain",
+      "type": "gain",
+      "parent": "lead-voice",
+      "name": "Envelope gain",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            860,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-audio",
+      "type": "group.output",
+      "parent": "lead-voice",
+      "name": "Audio",
+      "parameters": {},
+      "data": {
+        "port": "audio"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1280,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-channel",
+      "type": "mixer.channel",
+      "parent": "lead",
+      "name": "",
+      "parameters": {
+        "gain": [
+          0.7
+        ],
+        "pan": [
+          0.2
+        ]
+      },
+      "data": {
+        "target": "music"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            860,
+            0
+          ],
+          "mixerOrder": 1
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "lead-send",
+      "type": "mixer.sendto",
+      "parent": "lead",
+      "name": "Room send",
+      "parameters": {
+        "gain": [
+          0.35
+        ]
+      },
+      "data": {
+        "target": "room-input"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1280,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "connect",
+      "id": "lead-midi",
+      "from": "lead-sequence",
+      "output": "out",
+      "to": "lead-voice",
+      "input": "midi"
+    },
+    {
+      "op": "connect",
+      "id": "lead-pitch",
+      "from": "lead-note",
+      "output": "pitch",
+      "to": "lead-osc",
+      "input": "frequency"
+    },
+    {
+      "op": "connect",
+      "id": "lead-gate",
+      "from": "lead-note",
+      "output": "gate",
+      "to": "lead-env",
+      "input": "gate"
+    },
+    {
+      "op": "connect",
+      "id": "lead-tone",
+      "from": "lead-osc",
+      "output": "out",
+      "to": "lead-gain",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "lead-envelope",
+      "from": "lead-env",
+      "output": "out",
+      "to": "lead-gain",
+      "input": "gain"
+    },
+    {
+      "op": "connect",
+      "id": "lead-output",
+      "from": "lead-gain",
+      "output": "out",
+      "to": "lead-audio",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "lead-channel-in",
+      "from": "lead-voice",
+      "output": "audio",
+      "to": "lead-channel",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "lead-send-in",
+      "from": "lead-channel",
+      "output": "out",
+      "to": "lead-send",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "music",
+      "type": "mixer.channel",
+      "parent": "root",
+      "name": "Music",
+      "parameters": {
+        "gain": [
+          0.8
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            440,
+            0
+          ],
+          "mixerOrder": 2
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "room",
+      "type": "group",
+      "parent": "root",
+      "name": "Room",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            320
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "room-input",
+      "type": "mixer.channel",
+      "parent": "room",
+      "name": "Room input",
+      "parameters": {},
+      "data": {
+        "target": ""
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ],
+          "mixerOrder": 3
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "room-reverb",
+      "type": "reverb",
+      "parent": "room",
+      "name": "Shared reverb",
+      "parameters": {
+        "mix": [
+          1
+        ],
+        "decay": [
+          1.8
+        ],
+        "damping": [
+          0.55
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            440,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "node.create",
+      "id": "room-return",
+      "type": "mixer.channel",
+      "parent": "room",
+      "name": "",
+      "parameters": {
+        "gain": [
+          0.65
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            880,
+            0
+          ],
+          "mixerOrder": 4
+        }
+      }
+    },
+    {
+      "op": "connect",
+      "id": "room-effect",
+      "from": "room-input",
+      "output": "out",
+      "to": "room-reverb",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "room-return-in",
+      "from": "room-reverb",
+      "output": "out",
+      "to": "room-return",
+      "input": "in"
+    },
+    {
+      "op": "node.create",
+      "id": "output-limiter",
+      "type": "limiter",
+      "parent": "root",
+      "name": "Output limiter",
+      "parameters": {
+        "ceiling": [
+          -1
+        ],
+        "release": [
+          0.1
+        ]
+      },
+      "data": {
+        "lookaheadMs": 5
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1300,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "op": "connect",
+      "id": "sum-limiter",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "output-limiter",
+      "input": "in"
+    },
+    {
+      "op": "connect",
+      "id": "limiter-master",
+      "from": "output-limiter",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    }
+  ]
+}

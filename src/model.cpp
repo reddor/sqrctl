@@ -72,6 +72,10 @@ const std::map<std::string, Descriptor>& registry() {
         add("audio.input", {}, {signal("out")});
         add("audio.output", {signal("in")}, {});
         add("master", {signal("audio"), signal("bpm", {120})}, {});
+        add("mixer.sum", {signal("in"), signal("gain", {1}), signal("mute")}, {signal("out")});
+        add("mixer.channel", {signal("in"), signal("gain", {1}), signal("pan"), signal("mute"), signal("solo")},
+            {signal("out"), signal("pre")});
+        add("mixer.sendto", {signal("in"), signal("gain", {1})}, {signal("out")});
         add("channel.map", {signal("in")}, {signal("out")});
         add("channel.merge", {signal("a"), signal("b")}, {signal("out")});
         add("channel.sum", {signal("in")}, {signal("out")});
@@ -203,6 +207,8 @@ Automation compile_automation(const Node& node) {
 Document::Document() {
     nodes.emplace("root", Node{"root", "group", "", 0, Json::object(), Json::object(), "Root"});
     nodes.emplace("master", Node{"master", "master", "root", next_id++, Json::object(), Json::object(), "Master"});
+    nodes.emplace("mixer-sum", Node{"mixer-sum", "mixer.sum", "root", next_id++, Json::object(), Json::object(), "Mixer Sum"});
+    edges.emplace("mixer-master", Edge{"mixer-master", "mixer-sum", "out", "master", "audio"});
 }
 Json Document::json() const {
     Json ns = Json::array(), es = Json::array();
@@ -231,6 +237,7 @@ Document Document::from_json(const Json& j) {
     require(j.at("nodes").size() <= 512 && j.at("connections").size() <= 2048, "Document capacity exceeded");
     Document d;
     d.nodes.clear();
+    d.edges.clear();
     d.revision = std::stoull(j.value("revision", std::string("0")));
     d.next_id = std::stoull(j.value("nextId", std::string("1")));
     for (const auto& n : j.at("nodes")) {
@@ -250,6 +257,13 @@ Document Document::from_json(const Json& j) {
         require(d.edges.emplace(edge.id, edge).second, "Duplicate connection ID");
     }
     d.data = j.value("data", Json::object());
+    // Upgrade earlier snapshots once. An explicitly disconnected sum stays disconnected.
+    if (!d.nodes.contains("mixer-sum")) {
+        d.nodes.emplace("mixer-sum", Node{"mixer-sum", "mixer.sum", "root", d.next_id++, Json::object(), Json::object(), "Mixer Sum"});
+        std::string id = "mixer-master";
+        while (d.edges.contains(id)) id += "-";
+        d.edges.emplace(id, Edge{id, "mixer-sum", "out", "master", "audio"});
+    }
     return d;
 }
 std::vector<Port> Document::inputs(const Node& n) const {
@@ -304,6 +318,8 @@ void Document::validate(bool allow_unknown) const {
             "Missing root group");
     require(nodes.contains("master") && nodes.at("master").type == "master" && nodes.at("master").parent == "root",
             "Missing root master node");
+    require(nodes.contains("mixer-sum") && nodes.at("mixer-sum").type == "mixer.sum" && nodes.at("mixer-sum").parent == "root",
+            "Missing root Mixer Sum node");
     require(data.is_object(), "Document data must be an object");
     std::set<uint64_t> incarnations;
     size_t automation_lanes = 0, automation_points = 0, automation_values = 0;
@@ -322,6 +338,30 @@ void Document::validate(bool allow_unknown) const {
             require(id == "master" && n.parent == "root", "Master must be the permanent root master node");
             const auto bpm = values(n, Port{"bpm", "signal", {120}});
             require(bpm.size() == 1 && bpm[0] >= 1 && bpm[0] <= 1000, "BPM must be a mono value in 1..1000");
+        }
+        if (n.type.starts_with("mixer.")) {
+            if (n.type == "mixer.sum")
+                require(id == "mixer-sum" && n.parent == "root", "Mixer Sum must be the permanent root node");
+            std::set<std::string> ancestors;
+            for (auto p = n.parent; !p.empty() && nodes.contains(p); p = nodes.at(p).parent) {
+                require(ancestors.insert(p).second, "Containment cycle");
+                require(nodes.at(p).type != "instrument", "Mixer nodes cannot be inside an instrument");
+            }
+            for (const auto& port : inputs(n)) {
+                if (port.id == "in") continue;
+                const auto v = values(n, port);
+                require(v.size() == 1, "Mixer controls require mono values: " + port.id);
+                const float low = port.id == "pan" ? -1.f : 0.f;
+                const float high = port.id == "gain" ? 4.f : 1.f;
+                require(v[0] >= low && v[0] <= high, "Mixer control outside range: " + port.id);
+            }
+            if (n.type != "mixer.sum") {
+                const auto target = n.data.value("target", n.type == "mixer.channel" ? std::string("mixer-sum") : std::string());
+                require(target.empty() || (nodes.contains(target) &&
+                    (nodes.at(target).type == "mixer.channel" || (n.type == "mixer.channel" && target == "mixer-sum"))),
+                    "Mixer destination must be a mixer channel or an allowed sum");
+                require(target != id, "A mixer node cannot route to itself");
+            }
         }
         if (id != "root") {
             require(nodes.contains(n.parent), "Missing parent");
@@ -450,6 +490,7 @@ Json Document::apply(const Json& operations, const std::string& session) {
         const std::string kind = op.at("op");
         if (kind == "node.create") {
             require(op.at("type") != "master", "The master node cannot be created");
+            require(op.at("type") != "mixer.sum", "Every patch already has its Mixer Sum");
             auto incarnation = next_id++;
             if (!op.contains("id"))
                 while (nodes.contains("n-" + std::to_string(incarnation)))
@@ -472,20 +513,23 @@ Json Document::apply(const Json& operations, const std::string& session) {
             results.push_back({{"id", id}});
         } else if (kind == "node.delete") {
             std::string id = op.at("id");
-            require(id != "root" && id != "master" && nodes.contains(id), "Cannot delete node");
+            require(id != "root" && id != "master" && id != "mixer-sum" && nodes.contains(id), "Cannot delete node");
             std::set<std::string> removed;
             for (const auto& [nid, n] : nodes)
                 if (descendant(nid, id))
                     removed.insert(nid);
             for (const auto& nid : removed)
                 nodes.erase(nid);
+            for (auto& [nid, n] : nodes)
+                if ((n.type == "mixer.channel" || n.type == "mixer.sendto") &&
+                    removed.contains(n.data.value("target", std::string()))) n.data["target"] = "";
             std::erase_if(edges, [&](const auto& pair) {
                 return removed.contains(pair.second.from) || removed.contains(pair.second.to);
             });
             results.push_back({{"removed", removed}});
         } else if (kind == "node.move") {
             std::string id = op.at("id");
-            require(id != "root" && id != "master" && nodes.contains(id), "Cannot move node");
+            require(id != "root" && id != "master" && id != "mixer-sum" && nodes.contains(id), "Cannot move node");
             nodes.at(id).parent = op.at("parent");
             results.push_back({{"id", id}});
         } else if (kind == "node.rename") {

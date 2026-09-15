@@ -2,6 +2,9 @@
 
 A headless C++20 synth engine with native and WebAssembly targets. The shared patch is a node tree; each engine independently builds its operator call list, including implicit adds, channel instances, group bridges, and MIDI routes. JSON never enters the audio callback.
 
+The [global mixer](docs/mixer.md) provides channels and sends across groups, with a permanent
+Mixer Sum, live stereo RMS/peak meters, and a shared mixer panel in the web editor.
+
 This is the first implementation of [PLAN.md](PLAN.md). It provides a usable engine and host integration, with explicit limits listed below. There is no legacy patch compatibility requirement.
 
 ## Build and test

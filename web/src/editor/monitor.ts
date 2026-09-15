@@ -5,29 +5,33 @@ import { useEditor } from './store';
 export interface ConnectionReading {
   id: string; kind: 'signal' | 'midi'; available: boolean; ready: boolean; channels: number; voice: boolean;
   peak: number; rms: number; value: number; events: number; message: number;
+  peaks?: number[]; rmsChannels?: number[]; clips?: number;
 }
 export interface ConnectionScope { id: string; sampleRate: number; samples: number[][] }
 export interface MonitorResponse { available: boolean; reason?: string; frame?: string; limited?: boolean; edges?: ConnectionReading[]; scope?: ConnectionScope | null }
 interface MonitorState {
   readings: Record<string, ConnectionReading & { active: boolean }>;
   scope: ConnectionScope | null; reason: string; limited: boolean; running: boolean;
+  mixerIds: string[];
 }
-export const useConnectionMonitor = create<MonitorState>(() => ({ readings: {}, scope: null, reason: '', limited: false, running: false }));
+export const useConnectionMonitor = create<MonitorState>(() => ({ readings: {}, scope: null, reason: '', limited: false, running: false, mixerIds: [] }));
 
 // Separate from the document store: samples never rebuild the graph or enter history.
 export function useLiveConnections(ids: string[], selected: string | null) {
   const connected = useEditor((s) => s.connected), transport = useEditor((s) => s.transportKind);
-  const key = ids.join('\n');
+  const mixerIds = useConnectionMonitor((s) => s.mixerIds);
+  const key = ids.join('\n'), mixerKey = mixerIds.join('\n');
   useEffect(() => {
     let closed = false, timer: ReturnType<typeof setTimeout>;
     let frame: string | undefined, advanced = 0;
     const events = new Map<string, { count: number; time: number }>();
-    useConnectionMonitor.setState({ readings: {}, scope: null, reason: '', running: false, limited: ids.length > 256 });
+    useConnectionMonitor.setState({ readings: {}, scope: null, reason: '', running: false, limited: ids.length + mixerIds.length > 256 });
     const poll = async () => {
       let delay = 80;
       try {
         if (globalThis.document.visibilityState === 'hidden') return;
-        const edges = [...new Set([...(selected ? [selected] : []), ...ids])].slice(0, 256);
+        const requested = [...new Set([...(selected ? [selected] : []), ...mixerIds, ...ids])];
+        const edges = requested.slice(0, 256);
         const result = await useEditor.getState().readConnections(edges, selected ?? '');
         if (closed) return;
         const now = performance.now();
@@ -41,14 +45,14 @@ export function useLiveConnections(ids: string[], selected: string | null) {
           readings[edge.id] = { ...edge, active: running && edge.available && edge.ready && (edge.kind === 'midi' ? now - time < 240 : edge.peak > 1e-5) };
         }
         useConnectionMonitor.setState({ readings, scope: running ? result.scope ?? null : null, running,
-          reason: result.available ? '' : result.reason ?? 'Monitoring is unavailable on this engine.', limited: !!result.limited || ids.length > 256 });
+          reason: result.available ? '' : result.reason ?? 'Monitoring is unavailable on this engine.', limited: !!result.limited || requested.length > 256 });
         if (!result.available) delay = 2000;
       } catch (error) {
         if (!closed) useConnectionMonitor.setState({ readings: {}, scope: null, running: false, reason: error instanceof Error ? error.message : 'Monitoring is unavailable.' });
         delay = 2000;
       } finally { if (!closed) timer = setTimeout(() => void poll(), delay); }
     };
-    if (connected && ids.length) void poll();
+    if (connected && (ids.length || mixerIds.length)) void poll();
     return () => { closed = true; clearTimeout(timer); };
-  }, [connected, transport, key, selected]);
+  }, [connected, transport, key, mixerKey, selected]);
 }

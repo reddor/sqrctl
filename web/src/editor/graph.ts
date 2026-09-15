@@ -3,6 +3,7 @@ import { layoutDocument, NODE_WIDTH, type Rect } from './layout';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from './types';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata } from './parameters';
+import { mixerName, mixerTarget } from './mixer';
 export { isGroupType } from './ports';
 
 // Positions are coordinates within the node's parent canvas.
@@ -15,6 +16,8 @@ export interface SqrctlNodeData {
   childCount: number;
   connectedInputs: Set<string>;
   connectedOutputs: Set<string>;
+  displayName?: string;
+  mixerDestination?: string;
 }
 
 // Convert an engine document into React Flow nodes and edges, using persisted
@@ -35,6 +38,13 @@ export function toGraph(
     connectedIn.get(c.to)!.add(c.input);
     connectedOut.get(c.from)!.add(c.output);
   }
+  for (const n of doc.nodes) if (n.type === 'mixer.channel' || n.type === 'mixer.sendto') {
+    const target = mixerTarget(n);
+    if (target) {
+      if (!connectedIn.has(target)) connectedIn.set(target, new Set());
+      connectedIn.get(target)!.add('in');
+    }
+  }
 
   const nodes: Node[] = [];
   for (const n of doc.nodes) {
@@ -47,7 +57,7 @@ export function toGraph(
 
     nodes.push({
       id: n.id,
-      deletable: n.id !== 'master',
+      deletable: n.id !== 'master' && n.id !== 'mixer-sum',
       type: isGroup ? 'groupNode' : 'sqrctlNode',
       position,
       data: {
@@ -57,6 +67,8 @@ export function toGraph(
         childCount: isGroup ? doc.nodes.filter((child) => child.parent === n.id).length : 0,
         connectedInputs: connectedIn.get(n.id) ?? new Set(),
         connectedOutputs: connectedOut.get(n.id) ?? new Set(),
+        ...(n.type.startsWith('mixer.') ? { displayName: mixerName(doc, n) } : {}),
+        ...(['mixer.channel', 'mixer.sendto'].includes(n.type) ? { mixerDestination: mixerTarget(n) ? mixerName(doc, doc.nodes.find((p) => p.id === mixerTarget(n)) ?? n) : 'None' } : {}),
       },
       width: rect.width,
     });

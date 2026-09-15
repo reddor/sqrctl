@@ -11,6 +11,7 @@ import { resolveConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
 import { PatternEditor } from './ui/PatternEditor';
 import { AudioActivation } from './ui/AudioActivation';
+import { Mixer } from './ui/Mixer';
 
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -88,6 +89,7 @@ export function App() {
         </ErrorBoundary>
         <Properties />
       </div>
+      <ErrorBoundary><Mixer /></ErrorBoundary>
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}

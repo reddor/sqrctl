@@ -111,9 +111,11 @@ export function moveError(doc: EngineDocument, ids: string[], destination: strin
   if (!target || !isGroupType(target.type)) return 'Choose a group destination.';
   if (roots.some((n) => n.id === destination || descendantIds(doc, n.id).includes(destination))) return 'A group cannot contain itself.';
   const containsInstrument = roots.some((n) => n.type === 'instrument' || descendantIds(doc, n.id).some((id) => doc.nodes.find((n) => n.id === id)?.type === 'instrument'));
+  const containsMixer = roots.some((n) => n.type.startsWith('mixer.') || descendantIds(doc, n.id).some((id) => doc.nodes.find((n) => n.id === id)?.type.startsWith('mixer.')));
   let ancestor: EngineNode | undefined = target;
   while (ancestor) {
     if (containsInstrument && ancestor.type === 'instrument') return 'Nested instruments are not supported.';
+    if (containsMixer && ancestor.type === 'instrument') return 'Mixer nodes must be outside instruments.';
     ancestor = doc.nodes.find((n) => n.id === ancestor!.parent);
   }
   return null;

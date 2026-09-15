@@ -42,7 +42,8 @@ enum class Kernel : uint32_t {
     adsr,
     follower, slew, to_db, from_db, dynamics_curve, max_abs,
     limiter_gain, fixed_delay, saturator, dc_block, string_resonator,
-    lfo, sample_hold, random_smooth, crossfade, allpass, reverb
+    lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
+    mixer_pan, mixer_level, mixer_gate, mixer_solo
 };
 struct Op {
     Kernel kernel{};

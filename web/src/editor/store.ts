@@ -16,7 +16,7 @@ import {
   EDITOR_METADATA_KEY,
 } from './types';
 import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
-import { positionOp } from './graph';
+import { positionOp, defaultAddPosition } from './graph';
 import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
 import { contentKey, documentOperations, EditHistory } from './history';
@@ -28,6 +28,7 @@ import { connectionError } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
+import { mixerChannels, mixerSendOperations } from './mixer';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -117,6 +118,9 @@ interface EditorState {
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>, expectedData?: string): Promise<boolean>;
+  setMixerTarget(id: string, target: string): Promise<void>;
+  addMixerSend(source: string, target: string): Promise<void>;
+  reorderMixer(id: string, direction: number): Promise<void>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
@@ -600,6 +604,27 @@ export const useEditor = create<EditorState>((set, get) => {
         if (expectedData !== undefined && JSON.stringify(current?.data) !== expectedData) throw new Error('Settings changed elsewhere. Reload before applying this draft.');
         return [{ op: 'node.data', id, data }];
       }, 'Edit node settings');
+    },
+    async setMixerTarget(id, target) {
+      await sendTransaction(() => {
+        const node = get().document!.nodes.find((n) => n.id === id)!;
+        return [{ op: 'node.data', id, data: { ...node.data, target } }];
+      }, 'Change mixer destination');
+    },
+    async addMixerSend(source, target) {
+      const id = freshId();
+      await sendTransaction(() => {
+        const doc = get().document!, node = doc.nodes.find((n) => n.id === source)!;
+        return mixerSendOperations(doc, source, target, id, defaultAddPosition(doc, node.parent, get().types));
+      }, 'Add mixer send');
+    },
+    async reorderMixer(id, direction) {
+      await sendTransaction(() => {
+        const channels = mixerChannels(get().document!), i = channels.findIndex((n) => n.id === id), j = i + direction;
+        if (i < 0 || j < 0 || j >= channels.length) return [];
+        [channels[i], channels[j]] = [channels[j], channels[i]];
+        return channels.map((n, mixerOrder) => ({ op: 'node.metadata.set', id: n.id, key: EDITOR_METADATA_KEY, value: { ...editorMetadata(n), mixerOrder } }));
+      }, 'Reorder mixer channels');
     },
 
     async persistPosition(id, position) {

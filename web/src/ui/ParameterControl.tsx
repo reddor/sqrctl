@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
 import { editSliderValues, sliderRange, validRange } from '../editor/parameters';
 import type { EngineNode, PortDescriptor } from '../editor/types';
+import { mixerControlIsMono } from '../editor/mixer';
 
 export function ParameterSliders({ node, port }: { node: EngineNode; port: PortDescriptor }) {
   const setParameter = useEditor((s) => s.setParameter);
@@ -12,13 +13,13 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
   const modifiers = useRef({ ctrl: false, alt: false, collapse: false });
   const current = draft ?? values;
   const range = sliderRange(node, port);
-  const mono = node.type === 'master' && port.id === 'bpm';
+  const mono = (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id);
   const change = (next: number[]) => {
     immediate.current = next; setDraft(next);
     const version = ++latest.current;
     void setParameter(node.id, port.id, next).then(() => { if (version === latest.current) { immediate.current = null; setDraft(null); } });
   };
-  const hint = mono ? 'Master tempo in beats per minute' : 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
+  const hint = mono ? node.type === 'master' ? 'Master tempo in beats per minute' : 'Shared channel control' : 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
   return <span className="parameter-sliders nodrag nopan nowheel" title={hint} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
     {current.map((value, channel) => <span className="slider-wrap" key={channel}>
       {current.length > 1 && <span className="chan">{current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}

@@ -162,9 +162,11 @@ void test(const char* name, const std::function<void()>& run) {
 #include "effects_cases.hpp"
 #include "follower_cases.hpp"
 #include "virtual_keyboard_cases.hpp"
+#include "mixer_cases.hpp"
 // clang-format on
 int main() {
     try {
+        mixer_tests();
         follower_tests();
         virtual_keyboard_tests();
         dsp_tests();
@@ -180,7 +182,7 @@ int main() {
                              wire("a", "a", "out", "out", "in"), wire("b", "b", "out", "out", "in")}));
             auto before = d.json();
             auto spec = compile(d);
-            CHECK(spec.implicit_adds == 3);
+            CHECK(spec.implicit_adds == 6); // Three input adds, then three channels merged with Mixer Sum.
             CHECK(d.json() == before);
             auto r = renderer(d);
             auto out = render(*r, 9, 3);
@@ -237,7 +239,7 @@ int main() {
                 const auto id = result.at("result").at("operations")[0].at("id");
                 CHECK(id != "c-8");
                 edit(e, Json::array({{{"op", "disconnect"}, {"id", id}}}));
-                CHECK(e.document().edges.size() == 1);
+                CHECK(e.document().edges.size() == 2);
             }
             CHECK(e.document().next_id >= 104);
         });
@@ -248,13 +250,13 @@ int main() {
             auto op = wire("unused", "source", "out", "target", "b");
             op.erase("id");
             d.apply(Json::array({op}), "test");
-            CHECK(d.edges.size() == 2);
+            CHECK(d.edges.size() == 3);
             const auto node_id = "n-" + std::to_string(d.next_id + 1);
             d.apply(Json::array({node(node_id, "constant")}), "test");
             auto create = node("unused", "constant");
             create.erase("id");
             d.apply(Json::array({create}), "test");
-            CHECK(d.nodes.size() == 6);
+            CHECK(d.nodes.size() == 7);
             d.validate();
         });
         test("feedback delay independent of callback size", [] {

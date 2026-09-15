@@ -76,8 +76,8 @@ Json monitor_read(Renderer* renderer, const Json& params, const std::string& ses
     if (!renderer) return {{"available", false}, {"reason", "This server has no active audio renderer."}};
     const auto ids = params.value("edges", std::vector<std::string>{});
     const auto selected = params.value("scope", std::string());
-    if (ids.size() > monitor_edges || selected.size() > 128 ||
-        std::any_of(ids.begin(), ids.end(), [](const auto& id) { return id.size() > 128; }))
+    if (ids.size() > monitor_edges || selected.size() > 256 ||
+        std::any_of(ids.begin(), ids.end(), [](const auto& id) { return id.size() > 256; }))
         throw Error("capacity", "Monitor supports up to 256 connections");
     const auto result = renderer->monitor().read(session, ids, selected, renderer->frame());
     Json edges = Json::array();
@@ -88,6 +88,7 @@ Json monitor_read(Renderer* renderer, const Json& params, const std::string& ses
                          {"available", !p.channels.empty() || !p.routes.empty()}, {"ready", edge.ready},
                          {"channels", p.channels.size()}, {"voice", p.instrument >= 0},
                          {"peak", m.peak}, {"rms", m.rms}, {"value", m.value},
+                         {"peaks", m.peaks}, {"rmsChannels", m.rms_channels}, {"clips", m.clips},
                          {"events", m.events}, {"message", m.message}});
     }
     Json scope = nullptr;

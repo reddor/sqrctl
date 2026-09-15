@@ -3,7 +3,7 @@ import { EDITOR_METADATA_KEY, type EngineDocument, type Operation } from './type
 import { starterSynthPreset } from '../presets/builtins';
 
 export function starterInstrument(doc: EngineDocument) {
-  const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'note', 'osc', 'env', 'gain', 'send'].map((key) => [key, freshId()]));
+  const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'note', 'osc', 'env', 'gain', 'send', 'channel'].map((key) => [key, freshId()]));
   const ops: Operation[] = [];
   const add = (id: string, type: string, parent: string, x: number, y: number, name: string, data = {}, parameters = {}) => ops.push({ op: 'node.create', id, type, parent, name, data, parameters, metadata: { [EDITOR_METADATA_KEY]: { position: [x, y] } } });
   const wire = (from: string, output: string, to: string, input: string) => ops.push({ op: 'connect', from, output, to, input });
@@ -17,6 +17,7 @@ export function starterInstrument(doc: EngineDocument) {
   add(ids.sequence, 'sequencer', 'root', 80, y + 320, 'Melody', { notes: [60, 64, 67, 72, 67, 64, 62, 67], beatsPerStep: 0.25, gate: 0.7, loop: true });
   wire(ids.keys, 'out', ids.instrument, 'midi'); wire(ids.sequence, 'out', ids.instrument, 'midi');
   for (const edge of starterSynthPreset.graph.connections) wire(presetIds[edge.from], edge.output, presetIds[edge.to], edge.input);
-  wire(ids.instrument, 'audio', 'master', 'audio');
+  add(ids.channel, 'mixer.channel', 'root', 920, y, starterSynthPreset.title);
+  wire(ids.instrument, 'audio', ids.channel, 'in');
   return { operations: ops, ids };
 }

@@ -2,6 +2,7 @@ import { descendantIds, positionOp } from './graph';
 import { layoutDocument } from './layout';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata, sliderRange } from './parameters';
+import { remapMixerTarget } from './mixer';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type EngineEdge, type NodeTypeDescriptor, type Operation, type SliderRange } from './types';
 
 export interface GraphClipboard { nodes: EngineNode[]; connections: EngineEdge[]; roots: string[] }
@@ -12,7 +13,7 @@ export function selectionRoots(doc: EngineDocument, ids: string[]): EngineNode[]
   const selected = new Set(ids);
   const byId = new Map(doc.nodes.map((n) => [n.id, n]));
   return doc.nodes.filter((n) => {
-    if (n.id === 'root' || n.id === 'master' || !selected.has(n.id)) return false;
+    if (n.id === 'root' || n.id === 'master' || n.id === 'mixer-sum' || !selected.has(n.id)) return false;
     let parent = n.parent;
     const seen = new Set<string>();
     while (parent && !seen.has(parent)) {
@@ -30,6 +31,7 @@ export function selectionClosure(doc: EngineDocument, ids: string[]): Set<string
 
 export function groupingError(doc: EngineDocument, ids: string[]): string | null {
   if (ids.includes('master')) return 'The master node must stay on the root canvas.';
+  if (ids.includes('mixer-sum')) return 'Mixer Sum must stay on the root canvas.';
   const roots = selectionRoots(doc, ids);
   if (!roots.length) return 'Select nodes to group.';
   if (new Set(roots.map((n) => n.parent)).size !== 1) return 'Select nodes in the same parent group.';
@@ -149,7 +151,7 @@ export function pasteOperations(doc: EngineDocument, clipboard: GraphClipboard, 
     const meta = editorMetadata(n);
     const [x, y] = meta.position ?? [0, 0];
     operations.push({ op: 'node.create', id: idMap.get(n.id), type: n.type, parent: newParent,
-      name: n.name, parameters: n.parameters, data: n.data,
+      name: n.name, parameters: n.parameters, data: remapMixerTarget(n, idMap, doc),
       metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...meta, position: roots.has(n.id) ? [x + offset[0], y + offset[1]] : [x, y] } },
     });
   }

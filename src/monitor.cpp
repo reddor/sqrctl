@@ -6,12 +6,12 @@
 
 namespace sqrctl {
 void Monitor::prepare(const PlanSpec& plan) {
-    if (plan.probes.size() > 2048)
+    if (plan.probes.size() > 3072)
         throw std::runtime_error("Too many connection probes");
     std::map<std::string, ProbeSpec> catalog;
     size_t routes = 0;
     for (const auto& probe : plan.probes) {
-        if (probe.id.empty() || probe.id.size() > 128 || !probe.key || probe.instrument < -1 ||
+        if (probe.id.empty() || probe.id.size() > 256 || !probe.key || probe.instrument < -1 ||
             probe.instrument >= int32_t(plan.instruments.size()) || probe.channels.size() > max_channels ||
             (probe.midi && !probe.channels.empty()))
             throw std::runtime_error("Invalid connection probe");
@@ -148,13 +148,20 @@ void Monitor::capture(int32_t instrument, const std::vector<float*>& buffers, ui
         const auto& p = *meter.probe;
         if (p.midi || p.instrument != instrument || p.channels.empty())
             continue;
-        for (auto c : p.channels) {
+        for (size_t channel = 0; channel < p.channels.size(); ++channel) {
+            const auto c = p.channels[channel];
             // Full-rate peaks catch narrow gates and transients too.
             for (uint32_t j = 0; j < frames; ++j) {
                 const auto v = std::isfinite(buffers[c][j]) ? buffers[c][j] : 0.f;
                 meter.reading.peak = std::max(meter.reading.peak, std::abs(v));
                 meter.squares += double(v) * v;
                 ++meter.samples;
+                if (channel < 2) {
+                    meter.reading.peaks[channel] = std::max(meter.reading.peaks[channel], std::abs(v));
+                    meter.channel_squares[channel] += double(v) * v;
+                    ++meter.channel_samples[channel];
+                }
+                if (std::abs(v) >= 1.f) ++meter.reading.clips;
             }
         }
         if (voice >= meter.voice) {
@@ -235,8 +242,13 @@ void Monitor::end(const PlanSpec& plan, uint32_t frames, uint64_t frame) noexcep
     for (uint32_t i = 0; i < count_; ++i) {
         auto& m = meters_[i];
         m.reading.rms = m.samples ? float(std::sqrt(m.squares / m.samples)) : 0;
+        for (size_t c = 0; c < 2; ++c)
+            m.reading.rms_channels[c] = m.channel_samples[c] ? float(std::sqrt(m.channel_squares[c] / m.channel_samples[c])) : 0;
         publication_.meters[i] = m.reading;
         m.reading.peak *= .65f;
+        for (auto& peak : m.reading.peaks) peak *= .65f;
+        m.channel_squares.fill(0);
+        m.channel_samples.fill(0);
         m.reading.rms = m.reading.value = 0;
         m.samples = 0;
         m.squares = 0;

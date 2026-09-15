@@ -3,6 +3,7 @@ import { useEditor } from '../editor/store';
 import { defaultAddPosition } from '../editor/graph';
 import { usePresetLibrary } from '../presets/store';
 import { PresetLibrary } from './PresetLibrary';
+import { inInstrument } from '../editor/mixer';
 
 // The node library. Grouped by category; drag an item onto the canvas or click
 // to add it. Each row shows the category colour and the port signature.
@@ -15,7 +16,8 @@ export function Palette() {
 
   const byCategory = new Map<string, string[]>();
   for (const t of types.values()) {
-    if (t.type === 'master') continue;
+    if (t.type === 'master' || t.type === 'mixer.sum') continue;
+    if (t.type.startsWith('mixer.') && document && inInstrument(document, currentGroup)) continue;
     const cat = categoryOf(t.type).name;
     if (!byCategory.has(cat)) byCategory.set(cat, []);
     byCategory.get(cat)!.push(t.type);

@@ -86,7 +86,7 @@ struct Reader {
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     Writer w;
     w.u32(0x53515250);
-    w.u32(6);
+    w.u32(7);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -174,7 +174,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
     if (bytes.size() > 40 * 1024 * 1024)
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
-    if (r.u32() != 0x53515250 || r.u32() != 6)
+    if (r.u32() != 0x53515250 || r.u32() != 7)
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -258,11 +258,11 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
             s.push_back(r.f32());
         p.samples.push_back(std::move(s));
     }
-    count = r.count(2048);
+    count = r.count(3072);
     size_t probe_routes = 0;
     for (uint32_t j = 0; j < count; ++j) {
         ProbeSpec probe;
-        auto n = r.count(128);
+        auto n = r.count(256);
         for (uint32_t i = 0; i < n; ++i) probe.id += char(r.count(127));
         probe.key = r.u64();
         probe.instrument = int32_t(r.u32());

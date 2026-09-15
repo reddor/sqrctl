@@ -81,7 +81,7 @@ void automation_tests() {
             Engine e;
             call(e, "transaction",
                  {{"operations", {node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}}}, "test", false);
-        CHECK(e.document().nodes.size() == 2);
+        CHECK(e.document().nodes.size() == 3);
         }
     });
     test("external stereo feedback loop has fading echoes at delay plus 32 sample intervals", [] {

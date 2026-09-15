@@ -502,7 +502,7 @@ const fixture = { operations: [
     const melody = preset.nodes.find((n) => n.type === 'sequencer');
     const keyboard = preset.nodes.find((n) => n.type === 'midi.input');
     await page.evaluate(() => window.__editor.getState().undo());
-    assert.equal((await doc()).nodes.length, 2);
+    assert.equal((await doc()).nodes.length, 3);
     await page.evaluate(() => window.__editor.getState().redo());
     assert.equal(shape(await doc()), shape(preset));
     await page.evaluate((id) => window.__editor.getState().select(id), melody.id);
@@ -552,7 +552,7 @@ const fixture = { operations: [
     await assertHealthy();
     checks.push('inline octave switching and focus loss release held notes without changing device ownership');
 
-    const output = (await doc()).nodes.find((n) => n.type === 'master');
+    const output = (await doc()).nodes.find((n) => n.type === 'mixer.channel');
     const audioWire = (await doc()).connections.find((e) => e.from === synth.id && e.to === output.id);
     await page.evaluate(async ({ id, synth }) => { const s = window.__editor.getState(); await s.createNode('gain', [900, 500]); await s.reconnectEdge(id, synth.id, 'audio', window.__editor.getState().selected, 'in'); }, { id: audioWire.id, synth });
     assert.notEqual((await doc()).connections.find((e) => e.id === audioWire.id).to, output.id);

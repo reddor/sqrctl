@@ -9,6 +9,8 @@ struct MeterReading {
     uint64_t key{};
     float peak{}, rms{}, value{};
     uint32_t events{}, message{}, channels{};
+    std::array<float, 2> peaks{}, rms_channels{};
+    uint32_t clips{};
 };
 struct ScopeReading {
     uint64_t key{};
@@ -52,6 +54,8 @@ class Monitor {
         MeterReading reading;
         double squares{};
         uint32_t samples{};
+        std::array<double, 2> channel_squares{};
+        std::array<uint32_t, 2> channel_samples{};
         uint64_t voice{};
     };
     struct Scope {

@@ -17,7 +17,7 @@ import { Keyboard } from './Keyboard';
 // instead of all stacking at the vertical centre.
 const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
   const { data, selected, footer } = props;
-  const { engineNode, descriptor, connectedInputs, isGroup } = data as unknown as SqrctlNodeData;
+  const { engineNode, descriptor, connectedInputs, isGroup, displayName, mixerDestination } = data as unknown as SqrctlNodeData;
   const updateInternals = useUpdateNodeInternals();
 
   const inputs = descriptor?.inputs ?? [];
@@ -28,7 +28,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
   useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, geometry, updateInternals]);
   const rowCenter = (i: number) => NODE_HEADER_HEIGHT + heights.slice(0, i).reduce((sum, h) => sum + h, 0) + heights[i] / 2;
   const category = categoryOf(engineNode.type);
-  const name = engineNode.name || (engineNode.type === 'group.input' || engineNode.type === 'group.output' ? String(engineNode.data.port ?? engineNode.type) : engineNode.type);
+  const name = displayName || engineNode.name || (engineNode.type === 'group.input' || engineNode.type === 'group.output' ? String(engineNode.data.port ?? engineNode.type) : engineNode.type);
 
   return (
     <div className={`sqrctl-node${isGroup ? ' group-card' : ''}${selected ? ' selected' : ''}`} title={isGroup || isPattern(engineNode.type) ? 'Double-click to open' : undefined}>
@@ -79,6 +79,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
       {isPattern(engineNode.type) && <PatternPreview node={engineNode} />}
       {engineNode.type === 'midi.input' && <Keyboard node={engineNode} />}
       {footer}
+      {mixerDestination !== undefined && <div className="node-mixer-route">→ {mixerDestination}</div>}
     </div>
   );
 };

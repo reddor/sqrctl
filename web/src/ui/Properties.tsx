@@ -8,6 +8,8 @@ import { GroupInterface, PortProperties, MoveSelection } from './GroupProperties
 import { NodeSettings } from './NodeSettings';
 import { MidiProperties } from './MidiProperties';
 import { ConnectionInspector } from './ConnectionInspector';
+import { MixerRouting } from './Mixer';
+import { mixerControlIsMono, mixerName } from '../editor/mixer';
 
 // Full editor for the selected node: name, signal parameters (per-channel), and
 // the raw `data` block for node types with operator settings.
@@ -66,7 +68,7 @@ export function Properties() {
         <input
           value={node.name}
           aria-label="Node name"
-          placeholder={node.type}
+          placeholder={node.type.startsWith('mixer.') && document ? mixerName(document, { ...node, name: '' }) : node.type}
           onFocus={() => useEditor.getState().beginGesture()}
           onBlur={() => useEditor.getState().endGesture()}
           onChange={(e) => void renameNode(node.id, e.target.value)}
@@ -81,6 +83,7 @@ export function Properties() {
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
+      <MixerRouting node={node} />
       {['automation', 'sequencer'].includes(node.type) && <div className="prop-section"><button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>Open {node.type === 'automation' ? 'automation' : 'piano roll'} editor ↗</button><p className="muted">Double-click the node to edit its {node.type === 'automation' ? 'curve' : 'notes'}. The canvas preview updates when you apply changes.</p></div>}
       {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}
@@ -94,7 +97,7 @@ export function Properties() {
               const values = node.parameters[port.id] ?? port.default ?? [0];
               return (
                 <div key={`${node.id}/${port.id}`} className="parameter-card">
-                  <div className="section-heading"><h4>{port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
+                  <div className="section-heading"><h4>{port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}
@@ -121,14 +124,14 @@ export function Properties() {
 
       <details className="property-details advanced-properties" key={`advanced-${node.id}`}><summary>Advanced settings</summary>
         {!['midi.input', 'midi.output'].includes(node.type) && <DataEditor key={`data-${node.id}`} node={node} />}
-        {node.type !== 'master' && <MoveSelection ids={selectedIds} />}
+        {!['master', 'mixer.sum'].includes(node.type) && <MoveSelection ids={selectedIds} />}
         <p className="muted node-id">Node ID: {node.id}</p>
       </details>
 
       <div className="prop-section" style={{ display: 'flex', gap: 8 }}>
         <button
           className="danger"
-          disabled={node.type === 'master'}
+          disabled={node.type === 'master' || node.type === 'mixer.sum'}
           onClick={() => {
             void deleteNode(node.id);
           }}

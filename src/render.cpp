@@ -115,7 +115,7 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::reverb) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::mixer_solo) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
@@ -132,6 +132,8 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
             throw std::runtime_error("Invalid effect mode");
         if (op.kernel == Kernel::lfo && op.arg > 3)
             throw std::runtime_error("Invalid LFO mode");
+        if (op.kernel == Kernel::mixer_pan && op.arg > 3)
+            throw std::runtime_error("Invalid mixer pan layout");
         if (op.kernel == Kernel::reverb && (op.arg != uint32_t(sr * .2f) + 16 || op.value < 0 || op.value >= 32))
             throw std::runtime_error("Invalid reverb layout");
         if (op.kernel == Kernel::instrument && (op.arg >= instruments || op.value < 0 || op.value >= 32))
@@ -797,6 +799,29 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
             break;
         case Kernel::multiply:
             each([&](uint32_t j) { return in[0][j] * in[1][j]; });
+            break;
+        case Kernel::mixer_level:
+            each([&](uint32_t j) { return in[0][j] * std::clamp(in[1][j], 0.f, 4.f); });
+            break;
+        case Kernel::mixer_solo:
+            each([&](uint32_t j) { return in[0][j] >= .5f || in[1][j] >= .5f ? 1.f : 0.f; });
+            break;
+        case Kernel::mixer_pan:
+            each([&](uint32_t j) {
+                const float pan = std::clamp(in[1][j], -1.f, 1.f);
+                const bool right = op.arg & 1, stereo = op.arg & 2;
+                const float position = stereo ? std::max(0.f, right ? -pan : pan) : (right ? 1 - pan : 1 + pan) * .5f;
+                const float amount = position >= 1 ? 0.f : std::cos(position * 1.5707963267948966f);
+                return in[0][j] * amount;
+            });
+            break;
+        case Kernel::mixer_gate:
+            each([&](uint32_t j) {
+                const float target = in[0][j] < .5f && (in[1][j] < .5f || in[2][j] >= .5f) ? 1.f : 0.f;
+                if (!s.cursor) { s.current = target; s.cursor = 1; }
+                s.current += std::clamp(target - s.current, -1.f / (.003f * sr), 1.f / (.003f * sr));
+                return s.current;
+            });
             break;
         case Kernel::sine:
         case Kernel::saw:

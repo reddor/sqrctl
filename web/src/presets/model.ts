@@ -49,13 +49,13 @@ export function readPreset(value: unknown): Preset {
 export function presetError(p: Preset, doc: EngineDocument | null, parent: string, types: Map<string, NodeTypeDescriptor>, supported = true): string | null {
   if (!supported) return 'This engine needs an update to support presets.';
   if (p.assets.length || p.graph.nodes.some((n) => n.type === 'sample')) return 'Sample-backed presets require asset transfer support.';
-  if (p.graph.nodes.some((n) => ['master', 'audio.input', 'audio.output', 'midi.input', 'midi.output'].includes(n.type))) return 'Use group ports for hardware connections.';
+  if (p.graph.nodes.some((n) => ['master', 'mixer.sum', 'audio.input', 'audio.output', 'midi.input', 'midi.output'].includes(n.type))) return 'Keep permanent nodes and hardware connections outside presets.';
   for (const [type, version] of Object.entries(p.requirements.nodeTypes)) if (types.get(type)?.version !== version) return `Requires ${type} version ${version}.`;
   let node = doc?.nodes.find((n) => n.id === parent), voice = false;
   const seen = new Set<string>();
   while (node && !seen.has(node.id)) { seen.add(node.id); voice ||= node.type === 'instrument'; node = doc?.nodes.find((n) => n.id === node!.parent); }
   if (p.requirements.context === 'instrument' && !voice) return 'Requires an instrument.';
-  if (p.requirements.context === 'outside-instrument' && voice) return 'Instruments cannot be nested.';
+  if (p.requirements.context === 'outside-instrument' && voice) return 'Instruments cannot be nested; mixer nodes must stay outside instruments.';
   if (doc && (doc.nodes.length + p.graph.nodes.length > 512 || doc.connections.length + p.graph.connections.length > 2048)) return 'This patch has insufficient graph capacity.';
   return null;
 }

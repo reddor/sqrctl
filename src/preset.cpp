@@ -16,7 +16,7 @@ bool group(const Node& n) {
     return n.type == "group" || n.type == "instrument";
 }
 bool hardware(const std::string& t) {
-    return t == "master" || t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output";
+    return t == "master" || t == "mixer.sum" || t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output";
 }
 struct Definition {
     Document graph;
@@ -63,7 +63,7 @@ Definition definition(const Json& preset) {
             "Preset root must be a group or instrument");
     require(result.graph.nodes.at(result.root).parent.empty(), "Preset root must have no external parent");
     for (const auto& [id, n] : result.graph.nodes) {
-        if (id == "root" || id == "master")
+        if (id == "root" || id == "master" || id == "mixer-sum")
             continue;
         auto parent = n.parent;
         std::set<std::string> seen{id};
@@ -76,7 +76,7 @@ Definition definition(const Json& preset) {
         }
         in_voice |= id != result.root && result.graph.nodes.at(result.root).type == "instrument";
         result.voice |= n.type == "note" && !in_voice;
-        result.instruments |= n.type == "instrument";
+        result.instruments |= n.type == "instrument" || n.type == "mixer.channel" || n.type == "mixer.sendto";
     }
     require(!(result.voice && result.instruments),
             "Preset mixes an external voice context with nested instruments");
@@ -88,7 +88,7 @@ Definition definition(const Json& preset) {
     }
     Json types = Json::object();
     for (const auto& [id, n] : result.graph.nodes)
-        if (id != "root" && id != "master")
+        if (id != "root" && id != "master" && id != "mixer-sum")
             types[n.type] = 1;
     result.requirements = {{"nodeTypes", types},
                            {"context", result.voice         ? "instrument"
@@ -171,6 +171,14 @@ Json capture_preset(const Document& document, const Json& options) {
     for (const auto& [id, local] : ids) {
         const auto& n = document.nodes.at(id);
         auto data = n.data, metadata = n.metadata;
+        if (n.type == "mixer.channel" || n.type == "mixer.sendto") {
+            const auto target = data.value("target", n.type == "mixer.channel" ? std::string("mixer-sum") : std::string());
+            if (ids.contains(target)) data["target"] = ids.at(target);
+            else if (!target.empty() && target != "mixer-sum") {
+                data["target"] = "";
+                warnings.push_back("Mixer destination outside this preset was left unassigned: " + target);
+            }
+        }
         if (id == root) {
             metadata.erase("org.sqrctl.preset");
             metadata["org.example.editor"]["position"] = {0, 0};
@@ -182,7 +190,7 @@ Json capture_preset(const Document& document, const Json& options) {
             parent = document.nodes.at(parent).parent;
         }
         voice |= n.type == "note" && !in_voice;
-        instruments |= n.type == "instrument";
+        instruments |= n.type == "instrument" || n.type == "mixer.channel" || n.type == "mixer.sendto";
         types[n.type] = 1;
         nodes.push_back({{"id", local},
                          {"type", n.type},
@@ -241,6 +249,10 @@ PresetInsertion insert_preset(const Document& document, const Json& preset, cons
     for (const auto& value : preset.at("graph").at("nodes")) {
         const std::string local = value.at("id"), id = ids.at(local);
         auto data = value.at("data"), metadata = value.at("metadata");
+        if (value.at("type") == "mixer.channel" || value.at("type") == "mixer.sendto") {
+            const auto target = data.value("target", std::string());
+            if (ids.contains(target)) data["target"] = ids.at(target);
+        }
         if (local == def.root) {
             const auto pos = options.value("position", Json::array({0, 0}));
             check_position(pos);

@@ -7,6 +7,58 @@
 namespace sqrctl {
 namespace {
 using Signal = std::vector<uint32_t>;
+// Lower patch-wide mixer destinations locally. These edges never enter the document.
+Document mixer_graph(const Document& source) {
+    Document d = source;
+    for (const auto& [id, n] : d.nodes) {
+        if (n.type != "mixer.channel" && n.type != "mixer.sendto") continue;
+        const auto target = n.data.value("target", n.type == "mixer.channel" ? std::string("mixer-sum") : std::string());
+        if (!target.empty()) {
+            const auto eid = "@mixer " + id; // Spaces are reserved for compiler-owned identities.
+            d.edges.emplace(eid, Edge{eid, id, "out", target, "in"});
+        }
+    }
+    return d;
+}
+// Trace audio ports through ordinary groups/effects to find channel-to-channel paths.
+std::map<std::string, std::set<std::string>> mixer_upstream(const Document& d) {
+    std::map<std::string, std::set<std::string>> result;
+    for (const auto& [id, n] : d.nodes) if (n.type == "mixer.channel") {
+        auto& sources = result[id];
+        std::set<std::string> visited;
+        std::function<void(const std::string&, const std::string&)> output, input;
+        input = [&](const std::string& target, const std::string& port) {
+            for (const auto& [eid, e] : d.edges)
+                if (e.to == target && e.input == port) output(e.from, e.output);
+        };
+        output = [&](const std::string& source, const std::string& port) {
+            if (!visited.insert(source + "/" + port).second) return;
+            const auto& node = d.nodes.at(source);
+            if (node.type == "mixer.channel") { sources.insert(source); return; }
+            if (node.type == "group") {
+                for (const auto& [cid, c] : d.nodes)
+                    if (c.parent == source && c.type == "group.output" && c.data.at("port") == port) input(cid, "in");
+            } else if (node.type == "group.input") input(node.parent, node.data.at("port"));
+            else if (node.type == "mixer.sendto") input(source, "in");
+            else for (const auto& p : d.inputs(node)) if (p.kind == "signal") input(source, p.id);
+        };
+        input(id, "in");
+    }
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (auto& [id, sources] : result) {
+            auto expanded = sources;
+            for (const auto& source : sources) {
+                const auto& ancestors = result.at(source);
+                expanded.insert(ancestors.begin(), ancestors.end());
+            }
+            changed |= expanded != sources;
+            sources = std::move(expanded);
+        }
+    }
+    return result;
+}
 uint64_t probe_key(const Document& d, const Edge& e) {
     return stable_key("wire/" + e.id + "/" + e.from + "/" + e.output + "/" + e.to + "/" + e.input +
                       "/" + std::to_string(d.nodes.at(e.from).incarnation) + "/" + std::to_string(d.nodes.at(e.to).incarnation));
@@ -22,13 +74,45 @@ class Builder {
     std::map<std::string, std::pair<uint32_t, uint32_t>> external;
     std::vector<std::pair<std::string, Signal>> feedbacks;
     std::map<std::string, uint32_t>& instrument_ids;
+    std::map<std::string, std::set<std::string>> mixer_sources;
+    uint32_t any_solo{UINT32_MAX};
 
   public:
     Program program;
     Builder(const Document& doc, PlanSpec& p, const Assets& a, bool opt, std::map<std::string, uint32_t>& ids,
             std::string group = "root", std::map<std::string, std::pair<uint32_t, uint32_t>> ex = {})
         : d(doc), plan(p), assets(a), optimize(opt), inside_instrument(group != "root"),
-          scope(std::move(group)), external(std::move(ex)), instrument_ids(ids) {}
+          scope(std::move(group)), external(std::move(ex)), instrument_ids(ids) {
+        if (!inside_instrument) mixer_sources = mixer_upstream(d);
+    }
+    uint32_t mixer_op(const Node& n, Kernel kernel, std::initializer_list<uint32_t> inputs,
+                      const std::string& key, uint32_t arg = 0) {
+        Op op; op.kernel = kernel; op.key = parameter_key(n, key, 0); op.arg = arg;
+        std::copy(inputs.begin(), inputs.end(), op.in.begin());
+        return emit(op);
+    }
+    uint32_t scalar(const Node& n, const std::string& port) {
+        auto s = input(n, port);
+        if (s.size() != 1) throw Error("invalid_channel", "Mixer controls require mono signals: " + n.id + "/" + port);
+        return s[0];
+    }
+    uint32_t gate(const Node& n) {
+        auto mute = scalar(n, "mute");
+        Op zero; zero.kernel = Kernel::constant;
+        auto allowed = emit(zero), any = allowed;
+        if (n.type == "mixer.channel") {
+            if (any_solo == UINT32_MAX) {
+                any_solo = any;
+                for (const auto& [id, sources] : mixer_sources)
+                    any_solo = mixer_op(n, Kernel::mixer_solo, {any_solo, scalar(d.nodes.at(id), "solo")}, "solo/any/" + id);
+            }
+            any = any_solo;
+            for (const auto& [id, sources] : mixer_sources)
+                if (id == n.id || sources.contains(n.id) || mixer_sources.at(n.id).contains(id))
+                    allowed = mixer_op(n, Kernel::mixer_solo, {allowed, scalar(d.nodes.at(id), "solo")}, "solo/allowed/" + id);
+        }
+        return mixer_op(n, Kernel::mixer_gate, {mute, any, allowed}, "gate");
+    }
     uint32_t emit(Op op) {
         if (program.ops.size() >= max_operations)
             throw Error("capacity", "Operator capacity exceeded");
@@ -166,6 +250,28 @@ class Builder {
                 }
             }
             result = cache.at(token);
+        } else if (n.type == "mixer.channel" || n.type == "mixer.sum" || n.type == "mixer.sendto") {
+            auto audio = input(n, "in");
+            if (audio.size() > 2) throw Error("invalid_channel", "Mixer audio must be mono or stereo: " + n.id);
+            const auto gain = scalar(n, "gain");
+            if (n.type == "mixer.sendto") {
+                for (size_t c = 0; c < audio.size(); ++c)
+                    result.push_back(mixer_op(n, Kernel::mixer_level, {audio[c], gain}, "level/" + std::to_string(c)));
+            } else {
+                const auto audible = gate(n);
+                const auto pan = n.type == "mixer.channel" ? scalar(n, "pan") : 0;
+                Signal pre, out;
+                for (uint32_t c = 0; c < 2; ++c) {
+                    auto value = audio[c % audio.size()];
+                    if (n.type == "mixer.channel")
+                        value = mixer_op(n, Kernel::mixer_pan, {value, pan}, "pan/" + std::to_string(c), c + (audio.size() == 2 ? 2 : 0));
+                    pre.push_back(mixer_op(n, Kernel::multiply, {value, audible}, "pre/" + std::to_string(c)));
+                    out.push_back(mixer_op(n, Kernel::mixer_level, {pre.back(), gain}, "level/" + std::to_string(c)));
+                }
+                cache[n.id + "/output/pre"] = pre;
+                cache[n.id + "/output/out"] = out;
+                result = port == "pre" ? pre : out;
+            }
         } else if (n.type == "automation") {
             const auto lane = compile_automation(n);
             for (uint32_t c = 0; c < lane.targets.size(); ++c) {
@@ -343,10 +449,18 @@ class Builder {
     }
     void probes(int32_t instrument = -1) {
         for (const auto& [id, edge] : d.edges) {
+            if (id.starts_with("@mixer ")) continue;
             const auto found = cache.find(edge.from + "/output/" + edge.output);
             if (found != cache.end())
                 plan.probes.push_back({id, probe_key(d, edge), instrument, found->second, false, {}});
         }
+        if (instrument == -1) for (const auto& [id, n] : d.nodes)
+            if (n.type == "mixer.channel" || n.type == "mixer.sum")
+                for (const auto& port : {std::string("in"), std::string("out")}) {
+                    const auto found = cache.find(id + (port == "in" ? "/input/in" : "/output/out"));
+                    if (found != cache.end()) plan.probes.push_back({"@mixer " + id + "/" + port,
+                        parameter_key(n, "meter/" + port, 0), -1, found->second, false, {}});
+                }
     }
     void finish_feedback() {
         for (size_t i = 0; i < feedbacks.size(); ++i) {
@@ -400,22 +514,29 @@ void trace_midi(const Document& d, const std::string& id, const std::string& por
             trace_midi(d, e.from, e.output, route, path, out);
 }
 } // namespace
-PlanSpec compile(const Document& d, float sr, bool optimize, const Assets& assets) {
-    d.validate();
+PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& assets) {
+    source.validate();
+    const auto d = mixer_graph(source);
     if (!std::isfinite(sr) || sr < 8000 || sr > 192000)
         throw Error("invalid_rate", "Sample rate must be 8000..192000");
     // Reject cycles even in currently inaudible portions of the document.
     std::set<std::string> visiting, done;
+    std::vector<std::string> path;
     std::function<void(const std::string&)> visit = [&](const std::string& id) {
         if (done.contains(id))
             return;
-        if (!visiting.insert(id).second)
-            throw Error("cycle", "Cycle at node " + id);
+        if (!visiting.insert(id).second) {
+            std::string message = "Routing cycle: ";
+            for (auto at = std::find(path.begin(), path.end(), id); at != path.end(); ++at) message += *at + " -> ";
+            throw Error("cycle", message + id);
+        }
+        path.push_back(id);
         if (d.nodes.at(id).type != "feedback")
             for (const auto& [eid, e] : d.edges)
                 if (e.to == id)
                     visit(e.from);
         visiting.erase(id);
+        path.pop_back();
         done.insert(id);
     };
     for (const auto& [id, n] : d.nodes)
@@ -449,6 +570,10 @@ PlanSpec compile(const Document& d, float sr, bool optimize, const Assets& asset
         b.program.outputs.push_back(v);
     }
     p.bpm = int32_t(b.input(master, "bpm")[0]);
+    // Mixer channels are observable processors, including channels with main output disabled.
+    // Building them also validates hidden routes in disconnected parts of the graph.
+    for (const auto& [id, n] : d.nodes)
+        if (n.type.starts_with("mixer.")) (void)b.output(id, "out");
     b.finish_feedback();
     b.probes();
     p.root = std::move(b.program);

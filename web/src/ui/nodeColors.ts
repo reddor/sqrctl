@@ -16,9 +16,11 @@ const CATEGORIES: Record<string, Category> = {
   sequence: { name: 'Sequencing', color: '#d0734f' },
   modulation: { name: 'Modulation', color: '#c5a4ec' },
   dynamics: { name: 'Dynamics', color: '#e39c67' },
+  mixer: { name: 'Mixer', color: '#6bd0b4' },
 };
 
 export const categoryOf = (type: string): Category => {
+  if (type.startsWith('mixer.')) return CATEGORIES.mixer;
   if (['lfo', 'random.smooth', 'sample.hold', 'slew', 'envelope.follow'].includes(type)) return CATEGORIES.modulation;
   if (['compressor', 'limiter', 'dynamics.curve'].includes(type)) return CATEGORIES.dynamics;
   if (['saturator', 'wavefolder', 'dc.block', 'reverb', 'filter.allpass', 'crossfade'].includes(type)) return CATEGORIES.effects;
