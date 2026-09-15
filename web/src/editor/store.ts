@@ -59,6 +59,7 @@ interface EditorState {
   connected: boolean;
   transportKind: TransportKind | null;
   localAudio: boolean;
+  audioActivated: boolean;
   connectionStatus: ConnectionStatus;
   engineStatus: StatusResult | null;
   document: EngineDocument | null;
@@ -78,12 +79,9 @@ interface EditorState {
   recoveryDraft: RecoveryDraft | null;
   autosavedAt: string | null;
   recoveryError: string | null;
-  keyboardNode: string | null;
   audioPeak: number | null;
   addStarterInstrument(): Promise<void>;
-  enableKeyboard(nodeId: string, takeOver?: boolean): Promise<void>;
-  releaseKeyboard(): Promise<void>;
-  sendNote(nodeId: string, note: number, on: boolean): Promise<void>;
+  sendNote(nodeId: string, note: number, on: boolean, incarnation?: string): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
   beginGesture(): void;
@@ -162,10 +160,8 @@ export const useEditor = create<EditorState>((set, get) => {
   let endpoint = 'local';
   let connectionOptions: ConnectOptions = {};
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
-  let midiSequence = 0;
   let midi: MidiDevices | undefined;
   let midiQueue = Promise.resolve();
-  let keyboardOwner: unknown;
   let selectionVersion = 0;
   let subscriptionId: string | undefined;
   let subscriptionSequence = 0n;
@@ -269,8 +265,6 @@ export const useEditor = create<EditorState>((set, get) => {
     } else if (event.event === 'resync_required') {
       // Resubscribe to get a fresh snapshot.
       void resubscribe();
-    } else if (event.event === 'device.released' && event.nodeId === get().keyboardNode) {
-      set({ keyboardNode: null });
     }
   };
 
@@ -282,8 +276,6 @@ export const useEditor = create<EditorState>((set, get) => {
     const currentGroup = survivingGroup(document, get().document, get().currentGroup);
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
     set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
-    const keyboard = document?.nodes.find((n) => n.id === get().keyboardNode);
-    if (!keyboard?.data.available || keyboard.data.owner !== keyboardOwner || keyboard.data.deviceKey !== `editor-keyboard-${keyboard.id}`) set({ keyboardNode: null });
     if (document) midi?.reconcile(document);
     if (document) {
       const key = contentKey(document);
@@ -321,7 +313,6 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
     async releaseMidi(nodeId) {
-      if (get().keyboardNode === nodeId) { await get().releaseKeyboard(); return; }
       await enqueue(async (target) => {
         await midi?.release(nodeId);
         await synchronize(target);
@@ -355,6 +346,7 @@ export const useEditor = create<EditorState>((set, get) => {
     connected: false,
     transportKind: null,
     localAudio: false,
+    audioActivated: false,
     connectionStatus: 'idle',
     engineStatus: null,
     document: null,
@@ -376,42 +368,25 @@ export const useEditor = create<EditorState>((set, get) => {
     lastError: null,
     canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', dirty: false,
     recoveryDraft: null, autosavedAt: null, recoveryError: null,
-    keyboardNode: null, audioPeak: null,
+    audioPeak: null,
     async addStarterInstrument() {
       let instrumentId = '';
       if (await sendTransaction(() => { const result = starterInstrument(get().document!); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
     },
-    async enableKeyboard(nodeId, takeOver = false) {
-      await enqueue(async (target) => {
-        await midiQueue;
-        const previous = get().keyboardNode;
-        const binding = await target.request<{ owner?: string }>('device.register', { nodeId, deviceKey: `editor-keyboard-${nodeId}`, direction: 'input', provider: 'keyboard', deviceName: 'Virtual keyboard', takeOver });
-        if (previous && previous !== nodeId) await target.request('device.unregister', { nodeId: previous });
-        await synchronize(target);
-        clearHistory(); historyKey = contentKey(get().document!);
-        const node = get().document?.nodes.find((n) => n.id === nodeId);
-        keyboardOwner = binding.owner ?? node?.data.owner;
-        if (!node?.data.available || node.data.owner !== keyboardOwner) throw new Error('The keyboard was released or taken over before it could be enabled.');
-        set({ keyboardNode: nodeId });
-        if (transport?.audio) await transport.audio.start({ audible: get().audible });
-      });
-    },
-    async releaseKeyboard() {
-      await enqueue(async (target) => {
-        await midiQueue;
-        const nodeId = get().keyboardNode;
-        if (!nodeId) return;
-        await target.request('device.unregister', { nodeId });
-        await synchronize(target);
-        set({ keyboardNode: null });
-        clearHistory(); historyKey = contentKey(get().document!);
-      });
-    },
-    async sendNote(nodeId, note, on) {
+    async sendNote(nodeId, note, on, incarnation = get().document?.nodes.find((n) => n.id === nodeId)?.incarnation) {
       const target = client;
+      // Resume from the playing gesture, preserving the user's global mute setting.
+      const ready = on && target && get().connected
+        ? transport?.audio?.start({ audible: get().audible }).then(() => ({ error: undefined }), (error: unknown) => ({ error }))
+        : undefined;
       const task = midiQueue.then(async () => {
-        if (!target || target !== client || !get().connected || get().keyboardNode !== nodeId) return;
-        await target.sendMidi(nodeId, String(++midiSequence), [{ data: (on ? 0x90 : 0x80) | (note << 8) | ((on ? 100 : 0) << 16) }]);
+        const audio = await ready;
+        if (audio?.error) throw audio.error;
+        const node = get().document?.nodes.find((n) => n.id === nodeId);
+        if (!target || target !== client || node?.type !== 'midi.input' || node.incarnation !== incarnation) return;
+        // Note-offs must still reach a connected engine while its UI resubscribes.
+        if (!get().connected && (on || target.status !== 'connected')) return;
+        await target.request('midi.note', { nodeId, incarnation, note, velocity: on ? 100 : 0 });
       });
       midiQueue = task.catch(reportError);
       await midiQueue;
@@ -440,7 +415,7 @@ export const useEditor = create<EditorState>((set, get) => {
     async connect(kind, opts = {}) {
       // Tear down any existing connection first.
       get().flushRecovery();
-      set({ connected: false });
+      set({ connected: false, audioActivated: false });
       midi?.close(); midi = undefined;
       set({ midiDevices: [], midiOwnedNodes: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '' });
       if (transport) await transport.close();
@@ -450,13 +425,13 @@ export const useEditor = create<EditorState>((set, get) => {
       endpoint = kind === 'local' ? 'local' : opts.wsUrl ?? guessWsUrl();
       clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
       subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
-      set({ document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, keyboardNode: null, audioPeak: null });
+      set({ document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, audioPeak: null });
       try { set({ recoveryDraft: readRecovery(endpoint) }); }
       catch (error) { set({ recoveryError: String(error) }); }
 
       transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : ServerEngineTransport.websocket(opts.wsUrl ?? guessWsUrl(), opts.audioContext);
       const thisTransport = transport;
-      transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false, keyboardNode: null } : {}) }); } });
+      transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
       client = new SqrctlClient(transport, 'client');
       midi = new MidiDevices(client, () => set({ browserMidiEnabled: midi?.enabled ?? false, midiOwnedNodes: midi?.ownedNodes ?? [], midiDevices: [...(midi?.devices ?? []), ...get().midiDevices.filter((d) => d.provider === 'native')] }), reportError);
@@ -510,7 +485,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (transport) await transport.close();
       transport = null;
       client = null;
-      set({ connected: false, localAudio: false, playing: false, audible: false, connectionStatus: 'closed', engineStatus: null });
+      set({ connected: false, localAudio: false, audioActivated: false, playing: false, audible: false, connectionStatus: 'closed', engineStatus: null });
     },
     async reconnect() { try { await get().connect(get().transportKind ?? 'local', connectionOptions); } catch (error) { reportError(error); } },
 
@@ -703,9 +678,10 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async setAudible(value) {
       try {
-        if (!transport?.audio) return;
-        await transport.audio.setAudible(value);
-        set({ audible: value });
+        const target = transport;
+        if (!target?.audio || !get().connected) return;
+        await target.audio.setAudible(value);
+        if (target === transport && get().connected) set({ audible: value, audioActivated: true, lastError: null });
       } catch (error) { reportError(error); }
     },
 

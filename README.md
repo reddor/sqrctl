@@ -126,6 +126,7 @@ Every request has `v: 1`, `kind: "request"`, a string `requestId`, `method`, and
 | `transport` | Local `action: play/stop/panic/seek`; seek uses `beat` |
 | `device.register` | `deviceKey`, `direction: input/output`, optional `name`, `parent`, `nodeId` for rebinding; `takeOver: true` explicitly replaces an existing endpoint's active owner |
 | `device.unregister` | `nodeId`; owning session releases the endpoint and its notes, retaining the node and wiring |
+| `midi.note` | `nodeId`, decimal-string `incarnation`, integer `note` and `velocity` (0..127; velocity 0 releases). Session-local virtual notes; no device registration required. |
 | `midi.send` | `nodeId`, decimal-string producer `sequence`, `events: [{data, frame?}]` |
 | `asset.put` | Immutable host-assigned `id` and mono float32 `samples` at the engine sample rate |
 | `preset.capture` | `nodeId` of a group/instrument, `presetId`, `title`, optional `description`, `tags`; returns `preset`, port `summary`, and `warnings` |
@@ -208,7 +209,7 @@ while (slave.poll_upstream(message)) master.submit("peer", message);
 while (master.poll("peer", message)) slave.receive_upstream(message);
 ```
 
-Repeat that pump after changes. `master.disconnect("peer")` marks its contributed devices offline; call `slave.disconnect_upstream()` on link loss. Reconnection creates a new snapshot subscription. The internal `relay` envelope scopes each follower client beneath its connection. Graph edits, document loads, preset insertions and device registration go upstream. `transport`, `midi.send`, `parameter.schedule`, monitoring and status stay local. Device bindings are shared; MIDI performance is accepted only for endpoints registered through that follower, and its MIDI output is delivered only to those local owners. A simple client can instead speak directly to the server without instantiating a follower.
+Repeat that pump after changes. `master.disconnect("peer")` marks its contributed devices offline; call `slave.disconnect_upstream()` on link loss. Reconnection creates a new snapshot subscription. The internal `relay` envelope scopes each follower client beneath its connection. Graph edits, document loads, preset insertions and device registration go upstream. `transport`, `midi.send`, `midi.note`, `parameter.schedule`, monitoring and status stay local. Device bindings are shared; physical MIDI is accepted only for endpoints registered through that follower, while virtual notes can play any MIDI input locally, and its MIDI output is delivered only to those local owners. A simple client can instead speak directly to the server without instantiating a follower.
 
 Set `render: true` on a C++ follower to render its mirrored tree locally. With `render: false`, it prepares binary plans and emits runtime events for an external renderer, as used by the browser worker/AudioWorklet. Tree replication does not exchange call lists or DSP state. Performance clocks remain independent. `asset.put` supplies assets locally to each instance; only references are replicated. The browser adapter sends uploaded assets to both its follower and server. Supplying a missing asset retries local preparation. The C API includes upstream connect/disconnect/poll/receive calls.
 

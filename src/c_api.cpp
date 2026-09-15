@@ -189,7 +189,7 @@ void sqr_render_process_io(void* renderer, const float* input, uint32_t input_ch
                                                       frames);
 }
 int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
-                     float value, uint32_t data, uint64_t revision, uint64_t barrier) {
+                     float value, uint32_t data, uint64_t revision, uint64_t barrier, uint64_t origin) {
     if (!renderer || kind > uint32_t(sqrctl::EventKind::source_offline))
         return 0;
     auto* r = static_cast<sqrctl::Renderer*>(renderer);
@@ -201,6 +201,7 @@ int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t sou
     e.kind = sqrctl::EventKind(kind);
     e.frame = frame;
     e.source = source;
+    e.origin = origin;
     e.key = key;
     e.value = value;
     e.data = data;

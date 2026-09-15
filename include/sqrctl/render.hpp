@@ -155,6 +155,7 @@ enum class EventKind : uint32_t { midi, parameter, panic, play, stop, seek, temp
 struct Event {
     uint64_t frame{};
     uint64_t source{};
+    uint64_t origin{}; // Zero for device/sequencer MIDI; virtual keyboards are session-local.
     uint64_t key{};
     EventKind kind{EventKind::midi};
     float value{};
@@ -224,7 +225,7 @@ struct Voice {
     bool gate{};
     bool sustained{};
     uint8_t note{}, channel{};
-    uint64_t source{}, age{}, note_key{};
+    uint64_t source{}, origin{}, age{}, note_key{};
     float velocity{}, bend{};
     uint32_t released_frames{};
     float tail_level{};
@@ -303,7 +304,7 @@ class Renderer {
     void dispatch(const Event&) noexcept;
     bool schedule(Event) noexcept;
     void midi(const Event&) noexcept;
-    void all_notes_off(uint64_t source = 0) noexcept;
+    void all_notes_off(uint64_t source = 0, uint64_t origin = 0) noexcept;
     void render_parameters(uint32_t) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,
                      const std::vector<float*>&, CoefficientBank&, Voice*, const float* const*, uint32_t,

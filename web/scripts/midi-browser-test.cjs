@@ -31,11 +31,12 @@ const { chromium } = require('playwright');
       window.__midiFixture = { input, output, access, received, send(bytes) { input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) })); } };
     });
     await page.goto('http://127.0.0.1:5210');
+    await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
     const ids = await page.evaluate(async () => {
       const s = window.__editor.getState(), ids = {};
       await s.deleteSelection(s.document.nodes.filter((n) => n.id !== 'root').map((n) => n.id));
-      for (const [key, type, position] of [['input', 'midi.input', [30, 30]], ['transpose', 'midi.transpose', [430, 30]], ['output', 'midi.output', [830, 30]], ['gain', 'gain', [30, 220]]]) {
+      for (const [key, type, position] of [['input', 'midi.input', [30, 30]], ['transpose', 'midi.transpose', [430, 30]], ['output', 'midi.output', [830, 30]], ['gain', 'gain', [30, 380]]]) {
         await s.createNode(type, position); ids[key] = window.__editor.getState().selected;
       }
       await s.setNodeData(ids.transpose, { semitones: 12 });
@@ -54,8 +55,37 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '144,72,96'));
     await page.evaluate(() => window.__midiFixture.send([0x80, 60, 0]));
     await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '128,72,0'));
+    const beforeKeyboard = await page.evaluate(() => window.__editor.getState().document);
+    const keyboard = page.locator(`[data-id="${ids.input}"] .node-keyboard`);
+    assert.equal(await page.locator('.midi-properties .piano').count(), 0);
+    await keyboard.locator('.piano').focus();
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '144,72,100'));
+    await page.keyboard.up('a');
+    await keyboard.getByRole('button', { name: 'Octave up', exact: true }).click();
+    await keyboard.locator('.piano').focus();
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '144,84,100'));
+    // Octave changes release the old pitch, including when its key remains down.
+    await keyboard.getByRole('button', { name: 'Octave down', exact: true }).click();
+    await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '128,84,0'));
+    await page.keyboard.up('a');
+    await page.evaluate(() => window.__midiFixture.send([0x90, 64, 96]));
+    await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '144,76,96'));
+    await page.evaluate(() => window.__midiFixture.send([0x80, 64, 0]));
+    await page.evaluate(() => { window.__midiFixture.received.length = 0; });
+    await keyboard.locator('.piano').focus(); await page.keyboard.down('d');
+    await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '144,76,100'));
+    // The editor disables input while resubscribing; cleanup must still send note-offs.
+    await page.evaluate(() => window.__editor.setState({ connected: false }));
+    await page.waitForFunction(() => window.__midiFixture.received.some((m) => m.join() === '128,76,0'));
+    await page.keyboard.up('d');
+    await page.evaluate(() => window.__editor.setState({ connected: true }));
+    assert.deepEqual(await page.evaluate(() => window.__editor.getState().document), beforeKeyboard);
+    await page.screenshot({ path: path.join(root, 'build/midi/inline-keyboard.png') });
     await page.evaluate(() => { const m = window.__midiFixture; m.input.state = 'disconnected'; m.access.onstatechange(); });
     await page.waitForFunction((id) => !window.__editor.getState().document.nodes.find((n) => n.id === id).data.available, ids.input);
+    await page.evaluate((id) => window.__editor.getState().select(id), ids.output);
     await page.getByRole('button', { name: 'Release device', exact: true }).click();
     await page.waitForFunction(() => window.__midiFixture.output.connection === 'closed');
     assert.ok(await page.evaluate(() => window.__midiFixture.received.some((m) => m.join() === '191,120,0')));

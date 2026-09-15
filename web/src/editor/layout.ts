@@ -49,6 +49,7 @@ export function layoutDocument(doc: EngineDocument, types = new Map<string, Node
         const connected = new Set(doc.connections.filter((e) => e.to === n.id).map((e) => e.input));
         rect.height = NODE_HEADER_HEIGHT + 2 + portRowHeights(n, desc?.inputs ?? [], desc?.outputs ?? [], connected).reduce((sum, h) => sum + h, 0);
         if (n.type === 'midi.input' || n.type === 'midi.output') rect.height += 32;
+        if (n.type === 'midi.input') rect.height += 164;
         if (isPattern(n.type)) rect.height += 144;
         if (isGroupType(n.type)) {
           rect.height += 30;

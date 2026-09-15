@@ -23,6 +23,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url);
+    await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected, null, { timeout: 45000 });
     const file = path.join(root, 'build/monitor-example.json');
     await fs.writeFile(file, JSON.stringify({ operations: [
@@ -68,7 +69,9 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     await panel.getByText(/≈ 4[34]\d/).waitFor();
     if (native) {
       const peer = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-      await peer.goto(url); await peer.waitForSelector('[data-id="control"]');
+      await peer.goto(url);
+      await require('./activate-audio.cjs')(peer);
+      await peer.waitForSelector('[data-id="control"]');
       await peer.getByRole('button', { name: /fit view/i }).click();
       await selectWire(peer, 'control');
       await peer.getByLabel('Connection inspector').getByText('Steady value / DC', { exact: true }).waitFor();

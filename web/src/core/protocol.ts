@@ -20,6 +20,7 @@ export type Method =
   | 'device.list'
   | 'device.unregister'
   | 'midi.send'
+  | 'midi.note'
   | 'asset.put'
   | 'preset.capture'
   | 'preset.validate'

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useEditor } from '../editor/store';
 import type { EngineNode } from '../editor/types';
-import { Keyboard } from './Keyboard';
 
 export function MidiProperties({ node }: { node: EngineNode }) {
   const devices = useEditor((s) => s.midiDevices);
@@ -10,8 +9,7 @@ export function MidiProperties({ node }: { node: EngineNode }) {
   const nativeReason = useEditor((s) => s.nativeMidiReason);
   const transport = useEditor((s) => s.transportKind);
   const connected = useEditor((s) => s.connected);
-  const owned = useEditor((s) => s.midiOwnedNodes.includes(node.id) || s.keyboardNode === node.id);
-  const keyboardEnabled = useEditor((s) => s.keyboardNode === node.id);
+  const owned = useEditor((s) => s.midiOwnedNodes.includes(node.id));
   const [selected, setSelected] = useState('');
   const [pending, setPending] = useState(false);
   const direction = node.type === 'midi.input' ? 'input' : 'output';
@@ -23,7 +21,7 @@ export function MidiProperties({ node }: { node: EngineNode }) {
   return <section className="prop-section midi-properties">
     <div className="section-heading"><h4>MIDI {direction}</h4><span className={`badge ${available && connected ? 'ok' : ''}`}>{!connected ? 'Engine offline' : available ? owned ? 'Connected' : 'In use' : 'Not connected'}</span></div>
     <p className="device-current">{String(node.data.deviceName ?? node.data.deviceKey ?? 'Choose a MIDI device below.')}</p>
-    {!!node.data.provider && <p className="muted">{node.data.provider === 'native' ? 'On the engine server' : node.data.provider === 'keyboard' ? 'Virtual keyboard in this page' : node.data.provider === 'browser' ? 'On the browser computer' : 'External MIDI endpoint'}{!available && node.data.deviceKey ? ' · reconnect to use this device' : ''}</p>}
+    {!!node.data.provider && <p className="muted">{node.data.provider === 'native' ? 'On the engine server' : node.data.provider === 'browser' ? 'On the browser computer' : 'External MIDI endpoint'}{!available && node.data.deviceKey ? ' · reconnect to use this device' : ''}</p>}
     <fieldset disabled={!connected || pending}>
       <label htmlFor={`midi-device-${node.id}`}>Device</label>
       <select id={`midi-device-${node.id}`} aria-label={`MIDI ${direction} device`} value={selected} onChange={(e) => setSelected(e.target.value)}>
@@ -46,6 +44,5 @@ export function MidiProperties({ node }: { node: EngineNode }) {
     {browserEnabled && !choices.some((d) => d.provider === 'browser') && <p className="muted">No browser MIDI {direction} devices found. Plug in a device to update this list.</p>}
     {nativeAvailable && !choices.some((d) => d.provider === 'native') && <p className="muted">No native MIDI {direction} devices found on the server.</p>}
     {transport === 'ws' && !nativeAvailable && <p className="muted">{nativeReason}</p>}
-    {direction === 'input' && <details className="property-details" open={keyboardEnabled || node.data.provider === 'keyboard' || !node.data.deviceKey}><summary>Virtual keyboard</summary><Keyboard node={node} /></details>}
   </section>;
 }

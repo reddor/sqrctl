@@ -283,12 +283,20 @@ label {
 .node-settings fieldset > label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .node-settings fieldset > .checkbox-label { flex-direction: row; align-items: center; }
 .starter-button { width: 100%; margin-bottom: 12px; }
-.piano { display: flex; gap: 2px; padding: 4px 0; outline-color: var(--accent); }
-.piano button { flex: 1; min-width: 0; padding: 8px 1px; height: 80px; border-radius: 0 0 4px 4px; font-size: 10px; touch-action: none; }
-.piano .white-key { background: #e6e8ee; color: #171920; }
-.piano .black-key { background: #171920; color: #e6e8ee; height: 60px; }
+.node-keyboard { height: 164px; padding: 10px 12px; border-top: 1px solid var(--border); user-select: none; }
+.keyboard-controls, .octave-controls, .keyboard-hint { display: flex; align-items: center; justify-content: space-between; }
+.keyboard-controls { height: 26px; margin-bottom: 8px; font-size: 11px; color: var(--text-dim); }
+.octave-controls { gap: 8px; }
+.octave-controls span { min-width: 54px; text-align: center; }
+.octave-controls button { width: 26px; height: 26px; padding: 0; font-size: 16px; }
+.piano { position: relative; height: 84px; outline-color: var(--accent); }
+.piano button { position: absolute; top: 0; min-width: 0; padding: 0 1px 5px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: 0 0 4px 4px; font-size: 10px; touch-action: none; }
+.piano .white-key { width: 12.5%; height: 84px; background: #e6e8ee; color: #171920; border: 1px solid #959aa8; }
+.piano .black-key { width: 8%; height: 52px; transform: translateX(-50%); z-index: 1; background: #171920; color: #e6e8ee; }
 .piano .pressed { background: var(--accent); }
-.piano small { display: block; margin-top: 10px; }
+.piano small { font-size: 9px; opacity: .65; }
+.keyboard-hint { margin-top: 7px; height: 17px; font-size: 9px; color: var(--text-dim); }
+.keyboard-hint button { padding: 0; border: 0; background: none; color: var(--accent); font-size: 10px; }
 .output-meter { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .react-flow__handle.connectingto.valid { box-shadow: 0 0 0 5px #56c08a66; }
 .react-flow__handle.connectingto:not(.valid) { box-shadow: 0 0 0 5px #e05b5b66; }
@@ -449,6 +457,13 @@ label {
 }
 
 /* ---- Dialog ---- */
+.audio-activation { margin: auto; width: min(380px, calc(100vw - 32px)); padding: 32px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-panel); color: var(--text); text-align: center; box-shadow: 0 24px 100px #0008; }
+.audio-activation::backdrop { background: #090c16b8; backdrop-filter: blur(3px); }
+.audio-activation-icon { width: 44px; height: 44px; margin-bottom: 12px; color: var(--accent); }
+.audio-activation h2 { margin: 0 0 10px; font-size: 20px; }
+.audio-activation p { margin: 0 0 24px; color: var(--text-dim); line-height: 1.5; }
+.audio-activation button { width: 100%; padding: 12px 16px; font-size: 14px; }
+.audio-activation .prop-error { color: var(--danger); }
 .overlay {
   position: fixed;
   inset: 0;

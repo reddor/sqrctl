@@ -213,16 +213,19 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
 - **Starter instrument**: the palette button creates a wired eight-voice synth,
   keyboard input, melody sequencer and audio output connection in one edit.
   Select the sequencer to change notes, rests (-1), step duration, gate and loop.
-  Press Play and enable Audible for local playback. Select its Keyboard node,
-  choose **Enable keyboard**, then click notes or focus the keyboard and use
-  A/W/S/E/D/F/T/G/Y/H/U/J/K. Releasing keys, losing focus or hiding the page releases
-  held notes. **Release keyboard** unregisters the input and stops its notes while
-  retaining the node and wires. **Take over keyboard** claims an input used by
-  another session and stops that session's notes; its keyboard becomes disabled.
-  Enabling an input preserves its name and releases any other keyboard enabled
-  by this page. The WebSocket bridge assigns each page its own device session
-  and releases its inputs on reload or disconnect, allowing the new page to
-  enable them again. Updated device operations require a rebuilt remote engine.
+  On load, click **Enable audio** to activate browser sound. This also applies to
+  WASM followers connected to a control-only server; live native servers skip
+  the overlay. Muting later does not prompt again. Press Play for sequenced
+  playback. Every MIDI input node has an
+  inline keyboard: click notes or focus it and use A/W/S/E/D/F/T/G/Y/H/U/J/K.
+  The octave buttons shift its range from C−1 through the top of the MIDI range.
+  Playing resumes the local audio engine; **Enable sound** unmutes it.
+  Virtual notes need no device assignment and work alongside connected hardware
+  and other editors without changing ownership or the patch. Hardware sustain,
+  note-offs and input release do not interrupt local virtual synth voices.
+  Releasing keys, changing octave, losing focus, hiding the page, leaving the
+  canvas or disconnecting releases held notes. Physical MIDI devices still use
+  explicit connect/release/takeover controls in the properties panel.
 - **Node settings**: dedicated forms cover oscillator waveform, SVF filter mode,
   voice count, audio input width, MIDI transpose/filter, channel mapping, step
   patterns and automation points. Apply settings to commit one undoable edit.

@@ -1,50 +1,80 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
 import type { EngineNode } from '../editor/types';
 
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C'];
 const keys = ['a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k'];
+const whitePositions = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7];
+
 export function Keyboard({ node }: { node: EngineNode }) {
-  const keyboardNode = useEditor((s) => s.keyboardNode);
   const connected = useEditor((s) => s.connected);
-  const ownDevice = useEditor((s) => s.midiOwnedNodes.includes(node.id));
-  const enabled = connected && keyboardNode === node.id && node.data.available === true;
-  const occupied = !enabled && !ownDevice && node.data.available === true && !!node.data.owner;
-  const [pending, setPending] = useState(false);
-  const bind = async () => {
-    setPending(true);
-    try {
-      if (enabled) await useEditor.getState().releaseKeyboard();
-      else await useEditor.getState().enableKeyboard(node.id, occupied);
-    } finally { setPending(false); }
-  };
+  const muted = useEditor((s) => s.localAudio && !s.audible);
+  const [octave, setOctave] = useState(4);
   const [pressed, setPressed] = useState<number[]>([]);
-  const held = useRef(new Set<number>());
-  const note = (pitch: number, on: boolean) => {
-    if (!enabled || held.current.has(pitch) === on) return;
-    if (on) held.current.add(pitch); else held.current.delete(pitch);
-    setPressed([...held.current]);
-    void useEditor.getState().sendNote(node.id, pitch, on);
+  const held = useRef(new Map<string, number>());
+  const piano = useRef<HTMLDivElement>(null);
+  const base = (octave + 1) * 12;
+  const send = useCallback((pitch: number, on: boolean) => {
+    void useEditor.getState().sendNote(node.id, pitch, on, node.incarnation);
+  }, [node.id, node.incarnation]);
+  const release = useCallback(() => {
+    for (const pitch of new Set(held.current.values())) send(pitch, false);
+    held.current.clear();
+    setPressed([]);
+  }, [send]);
+  const press = (token: string, pitch: number) => {
+    if (!connected || pitch > 127 || held.current.has(token)) return;
+    if (![...held.current.values()].includes(pitch)) send(pitch, true);
+    held.current.set(token, pitch);
+    setPressed([...held.current.values()]);
+  };
+  const lift = (token: string) => {
+    const pitch = held.current.get(token);
+    if (pitch === undefined) return;
+    held.current.delete(token);
+    if (![...held.current.values()].includes(pitch)) send(pitch, false);
+    setPressed([...held.current.values()]);
   };
   useEffect(() => {
-    const release = () => { for (const pitch of held.current) void useEditor.getState().sendNote(node.id, pitch, false); held.current.clear(); setPressed([]); };
-    window.addEventListener('blur', release);
     const visibility = () => { if (document.visibilityState === 'hidden') release(); };
+    window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', visibility);
-    return () => { release(); window.removeEventListener('blur', release); document.removeEventListener('visibilitychange', visibility); };
-  }, [node.id, enabled]);
-  return <div className="prop-section">
-    <div className="section-title">Play keyboard</div>
-    <button disabled={!connected || pending} onClick={() => void bind()}>{enabled ? 'Release keyboard' : occupied ? 'Take over keyboard' : 'Enable keyboard'}</button>
-    {occupied && <p className="muted">This input is in use by another session. Taking over releases its held notes and gives this page control.</p>}
-    {enabled && <>
-      <div className="piano" tabIndex={0} aria-label="Virtual keyboard" onKeyDown={(e) => { const index = keys.indexOf(e.key.toLowerCase()); if (index >= 0) { e.preventDefault(); note(60 + index, true); } }} onKeyUp={(e) => { const index = keys.indexOf(e.key.toLowerCase()); if (index >= 0) { e.preventDefault(); note(60 + index, false); } }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) for (const pitch of [...held.current]) note(pitch, false); }}>
-        {names.map((name, i) => <button key={i} aria-label={`Play ${name}${i === 12 ? 5 : 4}`} className={`${name.includes('♯') ? 'black-key' : 'white-key'} ${pressed.includes(60 + i) ? 'pressed' : ''}`}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); note(60 + i, true); } }}
-          onKeyUp={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); note(60 + i, false); } }}
-          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); note(60 + i, true); }} onPointerUp={() => note(60 + i, false)} onPointerCancel={() => note(60 + i, false)} onLostPointerCapture={() => note(60 + i, false)}>{name}<small>{keys[i].toUpperCase()}</small></button>)}
+    return () => {
+      release();
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [release, connected]);
+  const changeOctave = (value: number) => { release(); setOctave(value); };
+
+  return <div className="node-keyboard nodrag nopan" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <div className="keyboard-controls">
+      <span>Play notes</span>
+      <div className="octave-controls">
+        <button aria-label="Octave down" disabled={octave <= -1} onClick={() => changeOctave(octave - 1)}>−</button>
+        <span aria-live="polite">Octave {octave}</span>
+        <button aria-label="Octave up" disabled={octave >= 9} onClick={() => changeOctave(octave + 1)}>+</button>
       </div>
-      <p className="muted">Click notes or focus the keyboard and use A–K. Enable Audible to hear the local engine.</p>
-    </>}
+    </div>
+    <div ref={piano} className="piano" tabIndex={connected ? 0 : -1} aria-label="Virtual keyboard"
+      onKeyDown={(e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const index = keys.indexOf(e.key.toLowerCase());
+        if (index >= 0) { e.preventDefault(); if (!e.repeat) press(`key:${e.code}`, base + index); }
+      }}
+      onKeyUp={(e) => { lift(`key:${e.code}`); }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) release(); }}>
+      {names.map((name, i) => <button key={i} disabled={!connected || base + i > 127}
+        aria-label={`Play ${name}${octave + (i === 12 ? 1 : 0)}`} aria-pressed={pressed.includes(base + i)}
+        className={`${name.includes('♯') ? 'black-key' : 'white-key'} ${pressed.includes(base + i) ? 'pressed' : ''}`}
+        style={{ left: `${whitePositions[i] * 12.5}%` }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) press(`button:${e.code}`, base + i); } }}
+        onKeyUp={(e) => { lift(`button:${e.code}`); }}
+        onPointerDown={(e) => { e.preventDefault(); piano.current?.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId); press(`pointer:${e.pointerId}`, base + i); }}
+        onPointerUp={(e) => lift(`pointer:${e.pointerId}`)} onPointerCancel={(e) => lift(`pointer:${e.pointerId}`)} onLostPointerCapture={(e) => lift(`pointer:${e.pointerId}`)}>
+        <span>{name}</span><small>{keys[i].toUpperCase()}</small>
+      </button>)}
+    </div>
+    <div className="keyboard-hint"><span>{connected ? 'Click keys or focus here and use A–K' : 'Connect an engine to play'}</span>{muted && <button onClick={() => void useEditor.getState().setAudible(true)}>Enable sound</button>}</div>
   </div>;
 }

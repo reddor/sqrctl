@@ -27,7 +27,7 @@ void sqr_render_process(void* renderer, float* planar_output, uint32_t channels,
 void sqr_render_process_io(void* renderer, const float* planar_input, uint32_t input_channels,
                            float* planar_output, uint32_t output_channels, uint32_t frames);
 int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
-                     float value, uint32_t data, uint64_t revision, uint64_t barrier);
+                     float value, uint32_t data, uint64_t revision, uint64_t barrier, uint64_t origin);
 void sqr_render_collect(void* renderer);
 // Control-thread status for external renderers (frame, activeRevision, droppedEvents).
 const char* sqr_render_status(void* renderer);

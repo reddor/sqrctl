@@ -34,6 +34,7 @@ const { chromium } = require('playwright');
         WebSocket.prototype.send = function (data) { window.__upstream.push(JSON.parse(data)); return send.call(this, data); };
       });
       await page.goto(endpoint);
+      await require('./activate-audio.cjs')(page);
       await page.waitForFunction(() => window.__editor?.getState().connected);
       assert.equal(await page.evaluate(() => window.__editor.getState().localAudio), true);
       assert.equal(await page.locator('.palette-item').filter({ hasText: /^master$/ }).count(), 0);
@@ -56,7 +57,7 @@ const { chromium } = require('playwright');
     await second.evaluate(() => window.__editor.getState().setTempo(99));
     await first.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'master').parameters.bpm?.[0] === 99);
     await first.evaluate(async ({ keys, sequence }) => {
-      const s = window.__editor.getState(); await s.deleteNode(sequence); await s.enableKeyboard(keys); await s.sendNote(keys, 69, true);
+      const s = window.__editor.getState(); await s.deleteNode(sequence); await s.sendNote(keys, 69, true);
     }, ids);
     await first.waitForFunction(() => window.__editor.getState().audioPeak > .001);
     await second.evaluate(() => window.__editor.getState().refreshStatus());
@@ -64,8 +65,8 @@ const { chromium } = require('playwright');
     await first.evaluate(async ({ keys }) => { const s = window.__editor.getState(); await s.sendNote(keys, 69, false); await s.panic(); }, ids);
     for (const page of [first, second]) {
       const sent = await page.evaluate(() => window.__upstream);
-      assert(!sent.some(r => ['transport', 'midi.send', 'parameter.schedule', 'monitor.read'].includes(r.method) ||
-        ['transport', 'midi.send', 'parameter.schedule'].includes(r.params?.request?.method)), 'Local performance leaked to the server');
+      assert(!sent.some(r => ['transport', 'midi.send', 'midi.note', 'parameter.schedule', 'monitor.read'].includes(r.method) ||
+        ['transport', 'midi.send', 'midi.note', 'parameter.schedule'].includes(r.params?.request?.method)), 'Local performance leaked to the server');
     }
     await first.evaluate(async () => {
       const s = window.__editor.getState(); await s.deleteNode('master'); await s.createNode('constant', [80, 500]);
@@ -73,6 +74,7 @@ const { chromium } = require('playwright');
     });
     assert.equal(await first.getByTitle('BPM is driven by the master node connection').isDisabled(), true);
     await first.reload();
+    await require('./activate-audio.cjs')(first);
     await first.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().localAudio);
     assert.equal(await first.evaluate(() => window.__editor.getState().playing), false);
     assert.equal(await first.evaluate(() => window.__editor.getState().document.nodes.filter(n => n.type === 'master').length), 1);

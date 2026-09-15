@@ -102,7 +102,11 @@ export class SqrctlHost extends EventTarget {
       return { ...result, frame: stats.frame, activeRevision: stats.activeRevision, droppedEvents: stats.droppedEvents };
     }) : response;
   }
-  async start({ audible = false } = {}) { await this.transfers; this.gain.gain.value = audible ? 1 : 0; await this.context.resume(); }
+  async start({ audible = false } = {}) {
+    // Request resume inside the user's gesture, before waiting for worker transfers.
+    await Promise.all([this.context.resume(), this.transfers]);
+    this.gain.gain.value = audible ? 1 : 0;
+  }
   async stop() { await this.context.suspend(); }
   stats() { return this.worklet({ type: 'stats' }); }
   async close() {

@@ -10,12 +10,14 @@ import { ConnectDialog } from './ui/ConnectDialog';
 import { resolveConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
 import { PatternEditor } from './ui/PatternEditor';
+import { AudioActivation } from './ui/AudioActivation';
 
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
   const connected = useEditor((s) => s.connected);
+  const needsAudioActivation = useEditor((s) => s.connected && s.localAudio && !s.audioActivated);
   const recovery = useEditor((s) => s.recoveryDraft);
   const recoveryError = useEditor((s) => s.recoveryError);
   const presetToSave = useEditor((s) => s.presetToSave);
@@ -90,6 +92,7 @@ export function App() {
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
       {pattern && <PatternEditor key={pattern.id + ':' + pattern.incarnation} initialNode={pattern} />}
+      {needsAudioActivation && <AudioActivation />}
     </div>
   );
 }

@@ -375,21 +375,22 @@ bool Renderer::enqueue(const Event& event) noexcept {
     }
     return true;
 }
-void Renderer::all_notes_off(uint64_t source) noexcept {
+void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
     if (!active_)
         return;
     for (auto& inst : active_->instruments) {
         for (auto& v : inst.voices)
-            if (!source || v.source == source) {
+            if (!source || (v.source == source && v.origin == origin)) {
                 v.gate = false;
                 v.sustained = false;
                 v.active = false;
             }
         for (auto& c : inst.controllers)
-            if (!source || c.source == source)
+            if (!source || (!origin && c.source == source))
                 c = {};
     }
-    if (external_output_)
+    // Virtual disconnects send their held note-offs through the control engine.
+    if (external_output_ && !origin)
         for (const auto& route : active_->spec.routes)
             if (route.endpoint && (!source || route.source == source))
                 for (uint32_t channel = 0; channel < 16; ++channel) {
@@ -486,6 +487,7 @@ void Renderer::activate() noexcept {
                             dest.note = src.note;
                             dest.channel = src.channel;
                             dest.source = src.source;
+                            dest.origin = src.origin;
                             dest.note_key = src.note_key;
                             dest.age = src.age;
                             dest.velocity = src.velocity;
@@ -560,12 +562,14 @@ void Renderer::midi(const Event& input) noexcept {
             if (route.instrument < 0)
                 continue;
             auto& inst = active_->instruments[size_t(route.instrument)];
-            InstrumentRuntime::Controller* control = nullptr;
-            for (auto& c : inst.controllers)
-                if (c.source == e.source && c.channel == channel) {
-                    control = &c;
-                    break;
-                }
+            InstrumentRuntime::Controller virtual_control;
+            InstrumentRuntime::Controller* control = input.origin ? &virtual_control : nullptr;
+            if (!input.origin)
+                for (auto& c : inst.controllers)
+                    if (c.source == e.source && c.channel == channel) {
+                        control = &c;
+                        break;
+                    }
             if (!control)
                 for (auto& c : inst.controllers)
                     if (!c.source) {
@@ -613,6 +617,7 @@ void Renderer::midi(const Event& input) noexcept {
                 voice->note = uint8_t(d1);
                 voice->channel = uint8_t(channel);
                 voice->source = e.source;
+                voice->origin = e.origin;
                 voice->note_key = e.key;
                 voice->velocity = float(d2) / 127;
                 voice->bend = control->bend;
@@ -622,7 +627,7 @@ void Renderer::midi(const Event& input) noexcept {
             } else if (status == 0x80 || (status == 0x90 && !d2)) {
                 Voice* match = nullptr;
                 for (auto& v : inst.voices)
-                    if (v.active && v.gate && !v.sustained && v.source == e.source && v.channel == channel &&
+                    if (v.active && v.gate && !v.sustained && v.source == e.source && v.origin == e.origin && v.channel == channel &&
                         v.note == d1 && (!e.key || e.key == v.note_key) && (!match || v.age < match->age))
                         match = &v;
                 if (match) {
@@ -635,13 +640,13 @@ void Renderer::midi(const Event& input) noexcept {
                 control->sustain = d2 >= 64;
                 if (!control->sustain)
                     for (auto& v : inst.voices)
-                        if (v.source == e.source && v.channel == channel && v.sustained) {
+                        if (v.source == e.source && v.origin == e.origin && v.channel == channel && v.sustained) {
                             v.gate = false;
                             v.sustained = false;
                         }
             } else if (status == 0xb0 && (d1 == 120 || d1 == 123)) {
                 for (auto& v : inst.voices)
-                    if (v.source == e.source && v.channel == channel) {
+                    if (v.source == e.source && v.origin == e.origin && v.channel == channel) {
                         v.gate = false;
                         v.sustained = false;
                         if (d1 == 120)
@@ -650,7 +655,7 @@ void Renderer::midi(const Event& input) noexcept {
             } else if (status == 0xe0) {
                 control->bend = (float(d1 + (d2 << 7)) - 8192) / 8192 * 2;
                 for (auto& v : inst.voices)
-                    if (v.source == e.source && v.channel == channel)
+                    if (v.source == e.source && v.origin == e.origin && v.channel == channel)
                         v.bend = control->bend;
             }
         }
@@ -678,12 +683,12 @@ void Renderer::dispatch(const Event& e) noexcept {
         scheduled_count_ = 0;
         break;
     case EventKind::source_offline:
-        all_notes_off(e.source);
+        all_notes_off(e.source, e.origin);
         {
             auto end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_,
                                       [&](const Event& pending) {
                                           // A new owner may already have queued notes after the release.
-                                          return pending.source == e.source &&
+                                          return pending.source == e.source && pending.origin == e.origin &&
                                                  pending.kind == EventKind::midi && pending.order < e.order;
                                       });
             scheduled_count_ = uint32_t(end - scheduled_.begin());

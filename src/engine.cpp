@@ -12,6 +12,7 @@ Json event_json(const Event& e) {
     return {{"kind", uint32_t(e.kind)},
             {"frame", std::to_string(e.frame)},
             {"source", std::to_string(e.source)},
+            {"origin", std::to_string(e.origin)},
             {"key", std::to_string(e.key)},
             {"value", e.value},
             {"data", e.data},
@@ -30,7 +31,7 @@ bool local_method(const std::string& m) {
            m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read";
 }
 bool local_performance(const std::string& m) {
-    return m == "transport" || m == "midi.send" || m == "parameter.schedule";
+    return m == "transport" || m == "midi.send" || m == "midi.note" || m == "parameter.schedule";
 }
 bool only_metadata_changed(const Document& before, const Document& after) {
     auto without_metadata = [](const Document& document) {
@@ -215,6 +216,11 @@ Json Engine::projection(const Subscription& s) const {
     return result;
 }
 void Engine::publish() {
+    for (auto& [session, state] : sessions_)
+        std::erase_if(state.virtual_notes, [&](const auto& entry) {
+            const auto node = document_.nodes.find(entry.first);
+            return node == document_.nodes.end() || node->second.incarnation != entry.second.first;
+        });
     for (auto& [session, s] : sessions_) {
         std::vector<std::string> remove;
         std::vector<Json> messages;
@@ -576,6 +582,41 @@ Json Engine::execute(const std::string& session, const Json& request) {
         runtime_event(e);
         return Json::object();
     }
+    if (m == "midi.note") {
+        const std::string id = p.at("nodeId");
+        const auto& n = document_.nodes.at(id);
+        if (n.type != "midi.input")
+            throw Error("invalid_device", "Expected a MIDI input");
+        if (p.at("incarnation") != std::to_string(n.incarnation))
+            throw Error("conflict", "MIDI input was replaced");
+        if (!p.at("note").is_number_integer() || !p.at("velocity").is_number_integer() ||
+            p.at("note") < 0 || p.at("note") > 127 || p.at("velocity") < 0 || p.at("velocity") > 127)
+            throw Error("invalid_midi", "Note and velocity must be integers in 0..127");
+        const int note = p.at("note"), velocity = p.at("velocity");
+        auto& held = sessions_.at(session).virtual_notes;
+        const bool down = held.contains(id) && held.at(id).first == n.incarnation && held.at(id).second.contains(note);
+        if (down == (velocity != 0)) return {{"accepted", 0}};
+        if ((renderer_ && !renderer_->event_capacity()) ||
+            (!renderer_ && sessions_["@runtime"].outbox.size() >= config_.outbox_limit))
+            throw Error("capacity", "MIDI queue full");
+        Event e;
+        e.source = stable_key(id + ":" + std::to_string(n.incarnation));
+        e.origin = stable_key("virtual:" + session);
+        e.data = (velocity ? 0x90 : 0x80) | (uint32_t(note) << 8) | (uint32_t(velocity) << 16);
+        e.frame = renderer_ ? renderer_->frame() : 0;
+        e.barrier = structure_revision_;
+        runtime_event(e);
+        if (velocity) {
+            auto& entry = held[id];
+            if (entry.first != n.incarnation) entry.second.clear();
+            entry.first = n.incarnation;
+            entry.second.insert(note);
+        } else {
+            held.at(id).second.erase(note);
+            if (held.at(id).second.empty()) held.erase(id);
+        }
+        return {{"accepted", 1}};
+    }
     if (m == "midi.send") {
         std::string id = p.at("nodeId");
         const auto& n = document_.nodes.at(id);
@@ -634,6 +675,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 e.kind = EventKind::panic;
                 runtime_event(e);
             }
+            for (auto& [id, state] : sessions_) state.virtual_notes.clear();
             return Json::object();
         } else if (action == "seek") {
             e.kind = EventKind::seek;
@@ -643,6 +685,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
         } else
             throw Error("unknown_action", "Unknown transport action");
         runtime_event(e);
+        if (action == "stop" || action == "seek")
+            for (auto& [id, state] : sessions_) state.virtual_notes.clear();
         return Json::object();
     }
     throw Error("unknown_method", "Unknown method: " + m);
@@ -790,6 +834,27 @@ void Engine::service() {
     }
 }
 void Engine::disconnect(const std::string& session) {
+    if (const auto found = sessions_.find(session); found != sessions_.end()) {
+        for (const auto& [id, held] : found->second.virtual_notes) {
+            Event e;
+            e.source = stable_key(id + ":" + std::to_string(held.first));
+            e.origin = stable_key("virtual:" + session);
+            e.frame = renderer_ ? renderer_->frame() : 0;
+            e.barrier = structure_revision_;
+            try {
+                // Release external MIDI notes before retiring this virtual performer.
+                for (const int note : held.second) {
+                    e.data = 0x80 | (uint32_t(note) << 8);
+                    runtime_event(e);
+                }
+                e.kind = EventKind::source_offline;
+                runtime_event(e);
+            } catch (...) {
+                if (renderer_) renderer_->panic();
+                else { e.kind = EventKind::panic; runtime_event(e); }
+            }
+        }
+    }
     if (config_.follower) {
         if (synchronized_)
             upstream_outbox_.push_back(
@@ -872,6 +937,7 @@ void Engine::disconnect_upstream() {
                {{"code", "offline"}, {"message", "Upstream disconnected; reconcile before retrying"}}}});
     relays_.clear();
     local_devices_.clear();
+    for (auto& [id, state] : sessions_) state.virtual_notes.clear();
     if (renderer_)
         renderer_->panic();
     else {

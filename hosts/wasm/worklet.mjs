@@ -47,7 +47,7 @@ class SqrctlProcessor extends AudioWorkletProcessor {
           } finally { this.wasm._free(pointer); }
         } else if (data.type === 'runtime') {
           const e = data.event;
-          if (!this.wasm._sqr_render_event(this.renderer, e.kind, BigInt(e.frame), BigInt(e.source), BigInt(e.key), e.value, e.data, BigInt(e.revision), BigInt(e.barrier))) throw new Error('Render event queue full');
+          if (!this.wasm._sqr_render_event(this.renderer, e.kind, BigInt(e.frame), BigInt(e.source), BigInt(e.key), e.value, e.data, BigInt(e.revision), BigInt(e.barrier), BigInt(e.origin))) throw new Error('Render event queue full');
         } else if (data.type === 'monitor') {
           const request = JSON.stringify(data.params);
           const size = this.wasm.lengthBytesUTF8(request) + 1;

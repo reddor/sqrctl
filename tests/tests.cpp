@@ -161,10 +161,12 @@ void test(const char* name, const std::function<void()>& run) {
 #include "preset_cases.hpp"
 #include "effects_cases.hpp"
 #include "follower_cases.hpp"
+#include "virtual_keyboard_cases.hpp"
 // clang-format on
 int main() {
     try {
         follower_tests();
+        virtual_keyboard_tests();
         dsp_tests();
         effects_tests();
         automation_tests();

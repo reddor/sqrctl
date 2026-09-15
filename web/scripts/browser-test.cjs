@@ -48,6 +48,7 @@ const fixture = { operations: [
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (/same key|Encountered two children/i.test(message.text())) errors.push(message.text()); });
     await page.goto(url);
+    await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().document?.nodes.some((n) => n.type === 'master'), null, { timeout: 40000 });
     await page.evaluate(async (data) => {
       const s = window.__editor.getState();
@@ -454,6 +455,7 @@ const fixture = { operations: [
     await page.evaluate(async () => { const s = window.__editor.getState(); await s.renameNode('osc', 'Recovered oscillator'); s.flushRecovery(); });
     const recoverySnapshot = await doc();
     await page.reload();
+    await require('./activate-audio.cjs')(page);
     await page.getByRole('button', { name: 'Restore recovery', exact: true }).waitFor();
     await page.waitForFunction(() => window.__editor.getState().connected);
     await page.getByRole('button', { name: 'Restore recovery', exact: true }).click();
@@ -516,7 +518,7 @@ const fixture = { operations: [
     checks.push('starter instrument is one undoable edit; step sequencer editing and playback produce audio');
 
     await page.evaluate((id) => window.__editor.getState().select(id), keyboard.id);
-    await page.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
+    await page.getByRole('button', { name: /fit view/i }).click();
     await page.getByRole('button', { name: 'Play C4', exact: true }).waitFor();
     const keyBox = await page.getByRole('button', { name: 'Play C4', exact: true }).boundingBox();
     await page.mouse.move(keyBox.x + keyBox.width / 2, keyBox.y + keyBox.height / 2); await page.mouse.down();
@@ -534,15 +536,21 @@ const fixture = { operations: [
     await page.waitForFunction(() => window.__editor.getState().audioPeak < 0.00001);
     await assertHealthy();
     checks.push('virtual keyboard note-on and note-off produce sound and release without stuck notes');
-    await page.evaluate((id) => window.__editor.getState().sendNote(id, 60, true), keyboard.id);
+    const beforePlaying = await doc();
+    await page.locator('.piano').focus(); await page.keyboard.down('a');
     await page.waitForFunction(() => window.__editor.getState().audioPeak > 0.001);
-    await page.getByRole('button', { name: 'Release keyboard', exact: true }).click();
-    await page.waitForFunction(() => window.__editor.getState().keyboardNode === null && window.__editor.getState().audioPeak < 0.00001);
-    assert.equal((await doc()).nodes.find((n) => n.id === keyboard.id).data.owner, undefined);
-    await page.getByRole('button', { name: 'Enable keyboard', exact: true }).click();
-    await page.waitForFunction((id) => window.__editor.getState().keyboardNode === id, keyboard.id);
+    await page.getByRole('button', { name: 'Octave up', exact: true }).click();
+    await page.keyboard.up('a');
+    await page.waitForFunction(() => window.__editor.getState().audioPeak < 0.00001);
+    await page.getByRole('button', { name: 'Play C5', exact: true }).waitFor();
+    await page.locator('.piano').focus(); await page.keyboard.down('a');
+    await page.waitForFunction(() => window.__editor.getState().audioPeak > 0.001);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.keyboard.up('a');
+    await page.waitForFunction(() => window.__editor.getState().audioPeak < 0.00001);
+    assert.deepEqual(await doc(), beforePlaying);
     await assertHealthy();
-    checks.push('releasing a keyboard stops held notes, clears ownership and permits re-enabling');
+    checks.push('inline octave switching and focus loss release held notes without changing device ownership');
 
     const output = (await doc()).nodes.find((n) => n.type === 'master');
     const audioWire = (await doc()).connections.find((e) => e.from === synth.id && e.to === output.id);
@@ -555,7 +563,7 @@ const fixture = { operations: [
     await page.evaluate((id) => window.__editor.getState().select(id), melody.id);
     await page.getByRole('button', { name: /fit view/i }).click();
     await page.getByRole('button', { name: /Open piano roll editor/ }).waitFor();
-    assert.equal(await page.locator('.piano').count(), 0, 'Keyboard controls must unmount when another node is selected');
+    assert.equal(await page.locator('.piano').count(), 1, 'The keyboard remains on the MIDI input when another node is selected');
     assert.equal(await page.getByRole('button', { name: 'Enable keyboard', exact: true }).count(), 0);
     assert.equal(await page.getByRole('form', { name: 'Node settings', exact: true }).count(), 0);
     await page.screenshot({ path: path.join(webRoot, '../build/editor-workflow.png') });
@@ -607,6 +615,7 @@ const fixture = { operations: [
     await page.screenshot({ path: path.join(webRoot, '../build/editor-presets.png') });
     await assertHealthy();
     await page.reload();
+    await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
     await page.getByRole('button', { name: 'Presets', exact: true }).click();
     await page.getByLabel('Search presets').fill('Portable test synth');

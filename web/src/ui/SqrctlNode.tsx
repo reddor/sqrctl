@@ -6,6 +6,7 @@ import type { SqrctlNodeData } from '../editor/graph';
 import { NODE_HEADER_HEIGHT, portRowHeights } from '../editor/layout';
 import { isPattern } from '../editor/patterns';
 import { PatternPreview } from './PatternPreview';
+import { Keyboard } from './Keyboard';
 
 // Shared row geometry keeps ports aligned when a parameter expands to stereo.
 
@@ -76,6 +77,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
       </div>
       {['midi.input', 'midi.output'].includes(engineNode.type) && <div className="node-device-status" title="Select this node to choose its MIDI device"><span className={`device-dot ${engineNode.data.available ? 'online' : ''}`} />{String(engineNode.data.deviceName ?? 'Choose MIDI device')}{engineNode.data.provider === 'native' && <span className="badge">Server</span>}</div>}
       {isPattern(engineNode.type) && <PatternPreview node={engineNode} />}
+      {engineNode.type === 'midi.input' && <Keyboard node={engineNode} />}
       {footer}
     </div>
   );
