@@ -3,7 +3,7 @@ import { layoutDocument, NODE_WIDTH, type Rect } from './layout';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from './types';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata } from './parameters';
-import { mixerName, mixerTarget } from './mixer';
+import { mixerName, mixerTarget, mixerSendTaps } from './mixer';
 export { isGroupType } from './ports';
 
 // Positions are coordinates within the node's parent canvas.
@@ -38,11 +38,15 @@ export function toGraph(
     connectedIn.get(c.to)!.add(c.input);
     connectedOut.get(c.from)!.add(c.output);
   }
-  for (const n of doc.nodes) if (n.type === 'mixer.channel' || n.type === 'mixer.sendto') {
+  for (const n of doc.nodes) if (n.type === 'mixer.channel') {
     const target = mixerTarget(n);
     if (target) {
       if (!connectedIn.has(target)) connectedIn.set(target, new Set());
       connectedIn.get(target)!.add('in');
+    }
+    for (const aux of Object.keys(mixerSendTaps(n))) {
+      if (!connectedIn.has(aux)) connectedIn.set(aux, new Set());
+      connectedIn.get(aux)!.add('in');
     }
   }
 
@@ -68,7 +72,8 @@ export function toGraph(
         connectedInputs: connectedIn.get(n.id) ?? new Set(),
         connectedOutputs: connectedOut.get(n.id) ?? new Set(),
         ...(n.type.startsWith('mixer.') ? { displayName: mixerName(doc, n) } : {}),
-        ...(['mixer.channel', 'mixer.sendto'].includes(n.type) ? { mixerDestination: mixerTarget(n) ? mixerName(doc, doc.nodes.find((p) => p.id === mixerTarget(n)) ?? n) : 'None' } : {}),
+        ...(n.type === 'mixer.channel' ? { mixerDestination: mixerTarget(n) ? mixerName(doc, doc.nodes.find((p) => p.id === mixerTarget(n)) ?? n) : 'None' } : {}),
+        ...(n.type === 'mixer.sendto' ? { mixerDestination: 'Aux sum · graph output' } : {}),
       },
       width: rect.width,
     });

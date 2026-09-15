@@ -32,6 +32,7 @@ export interface EngineDocument {
 
 // A port descriptor: id, kind (signal|midi), and default value vector (inputs).
 export interface PortDescriptor {
+  label?: string;
   id: string;
   kind: 'signal' | 'midi';
   default?: number[];
@@ -58,6 +59,9 @@ export interface StatusResult {
   revision: string;
   activeRevision: string | null;
   frame: string | null;
+  beat: number | null;
+  tempo: number | null;
+  playing: boolean | null;
   droppedEvents: number;
   synchronized: boolean;
 }

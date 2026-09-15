@@ -97,7 +97,7 @@ export function Properties() {
               const values = node.parameters[port.id] ?? port.default ?? [0];
               return (
                 <div key={`${node.id}/${port.id}`} className="parameter-card">
-                  <div className="section-heading"><h4>{port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
+                  <div className="section-heading"><h4>{port.label ?? port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}
@@ -105,7 +105,7 @@ export function Properties() {
                     <div className="prop-row" key={i}>
                       <span className="label">{values.length === 2 ? i === 0 ? 'Left' : 'Right' : values.length > 1 ? `Channel ${i + 1}` : 'Value'}</span>
                       <ParameterNumber
-                        value={v} label={`${port.id} value${values.length > 1 ? ` channel ${i + 1}` : ''}`}
+                        value={v} label={`${port.label ?? port.id} value${values.length > 1 ? ` channel ${i + 1}` : ''}`}
                         onCommit={(value) => {
                           const next = values.slice();
                           next[i] = value;
@@ -115,7 +115,7 @@ export function Properties() {
                     </div>
                   ))}
                   <details className="property-details"><summary>Slider range</summary><SliderSettings node={node} port={port} /></details>
-                  {node.parent !== 'root' && !['group.input', 'group.output'].includes(node.type) && !document?.connections.some((e) => e.to === node.id && e.input === port.id) && <button className="tiny" onClick={() => void useEditor.getState().exposeParameter(node.id, port.id)}>Expose {port.id} on group</button>}
+                  {node.parent !== 'root' && !['group.input', 'group.output'].includes(node.type) && !document?.connections.some((e) => e.to === node.id && e.input === port.id) && <button className="tiny" onClick={() => void useEditor.getState().exposeParameter(node.id, port.id)}>Expose {port.label ?? port.id} on group</button>}
                 </div>
               );
             })}

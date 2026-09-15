@@ -204,10 +204,11 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   surviving nodes retain their identity. History is bounded to 60 edits / about
   8 MB, and clears on document replacement, engine reconnection, MIDI device
   binding, or a change from another editor. Failed edits do not enter history.
-- **Recovery**: changes save a recovery copy in browser storage, separately for
-  the local engine and each WebSocket URL. After reload, use **Restore recovery**
-  or **Discard recovery**. Recovery never automatically replaces a remote patch.
-  The toolbar shows modified/saved state; unavailable browser storage is reported.
+- **Recovery**: local-engine changes save a recovery copy in browser storage.
+  After reload, use **Restore recovery** or **Discard recovery**. WebSocket mode
+  uses the engine's current patch and does not read/write browser recovery copies
+  or show recovery messages. The toolbar's amber dot indicates changes since the
+  last export; unavailable browser storage is reported in local mode.
   Save patch still downloads an explicit JSON file. Pending raw JSON/settings
   drafts must be applied before they become part of the patch or recovery copy.
 - **Starter instrument**: the palette button creates a wired eight-voice synth,
@@ -281,7 +282,14 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   Bounds stay fixed while dragging and persist through moves, copies and save/load.
   Numeric value fields support values outside the slider bounds without clipping
   the stored parameter. Connected inputs show their stored defaults.
-- **Toolbar**: connect, load/save a patch, play/stop/panic, tempo, audible.
+- **Toolbar**: engine connection, patch open/save and undo/redo on the left;
+  transport in the center; mixer visibility, browser audio and all-notes-off on the right.
+  The transport shows the rendered position in beats (starting at 0), with return-to-start,
+  one-beat back/forward, play/stop, and BPM controls. Type a beat position and press Enter
+  to seek. Stop holds the current position. The clock and play indicator follow the engine,
+  including another client's transport actions on a live WebSocket server. Wired BPM
+  displays the measured tempo. The connection dialog starts with the active transport
+  and URL, or `ws(s)://<page host>/sqrctl` (including the port) for a new WebSocket connection.
 
 ## Notes
 

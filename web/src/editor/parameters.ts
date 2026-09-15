@@ -31,6 +31,7 @@ export function editSliderValues(values: number[], value: number, channel: numbe
 export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange {
   if (node.type === 'master' && port.id === 'bpm') return { min: 1, max: 1000, step: .1 };
   if (node.type.startsWith('mixer.')) {
+    if (port.id.startsWith('send:')) return { min: 0, max: 1, step: .01 };
     if (port.id === 'gain') return { min: 0, max: 4, step: 'any' };
     if (port.id === 'pan') return { min: -1, max: 1, step: .01 };
     if (port.id === 'mute' || port.id === 'solo') return { min: 0, max: 1, step: 1 };

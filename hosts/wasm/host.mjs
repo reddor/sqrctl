@@ -99,7 +99,8 @@ export class SqrctlHost extends EventTarget {
     });
     return method === 'status' ? response.then(async result => {
       const stats = await this.stats();
-      return { ...result, frame: stats.frame, activeRevision: stats.activeRevision, droppedEvents: stats.droppedEvents };
+      return { ...result, frame: stats.frame, activeRevision: stats.activeRevision, droppedEvents: stats.droppedEvents,
+        beat: stats.beat, tempo: stats.tempo, playing: stats.playing };
     }) : response;
   }
   async start({ audible = false } = {}) {

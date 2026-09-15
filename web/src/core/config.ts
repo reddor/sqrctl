@@ -49,6 +49,8 @@ export async function resolveConfig(): Promise<SqrctlConfig> {
 
 // Derive a same-origin WebSocket URL from the page location, as a last resort.
 export function guessWsUrl(path = '/sqrctl'): string {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${proto}://${location.host}${path}`;
+  const url = new URL(path, location.href);
+  if (url.protocol === 'https:') url.protocol = 'wss:';
+  if (url.protocol === 'http:') url.protocol = 'ws:';
+  return url.href;
 }

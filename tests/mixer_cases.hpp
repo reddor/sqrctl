@@ -21,7 +21,7 @@ void mixer_tests() {
         auto d = document(Json::array({node("group", "group"),
             node("source", "constant", {{"value", {.2, .4}}}, "group"),
             node("channel", "mixer.channel", {{"gain", {.5}}}, "group", {{"target", "bus"}}),
-            node("remote", "mixer.sendto", {{"in", {.6, .8}}, {"gain", {.5}}}, "root", {{"target", "channel"}}),
+            node("remote", "mixer.channel", {{"in", {.6, .8}}, {"gain", {.5}}}, "root", {{"target", "channel"}}),
             node("bus", "mixer.channel", {{"gain", {.5}}}),
             wire("local", "source", "out", "channel", "in")}));
         const auto original = d.json();
@@ -49,12 +49,11 @@ void mixer_tests() {
     });
     test("live solo preserves buses and effect returns without admitting unrelated sources", [] {
         auto d = document(Json::array({
-            node("a", "mixer.channel", {{"in", {.2, .4}}}, "root", {{"target", "bus"}}),
+            node("a", "mixer.channel", {{"in", {.2, .4}}, {"send:receive", {.5}}}, "root", {{"target", "bus"}, {"sends", {{"receive", "pre"}}}}),
             node("b", "mixer.channel", {{"in", {.3, .6}}}, "root", {{"target", "bus"}}),
-            node("bus", "mixer.channel"), node("receive", "mixer.channel", Json::object(), "root", {{"target", ""}}),
-            node("send", "mixer.sendto", {{"gain", {.5}}}, "root", {{"target", "receive"}}),
+            node("bus", "mixer.channel"), node("receive", "mixer.sendto"),
             node("fx", "gain"), node("return", "mixer.channel"),
-            wire("tap", "a", "pre", "send", "in"), wire("effect", "receive", "out", "fx", "in"),
+            wire("effect", "receive", "out", "fx", "in"),
             wire("wet", "fx", "out", "return", "in")}));
         auto r = renderer(d);
         CHECK(std::abs(render(*r, 1)[0][0] - .6f) < 1e-6f);
@@ -133,26 +132,56 @@ void mixer_tests() {
         CHECK(call(e, "transaction", {{"operations", Json::array({
             node("wide", "constant", {{"value", {1, 2, 3}}}), wire("wide-in", "wide", "out", "a", "in")})}}, "test", false)["ok"] == false);
     });
-    test("mixer destination deletion disconnects dependent routes and presets remap internal targets", [] {
-        auto d = document(Json::array({node("group", "group"), node("external", "mixer.channel"),
-            node("channel", "mixer.channel", Json::object(), "group"),
-            node("send", "mixer.sendto", Json::object(), "group", {{"target", "channel"}}),
-            node("outside", "mixer.sendto", Json::object(), "group", {{"target", "external"}})}));
+    test("aux buses sum independent channel sends with live 0 to 1 amounts and no automatic main route", [] {
+        auto d = document(Json::array({node("aux", "mixer.sendto"),
+            node("a", "mixer.channel", {{"in", {.2, .4}}, {"send:aux", {.5}}}, "root", {{"target", ""}, {"sends", {{"aux", "out"}}}}),
+            node("b", "mixer.channel", {{"in", {.6, .8}}, {"send:aux", {.25}}}, "root", {{"target", ""}, {"sends", {{"aux", "out"}}}})}));
+        auto r = renderer(d);
+        CHECK(render(*r, 16)[0][0] == 0); // An aux output must be wired into the graph.
+        d.apply(Json::array({wire("wet", "aux", "out", "master", "audio")}), "test");
+        r = renderer(d); const auto sum = render(*r, 1);
+        CHECK(std::abs(sum[0][0] - .25f) < 1e-6f && std::abs(sum[1][0] - .4f) < 1e-6f);
+        Event e; e.kind = EventKind::parameter; e.key = parameter_key(d.nodes.at("a"), "send:aux", 0); e.value = 0;
+        CHECK(r->enqueue(e)); CHECK(std::abs(render(*r, 3000)[0].back() - .15f) < 1e-6f);
+        e.value = 1; CHECK(r->enqueue(e)); CHECK(std::abs(render(*r, 3000)[0].back() - .35f) < 1e-6f);
+        d.nodes.at("a").parameters["send:aux"] = {1.1};
+        bool rejected = false; try { d.validate(); } catch (const Error&) { rejected = true; } CHECK(rejected);
+    });
+    test("aux sends reject return cycles and clamp wired amounts without changing the main signal", [] {
+        Engine e;
+        edit(e, Json::array({node("aux", "mixer.sendto"), node("return", "mixer.channel"), wire("wet", "aux", "out", "return", "in")}));
+        const auto before = e.document().json();
+        CHECK(call(e, "transaction", {{"operations", Json::array({Json{{"op", "node.data"}, {"id", "return"}, {"data", {{"sends", {{"aux", "out"}}}}}}})}}, "test", false)["ok"] == false);
+        CHECK(e.document().json() == before);
+        auto d = document(Json::array({node("aux", "mixer.sendto"), node("control", "constant", {{"value", {2}}}),
+            node("source", "mixer.channel", {{"in", {.2, .4}}}, "root", {{"sends", {{"aux", "out"}}}}),
+            wire("level", "control", "out", "source", "send:aux"), wire("wet", "aux", "out", "master", "audio")}));
+        auto r = renderer(d); CHECK(std::abs(render(*r, 1)[0][0] - .4f) < 1e-6f);
+        d.nodes.at("control").parameters["value"] = {-1}; r = renderer(d);
+        CHECK(std::abs(render(*r, 1)[0][0] - .2f) < 1e-6f);
+    });
+    test("aux deletion cleans sends and presets remap internal bus parameters and control wires", [] {
+        auto d = document(Json::array({node("group", "group"), node("external", "mixer.sendto"),
+            node("aux", "mixer.sendto", Json::object(), "group"), node("control", "constant", {{"value", {.4}}}, "group"),
+            node("channel", "mixer.channel", {{"send:aux", {.5}}, {"send:external", {.25}}}, "group",
+                {{"sends", {{"aux", "pre"}, {"external", "out"}}}}), wire("level", "control", "out", "channel", "send:aux")}));
         auto capture = capture_preset(d, {{"nodeId", "group"}, {"presetId", "test.mixer"}, {"title", "Mixer group"}});
         CHECK(capture["warnings"].size() == 1);
         auto inserted = insert_preset(d, capture["preset"], Json::object());
         CHECK(inserted.document.nodes.size() == d.nodes.size() + 4);
         size_t references = 0;
         for (const auto& [id, n] : inserted.document.nodes)
-            if (!d.nodes.contains(id) && n.type == "mixer.sendto" && !n.data.value("target", std::string()).empty()) {
-                CHECK(!d.nodes.contains(n.data.at("target")));
-                CHECK(inserted.document.nodes.at(n.data.at("target")).type == "mixer.channel");
-                ++references;
+            if (!d.nodes.contains(id) && n.type == "mixer.channel") {
+                CHECK(n.data.at("sends").size() == 1);
+                const auto target = n.data.at("sends").begin().key();
+                CHECK(!d.nodes.contains(target)); CHECK(inserted.document.nodes.at(target).type == "mixer.sendto");
+                CHECK(n.parameters.at("send:" + target) == Json::array({.5}));
+                CHECK(!n.parameters.contains("send:external")); ++references;
             }
-        CHECK(references == 1);
-        d.apply(Json::array({Json{{"op", "node.delete"}, {"id", "channel"}}}), "test");
-        d.validate();
-        CHECK(d.nodes.at("send").data["target"] == "");
+        CHECK(references == 1); (void)compile(inserted.document);
+        d.apply(Json::array({Json{{"op", "node.delete"}, {"id", "aux"}}}), "test"); d.validate();
+        CHECK(!d.nodes.at("channel").data["sends"].contains("aux"));
+        CHECK(!d.nodes.at("channel").parameters.contains("send:aux")); CHECK(!d.edges.contains("level"));
     });
 }
 } // namespace

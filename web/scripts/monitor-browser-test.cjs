@@ -38,7 +38,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     await page.locator('.toolbar input[type=file]').setInputFiles(file);
     await page.waitForSelector('[data-id="osc"]');
     await page.getByRole('button', { name: /fit view/i }).click();
-    await page.getByRole('button', { name: '▶ Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.locator('[data-id="tone"] [data-active="true"]').waitFor();
     await selectWire(page, 'tone');
     const panel = page.getByLabel('Connection inspector');
@@ -60,7 +60,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     await panel.locator('dd').filter({ hasText: /^0\.375$/ }).first().waitFor();
     await selectWire(page, 'transposed');
     await panel.getByText(/Note on · C5/).waitFor();
-    await page.getByRole('button', { name: '■ Stop', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[data-id="transposed"] .connection-wire')?.getAttribute('data-active') === 'false', null, { timeout: 3000 });
     assert.equal(await page.locator('[data-id="transposed"] [data-active="true"]').count(), 0);
     // Oscillators continue producing signal while the sequencer transport is stopped.

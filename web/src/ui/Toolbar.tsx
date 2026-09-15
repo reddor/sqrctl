@@ -1,123 +1,116 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
+import './toolbar.css';
 
-// Top toolbar: connection control, transport, and document load/save.
-export function Toolbar({ onOpenConnect }: { onOpenConnect: () => void }) {
+// A shared set of quiet, monochrome icons for application and transport actions.
+function Icon({ name }: { name: 'open' | 'save' | 'undo' | 'redo' | 'start' | 'back' | 'play' | 'stop' | 'forward' | 'mixer' | 'audio' | 'muted' | 'panic' }) {
+  const paths = {
+    open: 'M3 7V4h6l2 2h10v3M3 8h18l-3 11H3Z',
+    save: 'M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-8h10v8',
+    undo: 'M8 5 3 10l5 5M3 10h10a7 7 0 0 1 7 7',
+    redo: 'm16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7',
+    start: 'M5 5v14m14-14-10 7 10 7Z',
+    back: 'm16 5-10 7 10 7Z',
+    play: 'm7 4 13 8-13 8Z',
+    stop: 'M5 5h14v14H5Z',
+    forward: 'm8 5 10 7-10 7Z',
+    mixer: 'M5 3v8m0 4v6m7-18v2m0 4v12m7-18v11m0 4v3M2 11h6v4H2Zm7-6h6v4H9Zm7 9h6v4h-6Z',
+    audio: 'M4 9h4l5-5v16l-5-5H4Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
+    muted: 'M4 9h4l5-5v16l-5-5H4Zm13 0 5 6m0-6-5 6',
+    panic: 'M12 4v9m0 4v1M8 2h8l6 6v8l-6 6H8l-6-6V8Z',
+  };
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+
+export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer }: {
+  onOpenConnect: () => void; mixerOpen: boolean; onToggleMixer: () => void;
+}) {
   const connected = useEditor((s) => s.connected);
+  const hasDocument = useEditor((s) => !!s.document);
   const connectionStatus = useEditor((s) => s.connectionStatus);
   const transportKind = useEditor((s) => s.transportKind);
-  const canUndo = useEditor((s) => s.canUndo);
-  const canRedo = useEditor((s) => s.canRedo);
-  const undoLabel = useEditor((s) => s.undoLabel);
-  const redoLabel = useEditor((s) => s.redoLabel);
-  const dirty = useEditor((s) => s.dirty);
-  const autosavedAt = useEditor((s) => s.autosavedAt);
+  const canUndo = useEditor((s) => s.canUndo), canRedo = useEditor((s) => s.canRedo);
+  const undoLabel = useEditor((s) => s.undoLabel), redoLabel = useEditor((s) => s.redoLabel);
+  const dirty = useEditor((s) => s.dirty), autosavedAt = useEditor((s) => s.autosavedAt);
+  const localAudio = useEditor((s) => s.localAudio), audible = useEditor((s) => s.audible);
   const fileRef = useRef<HTMLInputElement>(null);
-
   const save = () => {
     const text = useEditor.getState().saveDocument();
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'patch.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    a.href = url; a.download = 'patch.json'; a.click(); URL.revokeObjectURL(url);
     useEditor.getState().markSaved();
   };
-
   const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     file.text().then((text) => useEditor.getState().loadDocument(text)).catch(useEditor.getState().reportError);
     event.target.value = '';
   };
+  const saveHint = transportKind === 'local' && autosavedAt ? `Recovery copy saved ${new Date(autosavedAt).toLocaleTimeString()}` : dirty ? 'Patch has changes since the last export' : 'No changes since the last export';
 
-  return (
-    <div className="toolbar">
-      <span className="pill" style={{ fontWeight: 600 }}>
-        SQRCTL
-      </span>
-      <button
-        onClick={onOpenConnect}
-        className={connected ? undefined : 'primary'}
-        title="Connect to an engine"
-      >
-        {transportKind === 'local' ? 'Local engine' : transportKind === 'ws' ? 'WebSocket' : 'Connect'}
-        <span
-          className="badge"
-          style={{
-            marginLeft: 8,
-            color: connectionStatus === 'connected' ? 'var(--signal)' : 'var(--text-dim)',
-          }}
-        >
-          {connectionStatus}
-        </span>
+  return <header className="toolbar" aria-label="Application and transport">
+    <div className="toolbar-project">
+      <span className="app-wordmark">SQRCTL</span>
+      <button className="engine-button" onClick={onOpenConnect} aria-label="Connect to engine" title={`Connect to engine · ${connectionStatus}`}>
+        <span className={`engine-dot ${connected ? 'online' : ''}`} />
+        {transportKind === 'local' ? 'Local' : transportKind === 'ws' ? 'WebSocket' : 'Connect'}
+        <span className="engine-chevron">⌄</span>
       </button>
-
       {!connected && transportKind && <button onClick={() => void useEditor.getState().reconnect()}>Reconnect</button>}
-
-      <span className="divider" />
-      <button aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo} onClick={() => void useEditor.getState().undo()}>↶ Undo</button>
-      <button aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo} onClick={() => void useEditor.getState().redo()}>↷ Redo</button>
-      <button onClick={() => fileRef.current?.click()}>Load patch…</button>
-      <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
-      <button onClick={save}>Save patch…</button>
-      <span className="save-status" title={autosavedAt ? `Recovery copy saved ${new Date(autosavedAt).toLocaleTimeString()}` : undefined}>{dirty ? autosavedAt ? 'Modified · recovery saved' : 'Modified' : 'Saved'}</span>
-
-      <span className="spacer" />
-      {connected && <TransportBar />}
+      <span className="toolbar-divider" />
+      <div className="toolbar-group">
+        <button aria-label="Load patch…" title="Load patch" disabled={!connected} onClick={() => fileRef.current?.click()}><Icon name="open" /><span className="file-action-label">Open</span></button>
+        <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
+        <button aria-label="Save patch…" title="Save patch" disabled={!hasDocument} onClick={save}><Icon name="save" /><span className="file-action-label">Save</span></button>
+      </div>
+      <div className="toolbar-group">
+        <button className="toolbar-icon" aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo} onClick={() => void useEditor.getState().undo()}><Icon name="undo" /></button>
+        <button className="toolbar-icon" aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo} onClick={() => void useEditor.getState().redo()}><Icon name="redo" /></button>
+      </div>
+      <span className={`patch-state ${dirty ? 'modified' : ''}`} title={saveHint} aria-label={dirty ? 'Modified patch' : 'Saved patch'} />
     </div>
-  );
+
+    <TransportBar />
+
+    <div className="toolbar-views">
+      <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
+      {localAudio && <button aria-label={audible ? 'Mute audio output' : 'Enable audio output'} aria-pressed={audible} disabled={!connected} title="Toggle audible output" onClick={() => void useEditor.getState().setAudible(!audible)}><Icon name={audible ? 'audio' : 'muted'} />Audio</button>}
+      <button className="toolbar-icon panic-button" aria-label="Panic" title="All notes off" disabled={!connected} onClick={() => void useEditor.getState().panic()}><Icon name="panic" /></button>
+    </div>
+  </header>;
 }
 
-// Transport + audible controls, shown only while connected.
 function TransportBar() {
-  const play = useEditor((s) => s.play);
-  const stop = useEditor((s) => s.stop);
-  const panic = useEditor((s) => s.panic);
-  const setTempo = useEditor((s) => s.setTempo);
-  const setAudible = useEditor((s) => s.setAudible);
-  const document = useEditor((s) => s.document);
+  const connected = useEditor((s) => s.connected);
+  const doc = useEditor((s) => s.document);
   const status = useEditor((s) => s.engineStatus);
-  const audible = useEditor((s) => s.audible);
   const playing = useEditor((s) => s.playing);
-  const localAudio = useEditor((s) => s.localAudio);
-
-  const tempo = document?.nodes.find((n) => n.id === 'master')?.parameters.bpm?.[0] ?? 120;
-  const tempoWired = document?.connections.some((e) => e.to === 'master' && e.input === 'bpm');
-  void status;
-
-  return (
-    <div className="group">
-      <button className={playing ? 'primary' : undefined} onClick={() => void play()}>
-        ▶ Play
-      </button>
-      <button onClick={() => void stop()}>■ Stop</button>
-      <button className="danger" onClick={() => void panic()}>
-        Panic
-      </button>
-      <span className="divider" />
-      <label className="group" style={{ gap: 6 }}>
-        Tempo
-        <input
-          type="number"
-          value={tempo}
-          disabled={tempoWired}
-          title={tempoWired ? 'BPM is driven by the master node connection' : 'Master BPM'}
-          min={1}
-          max={1000}
-          style={{ width: 64 }}
-          onChange={(e) => void setTempo(parseFloat(e.target.value) || 120)}
-        />
-      </label>
-      {localAudio && <button
-        onClick={() => void setAudible(!audible)}
-        className={audible ? 'primary' : undefined}
-        title="Toggle audible output"
-      >
-        {audible ? '🔊 Audible' : '🔇 Muted'}
-      </button>}
+  const [positionDraft, setPositionDraft] = useState<string | null>(null);
+  const beat = status?.beat ?? 0;
+  const tempoWired = doc?.connections.some((e) => e.to === 'master' && e.input === 'bpm');
+  const tempo = tempoWired ? status?.tempo ?? 120 : doc?.nodes.find((n) => n.id === 'master')?.parameters.bpm?.[0] ?? 120;
+  const jump = (position: number) => void useEditor.getState().seek(position);
+  const commitPosition = () => {
+    if (positionDraft !== null && positionDraft.trim() && Number.isFinite(Number(positionDraft))) jump(Number(positionDraft));
+    setPositionDraft(null);
+  };
+  return <div className="transport-bar" role="group" aria-label="Transport">
+    <div className="transport-buttons">
+      <button className="toolbar-icon" aria-label="Return to start" title="Return to beat 0" disabled={!connected} onClick={() => jump(0)}><Icon name="start" /></button>
+      <button className="toolbar-icon" aria-label="Back one beat" title="Back one beat" disabled={!connected} onClick={() => jump(beat - 1)}><Icon name="back" /></button>
+      <button className={`toolbar-icon transport-play ${playing ? 'is-playing' : ''}`} aria-label="Play" aria-pressed={playing} title="Play" disabled={!connected} onClick={() => void useEditor.getState().play()}><Icon name="play" /></button>
+      <button className="toolbar-icon" aria-label="Stop" title="Stop at current position" disabled={!connected} onClick={() => void useEditor.getState().stop()}><Icon name="stop" /></button>
+      <button className="toolbar-icon" aria-label="Forward one beat" title="Forward one beat" disabled={!connected} onClick={() => jump(beat + 1)}><Icon name="forward" /></button>
     </div>
-  );
+    <label className="transport-readout transport-position"><span>Beats</span>
+      <input aria-label="Play position in beats" title="Position in beats · Enter a value to seek" type="number" min={0} step={1} disabled={!connected} value={positionDraft ?? beat.toFixed(2)}
+        onChange={(e) => setPositionDraft(e.target.value)} onBlur={commitPosition}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setPositionDraft(null); }} />
+    </label>
+    <label className="transport-readout transport-tempo"><span>BPM</span>
+      <input aria-label="Tempo" type="number" value={Number(tempo.toFixed(2))} disabled={!connected || tempoWired} title={tempoWired ? 'Tempo follows the master BPM connection' : 'Master tempo'} min={1} max={1000}
+        onChange={(e) => { const next = e.target.valueAsNumber; if (Number.isFinite(next) && next >= 1 && next <= 1000) void useEditor.getState().setTempo(next); }} />
+    </label>
+  </div>;
 }

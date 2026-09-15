@@ -2,7 +2,7 @@ import { descendantIds, positionOp } from './graph';
 import { layoutDocument } from './layout';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata, sliderRange } from './parameters';
-import { remapMixerTarget } from './mixer';
+import { isAuxBus, remapMixerTarget, remapMixerParameters } from './mixer';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type EngineEdge, type NodeTypeDescriptor, type Operation, type SliderRange } from './types';
 
 export interface GraphClipboard { nodes: EngineNode[]; connections: EngineEdge[]; roots: string[] }
@@ -151,11 +151,19 @@ export function pasteOperations(doc: EngineDocument, clipboard: GraphClipboard, 
     const meta = editorMetadata(n);
     const [x, y] = meta.position ?? [0, 0];
     operations.push({ op: 'node.create', id: idMap.get(n.id), type: n.type, parent: newParent,
-      name: n.name, parameters: n.parameters, data: remapMixerTarget(n, idMap, doc),
+      name: n.name, parameters: remapMixerParameters(n, idMap, doc), data: remapMixerTarget(n, idMap, doc),
       metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...meta, position: roots.has(n.id) ? [x + offset[0], y + offset[1]] : [x, y] } },
     });
   }
-  for (const e of clipboard.connections) operations.push({ op: 'connect', from: idMap.get(e.from)!, output: e.output, to: idMap.get(e.to)!, input: e.input });
+  for (const e of clipboard.connections) {
+    let input = e.input;
+    if (nodes.find((n) => n.id === e.to)?.type === 'mixer.channel' && input.startsWith('send:')) {
+      const target = input.slice(5), mapped = idMap.get(target) ?? (doc.nodes.some((n) => n.id === target && isAuxBus(n)) ? target : null);
+      if (!mapped) continue;
+      input = `send:${mapped}`;
+    }
+    operations.push({ op: 'connect', from: idMap.get(e.from)!, output: e.output, to: idMap.get(e.to)!, input });
+  }
   return { operations, ids: nodes.filter((n) => roots.has(n.id)).map((n) => idMap.get(n.id)!) };
 }
 

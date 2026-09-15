@@ -43,7 +43,7 @@ enum class Kernel : uint32_t {
     follower, slew, to_db, from_db, dynamics_curve, max_abs,
     limiter_gain, fixed_delay, saturator, dc_block, string_resonator,
     lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
-    mixer_pan, mixer_level, mixer_gate, mixer_solo
+    mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send
 };
 struct Op {
     Kernel kernel{};
@@ -295,6 +295,11 @@ class Renderer {
     std::atomic<uint64_t> frame_{};
     std::atomic<uint64_t> revision_{};
     std::atomic<uint64_t> dropped_{};
+    // Published once per callback; the control thread never reads DSP state directly.
+    static_assert(std::atomic<double>::is_always_lock_free);
+    std::atomic<double> published_beat_{};
+    std::atomic<float> published_tempo_{120};
+    std::atomic<bool> published_playing_{};
     uint64_t render_frame_{}, age_{}, event_order_{}, tempo_revision_{};
     double beat_{}, beat_error_{};
     float tempo_{120};
@@ -344,6 +349,9 @@ class Renderer {
     uint64_t dropped_events() const noexcept {
         return dropped_.load(std::memory_order_relaxed);
     }
+    double beat() const noexcept { return published_beat_.load(std::memory_order_relaxed); }
+    float tempo() const noexcept { return published_tempo_.load(std::memory_order_relaxed); }
+    bool playing() const noexcept { return published_playing_.load(std::memory_order_relaxed); }
 };
 std::vector<uint8_t> encode_plan(const PlanSpec&);
 PlanSpec decode_plan(std::span<const uint8_t>);

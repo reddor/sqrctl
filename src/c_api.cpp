@@ -219,6 +219,7 @@ const char* sqr_render_status(void* renderer) {
         if (!renderer) return nullptr;
         const auto* r = static_cast<sqrctl::Renderer*>(renderer);
         response = sqrctl::Json{{"frame", std::to_string(r->frame())},
+                               {"beat", r->beat()}, {"tempo", r->tempo()}, {"playing", r->playing()},
                                {"activeRevision", std::to_string(r->active_revision())},
                                {"droppedEvents", r->dropped_events()}}.dump();
         return response.c_str();

@@ -16,7 +16,7 @@ import {
   EDITOR_METADATA_KEY,
 } from './types';
 import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
-import { positionOp, defaultAddPosition } from './graph';
+import { positionOp } from './graph';
 import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
 import { contentKey, documentOperations, EditHistory } from './history';
@@ -28,7 +28,7 @@ import { connectionError } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
-import { mixerChannels, mixerSendOperations } from './mixer';
+import { mixerChannels, setMixerSendOperations } from './mixer';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -59,6 +59,7 @@ interface EditorState {
   insertPreset(preset: Preset, position: [number, number], parent?: string): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
+  wsUrl: string | null;
   localAudio: boolean;
   audioActivated: boolean;
   connectionStatus: ConnectionStatus;
@@ -119,7 +120,7 @@ interface EditorState {
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>, expectedData?: string): Promise<boolean>;
   setMixerTarget(id: string, target: string): Promise<void>;
-  addMixerSend(source: string, target: string): Promise<void>;
+  setMixerSend(source: string, target: string, amount: number, tap?: 'out' | 'pre'): Promise<void>;
   reorderMixer(id: string, direction: number): Promise<void>;
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist positions for a multi-selection on the current canvas.
@@ -149,6 +150,7 @@ export const useEditor = create<EditorState>((set, get) => {
   let client: SqrctlClient | null = null;
   const model = new DocumentModel();
   let statusTimer: ReturnType<typeof setInterval> | null = null;
+  let statusPending: SqrctlClient | null = null;
   // In-memory clipboard for copy/paste of node sub-graphs.
   let clipboard: GraphClipboard | null = null;
   let pasteCount = 0;
@@ -287,7 +289,7 @@ export const useEditor = create<EditorState>((set, get) => {
       historyKey = key;
       set({ dirty: !!savedKey && key !== savedKey });
       clearTimeout(recoveryTimer);
-      if (get().connected && !get().recoveryDraft) recoveryTimer = setTimeout(() => get().flushRecovery(), 400);
+      if (get().transportKind === 'local' && get().connected && !get().recoveryDraft) recoveryTimer = setTimeout(() => get().flushRecovery(), 400);
     }
   };
 
@@ -349,6 +351,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     connected: false,
     transportKind: null,
+    wsUrl: null,
     localAudio: false,
     audioActivated: false,
     connectionStatus: 'idle',
@@ -403,7 +406,7 @@ export const useEditor = create<EditorState>((set, get) => {
     markSaved() { if (get().document) { get().flushRecovery(); savedKey = contentKey(get().document!); set({ dirty: false }); } },
     flushRecovery() {
       clearTimeout(recoveryTimer);
-      if (!get().document || get().recoveryDraft || (!get().dirty && !get().autosavedAt)) return;
+      if (get().transportKind !== 'local' || !get().document || get().recoveryDraft || (!get().dirty && !get().autosavedAt)) return;
       try { set({ autosavedAt: writeRecovery(endpoint, get().document!), recoveryError: null }); }
       catch (error) { set({ recoveryError: `Autosave unavailable: ${error instanceof Error ? error.message : String(error)}` }); }
     },
@@ -426,14 +429,16 @@ export const useEditor = create<EditorState>((set, get) => {
       if (statusTimer) clearInterval(statusTimer);
       clearTimeout(recoveryTimer);
       connectionOptions = opts;
-      endpoint = kind === 'local' ? 'local' : opts.wsUrl ?? guessWsUrl();
+      endpoint = kind === 'local' ? 'local' : guessWsUrl(opts.wsUrl);
       clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
       subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
-      set({ document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, audioPeak: null });
-      try { set({ recoveryDraft: readRecovery(endpoint) }); }
-      catch (error) { set({ recoveryError: String(error) }); }
+      set({ transportKind: kind, wsUrl: kind === 'ws' ? endpoint : get().wsUrl, engineStatus: null, document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, audioPeak: null });
+      if (kind === 'local') {
+        try { set({ recoveryDraft: readRecovery(endpoint) }); }
+        catch (error) { set({ recoveryError: String(error) }); }
+      }
 
-      transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : ServerEngineTransport.websocket(opts.wsUrl ?? guessWsUrl(), opts.audioContext);
+      transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : ServerEngineTransport.websocket(endpoint, opts.audioContext);
       const thisTransport = transport;
       transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
@@ -466,8 +471,8 @@ export const useEditor = create<EditorState>((set, get) => {
         } catch {
           /* subscription snapshot will populate the document */
         }
-        // Poll engine status for live meters.
-        statusTimer = setInterval(() => void get().refreshStatus(), 1000);
+        // Keep the transport display current, including playback from other clients.
+        statusTimer = setInterval(() => void get().refreshStatus(), 100);
         await get().refreshStatus();
         savedKey = get().document ? contentKey(get().document!) : '';
         set({ dirty: false, connected: true });
@@ -494,13 +499,21 @@ export const useEditor = create<EditorState>((set, get) => {
     async reconnect() { try { await get().connect(get().transportKind ?? 'local', connectionOptions); } catch (error) { reportError(error); } },
 
     async refreshStatus() {
-      if (!client) return;
+      const target = client, targetTransport = transport;
+      if (!target || statusPending === target) return;
+      statusPending = target;
       try {
-        const status = await client.status_();
-        set({ engineStatus: status as StatusResult });
-        if (transport?.audio) set({ audioPeak: (await transport.audio.stats()).peak });
+        const status = await target.status_() as StatusResult;
+        if (target !== client) return;
+        set({ engineStatus: status, ...(typeof status.playing === 'boolean' ? { playing: status.playing } : {}) });
+        if (targetTransport?.audio) {
+          const stats = await targetTransport.audio.stats();
+          if (target === client) set({ audioPeak: stats.peak });
+        }
       } catch {
         /* engine may be busy; ignore */
+      } finally {
+        if (statusPending === target) statusPending = null;
       }
     },
 
@@ -611,12 +624,9 @@ export const useEditor = create<EditorState>((set, get) => {
         return [{ op: 'node.data', id, data: { ...node.data, target } }];
       }, 'Change mixer destination');
     },
-    async addMixerSend(source, target) {
-      const id = freshId();
-      await sendTransaction(() => {
-        const doc = get().document!, node = doc.nodes.find((n) => n.id === source)!;
-        return mixerSendOperations(doc, source, target, id, defaultAddPosition(doc, node.parent, get().types));
-      }, 'Add mixer send');
+    async setMixerSend(source, target, amount, tap = 'out') {
+      const gestureId = gesture;
+      await sendTransaction(() => setMixerSendOperations(get().document!, source, target, amount, tap), 'Adjust aux send', gestureId);
     },
     async reorderMixer(id, direction) {
       await sendTransaction(() => {
@@ -696,7 +706,12 @@ export const useEditor = create<EditorState>((set, get) => {
       try { if (client) await client.transport_('panic'); } catch (error) { reportError(error); }
     },
     async seek(beat) {
-      if (client) await client.transport_('seek', { beat });
+      try {
+        if (client && get().connected && Number.isFinite(beat)) {
+          await client.transport_('seek', { beat: Math.max(0, beat) });
+          await get().refreshStatus();
+        }
+      } catch (error) { reportError(error); }
     },
     async setTempo(bpm) {
       await sendTransaction([{ op: 'parameter.set', nodeId: 'master', portId: 'bpm', values: [bpm] }]);

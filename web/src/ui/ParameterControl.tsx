@@ -24,7 +24,7 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
     {current.map((value, channel) => <span className="slider-wrap" key={channel}>
       {current.length > 1 && <span className="chan">{current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}
       <input className="slider nodrag nopan" type="range" min={range.min} max={range.max} step={range.step}
-        aria-label={`${port.id}${current.length > 1 ? ` channel ${channel + 1}` : ''}`} title={`${port.id}: ${value} (${range.min} to ${range.max}) · ${hint}`}
+        aria-label={`${port.label ?? port.id}${current.length > 1 ? ` channel ${channel + 1}` : ''}`} title={`${port.label ?? port.id}: ${value} (${range.min} to ${range.max}) · ${hint}`}
         value={Math.max(range.min, Math.min(range.max, value))}
         onPointerDown={(e) => {
           useEditor.getState().beginGesture();

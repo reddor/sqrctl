@@ -5,6 +5,10 @@ export const MIXER_SUM = 'mixer-sum';
 export const mixerProbe = (id: string, port: 'in' | 'out') => `@mixer ${id}/${port}`;
 export const mixerTarget = (n: EngineNode): string => String(n.data.target ?? (n.type === 'mixer.channel' ? MIXER_SUM : ''));
 export const mixerControlIsMono = (n: EngineNode, port: string) => n.type.startsWith('mixer.') && port !== 'in';
+export const isAuxBus = (n: EngineNode) => n.type === 'mixer.sendto';
+export const mixerAuxBuses = (doc: EngineDocument) => doc.nodes.filter(isAuxBus);
+export const mixerSendPort = (target: string) => `send:${target}`;
+export const mixerSendTaps = (node: EngineNode): Record<string, 'out' | 'pre'> => (node.data.sends ?? {}) as Record<string, 'out' | 'pre'>;
 export function inInstrument(doc: EngineDocument, parent: string): boolean {
   const seen = new Set<string>();
   let node = doc.nodes.find((n) => n.id === parent);
@@ -23,7 +27,7 @@ export function mixerName(doc: EngineDocument, node: EngineNode): string {
     if (parent.name.trim()) return parent.name.trim();
     seen.add(parent.id); parent = doc.nodes.find((n) => n.id === parent!.parent);
   }
-  return `${node.type === 'mixer.sendto' ? 'Send' : 'Channel'} ${node.id.slice(-6)}`;
+  return `${isAuxBus(node) ? 'Aux' : node.type === 'mixer.sendto' ? 'Send' : 'Channel'} ${node.id.slice(-6)}`;
 }
 export function mixerPath(doc: EngineDocument, node: EngineNode): string {
   const path: string[] = [], seen = new Set<string>();
@@ -38,26 +42,37 @@ export function mixerChannels(doc: EngineDocument) {
   return doc.nodes.filter((n) => n.type === 'mixer.channel').sort((a, b) =>
     Number(editorMetadata(a).mixerOrder ?? Number.MAX_SAFE_INTEGER) - Number(editorMetadata(b).mixerOrder ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id));
 }
-export function channelSends(doc: EngineDocument, channel: string) {
-  return doc.nodes.filter((n) => n.type === 'mixer.sendto').flatMap((node) => {
-    const inputs = doc.connections.filter((e) => e.to === node.id && e.input === 'in');
-    return inputs.length === 1 && inputs[0].from === channel && ['out', 'pre'].includes(inputs[0].output) ? [{ node, edge: inputs[0] }] : [];
-  });
-}
 export function remapMixerTarget(node: EngineNode, ids: Map<string, string>, doc: EngineDocument) {
   const data = { ...node.data };
-  if (node.type === 'mixer.channel' || node.type === 'mixer.sendto') {
+  if (node.type === 'mixer.channel') {
     const target = mixerTarget(node);
     data.target = ids.get(target) ?? (doc.nodes.some((n) => n.id === target && (n.type === 'mixer.channel' || n.type === 'mixer.sum')) ? target : '');
   }
+  if (node.type === 'mixer.channel' && node.data.sends) data.sends = Object.fromEntries(Object.entries(mixerSendTaps(node)).flatMap(([target, tap]) => {
+    const mapped = ids.get(target) ?? (doc.nodes.some((n) => n.id === target && isAuxBus(n)) ? target : null);
+    return mapped ? [[mapped, tap]] : [];
+  }));
   return data;
 }
-export function mixerSendOperations(doc: EngineDocument, source: string, target: string, id: string, position: [number, number]): Operation[] {
+export function remapMixerParameters(node: EngineNode, ids: Map<string, string>, doc: EngineDocument) {
+  const parameters = { ...node.parameters };
+  if (node.type === 'mixer.channel') {
+    for (const target of Object.keys(mixerSendTaps(node))) delete parameters[mixerSendPort(target)];
+    for (const target of Object.keys(mixerSendTaps(node))) {
+      const mapped = ids.get(target) ?? (doc.nodes.some((n) => n.id === target && isAuxBus(n)) ? target : null);
+      if (mapped && node.parameters[mixerSendPort(target)]) parameters[mixerSendPort(mapped)] = node.parameters[mixerSendPort(target)];
+    }
+  }
+  return parameters;
+}
+export function setMixerSendOperations(doc: EngineDocument, source: string, target: string, amount: number, tap: 'out' | 'pre' = 'out'): Operation[] {
   const node = doc.nodes.find((n) => n.id === source);
-  if (node?.type !== 'mixer.channel') throw new Error('Choose a source mixer channel.');
-  if (source === target || !doc.nodes.some((n) => n.id === target && n.type === 'mixer.channel')) throw new Error('Choose another mixer channel as the send destination.');
+  if (node?.type !== 'mixer.channel' || !doc.nodes.some((n) => n.id === target && isAuxBus(n))) throw new Error('Choose a channel and an aux bus.');
+  if (!Number.isFinite(amount) || amount < 0 || amount > 1) throw new Error('Send amount must be between 0 and 1.');
+  const sends = mixerSendTaps(node);
+  if (!(target in sends) && amount === 0 && tap === 'out') return [];
   return [
-    { op: 'node.create', id, type: 'mixer.sendto', parent: node.parent, data: { target }, parameters: { gain: [0] }, metadata: { 'org.example.editor': { position } } },
-    { op: 'connect', from: source, output: 'out', to: id, input: 'in' },
+    ...(sends[target] === tap ? [] : [{ op: 'node.data', id: source, data: { ...node.data, sends: { ...sends, [target]: tap } } } as Operation]),
+    { op: 'parameter.set', nodeId: source, portId: mixerSendPort(target), values: [amount] },
   ];
 }

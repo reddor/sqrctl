@@ -170,14 +170,26 @@ Json capture_preset(const Document& document, const Json& options) {
     bool voice = false, instruments = false;
     for (const auto& [id, local] : ids) {
         const auto& n = document.nodes.at(id);
-        auto data = n.data, metadata = n.metadata;
-        if (n.type == "mixer.channel" || n.type == "mixer.sendto") {
-            const auto target = data.value("target", n.type == "mixer.channel" ? std::string("mixer-sum") : std::string());
+        auto data = n.data, metadata = n.metadata, parameters = n.parameters;
+        if (n.type == "mixer.channel") {
+            const auto target = data.value("target", std::string("mixer-sum"));
             if (ids.contains(target)) data["target"] = ids.at(target);
             else if (!target.empty() && target != "mixer-sum") {
                 data["target"] = "";
                 warnings.push_back("Mixer destination outside this preset was left unassigned: " + target);
             }
+        }
+        if (n.type == "mixer.channel" && data.contains("sends")) {
+            auto sends = Json::object();
+            for (const auto& [target, tap] : data.at("sends").items()) parameters.erase("send:" + target);
+            for (const auto& [target, tap] : data.at("sends").items()) {
+                const auto port = "send:" + target;
+                if (ids.contains(target)) {
+                    sends[ids.at(target)] = tap;
+                    if (n.parameters.contains(port)) parameters["send:" + ids.at(target)] = n.parameters.at(port);
+                } else warnings.push_back("Aux bus outside this preset was left unassigned: " + target);
+            }
+            data["sends"] = sends;
         }
         if (id == root) {
             metadata.erase("org.sqrctl.preset");
@@ -195,18 +207,19 @@ Json capture_preset(const Document& document, const Json& options) {
         nodes.push_back({{"id", local},
                          {"type", n.type},
                          {"parent", id == root ? "" : ids.at(n.parent)},
-                         {"parameters", n.parameters},
+                         {"parameters", parameters},
                          {"data", data},
                          {"name", n.name},
                          {"metadata", metadata}});
     }
     for (const auto& [id, e] : document.edges)
-        if (ids.contains(e.from) && ids.contains(e.to))
+        if (ids.contains(e.from) && ids.contains(e.to) &&
+            !(document.nodes.at(e.to).type == "mixer.channel" && e.input.starts_with("send:") && !ids.contains(e.input.substr(5))))
             connections.push_back({{"id", "e" + std::to_string(connections.size())},
                                    {"from", ids.at(e.from)},
                                    {"output", e.output},
                                    {"to", ids.at(e.to)},
-                                   {"input", e.input}});
+                                   {"input", document.nodes.at(e.to).type == "mixer.channel" && e.input.starts_with("send:") ? "send:" + ids.at(e.input.substr(5)) : e.input}});
     Json preset = {{"format", "sqrctl.preset"},
                    {"version", 1},
                    {"id", options.at("presetId")},
@@ -248,10 +261,21 @@ PresetInsertion insert_preset(const Document& document, const Json& preset, cons
         ids[n.at("id").get<std::string>()] = allocate();
     for (const auto& value : preset.at("graph").at("nodes")) {
         const std::string local = value.at("id"), id = ids.at(local);
-        auto data = value.at("data"), metadata = value.at("metadata");
-        if (value.at("type") == "mixer.channel" || value.at("type") == "mixer.sendto") {
+        auto data = value.at("data"), metadata = value.at("metadata"), parameters = value.at("parameters");
+        if (value.at("type") == "mixer.channel") {
             const auto target = data.value("target", std::string());
             if (ids.contains(target)) data["target"] = ids.at(target);
+        }
+        if (value.at("type") == "mixer.channel" && data.contains("sends")) {
+            auto sends = Json::object();
+            for (const auto& [target, tap] : data.at("sends").items()) parameters.erase("send:" + target);
+            for (const auto& [target, tap] : data.at("sends").items()) {
+                const auto mapped = ids.at(target).get<std::string>();
+                sends[mapped] = tap;
+                if (value.at("parameters").contains("send:" + target))
+                    parameters["send:" + mapped] = value.at("parameters").at("send:" + target);
+            }
+            data["sends"] = sends;
         }
         if (local == def.root) {
             const auto pos = options.value("position", Json::array({0, 0}));
@@ -263,7 +287,7 @@ PresetInsertion insert_preset(const Document& document, const Json& preset, cons
             id, Node{id, value.at("type"),
                      local == def.root ? parent
                                        : ids.at(value.at("parent").get<std::string>()).get<std::string>(),
-                     result.document.next_id++, value.at("parameters"), data,
+                     result.document.next_id++, parameters, data,
                      local == def.root ? preset.at("title").get<std::string>()
                                        : value.at("name").get<std::string>(),
                      metadata});
@@ -271,7 +295,9 @@ PresetInsertion insert_preset(const Document& document, const Json& preset, cons
     for (const auto& e : preset.at("graph").at("connections")) {
         const auto id = allocate();
         result.document.edges.emplace(id, Edge{id, ids.at(e.at("from").get<std::string>()), e.at("output"),
-                                               ids.at(e.at("to").get<std::string>()), e.at("input")});
+                                               ids.at(e.at("to").get<std::string>()),
+                                               def.graph.nodes.at(e.at("to")).type == "mixer.channel" && e.at("input").get<std::string>().starts_with("send:")
+                                                   ? "send:" + ids.at(e.at("input").get<std::string>().substr(5)).get<std::string>() : e.at("input").get<std::string>()});
     }
     result.document.validate();
     result.result = {{"rootId", ids.at(def.root)}, {"idMap", ids}};

@@ -320,6 +320,9 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 {"activeRevision",
                  renderer_ ? Json(std::to_string(renderer_->active_revision())) : Json(nullptr)},
                 {"frame", renderer_ ? Json(std::to_string(renderer_->frame())) : Json(nullptr)},
+                {"beat", renderer_ ? Json(renderer_->beat()) : Json(nullptr)},
+                {"tempo", renderer_ ? Json(renderer_->tempo()) : Json(nullptr)},
+                {"playing", renderer_ ? Json(renderer_->playing()) : Json(nullptr)},
                 {"droppedEvents", renderer_ ? renderer_->dropped_events() : 0},
                 {"synchronized", config_.follower ? synchronized_ : true}};
     if (m == "plan")

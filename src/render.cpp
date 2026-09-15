@@ -115,7 +115,7 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::mixer_solo) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::mixer_send) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
@@ -803,6 +803,9 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
         case Kernel::mixer_level:
             each([&](uint32_t j) { return in[0][j] * std::clamp(in[1][j], 0.f, 4.f); });
             break;
+        case Kernel::mixer_send:
+            each([&](uint32_t j) { return in[0][j] * std::clamp(in[1][j], 0.f, 1.f); });
+            break;
         case Kernel::mixer_solo:
             each([&](uint32_t j) { return in[0][j] >= .5f || in[1][j] >= .5f ? 1.f : 0.f; });
             break;
@@ -1190,6 +1193,9 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
         render_frame_ += count;
         offset += count;
     }
+    published_beat_.store(beat_, std::memory_order_relaxed);
+    published_tempo_.store(tempo_, std::memory_order_relaxed);
+    published_playing_.store(playing_, std::memory_order_relaxed);
     frame_.store(render_frame_, std::memory_order_release);
 }
 } // namespace sqrctl

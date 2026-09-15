@@ -1,5 +1,6 @@
 import type { EngineDocument, EngineNode, NodeTypeDescriptor, PortDescriptor } from './types';
 import { editorMetadata } from './parameters';
+import { mixerName } from './mixer';
 
 export const isGroupType = (type: string | undefined) => type === 'group' || type === 'instrument';
 
@@ -7,6 +8,7 @@ export const isGroupType = (type: string | undefined) => type === 'group' || typ
 export function descriptorFor(doc: EngineDocument, node: EngineNode, types: Map<string, NodeTypeDescriptor>): NodeTypeDescriptor | undefined {
   const base = types.get(node.type);
   const kind = node.data.kind === 'midi' ? 'midi' : 'signal';
+  if (node.type === 'mixer.channel' && base) return { ...base, inputs: [...base.inputs, ...Object.keys(node.data.sends ?? {}).map((id) => ({ id: `send:${id}`, label: `Send ${mixerName(doc, doc.nodes.find((n) => n.id === id) ?? node)}`, kind: 'signal' as const, default: [0] }))] };
   if (node.type === 'group.input') return { type: node.type, version: 1, inputs: [], outputs: [{ id: 'out', kind }] };
   if (node.type === 'group.output') return { type: node.type, version: 1, inputs: [{ id: 'in', kind, default: [0] }], outputs: [] };
   if (!isGroupType(node.type)) return base;

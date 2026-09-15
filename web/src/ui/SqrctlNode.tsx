@@ -51,10 +51,10 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     type="target"
                     position={Position.Left}
                     className={`handle ${input.kind}`}
-                    title={`${input.id} · ${input.kind} input`}
+                    title={`${input.label ?? input.id} · ${input.kind} input`}
                     style={{ top: rowCenter(i) }}
                   />
-                  <span className="label">{engineNode.type === 'master' && input.id === 'audio' ? 'audio out' : input.id}</span>
+                  <span className="label" title={input.label}>{engineNode.type === 'master' && input.id === 'audio' ? 'audio out' : input.label ?? input.id}</span>
                   {connectedInputs.has(input.id) ? <span className="linked" title="Connected to a source">↗</span> : input.kind === 'signal' ? <ParameterSliders node={engineNode} port={input} /> : <span className="value">midi</span>}
                 </div>
               )}

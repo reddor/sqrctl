@@ -15,6 +15,30 @@ Document automation_document(Json data, Json manual = {-1, -2}) {
                                  node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}));
 }
 void automation_tests() {
+    test("transport status follows the rendered beat, tempo, stop and seek", [] {
+        Engine engine;
+        CHECK(call(engine, "status").at("result").at("beat") == 0);
+        CHECK(call(engine, "status").at("result").at("playing") == false);
+        call(engine, "transport", {{"action", "play"}});
+        render(*engine.renderer(), 24000, 1);
+        auto status = call(engine, "status").at("result");
+        CHECK(std::abs(status.at("beat").get<double>() - 1) < 1e-8);
+        CHECK(status.at("playing") == true);
+        CHECK(status.at("tempo") == 120);
+        call(engine, "transport", {{"action", "stop"}});
+        render(*engine.renderer(), 4800, 1);
+        CHECK(call(engine, "status").at("result").at("beat") == status.at("beat"));
+        CHECK(call(engine, "status").at("result").at("playing") == false);
+        call(engine, "transport", {{"action", "seek"}, {"beat", 7.5}});
+        render(*engine.renderer(), 128, 1);
+        CHECK(call(engine, "status").at("result").at("beat") == 7.5);
+        edit(engine, Json::array({{{"op", "parameter.set"}, {"nodeId", "master"}, {"portId", "bpm"}, {"values", {60}}}}));
+        render(*engine.renderer(), 4800, 1);
+        CHECK(std::abs(call(engine, "status").at("result").at("tempo").get<double>() - 60) < .001);
+        call(engine, "transport", {{"action", "play"}});
+        render(*engine.renderer(), 48000, 1);
+        CHECK(std::abs(call(engine, "status").at("result").at("beat").get<double>() - 8.5) < .0001);
+    });
     test("automation signal fans out in stereo and survives downstream deletion", [] {
         Json data = {{"length", 8.0 / 24000}, {"points", {point(0, {0, 1}), point(8.0 / 24000, {1, 0})}}};
         auto d = document(

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useEditor } from '../editor/store';
 import type { TransportKind } from '../editor/store';
+import { guessWsUrl } from '../core/config';
 
 // Choose how to talk to an engine: the bundled local WASM/AudioWorklet (used
 // for testing) or a remote WebSocket server. The protocol is identical either
 // way, so the editor behaves the same.
 export function ConnectDialog({ onClose }: { onClose: () => void }) {
   const connect = useEditor((s) => s.connect);
-  const [kind, setKind] = useState<TransportKind>('local');
-  const [wsUrl, setWsUrl] = useState('ws://127.0.0.1:8787');
+  const [kind, setKind] = useState<TransportKind>(() => useEditor.getState().transportKind ?? 'local');
+  const [wsUrl, setWsUrl] = useState(() => useEditor.getState().wsUrl ?? guessWsUrl());
   const [error, setError] = useState<string | null>(null);
 
   const doConnect = async () => {
@@ -23,12 +24,12 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h2>Connect to engine</h2>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="connect-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="connect-title">Connect to engine</h2>
 
         <div className="row">
-          <label style={{ width: 70 }}>Transport</label>
-          <select value={kind} onChange={(e) => setKind(e.target.value as TransportKind)} style={{ flex: 1 }}>
+          <label htmlFor="connect-kind" style={{ width: 70 }}>Transport</label>
+          <select id="connect-kind" value={kind} onChange={(e) => setKind(e.target.value as TransportKind)} style={{ flex: 1 }}>
             <option value="local">Local WASM engine (AudioWorklet)</option>
             <option value="ws">Remote WebSocket server</option>
           </select>
@@ -36,8 +37,8 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
 
         {kind === 'ws' && (
           <div className="row">
-            <label style={{ width: 70 }}>URL</label>
-            <input value={wsUrl} onChange={(e) => setWsUrl(e.target.value)} style={{ flex: 1 }} />
+            <label htmlFor="connect-url" style={{ width: 70 }}>URL</label>
+            <input id="connect-url" type="url" spellCheck={false} value={wsUrl} onChange={(e) => setWsUrl(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
           </div>
         )}
 

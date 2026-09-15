@@ -15,12 +15,14 @@ import { Mixer } from './ui/Mixer';
 
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [mixerOpen, setMixerOpen] = useState(true);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
   const connected = useEditor((s) => s.connected);
   const needsAudioActivation = useEditor((s) => s.connected && s.localAudio && !s.audioActivated);
   const recovery = useEditor((s) => s.recoveryDraft);
   const recoveryError = useEditor((s) => s.recoveryError);
+  const localRecovery = useEditor((s) => s.transportKind === 'local');
   const presetToSave = useEditor((s) => s.presetToSave);
   const patternNode = useEditor((s) => s.patternNode);
   const pattern = document?.nodes.find((n) => n.id === patternNode);
@@ -74,14 +76,15 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar onOpenConnect={() => setDialogOpen(true)} />
-        {recovery && <div className="recovery-banner" role="status">
+        <Toolbar onOpenConnect={() => setDialogOpen(true)} mixerOpen={mixerOpen} onToggleMixer={() => setMixerOpen((open) => !open)} />
+        {localRecovery && recovery && <div className="recovery-banner" role="status">
           <span>A recovery copy from {new Date(recovery.savedAt).toLocaleString()} is available.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
           <button onClick={() => useEditor.getState().discardRecovery()}>Discard recovery</button>
         </div>}
-        {recoveryError && <div className="recovery-banner prop-error" role="alert">{recoveryError}</div>}
+        {localRecovery && recoveryError && <div className="recovery-banner prop-error" role="alert">{recoveryError}</div>}
       </div>
+      <ErrorBoundary><Mixer open={mixerOpen} /></ErrorBoundary>
       <div className="body">
         <Palette />
         <ErrorBoundary>
@@ -89,7 +92,6 @@ export function App() {
         </ErrorBoundary>
         <Properties />
       </div>
-      <ErrorBoundary><Mixer /></ErrorBoundary>
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}

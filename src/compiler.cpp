@@ -11,12 +11,17 @@ using Signal = std::vector<uint32_t>;
 Document mixer_graph(const Document& source) {
     Document d = source;
     for (const auto& [id, n] : d.nodes) {
-        if (n.type != "mixer.channel" && n.type != "mixer.sendto") continue;
-        const auto target = n.data.value("target", n.type == "mixer.channel" ? std::string("mixer-sum") : std::string());
+        if (n.type != "mixer.channel") continue;
+        const auto target = n.data.value("target", std::string("mixer-sum"));
         if (!target.empty()) {
             const auto eid = "@mixer " + id; // Spaces are reserved for compiler-owned identities.
             d.edges.emplace(eid, Edge{eid, id, "out", target, "in"});
         }
+        if (n.type == "mixer.channel" && n.data.contains("sends"))
+            for (const auto& [aux, tap] : n.data.at("sends").items()) {
+                const auto eid = "@mixer send " + id + " " + aux;
+                d.edges.emplace(eid, Edge{eid, id, tap.get<std::string>(), aux, "in"});
+            }
     }
     return d;
 }
@@ -147,8 +152,16 @@ class Builder {
             return cache.at(token);
         std::vector<Signal> sources;
         for (const auto& [id, e] : d.edges)
-            if (e.to == n.id && e.input == port)
-                sources.push_back(output(e.from, e.output));
+            if (e.to == n.id && e.input == port) {
+                auto signal = output(e.from, e.output);
+                if (id.starts_with("@mixer send ")) {
+                    const auto& channel = d.nodes.at(e.from);
+                    const auto amount = scalar(channel, "send:" + n.id);
+                    for (size_t c = 0; c < signal.size(); ++c)
+                        signal[c] = mixer_op(channel, Kernel::mixer_send, {signal[c], amount}, "aux/" + n.id + "/" + std::to_string(c));
+                }
+                sources.push_back(std::move(signal));
+            }
         Signal result;
         if (sources.empty()) {
             auto ports = d.inputs(n);
@@ -255,8 +268,8 @@ class Builder {
             if (audio.size() > 2) throw Error("invalid_channel", "Mixer audio must be mono or stereo: " + n.id);
             const auto gain = scalar(n, "gain");
             if (n.type == "mixer.sendto") {
-                for (size_t c = 0; c < audio.size(); ++c)
-                    result.push_back(mixer_op(n, Kernel::mixer_level, {audio[c], gain}, "level/" + std::to_string(c)));
+                for (size_t c = 0; c < 2; ++c)
+                    result.push_back(mixer_op(n, Kernel::mixer_level, {audio[c % audio.size()], gain}, "level/" + std::to_string(c)));
             } else {
                 const auto audible = gate(n);
                 const auto pan = n.type == "mixer.channel" ? scalar(n, "pan") : 0;
@@ -455,7 +468,7 @@ class Builder {
                 plan.probes.push_back({id, probe_key(d, edge), instrument, found->second, false, {}});
         }
         if (instrument == -1) for (const auto& [id, n] : d.nodes)
-            if (n.type == "mixer.channel" || n.type == "mixer.sum")
+            if (n.type == "mixer.channel" || n.type == "mixer.sum" || n.type == "mixer.sendto")
                 for (const auto& port : {std::string("in"), std::string("out")}) {
                     const auto found = cache.find(id + (port == "in" ? "/input/in" : "/output/out"));
                     if (found != cache.end()) plan.probes.push_back({"@mixer " + id + "/" + port,

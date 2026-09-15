@@ -280,7 +280,10 @@ std::vector<Port> Document::inputs(const Node& n) const {
     if (n.type == "group.output")
         return {{"in", n.data.value("kind", std::string("signal")), {0}}};
     auto it = registry().find(n.type);
-    return it == registry().end() ? std::vector<Port>{} : it->second.inputs;
+    auto ports = it == registry().end() ? std::vector<Port>{} : it->second.inputs;
+    if (n.type == "mixer.channel" && n.data.contains("sends") && n.data.at("sends").is_object())
+        for (const auto& [target, tap] : n.data.at("sends").items()) ports.push_back(signal("send:" + target));
+    return ports;
 }
 std::vector<Port> Document::outputs(const Node& n) const {
     if (n.type == "group" || n.type == "instrument") {
@@ -355,12 +358,20 @@ void Document::validate(bool allow_unknown) const {
                 const float high = port.id == "gain" ? 4.f : 1.f;
                 require(v[0] >= low && v[0] <= high, "Mixer control outside range: " + port.id);
             }
-            if (n.type != "mixer.sum") {
-                const auto target = n.data.value("target", n.type == "mixer.channel" ? std::string("mixer-sum") : std::string());
+            if (n.type == "mixer.sendto") require(!n.data.contains("target"), "Aux buses output through graph cables");
+            if (n.type == "mixer.channel") {
+                const auto target = n.data.value("target", std::string("mixer-sum"));
                 require(target.empty() || (nodes.contains(target) &&
-                    (nodes.at(target).type == "mixer.channel" || (n.type == "mixer.channel" && target == "mixer-sum"))),
+                    (nodes.at(target).type == "mixer.channel" || target == "mixer-sum")),
                     "Mixer destination must be a mixer channel or an allowed sum");
                 require(target != id, "A mixer node cannot route to itself");
+            }
+            if (n.type == "mixer.channel" && n.data.contains("sends")) {
+                require(n.data.at("sends").is_object(), "Mixer sends must be an object");
+                for (const auto& [target, tap] : n.data.at("sends").items()) {
+                    require(nodes.contains(target) && nodes.at(target).type == "mixer.sendto", "Send destination must be an aux bus");
+                    require(tap == "out" || tap == "pre", "Send tap must be out or pre");
+                }
             }
         }
         if (id != "root") {
@@ -520,11 +531,19 @@ Json Document::apply(const Json& operations, const std::string& session) {
                     removed.insert(nid);
             for (const auto& nid : removed)
                 nodes.erase(nid);
-            for (auto& [nid, n] : nodes)
-                if ((n.type == "mixer.channel" || n.type == "mixer.sendto") &&
+            for (auto& [nid, n] : nodes) {
+                if (n.type == "mixer.channel" &&
                     removed.contains(n.data.value("target", std::string()))) n.data["target"] = "";
+                if (n.type == "mixer.channel" && n.data.contains("sends"))
+                    for (const auto& target : removed) {
+                        n.data["sends"].erase(target);
+                        n.parameters.erase("send:" + target);
+                    }
+            }
             std::erase_if(edges, [&](const auto& pair) {
-                return removed.contains(pair.second.from) || removed.contains(pair.second.to);
+                const auto& edge = pair.second;
+                return removed.contains(edge.from) || removed.contains(edge.to) ||
+                    (nodes.at(edge.to).type == "mixer.channel" && edge.input.starts_with("send:") && removed.contains(edge.input.substr(5)));
             });
             results.push_back({{"removed", removed}});
         } else if (kind == "node.move") {
