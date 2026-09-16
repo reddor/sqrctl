@@ -667,7 +667,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     async setSliderRange(nodeId, portId, range) {
       await sendTransaction(() => {
-        if (!validRange(range)) throw new Error('Slider minimum must be below maximum; step must be positive and no larger than the range.');
+        if (!validRange(range)) throw new Error('Slider minimum must be below maximum; step must be positive and no larger than the range. Logarithmic scales require a nonnegative minimum.');
         const node = get().document!.nodes.find((n) => n.id === nodeId)!;
         const meta = editorMetadata(node);
         return [{ op: 'node.metadata.set', id: nodeId, key: EDITOR_METADATA_KEY, value: { ...meta, sliders: { ...meta.sliders, [portId]: range } } }];

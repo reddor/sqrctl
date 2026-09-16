@@ -22,8 +22,9 @@ function Icon({ name }: { name: 'open' | 'save' | 'undo' | 'redo' | 'start' | 'b
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
-export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer }: {
+export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSelect }: {
   onOpenConnect: () => void; mixerOpen: boolean; onToggleMixer: () => void;
+  onWorkspaceSelect: (view: 'patch' | 'arrange' | 'live') => Promise<void>;
 }) {
   const connected = useEditor((s) => s.connected);
   const workspace = useEditor(s => s.workspace);
@@ -56,7 +57,7 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer }: {
   return <header className="toolbar" aria-label="Application and transport">
     <div className="toolbar-navigation">
       <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
-      <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} disabled={editing} title={editing ? 'Close the pattern editor to switch workspace' : undefined} aria-pressed={workspace === view} onClick={() => useEditor.getState().setWorkspace(view)} onDragEnter={() => useEditor.getState().setWorkspace(view)}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
+      <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} title={editing ? 'Apply changes and return to ' + view : undefined} aria-pressed={!editing && workspace === view} onClick={() => void onWorkspaceSelect(view)} onDragEnter={() => { if (!editing) useEditor.getState().setWorkspace(view); }}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
     </div>
     <TransportBar />
     <div className="toolbar-project">

@@ -85,6 +85,7 @@ const fixture = { operations: [
     await page.getByRole('textbox', { name: 'gain step', exact: true }).fill('0.25');
     await page.getByRole('spinbutton', { name: 'gain minimum', exact: true }).fill('-2');
     await page.getByRole('spinbutton', { name: 'gain maximum', exact: true }).fill('3');
+    await page.getByRole('combobox', { name: 'gain slider scale', exact: true }).selectOption('linear');
     await page.getByRole('form', { name: 'gain slider range', exact: true }).getByRole('button', { name: 'Apply range' }).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'gain').metadata['org.example.editor']?.sliders?.gain?.min === -2);
     const slider = page.locator('[data-id="gain"]').getByRole('slider', { name: 'gain channel 1', exact: true });
@@ -161,7 +162,7 @@ const fixture = { operations: [
     const copiedGroup = pasted.nodes.find((n) => n.type === 'group' && n.id !== 'root' && n.id !== group.id);
     assert.equal(pasted.nodes.filter((n) => n.parent === copiedGroup.id).length, 5);
     const copiedGain = pasted.nodes.find((n) => n.parent === copiedGroup.id && n.parameters.gain?.[0] === -1.25);
-    assert.deepEqual(copiedGain.metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25 });
+    assert.deepEqual(copiedGain.metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25, scale: 'linear' });
     assert.equal(pasted.connections.filter((e) => e.from === copiedGroup.id || e.to === copiedGroup.id).length, 0);
     await waitSelected([copiedGroup.id]);
     await page.locator('.graph-canvas').press('Delete');
@@ -182,7 +183,7 @@ const fixture = { operations: [
       const now = moved.nodes.find((n) => n.id === old.id);
       assert.deepEqual(now.metadata[key].position, old.metadata[key].position);
     }
-    assert.deepEqual(moved.nodes.find((n) => n.id === 'gain').metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25 });
+    assert.deepEqual(moved.nodes.find((n) => n.id === 'gain').metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25, scale: 'linear' });
     checks.push('double-click opens groups; moving a module preserves its interior layout and slider settings');
 
     await page.getByRole('button', { name: /fit view/i }).click();
@@ -363,7 +364,7 @@ const fixture = { operations: [
     // Save/load round-trip, including positions and ranges.
     const saved = await page.evaluate(() => window.__editor.getState().saveDocument());
     await page.evaluate((json) => window.__editor.getState().loadDocument(json), saved);
-    assert.deepEqual((await doc()).nodes.find((n) => n.id === 'gain').metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25 });
+    assert.deepEqual((await doc()).nodes.find((n) => n.id === 'gain').metadata[key].sliders.gain, { min: -2, max: 3, step: 0.25, scale: 'linear' });
     await page.evaluate(() => window.__editor.getState().play());
     await assertHealthy();
     assert.deepEqual(errors, []);
@@ -628,6 +629,8 @@ const fixture = { operations: [
     assert.equal(await page.getByRole('button', { name: 'Insert Portable test synth', exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.__editor.getState().saveDocument()), beforeRevisionImport);
     checks.push('presets save without patch edits, insert independent instances, undo/redo, export/import, survive library deletion and browser reload');
+    await require('./slider-scale-checks.cjs')(page, webRoot);
+    checks.push('logarithmic frequency and power volume controls, keyboard steps, stereo isolation and saved curve metadata');
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ status: 'passed', checks }, null, 2));
   } catch (error) {

@@ -63,7 +63,7 @@ describe('group selection', () => {
     expect(next.connections.filter((e) => e.from === 'grouped')).toHaveLength(2);
     const graph = toGraph(next, types);
     const group = graph.nodes.find((n) => n.id === 'grouped')!;
-    expect(group.width).toBe(340);
+    expect(group.width).toBe(320);
     expect(graph.nodes.some((n) => n.id === 'b' || n.id === 'c')).toBe(false);
     expect(toGraph(next, types, 'grouped').nodes).toHaveLength(4);
   });

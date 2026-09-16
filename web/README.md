@@ -78,9 +78,43 @@ Signal input sliders support the original stereo gestures:
 - Ctrl+Alt-click returns to mono, keeping the left value.
 
 Properties also provides explicit Mono/Stereo buttons and separate numeric L/R
-values. Expand **Slider range** for minimum, maximum and step. Wider channel
+values. Expand **Slider range** for minimum, maximum, step and scale. **Linear**
+uses equal value increments, **Logarithmic** gives finer frequency control at
+the low end, and **Power** gives finer volume control near silence. Logarithmic
+ranges allow zero but not negative values. Steps remain in parameter units.
+New frequency/cutoff sliders default to logarithmic and amplitude/gain sliders
+to power; existing saved ranges retain their linear behavior. Scale settings
+travel with the patch, copied nodes, exposed group inputs and presets. Wider channel
 vectors retain independent controls. Raw node data is under **Advanced settings**;
 MIDI endpoint data is managed by the device selector.
+
+While editing a pattern, click **Patch**, **Arrange** or **Live** to apply the
+draft and return to that workspace. If applying fails, the editor keeps the
+draft open and shows the reason. The **Nodes** and **Presets** libraries use
+collapsible categories; searching presets reveals matching rows across groups.
+Select a preset for its description, ports and library actions, or double-click,
+drag it onto the canvas, or use **+** to insert it.
+
+In the piano roll, the mouse wheel or trackpad scrolls the notes and piano keys
+vertically through the full MIDI pitch range. **Shift-scroll** pans through
+time; **Ctrl/Cmd-scroll** zooms the timeline around the pointer. These controls
+only change the view.
+
+- **Shift-click** toggles notes in the selection. Drag empty space to select a
+  box, or Shift-drag to add a box to the selection. **Ctrl/Cmd+A** selects all.
+- Drag selected notes to move them together, or drag a note's right edge to
+  resize the selection. Bounds preserve the group's timing and pitch intervals.
+- Hold **Ctrl/Cmd while dragging** to copy; the modifier can be pressed or
+  released during the drag. **Escape** cancels the gesture.
+- **Ctrl/Cmd+C/X/V** copies, cuts and pastes notes between patterns in the current
+  editor session. Click empty space to position the blue paste marker.
+  **Ctrl/Cmd+D** duplicates the selection immediately after its end.
+- Arrow keys move selected notes by one snap step or semitone. **Shift+Up/Down**
+  transposes by an octave; **Page Up/Down** scrolls the pitch view by an octave.
+  **Delete** removes selected notes. Draft undo/redo treats a whole drag as one edit.
+
+`npm run test:piano` checks these gestures against the WASM engine, including
+selection, scrolling, copying, group boundaries and draft undo.
 
 `npm run test:midi` exercises browser MIDI input/output through the actual
 WASM/AudioWorklet graph using test ports, including transpose, note release,

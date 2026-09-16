@@ -2,6 +2,11 @@
 
 A headless C++20 synth engine with native and WebAssembly targets. The shared patch is a node tree; each engine independently builds its operator call list, including implicit adds, channel instances, group bridges, and MIDI routes. JSON never enters the audio callback.
 
+The [tiny track exporter](docs/tiny-export.md) generates a self-contained,
+size-focused player with only `song_init` and `song_render`. It supports native
+embedding and a minimal WASM target, with math operations as its only external
+runtime dependencies.
+
 The [global mixer](docs/mixer.md) provides channels and sends across groups, with a permanent
 Mixer Sum, live stereo RMS/peak meters, and a shared mixer panel in the web editor.
 

@@ -1,0 +1,422 @@
+#include "sqrctl/tiny_export.hpp"
+#include "tiny_sources.hpp"
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <iomanip>
+#include <map>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+
+namespace sqrctl {
+namespace {
+constexpr const char* names[] = {"constant",      "parameter",
+                                 "add",           "multiply",
+                                 "sine",          "saw",
+                                 "noise",         "clip",
+                                 "filter",        "delay",
+                                 "note_pitch",    "note_gate",
+                                 "note_velocity", "envelope",
+                                 "external",      "instrument",
+                                 "audio_input",   "sample",
+                                 "feedback_read", "feedback_write",
+                                 "pulse",         "svf",
+                                 "adsr",          "follower",
+                                 "slew",          "to_db",
+                                 "from_db",       "dynamics_curve",
+                                 "max_abs",       "limiter_gain",
+                                 "fixed_delay",   "saturator",
+                                 "dc_block",      "string_resonator",
+                                 "lfo",           "sample_hold",
+                                 "random_smooth", "crossfade",
+                                 "allpass",       "reverb",
+                                 "mixer_pan",     "mixer_level",
+                                 "mixer_gate",    "mixer_solo",
+                                 "mixer_send"};
+static_assert(std::size(names) == size_t(Kernel::mixer_send) + 1 && std::size(names) < 64);
+void require(bool value, const char* message) {
+    if (!value)
+        throw std::runtime_error(message);
+}
+void replace(std::string& text, const std::string& from, const std::string& to) {
+    for (size_t pos = 0; (pos = text.find(from, pos)) != std::string::npos; pos += to.size())
+        text.replace(pos, from.size(), to);
+}
+struct Bytes {
+    std::vector<uint8_t> data;
+    void byte(uint8_t b) {
+        data.push_back(b);
+    }
+    void integer(uint32_t value) {
+        do {
+            byte(uint8_t(value & 127) | (value >= 128 ? 128 : 0));
+            value >>= 7;
+        } while (value);
+    }
+    void real(double value) {
+        auto bits = std::bit_cast<uint64_t>(value);
+        for (unsigned i = 0; i < 8; ++i) {
+            byte(uint8_t(bits));
+            bits >>= 8;
+        }
+    }
+};
+struct Note {
+    uint32_t frame, sequence, order, instrument, key, data;
+};
+uint32_t memory_size(const Op& op) {
+    return op.kernel == Kernel::delay || op.kernel == Kernel::fixed_delay ||
+                   op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb
+               ? op.arg
+           : op.kernel == Kernel::feedback_read ? feedback_quantum
+                                                : 0;
+}
+std::string literal(float value) {
+    std::ostringstream out;
+    out << std::hexfloat << double(value) << 'f';
+    return out.str();
+}
+void bytes_source(std::ostream& out, const char* name, const std::vector<uint8_t>& data) {
+    out << "const uint8_t " << name << "[] = {";
+    if (data.empty())
+        out << '0';
+    for (size_t i = 0; i < data.size(); ++i) {
+        if (i % 24 == 0)
+            out << '\n';
+        out << unsigned(data[i]) << ',';
+    }
+    out << "\n};\n";
+}
+} // namespace
+
+TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
+    require(frames > 0, "Tiny export needs a positive, finite frame count");
+    // Apply the existing plan validator before generating trusted, unchecked data.
+    {
+        PreparedPlan validate(input, false);
+    }
+    require(!input.root.outputs.empty() && input.root.outputs.size() <= 2,
+            "Tiny export requires mono or stereo output");
+    require(input.samples.empty(), "Tiny export does not yet package sample assets");
+    PlanSpec plan = input;
+    plan.probes.clear();
+    std::vector<Program*> programs{&plan.root};
+    for (auto& instrument : plan.instruments)
+        programs.push_back(&instrument.program);
+    std::set<uint64_t> parameter_keys;
+    for (const auto* p : programs)
+        for (const auto& op : p->ops)
+            if (op.kernel == Kernel::parameter)
+                parameter_keys.insert(op.key);
+    std::erase_if(plan.automation, [&](const auto& lane) {
+        return std::none_of(lane.targets.begin(), lane.targets.end(),
+                            [&](uint64_t k) { return parameter_keys.contains(k); });
+    });
+    std::map<uint64_t, uint32_t> targets;
+    uint32_t target_count = 0;
+    for (const auto& lane : plan.automation)
+        for (auto key : lane.targets) {
+            require(!targets.contains(key), "Duplicate automation output in tiny export");
+            targets[key] = target_count++;
+        }
+    uint8_t arities[std::size(names)]{};
+    std::set<Kernel> kernels;
+    TinyExport result;
+    result.frames = frames;
+    uint64_t index_count = 0, voice_count = 0;
+    uint32_t max_outputs = 1;
+    for (size_t n = 0; n < programs.size(); ++n) {
+        auto& p = *programs[n];
+        const uint32_t voices = n ? plan.instruments[n - 1].voices : 1;
+        if (n)
+            voice_count += voices;
+        max_outputs = std::max(max_outputs, uint32_t(p.outputs.size()));
+        index_count += p.outputs.size() + (n ? plan.instruments[n - 1].inputs.size() : 0);
+        result.operations += uint32_t(p.ops.size());
+        result.state_instances += p.ops.size() * voices;
+        for (auto& op : p.ops) {
+            require(op.kernel != Kernel::audio_input, "Tiny export cannot depend on live audio input");
+            require(op.kernel != Kernel::sample, "Tiny export does not yet package sample assets");
+            if (op.kernel == Kernel::parameter) {
+                if (targets.contains(op.key))
+                    op.arg = targets.at(op.key);
+                else
+                    op.kernel = Kernel::constant;
+            }
+            if ((op.kernel == Kernel::add || op.kernel == Kernel::multiply) && op.in[0] >= 0 &&
+                op.in[1] >= 0) {
+                const auto& a = p.ops[size_t(op.in[0])];
+                const auto& b = p.ops[size_t(op.in[1])];
+                if (a.kernel == Kernel::constant && b.kernel == Kernel::constant) {
+                    op.value = op.kernel == Kernel::add ? a.value + b.value : a.value * b.value;
+                    if (!std::isfinite(op.value))
+                        op.value = 0;
+                    op.kernel = Kernel::constant;
+                }
+            }
+            if (op.kernel == Kernel::constant) {
+                op.in.fill(-1);
+                op.arg = 0;
+            }
+            for (uint8_t k = 0; k < 8; ++k)
+                if (op.in[k] >= 0)
+                    arities[size_t(op.kernel)] = std::max(arities[size_t(op.kernel)], uint8_t(k + 1));
+            kernels.insert(op.kernel);
+            result.delay_samples += uint64_t(memory_size(op)) * voices;
+        }
+    }
+    float tempo = plan.tempo;
+    if (plan.bpm >= 0) {
+        const auto& bpm = plan.root.ops[size_t(plan.bpm)];
+        require(bpm.kernel == Kernel::constant,
+                "Tiny export currently requires fixed tempo (master BPM must reduce to a constant)");
+        tempo = std::clamp(bpm.value, 1.f, 1000.f);
+        require(tempo == plan.tempo,
+                "Tiny export requires the initial tempo and compiled master BPM to agree");
+    }
+    std::set<uint64_t> sources;
+    for (const auto& sequence : plan.sequences)
+        sources.insert(sequence.source);
+    for (const auto& route : plan.routes)
+        require(route.instrument < 0 || sources.contains(route.source),
+                "Tiny export cannot depend on live MIDI input; connect a sequencer instead");
+    const double scale = 60.0 * plan.sample_rate / tempo;
+    const double end_beat = frames / scale;
+    std::vector<Note> notes;
+    std::map<std::tuple<uint64_t, uint64_t, uint32_t>, uint32_t> keys;
+    std::vector<std::set<std::pair<uint64_t, uint32_t>>> controllers(plan.instruments.size());
+    uint32_t next_key = 0;
+    for (uint32_t seq = 0; seq < plan.sequences.size(); ++seq) {
+        const auto& sequence = plan.sequences[seq];
+        if (sequence.events.empty())
+            continue;
+        std::multiset<uint64_t> held;
+        uint32_t order = 0;
+        const double cycle_count = sequence.loop ? std::floor(end_beat / sequence.length) + 1 : 1;
+        require(cycle_count <= 1000000 / sequence.events.size(),
+                "Tiny export exceeds one million expanded sequence events; shorten the horizon");
+        const uint64_t cycles = uint64_t(cycle_count);
+        for (uint64_t cycle = 0; cycle < cycles; ++cycle)
+            for (const auto& event : sequence.events) {
+                const double position = cycle * sequence.length + event.beat;
+                const double sample =
+                    std::max(0.0, std::ceil(position * scale - std::max(1e-7, 1e-10 * scale)));
+                if (sample >= frames)
+                    continue;
+                if ((event.data & 0xf0) == 0x90) {
+                    held.insert(event.note_key);
+                    require(held.size() <= std::tuple_size_v<decltype(SequenceRuntime::held)>,
+                            "Tiny export exceeds the core's held-note capacity");
+                } else {
+                    const auto found = held.find(event.note_key);
+                    if (found == held.end())
+                        continue;
+                    held.erase(found);
+                }
+                for (const auto& route : plan.routes) {
+                    if (route.instrument < 0 || route.source != sequence.source || route.capture)
+                        continue;
+                    int pitch = int((event.data >> 8) & 127);
+                    bool accepted = true;
+                    for (const auto& step : route.steps) {
+                        if ((step.channel >= 0 && uint32_t(step.channel) != (event.data & 15)) ||
+                            pitch < step.low || pitch > step.high) {
+                            accepted = false;
+                            break;
+                        }
+                        pitch += step.transpose;
+                        if (pitch < 0 || pitch > 127) {
+                            accepted = false;
+                            break;
+                        }
+                    }
+                    if (accepted) {
+                        auto& controls = controllers[size_t(route.instrument)];
+                        controls.emplace(sequence.source, event.data & 15);
+                        require(controls.size() <=
+                                    std::tuple_size_v<decltype(InstrumentRuntime::controllers)>,
+                                "Tiny export exceeds the core's controller capacity");
+                        const auto identity = std::tuple(sequence.source, event.note_key,
+                                                         (event.data & 15) | uint32_t(pitch << 8));
+                        if (!keys.contains(identity))
+                            keys[identity] = ++next_key;
+                        notes.push_back({uint32_t(sample), seq, order++, uint32_t(route.instrument),
+                                         keys.at(identity),
+                                         (event.data & ~uint32_t(127 << 8)) | uint32_t(pitch << 8)});
+                    }
+                    require(notes.size() <= 1000000, "Tiny export exceeds one million routed events");
+                }
+            }
+    }
+    std::stable_sort(notes.begin(), notes.end(), [](const auto& a, const auto& b) {
+        return std::tie(a.frame, a.sequence, a.order) < std::tie(b.frame, b.sequence, b.order);
+    });
+    Bytes events;
+    uint32_t previous = 0;
+    for (const auto& note : notes) {
+        events.integer(note.frame - previous);
+        previous = note.frame;
+        const bool on = (note.data & 0xf0) == 0x90 && (note.data >> 16) != 0;
+        events.integer(note.instrument * 2 + on);
+        events.integer(note.key);
+        if (on) {
+            events.byte(uint8_t((note.data >> 8) & 127));
+            events.byte(uint8_t((note.data >> 16) & 127));
+        }
+    }
+    result.events = uint32_t(notes.size());
+    Bytes data;
+    std::map<uint32_t, uint32_t> constant_indices;
+    std::vector<float> constants;
+    auto constant = [&](float value) {
+        auto bits = std::bit_cast<uint32_t>(value);
+        if (!constant_indices.contains(bits)) {
+            constant_indices[bits] = uint32_t(constants.size());
+            constants.push_back(value);
+        }
+        data.integer(constant_indices.at(bits));
+    };
+    for (size_t n = 0; n < programs.size(); ++n) {
+        const auto& p = *programs[n];
+        data.integer(uint32_t(p.ops.size()));
+        for (const auto& op : p.ops) {
+            const bool value = std::bit_cast<uint32_t>(op.value) != 0;
+            data.byte(uint8_t(op.kernel) | (value ? 64 : 0) | (op.arg ? 128 : 0));
+            for (uint8_t k = 0; k < arities[size_t(op.kernel)]; ++k)
+                data.integer(uint32_t(op.in[k] + 1));
+            if (value)
+                constant(op.value);
+            if (op.arg)
+                data.integer(op.arg);
+            if (op.kernel == Kernel::noise || op.kernel == Kernel::string_resonator ||
+                op.kernel == Kernel::random_smooth)
+                data.integer(uint32_t(op.key ^ (op.key >> 32)));
+        }
+        data.integer(uint32_t(p.outputs.size()));
+        for (auto index : p.outputs)
+            data.integer(index);
+        data.integer(n ? uint32_t(plan.instruments[n - 1].inputs.size()) : 0);
+        if (n) {
+            for (auto index : plan.instruments[n - 1].inputs)
+                data.integer(index);
+            data.integer(plan.instruments[n - 1].voices);
+        }
+    }
+    uint32_t curve_count = 0, point_count = 0, value_count = 0, clip_count = 0;
+    std::vector<uint32_t> first_curve;
+    auto curve = [&](double length, bool linear, const auto& points, uint32_t width) {
+        data.real(length);
+        data.byte(linear);
+        data.integer(uint32_t(points.size()));
+        data.integer(width);
+        for (const auto& point : points) {
+            data.real(point.beat);
+            for (auto value : point.values)
+                constant(value);
+        }
+        ++curve_count;
+        point_count += uint32_t(points.size());
+        value_count += uint32_t(points.size()) * width;
+    };
+    for (const auto& lane : plan.automation) {
+        first_curve.push_back(curve_count);
+        const uint32_t width = uint32_t(lane.targets.size());
+        if (lane.patterns.empty())
+            curve(lane.length, lane.linear, lane.points, width);
+        else
+            for (const auto& pattern : lane.patterns)
+                curve(pattern.length, pattern.linear, pattern.points, width);
+    }
+    for (uint32_t i = 0; i < plan.automation.size(); ++i) {
+        const auto& lane = plan.automation[i];
+        const uint32_t width = uint32_t(lane.targets.size());
+        data.integer(targets.at(lane.targets.front()));
+        data.integer(width);
+        data.byte(!lane.patterns.empty());
+        data.byte(lane.loop);
+        data.integer(first_curve[i]);
+        for (float value : lane.idle.empty() ? lane.points.front().values : lane.idle)
+            constant(value);
+        value_count += width;
+        data.integer(uint32_t(lane.clips.size()));
+        clip_count += uint32_t(lane.clips.size());
+        for (const auto& clip : lane.clips) {
+            auto pattern = std::find_if(lane.patterns.begin(), lane.patterns.end(),
+                                        [&](const auto& p) { return p.key == clip.pattern; });
+            data.integer(first_curve[i] + uint32_t(pattern - lane.patterns.begin()));
+            data.real(clip.beat);
+            data.real(clip.length);
+            data.real(clip.offset);
+            data.byte(clip.loop);
+        }
+    }
+    require(curve_count <= 65535 && target_count <= 65535, "Tiny export exceeds curve/parameter capacity");
+    result.data_bytes = uint32_t(data.data.size() + events.data.size() + constants.size() * sizeof(float) +
+                                 std::size(arities));
+    std::ostringstream definitions;
+    definitions << "#define SQRCTL_TINY 1\n";
+    for (auto kernel : kernels)
+        definitions << "#define SQR_KERNEL_" << names[size_t(kernel)] << " 1\n";
+    auto define = [&](const char* name, uint64_t value) {
+        definitions << "#define SONG_" << name << ' ' << value << "u\n";
+    };
+    auto storage = [&](const char* name, uint64_t value) { define(name, std::max(uint64_t(1), value)); };
+    definitions << "#define SONG_RATE " << literal(plan.sample_rate) << "\n#define SONG_TEMPO "
+                << literal(tempo) << '\n';
+    define("FRAMES", frames);
+    define("PROGRAMS", programs.size());
+    define("EVENTS", notes.size());
+    define("LANE_COUNT", plan.automation.size());
+    define("CURVE_COUNT", curve_count);
+    storage("OPS", result.operations);
+    storage("INDICES", index_count);
+    storage("STATES", result.state_instances);
+    storage("MEMORY", result.delay_samples);
+    storage("VOICES", voice_count);
+    storage("INSTRUMENTS", plan.instruments.size());
+    storage("MAX_OUTPUTS", max_outputs);
+    storage("CURVES", curve_count);
+    storage("POINTS", point_count);
+    storage("CURVE_VALUES", value_count);
+    storage("CLIPS", clip_count);
+    storage("LANES", plan.automation.size());
+    storage("TARGETS", target_count);
+    std::ostringstream tables;
+    tables << "const uint8_t arities[] = {";
+    for (auto a : arities)
+        tables << unsigned(a) << ',';
+    tables << "};\n";
+    tables << "const float constants[] = {";
+    if (constants.empty())
+        tables << "0.f";
+    for (auto value : constants)
+        tables << literal(value) << ',';
+    tables << "};\n";
+    bytes_source(tables, "song_data", data.data);
+    bytes_source(tables, "song_events", events.data);
+    result.source = tiny_sources::runtime;
+    std::string support = tiny_sources::support, cases = tiny_sources::cases,
+                enumeration = tiny_sources::kernels;
+    replace(support, "std::", "dsp::");
+    replace(cases, "std::", "dsp::");
+    replace(enumeration, "uint32_t", "uint8_t");
+    replace(result.source, "/*@DEFINITIONS@*/", definitions.str());
+    replace(result.source, "/*@KERNELS@*/", enumeration);
+    replace(result.source, "/*@DATA@*/", tables.str());
+    replace(result.source, "/*@SUPPORT@*/", support);
+    replace(result.source, "/*@CASES@*/", cases);
+    std::ostringstream header;
+    header << "/* Generated SQRCTL track: single instance, interleaved stereo float32.\n"
+              "   Initialize before rendering. Reinitialization restarts the song.\n"
+              "   The caller supplies 2*frames writable floats; zero frames is a no-op.\n"
+              "   Calls on this instance must not overlap. Frames after SONG_FRAMES are silent. */\n#pragma "
+              "once\n";
+    header << "#define SONG_SAMPLE_RATE " << literal(plan.sample_rate) << "\n#define SONG_FRAMES " << frames
+           << "u\n";
+    header << "#ifdef __cplusplus\nextern \"C\" {\n#endif\nvoid song_init(void);\nvoid song_render(float* "
+              "interleaved_stereo, unsigned frames);\n#ifdef __cplusplus\n}\n#endif\n";
+    result.header = header.str();
+    return result;
+}
+} // namespace sqrctl

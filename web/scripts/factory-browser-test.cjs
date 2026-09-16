@@ -27,12 +27,24 @@ const library = JSON.parse(fs.readFileSync(path.join(root,'web/src/presets/libra
     await require('./activate-audio.cjs')(page);
     await page.waitForFunction(()=>window.__editor?.getState().connected,null,{timeout:60000});
     await page.getByRole('button',{name:'Presets',exact:true}).click();
+    const instruments = page.locator('.library-group').filter({ has: page.getByRole('button', { name: /Instruments/, expanded: true }) });
+    await instruments.getByRole('button', { name: /Instruments/ }).click();
+    assert.equal(await page.getByRole('button', { name: 'Insert Starter synth', exact: true }).count(), 0);
+    await page.getByLabel('Search presets').fill('Starter synth');
+    await page.getByRole('button', { name: 'Starter synth', exact: true }).click();
+    assert.ok((await page.locator('.preset-item').boundingBox()).height < 36);
+    assert.equal(await page.locator('.preset-details').isVisible(), true);
+    await page.getByRole('button', { name: 'Close preset details', exact: true }).click();
+    await page.getByLabel('Search presets').fill('');
+    await page.locator('.library-group').getByRole('button', { name: /Instruments/, expanded: false }).click();
+    await page.screenshot({ path: path.join(root, 'build/preset-library-polished.png') });
     for(const preset of library) {
       await page.getByLabel('Search presets').fill(preset.title);
       const before = await page.evaluate(()=>window.__editor.getState().document.nodes.length);
       await page.getByRole('button',{name:`Insert ${preset.title}`,exact:true}).click();
       await page.waitForFunction(n=>window.__editor.getState().lastError || window.__editor.getState().document.nodes.length>n,before);
       assert.equal(await page.evaluate(()=>window.__editor.getState().lastError),null,preset.title);
+      await page.waitForFunction(title => { const s = window.__editor.getState(); return s.document.nodes.find(n => n.id === s.selected)?.name === title; }, preset.title);
       const inserted = await page.evaluate(()=>{const s=window.__editor.getState();return s.document.nodes.find(n=>n.id===s.selected);});
       assert.equal(inserted.name,preset.title);
       assert.deepEqual(inserted.metadata['org.example.editor']?.sliders,preset.graph.nodes[0].metadata['org.example.editor']?.sliders);

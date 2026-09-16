@@ -4,13 +4,13 @@ import { editorMetadata } from './parameters';
 import { isPattern } from './patterns';
 
 export interface Rect { x: number; y: number; width: number; height: number }
-export const NODE_WIDTH = 340;
-export const NODE_HEADER_HEIGHT = 40;
+export const NODE_WIDTH = 320;
+export const NODE_HEADER_HEIGHT = 36;
 export function portRowHeights(node: EngineNode, inputs: PortDescriptor[], outputs: PortDescriptor[], connected = new Set<string>()): number[] {
   return Array.from({ length: Math.max(inputs.length, outputs.length) }, (_, i) => {
     const port = inputs[i];
     const channels = port?.kind === 'signal' && !connected.has(port.id) ? (node.parameters[port.id] ?? port.default ?? [0]).length : 1;
-    return Math.max(38, channels * 28 + 8);
+    return Math.max(34, channels * 26 + 8);
   });
 }
 

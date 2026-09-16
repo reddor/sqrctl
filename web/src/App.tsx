@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from './editor/store';
 import { GraphEditor } from './ui/GraphEditor';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -9,7 +9,7 @@ import { StatusBar } from './ui/StatusBar';
 import { ConnectDialog } from './ui/ConnectDialog';
 import { resolveConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
-import { PatternEditor } from './ui/PatternEditor';
+import { PatternEditor, type PatternEditorHandle } from './ui/PatternEditor';
 import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
 import { SequencingWorkspace } from './ui/SequencingWorkspace';
@@ -29,6 +29,11 @@ export function App() {
   const patternNode = useEditor((s) => s.patternNode);
   const patternId = useEditor(s => s.patternId), workspace = useEditor(s => s.workspace);
   const pattern = document?.nodes.find((n) => n.id === patternNode);
+  const patternEditor = useRef<PatternEditorHandle>(null);
+  const switchWorkspace = async (view: typeof workspace) => {
+    if (pattern && !await patternEditor.current?.applyAndClose()) return;
+    useEditor.getState().setWorkspace(view);
+  };
   useEffect(() => { if (!patternNode) setEditorMixerOpen(false); }, [patternNode]);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
 
@@ -80,7 +85,7 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar onOpenConnect={() => setDialogOpen(true)} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
+        <Toolbar onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
         {localRecovery && recovery && <div className="recovery-banner" role="status">
           <span>A recovery copy from {new Date(recovery.savedAt).toLocaleString()} is available.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
@@ -98,7 +103,7 @@ export function App() {
         <Properties />
       </div> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       </div>
-      {pattern && <ErrorBoundary><PatternEditor key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
+      {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}

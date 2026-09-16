@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
 import { usePresetLibrary, type LibraryEntry } from '../presets/store';
-import { presetError, presetPorts, readPreset, type Preset, type PresetCapture } from '../presets/model';
+import { presetCategory, presetError, presetPorts, readPreset, type Preset, type PresetCapture } from '../presets/model';
 import { defaultAddPosition } from '../editor/graph';
 import { freshId } from '../editor/actions';
+import { LibraryGroup } from './LibraryGroup';
 
 const saveCopy = (preset: Preset, destination: 'personal' | 'server') => {
   const library = usePresetLibrary.getState();
@@ -29,7 +30,9 @@ export function PresetLibrary() {
   }, [entries]); // Preserve selection after a revision is saved.
   const act = async (action: () => Promise<void>) => { setPending(true); setError(null); try { await action(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); } };
   const insert = (preset: Preset) => { if (doc) void useEditor.getState().insertPreset(preset, defaultAddPosition(doc, parent, types)); };
-  const filtered = entries.filter((e) => (source === 'all' || e.source === source) && `${e.preset.title} ${e.preset.description} ${e.preset.tags.join(' ')}`.toLowerCase().includes(search.toLowerCase()));
+  const filtered = entries.filter((e) => (source === 'all' || e.source === source) && `${e.preset.title} ${e.preset.description} ${e.preset.tags.join(' ')} ${presetCategory(e.preset)}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const categories = ['Instruments', 'Percussion', 'Delay', 'Reverb', 'Modulation', 'Distortion', 'Dynamics', 'Utilities', 'Effects', 'Groups'];
+  const selectedReason = selected && (!connected ? 'Connect to an engine to insert.' : presetError(selected.preset, doc, parent, types, supported));
   return <div className="preset-library">
     <div className="preset-tools"><button className="tiny" onClick={() => file.current?.click()}>Import…</button><button className="tiny" disabled={pending} onClick={() => void usePresetLibrary.getState().refresh()}>Refresh</button></div>
     <input ref={file} type="file" accept=".json,.sqrpreset" aria-label="Import preset file" hidden onChange={(e) => {
@@ -40,19 +43,24 @@ export function PresetLibrary() {
     <select aria-label="Preset library" value={source} onChange={(e) => setSource(e.target.value)}><option value="all">All libraries</option><option value="builtin">Built-in</option><option value="personal">My presets</option>{serverName && <option value="server">{serverName}</option>}</select>
     {(error || libraryError) && <p className="prop-error" role="alert">{error || libraryError}</p>}
     {!filtered.length && <p className="muted">No presets found. Save a group from its properties or import a preset file.</p>}
-    {filtered.map((entry) => {
+    <div className="preset-groups">
+    {categories.map(category => {
+      const group = filtered.filter(entry => presetCategory(entry.preset) === category).sort((a, b) => a.preset.title.localeCompare(b.preset.title) || a.source.localeCompare(b.source));
+      return group.length > 0 && <LibraryGroup key={category} title={category} count={group.length} reveal={!!search.trim()}>{group.map((entry) => {
       const { preset } = entry, reason = !connected ? 'Connect to an engine to insert.' : presetError(preset, doc, parent, types, supported);
       return <div key={`${entry.source}/${preset.id}`} className={`preset-item ${selected?.source === entry.source && selected.preset.id === preset.id ? 'selected' : ''}`}>
-        <button className="preset-title" draggable={!reason} onDragStart={(e) => { if (reason) e.preventDefault(); else e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(preset)); }} onClick={() => { setSelected(entry); setRemove(false); }} onDoubleClick={() => { if (!reason) insert(preset); }}>{preset.title}</button>
-        <small>{entry.source === 'personal' ? 'My presets' : entry.source === 'server' ? 'Server presets' : 'Built-in'} · {preset.graph.nodes.length} nodes</small>
-        <div className="preset-ports">{presetPorts(preset)}</div>
-        <button className="tiny" aria-label={`Insert ${preset.title}`} disabled={!!reason} title={reason ?? 'Insert an independent group'} onClick={() => insert(preset)}>+ Insert</button>
-        {reason && <small className="preset-reason">{reason}</small>}
+        <button className="preset-title" aria-pressed={selected?.source === entry.source && selected.preset.id === preset.id} title={`${preset.title} · ${entry.source === 'personal' ? 'My presets' : entry.source === 'server' ? 'Server presets' : 'Built-in'}\n${preset.description}${reason ? '\n' + reason : ''}`} draggable={!reason} onDragStart={(e) => { if (reason) e.preventDefault(); else e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(preset)); }} onClick={() => { setSelected(entry); setRemove(false); }} onDoubleClick={() => { if (!reason) insert(preset); }}>{preset.title}</button>
+        <button className="preset-insert" aria-label={`Insert ${preset.title}`} disabled={!!reason} title={reason ?? 'Insert an independent group'} onClick={() => insert(preset)}>+</button>
       </div>;
+    })}</LibraryGroup>;
     })}
+    </div>
     {selected && <div className="preset-details">
-      <strong>{selected.preset.title}</strong><p>{selected.preset.description || 'No description.'}</p>
+      <div className="preset-detail-heading"><strong>{selected.preset.title}</strong><button className="tiny" aria-label="Close preset details" onClick={() => setSelected(null)}>×</button></div><p>{selected.preset.description || 'No description.'}</p>
+      <small>{selected.source === 'personal' ? 'My presets' : selected.source === 'server' ? 'Server presets' : 'Built-in'} · {selected.preset.graph.nodes.length} nodes</small>
+      <div className="preset-ports">{presetPorts(selected.preset)}</div>
       <small>{selected.preset.tags.join(' · ')}</small>
+      {selectedReason && <p className="preset-reason">{selectedReason}</p>}
       <div className="preset-tools"><button className="tiny" onClick={() => downloadPreset(selected.preset)}>Export</button>
         {selected.source !== 'personal' && <button className="tiny" disabled={pending} onClick={() => void act(() => saveCopy(selected.preset, 'personal'))}>Save to My presets</button>}
         {serverName && selected.source !== 'server' && <button className="tiny" disabled={pending} onClick={() => void act(() => saveCopy(selected.preset, 'server'))}>Save to server</button>}
@@ -60,7 +68,7 @@ export function PresetLibrary() {
       </div>
       {remove && <div><p>Delete this library entry? Inserted groups keep their contents.</p><button className="tiny danger" disabled={pending} onClick={() => void act(async () => { await usePresetLibrary.getState().remove(selected); setRemove(false); })}>Delete preset</button><button className="tiny" onClick={() => setRemove(false)}>Cancel</button></div>}
     </div>}
-    <p className="muted">Drag a title onto the canvas or choose Insert. Each instance is independently editable.</p>
+    <p className="preset-hint muted">Drag to add · Double-click or + to insert</p>
   </div>;
 }
 

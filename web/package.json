@@ -21,7 +21,8 @@
     "test:monitor": "node scripts/monitor-browser-test.cjs",
     "test:mixer": "node scripts/mixer-browser-test.cjs",
     "test:factory": "node scripts/factory-browser-test.cjs",
-    "test:sequencing": "node scripts/sequencing-browser-test.cjs"
+    "test:sequencing": "node scripts/sequencing-browser-test.cjs",
+    "test:piano": "node scripts/piano-roll-browser-test.cjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.6.0",

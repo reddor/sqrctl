@@ -1,0 +1,193 @@
+#include "sqrctl/engine.hpp"
+#include "sqrctl/tiny_export.hpp"
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+using namespace sqrctl;
+namespace {
+Json node(const char* id, const char* type, Json parameters = Json::object(), const char* parent = "root",
+          Json data = Json::object()) {
+    return {{"op", "node.create"},      {"id", id},    {"type", type}, {"parent", parent},
+            {"parameters", parameters}, {"data", data}};
+}
+Json wire(const char* from, const char* out, const char* to, const char* in) {
+    return {{"op", "connect"}, {"from", from}, {"output", out}, {"to", to}, {"input", in}};
+}
+Json note(double beat, double duration, int pitch) {
+    return {{"beat", beat}, {"duration", duration}, {"note", pitch}};
+}
+Document document(Json operations) {
+    Document d;
+    d.apply(operations, "test");
+    return d;
+}
+Document bank() {
+    const Json data = Json::parse(R"({
+      "idle": [0.13, -0.17],
+      "patterns": [
+        {"id":"ramp", "length":1, "points":[
+          {"beat":0,"values":[0.1,0.2]}, {"beat":0.37,"values":[0.3,0.6]}, {"beat":1,"values":[0.2,0.5]}]},
+        {"id":"steps", "length":0.73, "interpolation":"hold", "points":[
+          {"beat":0,"values":[0.8,0.7]}, {"beat":0.29,"values":[0.4,0.3]}, {"beat":0.73,"values":[0.9,0.1]}]}],
+      "clips": [
+        {"id":"a","pattern":"ramp","beat":0.17,"length":2.09,"offset":0.33,"loop":true},
+        {"id":"b","pattern":"steps","beat":2.5,"length":1.5,"offset":0.12,"loop":false}]
+    })");
+    return document(
+        Json::array({node("lane", "automation", Json::object(), "root", data),
+                     node("out", "audio.output"),
+                     wire("lane", "out", "out", "in"),
+                     {{"op", "parameter.set"}, {"nodeId", "master"}, {"portId", "bpm"}, {"values", {137}}}}));
+}
+Document voices() {
+    const Json a = {
+        {"patterns",
+         {{{"id", "notes"},
+           {"length", .7},
+           {"notes", {note(0, .31, 60), note(.01, .12, 60), note(.17, .23, 67), note(.4, .3, 69)}}}}},
+        {"clips",
+         {{{"id", "loop"},
+           {"pattern", "notes"},
+           {"beat", .013},
+           {"length", 3.73},
+           {"offset", .07},
+           {"loop", true}}}}};
+    const Json b = {{"length", .73}, {"notes", {note(0, .41, 64), note(.29, .1, 60)}}, {"loop", true}};
+    return document(
+        Json::array({node("a", "sequencer", Json::object(), "root", a),
+                     node("b", "sequencer", Json::object(), "root", b),
+                     node("instrument", "instrument", Json::object(), "root", {{"voices", 2}}),
+                     node("note", "note", Json::object(), "instrument"),
+                     node("noise", "noise", {{"amplitude", {.04}}}, "instrument"),
+                     node("osc", "oscillator", {{"amplitude", {.02}}}, "instrument"),
+                     node("env", "adsr", {{"attack", {.001}}, {"release", {.2}}}, "instrument"),
+                     node("amp", "gain", Json::object(), "instrument"),
+                     node("port", "group.input", Json::object(), "instrument", {{"port", "level"}}),
+                     node("level", "gain", Json::object(), "instrument"),
+                     node("out", "group.output", Json::object(), "instrument", {{"port", "audio"}}),
+                     node("lfo", "lfo", {{"frequency", {3.1}}, {"depth", {.3}}, {"offset", {.6}}}),
+                     wire("a", "out", "instrument", "midi"),
+                     wire("b", "out", "instrument", "midi"),
+                     wire("note", "pitch", "osc", "frequency"),
+                     wire("note", "gate", "env", "gate"),
+                     wire("note", "velocity", "noise", "amplitude"),
+                     wire("noise", "out", "amp", "in"),
+                     wire("osc", "out", "amp", "in"),
+                     wire("env", "out", "amp", "gain"),
+                     wire("amp", "out", "level", "in"),
+                     wire("port", "out", "level", "gain"),
+                     wire("level", "out", "out", "in"),
+                     wire("lfo", "out", "instrument", "level"),
+                     wire("instrument", "audio", "master", "audio"),
+                     {{"op", "parameter.set"}, {"nodeId", "master"}, {"portId", "bpm"}, {"values", {137}}}}));
+}
+Document effects() {
+    auto ops = Json::array({node("osc", "oscillator", {{"frequency", {137}}, {"amplitude", {.2}}}),
+                            node("trigger", "lfo", {{"frequency", {7.3}}}, "root", {{"wave", "square"}}),
+                            node("sum", "gain", {{"gain", {.03}}}),
+                            node("channel", "mixer.channel", {{"pan", {-.4}}}), node("aux", "mixer.sendto"),
+                            wire("sum", "out", "channel", "in"), wire("aux", "out", "master", "audio")});
+    const char* types[]{"envelope.follow", "slew",           "amplitude.toDb", "db.toAmplitude",
+                        "dynamics.curve",  "limiter",        "compressor",     "saturator",
+                        "wavefolder",      "dc.block",       "sample.hold",    "random.smooth",
+                        "crossfade",       "filter.allpass", "reverb",         "resonator.string"};
+    for (unsigned i = 0; i < std::size(types); ++i) {
+        const std::string id = "fx" + std::to_string(i);
+        auto parameters = Json::object();
+        auto data = Json::object();
+        if (i == 0)
+            data["mode"] = "rms";
+        ops.push_back(node(id.c_str(), types[i], parameters, "root", data));
+        if (i == 11) { /* Autonomous random modulation. */
+        } else
+            ops.push_back(wire("osc", "out", id.c_str(), i == 12 ? "a" : i == 15 ? "excitation" : "in"));
+        if (i == 10 || i == 15)
+            ops.push_back(wire("trigger", "out", id.c_str(), i == 10 ? "trigger" : "gate"));
+        ops.push_back(wire(id.c_str(), "out", "sum", "in"));
+    }
+    ops.push_back({{"op", "node.data"},
+                   {"id", "channel"},
+                   {"data", {{"target", "mixer-sum"}, {"sends", {{"aux", "pre"}}}}}});
+    ops.push_back({{"op", "parameter.set"}, {"nodeId", "channel"}, {"portId", "send:aux"}, {"values", {.3}}});
+    return document(ops);
+}
+void check(bool ok, const char* message) {
+    if (!ok)
+        throw std::runtime_error(message);
+}
+void rejects(const PlanSpec& plan, uint32_t frames, const char* reason) {
+    try {
+        (void)export_tiny(plan, frames);
+    } catch (const std::exception& e) {
+        check(std::string(e.what()).find(reason) != std::string::npos, e.what());
+        return;
+    }
+    throw std::runtime_error(std::string("Expected rejection: ") + reason);
+}
+} // namespace
+int main(int argc, char** argv) {
+    try {
+        const auto simple =
+            document(Json::array({node("osc", "oscillator"), wire("osc", "out", "master", "audio")}));
+        auto p = compile(simple);
+        const auto a = export_tiny(p, 1234), b = export_tiny(p, 1234);
+        check(a.source == b.source && a.header == b.header, "Export is not deterministic");
+        check(a.events == 0 && a.frames == 1234, "Unexpected no-sequence export");
+        rejects(p, 0, "frame count");
+        auto changed = p;
+        changed.samples.push_back({.1f});
+        rejects(changed, 100, "sample assets");
+        changed = p;
+        changed.root.ops[size_t(changed.bpm)].kernel = Kernel::sine;
+        rejects(changed, 100, "fixed tempo");
+        changed = p;
+        changed.root.outputs = {0, 0, 0};
+        rejects(changed, 100, "mono or stereo");
+        auto live =
+            document(Json::array({node("input", "audio.input"), wire("input", "out", "master", "audio")}));
+        rejects(compile(live), 100, "live audio");
+        auto v = voices();
+        changed = compile(v);
+        changed.routes.front().source = 123;
+        rejects(changed, 100, "live MIDI");
+        changed = compile(v);
+        auto& crowded = changed.sequences.front();
+        crowded.events.clear();
+        crowded.loop = false;
+        for (uint32_t i = 0; i < 1025; ++i)
+            crowded.events.push_back({0, i + 1, 0x643c90});
+        rejects(changed, 100, "held-note capacity");
+        changed = compile(v);
+        auto source = changed.sequences.front();
+        source.events.clear();
+        source.loop = false;
+        for (uint32_t i = 0; i < 16; ++i)
+            source.events.push_back({0, i + 1, 0x643c90 | i});
+        auto route = changed.routes.front();
+        changed.sequences.clear();
+        changed.routes.clear();
+        for (uint32_t i = 0; i < 5; ++i) {
+            source.source = route.source = i + 1;
+            changed.sequences.push_back(source);
+            changed.routes.push_back(route);
+        }
+        rejects(changed, 100, "controller capacity");
+        changed = compile(v);
+        changed.sequences.front().loop = true;
+        rejects(changed, UINT32_MAX, "one million expanded");
+        for (const auto& [name, d] :
+             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"effects", effects()}}) {
+            (void)export_tiny(compile(d, 44100), 44100 * 4);
+            if (argc == 2) {
+                std::filesystem::create_directories(argv[1]);
+                std::ofstream out(std::filesystem::path(argv[1]) / (name + ".json"));
+                out << d.json().dump(2);
+                check(bool(out), "Cannot write test fixture");
+            }
+        }
+        std::cout << "Tiny export validation and deterministic generation passed\n";
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
 import { patternDraft, patternError, patternLoops } from '../editor/patterns';
 import type { EngineNode } from '../editor/types';
@@ -8,7 +8,9 @@ import { PatternField } from './PatternField';
 import { bankFor } from '../editor/sequencing';
 import { usePatternDraft } from './usePatternDraft';
 
-export function PatternEditor({ initialNode, patternId }: { initialNode: EngineNode; patternId?: string | null }) {
+export interface PatternEditorHandle { applyAndClose(): Promise<boolean> }
+
+export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: EngineNode; patternId?: string | null }>(function PatternEditor({ initialNode, patternId }, ref) {
   const node = useEditor((s) => s.document?.nodes.find((n) => n.id === initialNode.id));
   const connected = useEditor((s) => s.connected);
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
@@ -27,6 +29,7 @@ export function PatternEditor({ initialNode, patternId }: { initialNode: EngineN
   const { data, change: setData } = history;
   const [saved, setSaved] = useState(JSON.stringify(data)), [snap, setSnap] = useState(.25);
   const [pending, setPending] = useState(false), [error, setError] = useState(''), [generation, setGeneration] = useState(0);
+  const saving = useRef<Promise<boolean> | null>(null);
   const dirty = JSON.stringify(data) !== saved, stale = source !== base, invalid = patternError(initialNode.type, data);
   const reset = (current: EngineNode, resetView = false) => { const draft = patternDraft(current.type, read(current)); history.reset(draft); setSaved(JSON.stringify(draft)); setBase(JSON.stringify(current.data)); setError(''); if (resetView) setGeneration((n) => n + 1); };
   useEffect(() => { const previous = document.activeElement as HTMLElement | null; editor.current?.focus(); return () => { requestAnimationFrame(() => previous?.isConnected && previous.focus({ preventScroll: true })); }; }, []);
@@ -36,23 +39,35 @@ export function PatternEditor({ initialNode, patternId }: { initialNode: EngineN
   const requestClose = () => dirty ? setConfirmClose(true) : close();
   const clips = data.clips as { beat: number; repeats?: number; transpose?: number }[] | undefined;
   const endGesture = () => { pointerGesture.current = false; history.end(); };
-  const content = <form onPointerDownCapture={() => { history.end(); pointerGesture.current = true; history.begin(); }} onPointerUp={endGesture} onPointerCancel={endGesture}
-    onFocusCapture={e => { if (e.target instanceof HTMLInputElement) history.begin(); }} onBlurCapture={() => { if (!pointerGesture.current) history.end(); }} onSubmit={(e) => {
-      e.preventDefault();
-      if (!node || pending || !connected || !dirty || recording) return;
-      if (stale) { setError('This node changed elsewhere. Reload its settings before applying.'); return; }
-      if (invalid) { setError(invalid); return; }
-      setPending(true);
+  const apply = (): Promise<boolean> => {
+      if (saving.current) return saving.current;
+      if (!dirty) return Promise.resolve(true);
+      const reason = !node ? 'This pattern is no longer available.' : !connected ? 'Reconnect before applying this draft.' : recording ? 'Finish recording before applying this draft.' : stale ? 'This node changed elsewhere. Reload its settings before applying.' : invalid;
+      if (reason || !node) { setError(reason ?? 'Could not apply the pattern.'); return Promise.resolve(false); }
+      setPending(true); setError('');
       let next = bank ? { ...node.data, patterns: bankFor(node).patterns.map(p => p.id === data.id ? data : p) } : data;
       if (bank && automation) {
         const width = (data.points as { values: number[] }[])[0].values.length;
         const resize = (values: number[]) => Array.from({ length: width }, (_, i) => values[i % values.length]);
         next = { ...next, idle: resize(bankFor(node).idle ?? [0]), patterns: (next.patterns as Record<string, unknown>[]).map(p => ({ ...p, points: (p.points as { beat: number; values: number[] }[]).map(point => ({ ...point, values: resize(point.values) })) })) };
       }
-      void useEditor.getState().setNodeData(node.id, next, base).then((ok) => {
+      saving.current = useEditor.getState().setNodeData(node.id, next, base).then((ok) => {
         const current = useEditor.getState().document?.nodes.find((n) => n.id === node.id);
-        if (ok && current) { reset(current); if (confirmClose) close(); } else setError(useEditor.getState().lastError ?? 'Could not apply the pattern.');
-      }).finally(() => setPending(false));
+        if (ok && current) { reset(current); return true; }
+        setError(useEditor.getState().lastError ?? 'Could not apply the pattern.'); return false;
+      }).catch((error: unknown) => { setError(error instanceof Error ? error.message : String(error)); return false; })
+        .finally(() => { saving.current = null; setPending(false); });
+      return saving.current;
+  };
+  const applyAndClose = async () => {
+    if (!await apply()) return false;
+    useEditor.getState().closePattern(); return true;
+  };
+  useImperativeHandle(ref, () => ({ applyAndClose }));
+  const content = <form onPointerDownCapture={() => { history.end(); pointerGesture.current = true; history.begin(); }} onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture}
+    onFocusCapture={e => { if (e.target instanceof HTMLInputElement) history.begin(); }} onBlurCapture={() => { if (!pointerGesture.current) history.end(); }} onSubmit={(e) => {
+      e.preventDefault();
+      void (confirmClose ? applyAndClose() : apply());
     }} onKeyDown={(e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.currentTarget.requestSubmit(); }
       if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation(); if (!pending && !recording) { if (e.shiftKey || e.key.toLowerCase() === 'y') history.redo(); else history.undo(); } }
@@ -71,7 +86,7 @@ export function PatternEditor({ initialNode, patternId }: { initialNode: EngineN
           {local && <button type="button" aria-pressed={audible} onClick={() => void useEditor.getState().setAudible(!audible)}>{audible ? 'Audible' : 'Muted'}</button>}
           <span className="pattern-summary">{bank ? 'Linked clips share this pattern. Make a clip unique to edit a variation.' : automation ? 'Out follows transport playback; stopped or disabled uses the first point.' : 'Notes share the transport tempo. Overlapping notes create chords.'}</span>
         </div>
-        {automation ? <AutomationEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} /> : <SequencerEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} />}
+        {automation ? <AutomationEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} /> : <SequencerEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} disabled={pending || recording || !node || !connected} />}
         {!automation && !bank && <details className="pattern-clips"><summary>Arrangement placements {clips ? `(${clips.length})` : '(single pattern)'}</summary>
           <p className="muted">Each placement starts the pattern at a song beat, with optional repeats and transposition. Editing notes preserves these placements.</p>
           {clips?.map((clip, i) => <div className="pattern-tools" key={i}>
@@ -95,4 +110,4 @@ export function PatternEditor({ initialNode, patternId }: { initialNode: EngineN
       </div></footer>
     </form>;
   return <section ref={editor} tabIndex={-1} className="pattern-editor" role="region" aria-label={automation ? 'Automation editor' : 'Sequencer editor'}>{content}</section>;
-}
+});

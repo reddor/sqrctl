@@ -83,6 +83,7 @@ export interface SliderRange {
   min: number;
   max: number;
   step: number | 'any';
+  scale?: 'linear' | 'logarithmic' | 'power';
 }
 
 // A transaction operation batch, matching the engine's `transaction` method.

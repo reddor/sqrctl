@@ -34,8 +34,8 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
     <div className={`sqrctl-node${isGroup ? ' group-card' : ''}${selected ? ' selected' : ''}`} title={isGroup || isPattern(engineNode.type) ? 'Double-click to open' : undefined}>
       <div className={`head${isGroup ? ' group-title' : ''}`}>
         <span className="icon" style={{ background: category.color }} />
-        <span className="name">{name}</span>
-        <span className="kind">{engineNode.type}</span>
+        <span className="name" title={name}>{name}</span>
+        {name !== engineNode.type && <span className="kind" title={engineNode.type}>{engineNode.type}</span>}
       </div>
 
       <div className="body">
@@ -54,7 +54,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     title={`${input.label ?? input.id} · ${input.kind} input`}
                     style={{ top: rowCenter(i) }}
                   />
-                  <span className="label" title={input.label}>{engineNode.type === 'master' && input.id === 'audio' ? 'audio out' : input.label ?? input.id}</span>
+                  <span className="label" title={input.label ?? input.id}>{engineNode.type === 'master' && input.id === 'audio' ? 'audio out' : input.label ?? input.id}</span>
                   {connectedInputs.has(input.id) ? <span className="linked" title="Connected to a source">↗</span> : input.kind === 'signal' ? <ParameterSliders node={engineNode} port={input} /> : <span className="value">midi</span>}
                 </div>
               )}

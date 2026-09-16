@@ -12,6 +12,15 @@ export interface PresetRepository {
   save(preset: Preset, expectedRevision?: string): Promise<void>;
   remove(id: string, expectedRevision: string): Promise<void>;
 }
+export function presetCategory(preset: Preset): string {
+  const tags = new Set(preset.tags.map(tag => tag.toLowerCase()));
+  if (tags.has('percussion') || tags.has('drums')) return 'Percussion';
+  if (preset.graph.nodes.find(node => node.id === preset.graph.root)?.type === 'instrument') return 'Instruments';
+  for (const [tag, name] of [['utility', 'Utilities'], ['dynamics', 'Dynamics'], ['mastering', 'Dynamics'], ['distortion', 'Distortion'], ['modulation', 'Modulation'], ['reverb', 'Reverb'], ['delay', 'Delay']] as const) {
+    if (tags.has(tag)) return name;
+  }
+  return tags.has('effect') ? 'Effects' : 'Groups';
+}
 export function readPreset(value: unknown): Preset {
   const p = value as Preset;
   if (!p || p.format !== 'sqrctl.preset' || p.version !== 1) throw new Error('Unsupported preset format/version.');

@@ -1,0 +1,80 @@
+# A generated source/object can be used without the core or any host library.
+set(SQRCTL_TINY_PATCH "${PROJECT_SOURCE_DIR}/examples/track.json" CACHE FILEPATH "Patch for the minimal track target")
+set(SQRCTL_TINY_SECONDS "32" CACHE STRING "Finite rendering duration including tails")
+set(SQRCTL_TINY_SAMPLE_RATE "48000" CACHE STRING "Fixed tiny export sample rate")
+set(SQRCTL_WASM_CLANG "" CACHE FILEPATH "Optional Clang with wasm32 support for sqrctl_tiny_wasm")
+
+function(sqrctl_tiny_source destination patch seconds rate)
+  add_custom_command(OUTPUT "${destination}/song.cpp" "${destination}/song.h" "${destination}/report.json"
+    COMMAND $<TARGET_FILE:sqrctl_export> --patch "${patch}" --out "${destination}" --seconds "${seconds}" --sample-rate "${rate}"
+    DEPENDS sqrctl_export "${patch}" VERBATIM)
+endfunction()
+function(sqrctl_tiny_options target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /O1 /GS- /GR- /fp:precise)
+  else()
+    target_compile_options(${target} PRIVATE -Os -g0 -ffreestanding -fno-builtin -fno-exceptions -fno-rtti
+      -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables -ffp-contract=off)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      target_compile_options(${target} PRIVATE -Oz)
+    endif()
+  endif()
+endfunction()
+
+set(tiny_dir "${CMAKE_CURRENT_BINARY_DIR}/tiny")
+sqrctl_tiny_source("${tiny_dir}" "${SQRCTL_TINY_PATCH}" "${SQRCTL_TINY_SECONDS}" "${SQRCTL_TINY_SAMPLE_RATE}")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  add_library(sqrctl_tiny OBJECT EXCLUDE_FROM_ALL "${tiny_dir}/song.cpp")
+  sqrctl_tiny_options(sqrctl_tiny)
+else()
+  message(STATUS "Tiny native player targets require Clang/GCC; the exporter and optional WASM target remain available")
+endif()
+if(SQRCTL_WASM_CLANG)
+  find_program(SQRCTL_TINY_NODE node REQUIRED)
+  add_custom_command(OUTPUT "${tiny_dir}/song.wasm"
+    COMMAND "${SQRCTL_TINY_NODE}" "${PROJECT_SOURCE_DIR}/scripts/build-tiny-wasm.mjs"
+      --clang "${SQRCTL_WASM_CLANG}" --source "${tiny_dir}/song.cpp" --out "${tiny_dir}/song.wasm"
+    DEPENDS "${tiny_dir}/song.cpp" scripts/build-tiny-wasm.mjs scripts/tiny-wasm.mjs VERBATIM)
+  add_custom_target(sqrctl_tiny_wasm DEPENDS "${tiny_dir}/song.wasm")
+endif()
+
+if(SQRCTL_BUILD_TESTS)
+  add_executable(sqrctl_tiny_validation tests/tiny_export_tests.cpp)
+  target_link_libraries(sqrctl_tiny_validation PRIVATE sqrctl_tiny_export)
+  add_test(NAME tiny_validation COMMAND sqrctl_tiny_validation)
+  set(fixtures_dir "${CMAKE_CURRENT_BINARY_DIR}/tiny-fixtures")
+  add_custom_command(OUTPUT "${fixtures_dir}/bank.json" "${fixtures_dir}/voices.json" "${fixtures_dir}/effects.json"
+    COMMAND $<TARGET_FILE:sqrctl_tiny_validation> "${fixtures_dir}"
+    DEPENDS sqrctl_tiny_validation VERBATIM)
+  function(sqrctl_tiny_test fixture patch seconds rate)
+    set(fixture_dir "${CMAKE_CURRENT_BINARY_DIR}/tiny-tests/${fixture}")
+    sqrctl_tiny_source("${fixture_dir}" "${patch}" "${seconds}" "${rate}")
+    add_library(tiny_${fixture}_object OBJECT "${fixture_dir}/song.cpp")
+    sqrctl_tiny_options(tiny_${fixture}_object)
+    add_executable(tiny_${fixture}_test tests/tiny_compare.cpp $<TARGET_OBJECTS:tiny_${fixture}_object>)
+    target_include_directories(tiny_${fixture}_test PRIVATE "${fixture_dir}")
+    target_link_libraries(tiny_${fixture}_test PRIVATE sqrctl_core)
+    add_test(NAME tiny_${fixture} COMMAND tiny_${fixture}_test "${patch}" "${fixture_dir}/reference.f32")
+    if(CMAKE_NM AND NOT MSVC)
+      add_test(NAME tiny_${fixture}_symbols COMMAND ${CMAKE_COMMAND}
+        "-DNM=${CMAKE_NM}" "-DOBJECT=$<TARGET_OBJECTS:tiny_${fixture}_object>" -P "${PROJECT_SOURCE_DIR}/cmake/AuditTiny.cmake")
+    endif()
+    if(SQRCTL_WASM_CLANG)
+      add_test(NAME tiny_${fixture}_wasm_build COMMAND "${SQRCTL_TINY_NODE}" "${PROJECT_SOURCE_DIR}/scripts/build-tiny-wasm.mjs"
+        --clang "${SQRCTL_WASM_CLANG}" --source "${fixture_dir}/song.cpp" --out "${fixture_dir}/song.wasm")
+      add_test(NAME tiny_${fixture}_wasm COMMAND "${SQRCTL_TINY_NODE}" "${PROJECT_SOURCE_DIR}/scripts/test-tiny-wasm.mjs"
+        "${fixture_dir}/song.wasm" "${fixture_dir}/reference.f32")
+      set_tests_properties(tiny_${fixture} PROPERTIES FIXTURES_SETUP tiny_${fixture}_reference)
+      set_tests_properties(tiny_${fixture}_wasm_build PROPERTIES FIXTURES_SETUP tiny_${fixture}_module)
+      set_tests_properties(tiny_${fixture}_wasm PROPERTIES FIXTURES_REQUIRED "tiny_${fixture}_reference;tiny_${fixture}_module")
+    endif()
+  endfunction()
+  if(TARGET sqrctl_tiny)
+    foreach(fixture basic track feedback-delay factory-showcase)
+      sqrctl_tiny_test(${fixture} "${PROJECT_SOURCE_DIR}/examples/${fixture}.json" 32 48000)
+    endforeach()
+    foreach(fixture bank voices effects)
+      sqrctl_tiny_test(${fixture} "${fixtures_dir}/${fixture}.json" 4 44100)
+    endforeach()
+  endif()
+endif()

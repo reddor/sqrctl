@@ -1,0 +1,7 @@
+#pragma once
+namespace sqrctl::tiny_sources {
+inline constexpr char runtime[] = R"SQR_TINY(@SQR_TINY_RUNTIME@)SQR_TINY";
+inline constexpr char support[] = R"SQR_TINY(@SQR_TINY_SUPPORT@)SQR_TINY";
+inline constexpr char cases[] = R"SQR_TINY(@SQR_TINY_CASES@)SQR_TINY";
+inline constexpr char kernels[] = R"SQR_TINY(@SQR_TINY_KERNELS@)SQR_TINY";
+}

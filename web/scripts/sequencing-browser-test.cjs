@@ -40,6 +40,8 @@ const fixture = { operations: [
     const healthy = async () => assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     const bank = id => page.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id).data, id);
     await healthy();
+    await require('./pattern-navigation-checks.cjs')(page);
+    checks.push('workspace navigation applies drafts, closes unchanged drafts, and retains disconnected or conflicting drafts');
     const transport = page.getByRole('group', { name: 'Transport', exact: true });
     assert.equal(await transport.getByRole('button', { name: 'Record arrangement', exact: true }).count(), 1);
     assert.ok((await page.getByRole('button', { name: 'Mixer', exact: true }).boundingBox()).x < (await transport.boundingBox()).x);
@@ -182,6 +184,7 @@ const fixture = { operations: [
     await page.mouse.move(noteBox.x + 120, noteBox.y + noteBox.height / 2, { steps: 10 }); await page.mouse.up();
     assert.notEqual(await editor.getByRole('spinbutton', { name: 'Note beat', exact: true }).inputValue(), noteBefore);
     await piano.press('Control+z');
+    await page.waitForFunction(expected => document.querySelector('input[aria-label="Note beat"]')?.value === expected, noteBefore);
     assert.equal(await editor.getByRole('spinbutton', { name: 'Note beat', exact: true }).inputValue(), noteBefore);
     await nameField.fill('Lead edited');
     await editor.getByRole('button', { name: 'Close editor', exact: true }).click();

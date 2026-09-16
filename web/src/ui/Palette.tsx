@@ -4,6 +4,7 @@ import { defaultAddPosition } from '../editor/graph';
 import { usePresetLibrary } from '../presets/store';
 import { PresetLibrary } from './PresetLibrary';
 import { inInstrument } from '../editor/mixer';
+import { LibraryGroup } from './LibraryGroup';
 
 // The node library. Grouped by category; drag an item onto the canvas or click
 // to add it. Each row shows the category colour and the port signature.
@@ -29,8 +30,7 @@ export function Palette() {
       {presets ? <PresetLibrary /> : <>
       <button className="starter-button" onClick={() => void useEditor.getState().addStarterInstrument()}>+ Starter instrument</button>
       {[...byCategory.entries()].map(([cat, types2]) => (
-        <div key={cat}>
-          <div className="section-title">{cat}</div>
+        <LibraryGroup key={cat} title={cat} count={types2.length}>
           {types2
             .sort((a, b) => a.localeCompare(b))
             .map((type) => {
@@ -59,7 +59,7 @@ export function Palette() {
                 </div>
               );
             })}
-        </div>
+        </LibraryGroup>
       ))}</>}
     </div>
   );
