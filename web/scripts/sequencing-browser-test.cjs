@@ -40,14 +40,31 @@ const fixture = { operations: [
     const healthy = async () => assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     const bank = id => page.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id).data, id);
     await healthy();
+    const transport = page.getByRole('group', { name: 'Transport', exact: true });
+    assert.equal(await transport.getByRole('button', { name: 'Record arrangement', exact: true }).count(), 1);
+    assert.ok((await page.getByRole('button', { name: 'Mixer', exact: true }).boundingBox()).x < (await transport.boundingBox()).x);
     await page.getByRole('button', { name: 'Live', exact: true }).click();
     assert.ok((await page.locator('.live-slot-line').first().boundingBox()).height <= 30);
     await page.getByRole('button', { name: 'Select Bass A on Bass', exact: true }).dblclick();
-    await page.getByRole('textbox', { name: 'Pattern name' }).fill('Bass main');
+    assert.equal(await page.getByRole('main', { name: 'Live sequencer' }).isVisible(), false);
+    const editor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
+    assert.ok((await editor.boundingBox()).height > 550);
+    const nameField = editor.getByRole('textbox', { name: 'Pattern name' });
+    await nameField.fill('Unsaved');
+    await nameField.press('Control+z'); assert.equal(await nameField.inputValue(), 'Bass A');
+    await nameField.press('Control+Shift+z'); assert.equal(await nameField.inputValue(), 'Unsaved');
+    await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
+    await editor.getByRole('button', { name: 'Keep editing', exact: true }).click();
+    await editor.getByRole('button', { name: 'Undo draft', exact: true }).click();
+    assert.equal(await nameField.inputValue(), 'Bass A');
+    const velocity = editor.getByRole('spinbutton', { name: 'Velocity', exact: true });
+    await velocity.fill('80'); await velocity.press('Control+z'); assert.equal(await velocity.inputValue(), '92');
+    await nameField.fill('Bass main');
+    await page.screenshot({ path: path.join(artifacts, 'pattern-editor.png') });
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns[0].name === 'Bass main');
     await page.getByRole('button', { name: 'Close editor', exact: true }).click();
-    checks.push('compact rows and double-click docked pattern editing');
+    checks.push('left navigation, transport recording, compact rows, focused editor and draft undo/redo');
 
     await page.locator('.live-slot-line').filter({ has: page.getByRole('button', { name: 'Select Bass B on Bass', exact: true }) }).dragTo(page.getByRole('button', { name: 'Create pattern in Bass, scene 3', exact: true }));
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[2] === 'b');
@@ -103,6 +120,84 @@ const fixture = { operations: [
     await page.evaluate(saved => window.__editor.getState().loadDocument(saved), saved);
     assert.deepEqual((await bank('seq')).patterns.at(-1), recorded);
     checks.push('live MIDI input recording, new pattern insertion and project save/load');
+    // Deterministic clips exercise native HTML dragging and pointer trimming.
+    await page.evaluate(async () => {
+      const s = window.__editor.getState();
+      await s.stop();
+      const seq = s.document.nodes.find(n => n.id === 'seq');
+      const lead = { id: 'lead', name: 'Lead', length: 4, loop: true, notes: [{ beat: 0, duration: 1, note: 60, velocity: 90, channel: 0 }, { beat: 2, duration: .5, note: 67, velocity: 100, channel: 0 }] };
+      await s.sequenceEdit([
+        { op: 'node.data', id: 'seq', data: { ...seq.data, patterns: [lead], slots: ['lead'], clips: [{ id: 'test-clip', pattern: 'lead', beat: 4, length: 8, offset: 1, loop: true }] } },
+        { op: 'node.create', id: 'second', type: 'sequencer', name: 'Second', data: { patterns: [{ ...lead, id: 'empty', name: 'Empty', notes: [] }], slots: ['empty'], clips: [] } },
+      ], 'Drag fixture');
+    });
+    await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+    const track = id => page.locator('.arrangement-track[data-lane="' + id + '"]');
+    const clip = id => track(id).locator('.arrangement-clip');
+    // Grab 2 beats inside the clip; drop at beat 10 -> start beat 8.
+    await clip('seq').dragTo(track('second'), { sourcePosition: { x: 48, y: 15 }, targetPosition: { x: 240, y: 22 } });
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips[0]?.beat === 8);
+    assert.equal((await bank('seq')).clips.length, 0);
+    for (let i = 0; i < 3; i++) {
+      await clip('second').dragTo(track('seq'), { sourcePosition: { x: 48, y: 15 }, targetPosition: { x: 144, y: 22 } });
+      await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.clips[0]?.beat === 4);
+      await clip('seq').dragTo(track('second'), { sourcePosition: { x: 48, y: 15 }, targetPosition: { x: 240, y: 22 } });
+      await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips[0]?.beat === 8);
+    }
+    assert.equal((await bank('seq')).patterns.length, 1); assert.equal((await bank('second')).patterns.length, 2);
+    assert.equal((await bank('second')).clips.length, 1);
+    checks.push('cross-lane round trips reuse patterns, preserve grab offset and select the moved clip');
+
+    let handle = await clip('second').locator('.clip-trim-end').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + 48, handle.y + handle.height / 2, { steps: 8 }); await page.mouse.up();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips[0].length === 10);
+    handle = await clip('second').locator('.clip-trim-start').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + 24, handle.y + handle.height / 2, { steps: 8 }); await page.mouse.up();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips[0].beat === 9);
+    assert.equal((await bank('second')).clips[0].offset, 2);
+    const offset = page.getByRole('spinbutton', { name: 'Offset', exact: true });
+    await offset.fill('100'); await offset.press('Enter');
+    assert.equal(await offset.inputValue(), '2'); assert.equal((await bank('second')).clips[0].offset, 2);
+    // A valid next edit clears the reported validation error.
+    await clip('second').press('ArrowLeft');
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips[0].beat === 8);
+    await clip('second').press('Control+d');
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips.length === 2);
+    await clip('second').first().press('Delete');
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips.length === 1);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'second').data.clips.length === 2);
+    checks.push('pointer edge trimming preserves phase; keyboard nudge, duplicate, delete and undo');
+    await page.screenshot({ path: path.join(artifacts, 'arrange-polished.png') });
+
+    await clip('second').first().dblclick();
+    assert.equal(await page.getByRole('main', { name: 'Arrangement sequencer' }).isVisible(), false);
+    // A multi-event pointer gesture must undo as one draft edit.
+    const piano = page.getByRole('application', { name: 'Piano roll editor' });
+    const noteBefore = await editor.getByRole('spinbutton', { name: 'Note beat', exact: true }).inputValue();
+    const noteBox = await piano.locator('.piano-note').first().boundingBox();
+    await page.mouse.move(noteBox.x + 10, noteBox.y + noteBox.height / 2); await page.mouse.down();
+    await page.mouse.move(noteBox.x + 120, noteBox.y + noteBox.height / 2, { steps: 10 }); await page.mouse.up();
+    assert.notEqual(await editor.getByRole('spinbutton', { name: 'Note beat', exact: true }).inputValue(), noteBefore);
+    await piano.press('Control+z');
+    assert.equal(await editor.getByRole('spinbutton', { name: 'Note beat', exact: true }).inputValue(), noteBefore);
+    await nameField.fill('Lead edited');
+    await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
+    await editor.getByRole('button', { name: 'Apply & close', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().patternNode === null);
+    const secondBank = await bank('second'); assert.equal(secondBank.patterns.find(p => p.id === secondBank.clips[0].pattern)?.name, 'Lead edited');
+    assert.equal(await clip('second').count(), 2);
+    checks.push('Arrange is hidden during editing; pointer draft undo and apply-and-return preserve selection');
+
+    await page.setViewportSize({ width: 900, height: 700 });
+    await clip('second').first().dblclick();
+    assert.ok((await piano.boundingBox()).height >= 350);
+    await page.screenshot({ path: path.join(artifacts, 'pattern-editor-small.png') });
+    assert.ok((await editor.getByRole('button', { name: 'Apply changes', exact: true }).boundingBox()).y < 700);
+    await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
+    await page.setViewportSize({ width: 1600, height: 1000 });
     assert.deepEqual(errors, []); await healthy();
     console.log(JSON.stringify({ checks, screenshots: artifacts }, null, 2));
   } catch (error) {

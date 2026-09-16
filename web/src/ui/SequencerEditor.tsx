@@ -1,8 +1,10 @@
+import { svgPoint, useSvgSize } from './svgPoint';
 import { useRef, useState } from 'react';
 import { clamp, movePatternNote, noteName, snapBeat, type PatternNote } from '../editor/patterns';
 import { PatternField } from './PatternField';
-const W = 900, H = 370, left = 64, right = 880, top = 24, bottom = 344;
+const left = 64, top = 24;
 export function SequencerEditor({ data, change, snap }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number }) {
+  const { ref, width: W, height: H } = useSvgSize(370), right = W - 20, bottom = H - 26;
   const notes = data.notes as PatternNote[], length = Math.max(.015625, Number(data.length));
   const [selected, setSelected] = useState<number | null>(notes.length ? 0 : null);
   const [start, setStart] = useState(0), [span, setSpan] = useState(Math.min(8, length));
@@ -14,7 +16,7 @@ export function SequencerEditor({ data, change, snap }: { data: Record<string, u
   const putNotes = (next: PatternNote[]) => change({ ...data, notes: next });
   const update = (patch: Partial<PatternNote>) => putNotes(notes.map((n, i) => i === selected ? { ...n, ...patch } : n));
   const x = (beat: number) => left + (beat - viewStart) / viewSpan * (right - left), y = (pitch: number) => top + (high - pitch) * rowHeight;
-  const locate = (e: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); return { beat: viewStart + ((e.clientX - r.left) / r.width * W - left) / (right - left) * viewSpan, pitch: high - Math.floor(((e.clientY - r.top) / r.height * H - top) / rowHeight) }; };
+  const locate = (e: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => { const p = svgPoint(e.currentTarget, e.clientX, e.clientY); return { beat: viewStart + (p.x - left) / (right - left) * viewSpan, pitch: high - Math.floor((p.y - top) / rowHeight) }; };
   const add = (beat: number, pitch: number, source?: PatternNote) => { if (notes.length >= 1024) return; const at = clamp(snapBeat(beat, snap), 0, Math.max(0, length - .015625)); const n = { beat: at, duration: Math.min(source?.duration ?? (snap || .25), length - at), note: clamp(Math.round(pitch), 0, 127), velocity: source?.velocity ?? 100, channel: source?.channel ?? 0 }; putNotes([...notes, n]); setSelected(notes.length); };
   const remove = () => { if (selected !== null) { putNotes(notes.filter((_, i) => i !== selected)); setSelected(null); } };
   const divisions = Math.min(32, Math.max(1, Math.round(viewSpan / (snap || .25))));
@@ -26,7 +28,7 @@ export function SequencerEditor({ data, change, snap }: { data: Record<string, u
       <label>Pitch range<select aria-label="Pitch range" value={low} onChange={(e) => setLow(Number(e.target.value))}>{[...new Set([...Array.from({ length: 9 }, (_, i) => i * 12), 103, low])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{noteName(n)} – {noteName(n + 24)}</option>)}</select></label>
       <span className="muted">{notes.length} / 1024 notes</span>
     </div>
-    <svg className="pattern-canvas piano-roll" viewBox={`0 0 ${W} ${H}`} role="application" aria-label="Piano roll editor" tabIndex={0}
+    <svg ref={ref} className="pattern-canvas piano-roll" viewBox={`0 0 ${W} ${H}`} role="application" aria-label="Piano roll editor" tabIndex={0}
       onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.focus({ preventScroll: true }); const id = (e.target as SVGElement).getAttribute('data-note'); if (id !== null) { const index = Number(id), at = locate(e); setSelected(index); drag.current = { index, original: { ...notes[index] }, beat: at.beat, pitch: at.pitch, resize: (e.target as SVGElement).getAttribute('data-resize') === 'true' }; e.currentTarget.setPointerCapture(e.pointerId); } else setSelected(null); }}
       onPointerMove={(e) => { const d = drag.current; if (!d) return; const at = locate(e); const next = d.resize ? { ...d.original, duration: clamp(snapBeat(d.original.duration + at.beat - d.beat, snap), .000001, length - d.original.beat) } : movePatternNote(d.original, snapBeat(d.original.beat + at.beat - d.beat, snap), d.original.note + at.pitch - d.pitch, length); putNotes(notes.map((n, i) => i === d.index ? next : n)); }}
       onPointerUp={(e) => { drag.current = null; if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }} onPointerCancel={() => { drag.current = null; }}

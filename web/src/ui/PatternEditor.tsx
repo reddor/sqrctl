@@ -6,31 +6,40 @@ import { AutomationEditor } from './AutomationEditor';
 import { SequencerEditor } from './SequencerEditor';
 import { PatternField } from './PatternField';
 import { bankFor } from '../editor/sequencing';
+import { usePatternDraft } from './usePatternDraft';
 
-export function PatternEditor({ initialNode, patternId, docked = false }: { initialNode: EngineNode; patternId?: string | null; docked?: boolean }) {
+export function PatternEditor({ initialNode, patternId }: { initialNode: EngineNode; patternId?: string | null }) {
   const node = useEditor((s) => s.document?.nodes.find((n) => n.id === initialNode.id));
   const connected = useEditor((s) => s.connected);
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
   const playback = useEditor(s => s.engineStatus?.sequencing?.lanes[initialNode.id]);
   const recording = !!take && ['pending', 'recording', 'finishing'].includes(take.state);
   const playing = useEditor((s) => s.playing), audible = useEditor((s) => s.audible), local = useEditor((s) => s.localAudio);
-  const automation = initialNode.type === 'automation', dialog = useRef<HTMLDialogElement>(null);
+  const automation = initialNode.type === 'automation', editor = useRef<HTMLElement>(null);
+  const workspace = useEditor(s => s.workspace);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const pointerGesture = useRef(false);
   const bank = Array.isArray(initialNode.data.patterns);
   const read = (current: EngineNode) => bank ? bankFor(current).patterns.find(p => p.id === patternId) ?? bankFor(current).patterns[0] : current.data;
   const source = JSON.stringify(node?.data);
-  const [base, setBase] = useState(source), [data, setData] = useState(() => patternDraft(initialNode.type, read(initialNode)));
+  const [base, setBase] = useState(source);
+  const history = usePatternDraft(() => patternDraft(initialNode.type, read(initialNode)));
+  const { data, change: setData } = history;
   const [saved, setSaved] = useState(JSON.stringify(data)), [snap, setSnap] = useState(.25);
   const [pending, setPending] = useState(false), [error, setError] = useState(''), [generation, setGeneration] = useState(0);
   const dirty = JSON.stringify(data) !== saved, stale = source !== base, invalid = patternError(initialNode.type, data);
-  const reset = (current: EngineNode, resetView = false) => { const draft = patternDraft(current.type, read(current)); setData(draft); setSaved(JSON.stringify(draft)); setBase(JSON.stringify(current.data)); setError(''); if (resetView) setGeneration((n) => n + 1); };
-  useEffect(() => { if (!docked) dialog.current?.showModal(); }, [docked]);
+  const reset = (current: EngineNode, resetView = false) => { const draft = patternDraft(current.type, read(current)); history.reset(draft); setSaved(JSON.stringify(draft)); setBase(JSON.stringify(current.data)); setError(''); if (resetView) setGeneration((n) => n + 1); };
+  useEffect(() => { const previous = document.activeElement as HTMLElement | null; editor.current?.focus(); return () => { requestAnimationFrame(() => previous?.isConnected && previous.focus({ preventScroll: true })); }; }, []);
   useEffect(() => { if (node && stale && !dirty) reset(node, true); }, [source, stale, dirty]);
-  const close = () => { if (!pending) { dialog.current?.close(); useEditor.getState().closePattern(); } };
+  const close = () => { if (!pending) { useEditor.getState().closePattern(); } };
   useEffect(() => { if (bank && node && patternId && !bankFor(node).patterns.some(p => p.id === patternId)) close(); }, [source, patternId]);
+  const requestClose = () => dirty ? setConfirmClose(true) : close();
   const clips = data.clips as { beat: number; repeats?: number; transpose?: number }[] | undefined;
-  const content = <form onSubmit={(e) => {
+  const endGesture = () => { pointerGesture.current = false; history.end(); };
+  const content = <form onPointerDownCapture={() => { history.end(); pointerGesture.current = true; history.begin(); }} onPointerUp={endGesture} onPointerCancel={endGesture}
+    onFocusCapture={e => { if (e.target instanceof HTMLInputElement) history.begin(); }} onBlurCapture={() => { if (!pointerGesture.current) history.end(); }} onSubmit={(e) => {
       e.preventDefault();
-      if (!node || pending || !connected || !dirty) return;
+      if (!node || pending || !connected || !dirty || recording) return;
       if (stale) { setError('This node changed elsewhere. Reload its settings before applying.'); return; }
       if (invalid) { setError(invalid); return; }
       setPending(true);
@@ -42,10 +51,14 @@ export function PatternEditor({ initialNode, patternId, docked = false }: { init
       }
       void useEditor.getState().setNodeData(node.id, next, base).then((ok) => {
         const current = useEditor.getState().document?.nodes.find((n) => n.id === node.id);
-        if (ok && current) reset(current); else setError(useEditor.getState().lastError ?? 'Could not apply the pattern.');
+        if (ok && current) { reset(current); if (confirmClose) close(); } else setError(useEditor.getState().lastError ?? 'Could not apply the pattern.');
       }).finally(() => setPending(false));
-    }} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.currentTarget.requestSubmit(); } }}>
-      <header className="pattern-heading"><div><span className="pattern-eyebrow">{automation ? 'Automation · signal output' : 'Sequencer · MIDI input / output'}</span><h2>{bank ? String(data.name) : node?.name || initialNode.name || initialNode.type}</h2></div><button type="button" aria-label="Close editor" disabled={pending} onClick={close}>×</button></header>
+    }} onKeyDown={(e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.currentTarget.requestSubmit(); }
+      if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation(); if (!pending && !recording) { if (e.shiftKey || e.key.toLowerCase() === 'y') history.redo(); else history.undo(); } }
+      if (e.key === 'Escape') { e.preventDefault(); requestClose(); }
+    }}>
+      <header className="pattern-heading"><div><span className="pattern-eyebrow">{node?.name || initialNode.type} · {automation ? 'Automation' : 'Note pattern'}</span><h2>{bank ? String(data.name) : node?.name || initialNode.name || initialNode.type}</h2></div><div className="pattern-heading-actions"><button type="button" aria-label="Undo draft" title="Undo draft (Ctrl/Cmd Z)" disabled={pending || recording || !history.canUndo} onClick={history.undo}>↶</button><button type="button" aria-label="Redo draft" title="Redo draft (Ctrl/Cmd Shift Z)" disabled={pending || recording || !history.canRedo} onClick={history.redo}>↷</button><button type="button" aria-label="Close editor" disabled={pending} onClick={requestClose}>← Back to {workspace[0].toUpperCase() + workspace.slice(1)}</button></div></header>
       <div className="pattern-content"><fieldset disabled={pending || !node || !connected || recording}>
         <div className="pattern-tools pattern-main-tools">
           {bank && <label>Name<input aria-label="Pattern name" value={String(data.name ?? '')} maxLength={128} onChange={e => setData({ ...data, name: e.target.value })} /></label>}
@@ -58,7 +71,7 @@ export function PatternEditor({ initialNode, patternId, docked = false }: { init
           {local && <button type="button" aria-pressed={audible} onClick={() => void useEditor.getState().setAudible(!audible)}>{audible ? 'Audible' : 'Muted'}</button>}
           <span className="pattern-summary">{bank ? 'Linked clips share this pattern. Make a clip unique to edit a variation.' : automation ? 'Out follows transport playback; stopped or disabled uses the first point.' : 'Notes share the transport tempo. Overlapping notes create chords.'}</span>
         </div>
-        {automation ? <AutomationEditor key={generation} data={data} change={(next) => { if (!pending && node && connected) setData(next); }} snap={snap} /> : <SequencerEditor key={generation} data={data} change={(next) => { if (!pending && node && connected) setData(next); }} snap={snap} />}
+        {automation ? <AutomationEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} /> : <SequencerEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} />}
         {!automation && !bank && <details className="pattern-clips"><summary>Arrangement placements {clips ? `(${clips.length})` : '(single pattern)'}</summary>
           <p className="muted">Each placement starts the pattern at a song beat, with optional repeats and transposition. Editing notes preserves these placements.</p>
           {clips?.map((clip, i) => <div className="pattern-tools" key={i}>
@@ -74,11 +87,12 @@ export function PatternEditor({ initialNode, patternId, docked = false }: { init
       {stale && dirty && <p role="alert" className="prop-error">Settings changed elsewhere. Your draft is kept here; reload to use the current version.</p>}
       {(error || invalid) && <p role="alert" className="prop-error">{error || invalid}</p>}
       </div>
-      <footer className="pattern-footer"><span className="muted">{pending ? 'Applying…' : dirty ? 'Unsaved draft · Apply to hear changes' : 'Up to date'} · Ctrl/Cmd+Enter applies</span><div>
+      {confirmClose && dirty && <div className="pattern-close-warning" role="alert">Keep this draft before returning? Apply it, or choose Discard &amp; close.<button type="button" onClick={() => setConfirmClose(false)}>Keep editing</button></div>}
+      <footer className="pattern-footer"><span className="muted">{pending ? 'Applying…' : dirty ? 'Unsaved draft · Apply to hear changes' : recording ? 'Recording · finish the take in the transport' : 'Up to date'} · Ctrl/Cmd+Enter applies</span><div>
         {node && (dirty || stale) && <button type="button" disabled={pending} onClick={() => reset(node, true)}>Reload settings</button>}
         <button type="button" disabled={pending} onClick={close}>{dirty ? 'Discard & close' : 'Close'}</button>
-        <button className="primary" type="submit" disabled={pending || !dirty || !!invalid || stale || !node || !connected || recording}>Apply changes</button>
+        <button className="primary" type="submit" disabled={pending || !dirty || !!invalid || stale || !node || !connected || recording}>{confirmClose ? 'Apply & close' : 'Apply changes'}</button>
       </div></footer>
     </form>;
-  return docked ? <section className="pattern-dock" aria-label={automation ? 'Automation editor' : 'Sequencer editor'}>{content}</section> : <dialog ref={dialog} className="pattern-dialog" aria-label={automation ? 'Automation editor' : 'Sequencer editor'} onCancel={(e) => { e.preventDefault(); close(); }}>{content}</dialog>;
+  return <section ref={editor} tabIndex={-1} className="pattern-editor" role="region" aria-label={automation ? 'Automation editor' : 'Sequencer editor'}>{content}</section>;
 }

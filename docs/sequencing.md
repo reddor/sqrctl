@@ -6,12 +6,22 @@ Implemented September 2026 in the shared C++ engine and React editor. The patter
 
 1. Open **Live**, then **Add instrument**. The starter wires Keyboard → Sequencer MIDI input → Instrument and supplies a pattern plus an arrangement clip.
 2. Click a pattern's play button to launch it. Launch timing offers Now, one beat, one bar, or two bars. The shared ruler currently uses 4/4.
-3. Double-click the pattern name to edit in the docked piano roll. **Preview pattern** auditions the saved pattern. Apply commits the draft; all linked uses update together.
-4. Drag slots to move them; within a lane, occupied slots swap. Ctrl-drag creates another linked use. A drop into another compatible lane copies the pattern contents into an independent bank entry. Double-click an empty slot to create a pattern.
-5. Click **Record**, perform pattern or scene launches, then **Finish recording**. The take becomes editable clips in **Arrange**. The entire take is one undo/redo action.
-6. In Arrange, drag patterns from the library onto a lane. Move or Ctrl-copy clips. Select a clip to change its beat, length, offset, transposition or loop setting, or make it unique. Double-click opens its pattern.
+3. Double-click the pattern name to edit in the full-workspace piano roll. **Preview pattern** auditions the saved pattern. Apply commits the draft; all linked uses update together.
+4. Drag slots to move them; within a lane, occupied slots swap. Ctrl-drag creates another linked use. A drop into another compatible lane reuses matching contents there, or imports an independent pattern when needed. Moving back and forth does not accumulate duplicates; edited variants remain separate. Double-click an empty slot to create a pattern.
+5. Click the red **Record arrangement** button beside Play/Stop, perform pattern or scene launches, then **Finish recording**. The take becomes editable clips in **Arrange**. The entire take is one undo/redo action.
+6. In Arrange, drag patterns from the library onto a lane. Move or Ctrl-copy clips; dragging preserves the point you grabbed and previews the snapped placement. Drag either edge to trim (the left edge preserves the pattern’s phase). Select a clip to change its beat, length, offset, transposition or loop setting, or make it unique. Double-click opens its pattern.
 
-A Live row is 28 pixels high with a play button, name, duration and progress line. Selecting/editing a pattern is separate from launching it. Scenes launch all populated slots in the row together; an empty slot leaves its lane unchanged. Choosing another view does not change playback.
+A Live row is 28 pixels high with a play button, name, duration and progress line. Selecting/editing a pattern is separate from launching it. Scenes launch all populated slots in the row together; an empty slot leaves its lane unchanged. Choosing another view does not change playback. Lane headers show whether playback follows Arrange, is live, is queued, or is stopped. Empty scenes cannot be launched. Headers and scene labels stay visible while scrolling.
+
+### Editing and navigation
+
+Mixer and Patch / Arrange / Live are on the left of the toolbar. Record and Finish recording are part of the transport.
+
+Opening a pattern hides the workspace and collapses the mixer, giving the piano roll or automation curve the available space. The editor has an independent mixer toggle; returning restores the workspace’s mixer setting, selection and scroll position. The footer stays visible while shorter screens scroll the editing controls.
+
+Draft edits have their own **Undo draft / Redo draft** controls and Ctrl/Cmd Z / Shift Z shortcuts. A note or curve drag is one undo step. **Ctrl/Cmd Enter** applies. **Back** or Escape with changes offers Apply & close, Discard & close, or Keep editing. Saved patterns are still previewed explicitly; edits become audible when applied.
+
+With an arrangement clip focused, Left/Right nudges by the snap interval (Shift multiplies by four), Ctrl/Cmd D duplicates immediately after it, Delete removes it, and Enter opens its pattern. Edits and drops reject overlapping clips. Snap can be disabled. Note/curve thumbnails show clip offsets and repetitions.
 
 ### Record live notes
 
@@ -91,6 +101,6 @@ Each bank permits 64 patterns, 128 Live slots and 256 non-overlapping arrangemen
 
 ## Validation and next steps
 
-The shared native/WASM suite covers bank/reference validation, binary-plan round trips, atomic quantized scenes across callbacks, note ownership on replacement, automation one-shot/idle behavior, live-recording replay timing, fractional launch boundaries, panic, MIDI thru, velocity/channel/sustain and held-note endings. Rendering is checked for zero callback allocations/frees. Frontend unit tests cover linked/cross-lane dragging, clipping, overlap rejection and automation width checks. `npm run test:sequencing` exercises the real WASM engine in the browser, including compact rows, editing, drag/drop, scene recording, whole-take undo and MIDI capture/save/load.
+The shared native/WASM suite covers bank/reference validation, binary-plan round trips, atomic quantized scenes across callbacks, note ownership on replacement, automation one-shot/idle behavior, live-recording replay timing, fractional launch boundaries, panic, MIDI thru, velocity/channel/sustain and held-note endings. Rendering is checked for zero callback allocations/frees. Frontend unit tests cover linked/cross-lane dragging, clipping, overlap rejection and automation width checks. `npm run test:sequencing` exercises the real WASM engine in the browser, including compact rows, focused editing and draft undo, repeated cross-lane drag/drop with grab offsets, pointer trimming, keyboard clip edits, responsive layout, scene recording, whole-take undo and MIDI capture/save/load.
 
 Useful next increments are project loop/meter settings, named scenes with explicit stop slots, phrase launch bundles with collapsible automation, MIDI controller mapping, overdub/count-in/input quantization, durable recording checkpoints, and automation gesture recording. These are not implemented in this change.

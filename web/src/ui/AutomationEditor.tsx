@@ -1,8 +1,10 @@
+import { svgPoint, useSvgSize } from './svgPoint';
 import { useId, useRef, useState } from 'react';
 import { clamp, curveValue, moveCurvePoint, snapBeat, type CurvePoint } from '../editor/patterns';
 import { PatternField } from './PatternField';
-const W = 900, H = 320, left = 64, right = 880, top = 20, bottom = 280;
+const left = 64, top = 20;
 export function AutomationEditor({ data, change, snap }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number }) {
+  const { ref, width: W, height: H } = useSvgSize(320), right = W - 20, bottom = H - 40;
   const clipId = useId();
   const points = data.points as CurvePoint[], length = Math.max(.001, Number(data.length));
   const [channel, setChannel] = useState(0), [selected, setSelected] = useState(0);
@@ -12,7 +14,7 @@ export function AutomationEditor({ data, change, snap }: { data: Record<string, 
   const point = points[selected];
   const drag = useRef<number | null>(null);
   const x = (beat: number) => left + beat / length * (right - left), y = (value: number) => bottom - (value - low) / (high - low) * (bottom - top);
-  const locate = (event: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => { const r = event.currentTarget.getBoundingClientRect(); return { beat: clamp(snapBeat(((event.clientX - r.left) / r.width * W - left) / (right - left) * length, snap), 0, length), value: clamp(low + (bottom - (event.clientY - r.top) / r.height * H) / (bottom - top) * (high - low), low, high) }; };
+  const locate = (event: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => { const p = svgPoint(event.currentTarget, event.clientX, event.clientY); return { beat: clamp(snapBeat((p.x - left) / (right - left) * length, snap), 0, length), value: clamp(low + (bottom - p.y) / (bottom - top) * (high - low), low, high) }; };
   const putPoints = (next: CurvePoint[]) => change({ ...data, points: next });
   const move = (beat: number, value: number) => putPoints(moveCurvePoint(points, selected, beat, value, active, length));
   const remove = () => { if (selected > 0) { putPoints(points.filter((_, i) => i !== selected)); setSelected(selected - 1); } };
@@ -33,13 +35,13 @@ export function AutomationEditor({ data, change, snap }: { data: Record<string, 
       <button type="button" onClick={() => setRange(fit())}>Fit values</button>
     </div>
     <div className="channel-tabs" aria-label="Curve channels">{points[0].values.map((_, c) => <button type="button" key={c} aria-pressed={active === c} onClick={() => setChannel(c)}>{points[0].values.length === 2 ? c === 0 ? 'Left' : 'Right' : `Channel ${c + 1}`}</button>)}</div>
-    <svg className="pattern-canvas automation-canvas" style={{ color: active % 2 ? 'var(--midi)' : 'var(--signal)' }} viewBox={`0 0 ${W} ${H}`} role="application" aria-label="Automation curve editor" tabIndex={0}
+    <svg ref={ref} className="pattern-canvas automation-canvas" style={{ color: active % 2 ? 'var(--midi)' : 'var(--signal)' }} viewBox={`0 0 ${W} ${H}`} role="application" aria-label="Automation curve editor" tabIndex={0}
       onPointerDown={(e) => { if (e.button !== 0) return; const index = (e.target as SVGElement).getAttribute('data-point'); e.currentTarget.focus({ preventScroll: true }); if (index !== null) { setSelected(Number(index)); drag.current = Number(index); e.currentTarget.setPointerCapture(e.pointerId); } }}
       onPointerMove={(e) => { if (drag.current !== null) { const at = locate(e); putPoints(moveCurvePoint(points, drag.current, at.beat, at.value, active, length)); } }}
       onPointerUp={(e) => { drag.current = null; if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }} onPointerCancel={() => { drag.current = null; }}
       onDoubleClick={(e) => { if (!(e.target as SVGElement).hasAttribute('data-point')) { const at = locate(e); add(at.beat, at.value); } }}
       onKeyDown={(e) => { if (!point) return; const step = snap || .01; if (e.key === 'Delete' || e.key === 'Backspace') remove(); else if (e.key === 'ArrowLeft') move(point.beat - step, point.values[active]); else if (e.key === 'ArrowRight') move(point.beat + step, point.values[active]); else if (e.key === 'ArrowUp') move(point.beat, point.values[active] + (high - low) / 100); else if (e.key === 'ArrowDown') move(point.beat, point.values[active] - (high - low) / 100); else return; e.preventDefault(); }}>
-      {Array.from({ length: divisions + 1 }, (_, i) => { const beat = i * length / divisions; return <g key={i}><path className="curve-grid" d={`M${x(beat)} ${top}V${bottom}`} /><text x={x(beat)} y={305} textAnchor="middle">{Number(beat.toPrecision(3))}</text></g>; })}
+      {Array.from({ length: divisions + 1 }, (_, i) => { const beat = i * length / divisions; return <g key={i}><path className="curve-grid" d={`M${x(beat)} ${top}V${bottom}`} /><text x={x(beat)} y={H - 15} textAnchor="middle">{Number(beat.toPrecision(3))}</text></g>; })}
       {[0, 1, 2, 3, 4].map((i) => { const v = low + (high - low) * i / 4; return <g key={i}><path className="curve-grid" d={`M${left} ${y(v)}H${right}`} /><text x={left - 10} y={y(v) + 4} textAnchor="end">{Number(v.toPrecision(3))}</text></g>; })}
       <defs><clipPath id={clipId}><rect x={left - 9} y={top - 9} width={right - left + 18} height={bottom - top + 18} /></clipPath></defs>
       <g clipPath={`url(#${clipId})`}>

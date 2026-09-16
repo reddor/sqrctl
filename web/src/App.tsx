@@ -17,6 +17,7 @@ import { SequencingWorkspace } from './ui/SequencingWorkspace';
 export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(true);
+  const [editorMixerOpen, setEditorMixerOpen] = useState(false);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
   const connected = useEditor((s) => s.connected);
@@ -28,6 +29,7 @@ export function App() {
   const patternNode = useEditor((s) => s.patternNode);
   const patternId = useEditor(s => s.patternId), workspace = useEditor(s => s.workspace);
   const pattern = document?.nodes.find((n) => n.id === patternNode);
+  useEffect(() => { if (!patternNode) setEditorMixerOpen(false); }, [patternNode]);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
 
   // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
@@ -78,7 +80,7 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar onOpenConnect={() => setDialogOpen(true)} mixerOpen={mixerOpen} onToggleMixer={() => setMixerOpen((open) => !open)} />
+        <Toolbar onOpenConnect={() => setDialogOpen(true)} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
         {localRecovery && recovery && <div className="recovery-banner" role="status">
           <span>A recovery copy from {new Date(recovery.savedAt).toLocaleString()} is available.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
@@ -86,7 +88,8 @@ export function App() {
         </div>}
         {localRecovery && recoveryError && <div className="recovery-banner prop-error" role="alert">{recoveryError}</div>}
       </div>
-      <ErrorBoundary><Mixer open={mixerOpen} /></ErrorBoundary>
+      <ErrorBoundary><Mixer open={pattern ? editorMixerOpen : mixerOpen} /></ErrorBoundary>
+      <div className="workspace-content" hidden={!!pattern}>
       {workspace === 'patch' ? <div className="body">
         <Palette />
         <ErrorBoundary>
@@ -94,10 +97,11 @@ export function App() {
         </ErrorBoundary>
         <Properties />
       </div> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
+      </div>
+      {pattern && <ErrorBoundary><PatternEditor key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
-      {pattern && workspace === 'patch' && <PatternEditor key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} />}
       {needsAudioActivation && <AudioActivation />}
     </div>
   );

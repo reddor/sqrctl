@@ -28,8 +28,7 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer }: {
   const connected = useEditor((s) => s.connected);
   const workspace = useEditor(s => s.workspace);
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
-  const committedTake = useEditor(s => s.committedTake);
-  const sequenceBusy = useEditor(s => s.sequenceBusy);
+  const editing = useEditor(s => !!s.patternNode);
   const recording = take && ['pending', 'recording', 'finishing'].includes(take.state);
   const hasDocument = useEditor((s) => !!s.document);
   const connectionStatus = useEditor((s) => s.connectionStatus);
@@ -55,6 +54,11 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer }: {
   const saveHint = transportKind === 'local' && autosavedAt ? `Recovery copy saved ${new Date(autosavedAt).toLocaleTimeString()}` : dirty ? 'Patch has changes since the last export' : 'No changes since the last export';
 
   return <header className="toolbar" aria-label="Application and transport">
+    <div className="toolbar-navigation">
+      <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
+      <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} disabled={editing} title={editing ? 'Close the pattern editor to switch workspace' : undefined} aria-pressed={workspace === view} onClick={() => useEditor.getState().setWorkspace(view)} onDragEnter={() => useEditor.getState().setWorkspace(view)}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
+    </div>
+    <TransportBar />
     <div className="toolbar-project">
       <span className="app-wordmark">SQRCTL</span>
       <button className="engine-button" onClick={onOpenConnect} aria-label="Connect to engine" title={`Connect to engine · ${connectionStatus}`}>
@@ -65,24 +69,19 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer }: {
       {!connected && transportKind && <button onClick={() => void useEditor.getState().reconnect()}>Reconnect</button>}
       <span className="toolbar-divider" />
       <div className="toolbar-group">
-        <button aria-label="Load patch…" title="Load patch" disabled={!connected || !!recording} onClick={() => fileRef.current?.click()}><Icon name="open" /><span className="file-action-label">Open</span></button>
+        <button aria-label="Load patch…" title="Load patch" disabled={!connected || !!recording || editing} onClick={() => fileRef.current?.click()}><Icon name="open" /><span className="file-action-label">Open</span></button>
         <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
         <button aria-label="Save patch…" title="Save patch" disabled={!hasDocument} onClick={save}><Icon name="save" /><span className="file-action-label">Save</span></button>
       </div>
       <div className="toolbar-group">
-        <button className="toolbar-icon" aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo || !!recording} onClick={() => void useEditor.getState().undo()}><Icon name="undo" /></button>
-        <button className="toolbar-icon" aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo || !!recording} onClick={() => void useEditor.getState().redo()}><Icon name="redo" /></button>
+        <button className="toolbar-icon" aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo || !!recording || editing} onClick={() => void useEditor.getState().undo()}><Icon name="undo" /></button>
+        <button className="toolbar-icon" aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo || !!recording || editing} onClick={() => void useEditor.getState().redo()}><Icon name="redo" /></button>
       </div>
       <span className={`patch-state ${dirty ? 'modified' : ''}`} title={saveHint} aria-label={dirty ? 'Modified patch' : 'Saved patch'} />
     </div>
 
-    <TransportBar />
-
     <div className="toolbar-views">
-      <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} aria-pressed={workspace === view} onClick={() => useEditor.getState().setWorkspace(view)} onDragEnter={() => useEditor.getState().setWorkspace(view)}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
-      <button className={`arrangement-record ${recording ? 'is-recording' : ''}`} aria-label={recording ? 'Finish recording' : 'Record arrangement'} aria-pressed={!!recording} disabled={!connected || sequenceBusy} onClick={() => void (recording ? useEditor.getState().finishRecording() : useEditor.getState().recordPerformance())}>{recording ? '■ Finish recording' : '● Record'}</button>
-      {take?.state === 'ready' && take.id !== committedTake && <button onClick={() => void useEditor.getState().finishRecording()} disabled={sequenceBusy}>Insert take</button>}
-      <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
+
       {localAudio && <button aria-label={audible ? 'Mute audio output' : 'Enable audio output'} aria-pressed={audible} disabled={!connected} title="Toggle audible output" onClick={() => void useEditor.getState().setAudible(!audible)}><Icon name={audible ? 'audio' : 'muted'} />Audio</button>}
       <button className="toolbar-icon panic-button" aria-label="Panic" title="All notes off" disabled={!connected} onClick={() => void useEditor.getState().panic()}><Icon name="panic" /></button>
     </div>
@@ -94,6 +93,9 @@ function TransportBar() {
   const doc = useEditor((s) => s.document);
   const status = useEditor((s) => s.engineStatus);
   const playing = useEditor((s) => s.playing);
+  const take = status?.sequencing?.take;
+  const committedTake = useEditor(s => s.committedTake);
+  const sequenceBusy = useEditor(s => s.sequenceBusy);
   const recording = !!status?.sequencing?.take && ['pending', 'recording', 'finishing'].includes(status.sequencing.take.state);
   const [positionDraft, setPositionDraft] = useState<string | null>(null);
   const beat = status?.beat ?? 0;
@@ -111,6 +113,8 @@ function TransportBar() {
       <button className={`toolbar-icon transport-play ${playing ? 'is-playing' : ''}`} aria-label="Play" aria-pressed={playing} title="Play" disabled={!connected} onClick={() => void useEditor.getState().play()}><Icon name="play" /></button>
       <button className="toolbar-icon" aria-label="Stop" title="Stop at current position" disabled={!connected} onClick={() => void useEditor.getState().stop()}><Icon name="stop" /></button>
       <button className="toolbar-icon" aria-label="Forward one beat" title="Forward one beat" disabled={!connected} onClick={() => jump(beat + 1)}><Icon name="forward" /></button>
+      <button className={`arrangement-record ${recording ? 'is-recording' : ''}`} aria-label={recording ? 'Finish recording' : 'Record arrangement'} title={recording ? 'Finish recording' : 'Record arrangement'} aria-pressed={!!recording} disabled={!connected || sequenceBusy} onClick={() => void (recording ? useEditor.getState().finishRecording() : useEditor.getState().recordPerformance())}>{recording ? '■' : '●'}</button>
+      {take?.state === 'ready' && take.id !== committedTake && <button onClick={() => void useEditor.getState().finishRecording()} disabled={sequenceBusy}>Insert take</button>}
     </div>
     <label className="transport-readout transport-position"><span>Beats</span>
       <input aria-label="Play position in beats" title="Position in beats · Enter a value to seek" type="number" min={0} step={1} disabled={!connected} value={positionDraft ?? beat.toFixed(2)}

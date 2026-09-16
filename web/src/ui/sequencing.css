@@ -65,12 +65,26 @@
 .arrangement-clip.selected { outline:1px solid var(--accent); outline-offset:-1px; }
 .arrangement-track.overridden .arrangement-clip { opacity:.45; }
 .arrangement-playhead { position:absolute; top:0; bottom:0; width:1px; background:var(--accent); pointer-events:none; z-index:1; }
-.pattern-dock { flex:0 1 auto; max-height:48%; min-height:200px; overflow:auto; border-top:1px solid var(--border); background:var(--bg-panel); }
-.pattern-dock .pattern-heading { padding:8px 14px; }
-.pattern-dock .pattern-heading h2 { font-size:14px; margin:0; }
-.pattern-dock .pattern-eyebrow { display:none; }
-.pattern-dock .pattern-content { padding:4px 14px; }
-.pattern-dock .pattern-canvas { max-height:225px; }
-.pattern-dock .pattern-footer { padding:8px 14px; }
-.pattern-dock .pattern-summary { display:none; }
 @media(max-width:700px) { .arrange-layout { grid-template-columns:110px minmax(0,1fr); } .sequence-tools { gap:6px; } .sequence-selection { font-size:11px; } }
+
+.live-grid thead th { position: sticky; top: 0; z-index: 3; }
+.live-grid tr>th:first-child { position: sticky; left: 0; z-index: 2; background: var(--bg); }
+.live-grid thead tr>th:first-child { z-index: 4; }
+.live-slot:focus-within { outline: 1px solid var(--accent); outline-offset: -1px; }
+.sequence-selection strong { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrange-library button[aria-pressed=true] { border-color: var(--accent); background: var(--bg-elevated); }
+.arrangement-track { background-image: linear-gradient(to right,var(--border) 1px,transparent 1px), linear-gradient(to right,color-mix(in srgb,var(--border) 35%,transparent) 1px,transparent 1px); }
+.arrangement-ruler>span { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.arrangement-clip { cursor: grab; padding: 2px 8px; touch-action: none; }
+.arrangement-clip:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.arrangement-clip-name { overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; line-height: 15px; }
+.arrangement-loop { position: relative; z-index: 1; opacity: .7; }
+.arrangement-preview { position: absolute; left: 0; bottom: 1px; width: 100%; height: 16px; pointer-events: none; fill: var(--midi); stroke: var(--midi); stroke-width: 1; opacity: .75; }
+.automation-lane .arrangement-preview { fill: var(--signal); stroke: var(--signal); }
+.arrangement-preview .clip-loop-line { stroke: var(--text-dim); stroke-dasharray: 2 2; opacity: .5; }
+.clip-trim { position: absolute; top: 0; bottom: 0; width: 6px; z-index: 2; cursor: ew-resize; touch-action: none; }
+.clip-trim-start { left: 0; } .clip-trim-end { right: 0; }
+.arrangement-clip:hover .clip-trim, .arrangement-clip.selected .clip-trim { background: #ffffff20; }
+.arrangement-drop-preview { position: absolute; top: 3px; height: 40px; z-index: 4; pointer-events: none; border: 1px dashed var(--accent); background: color-mix(in srgb,var(--accent) 18%,transparent); border-radius: 3px; }
+.arrangement-drop-preview>span { position: absolute; top: 42px; left: 0; white-space: nowrap; background: var(--bg-elevated); color: var(--text); padding: 3px 6px; border-radius: 3px; font-size: 11px; box-shadow: 0 2px 8px #0008; }
+.arrangement-drop-preview.invalid { border-color: var(--danger); }

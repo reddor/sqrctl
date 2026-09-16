@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 module.exports = async ({ page, state, webRoot }) => {
   await page.getByRole('button', { name: /Open automation editor/ }).click();
-  const editor = page.getByRole('dialog', { name: 'Automation editor', exact: true });
+  const editor = page.getByRole('region', { name: 'Automation editor', exact: true });
   await editor.getByLabel('Automation output channels').selectOption('2');
   await editor.getByLabel('Selected point', { exact: true }).selectOption('1');
   await editor.getByRole('spinbutton', { name: 'Right value', exact: true }).fill('0.2');
@@ -11,8 +11,9 @@ module.exports = async ({ page, state, webRoot }) => {
   await editor.getByRole('button', { name: 'Right', exact: true }).click();
   const curve = editor.getByRole('application', { name: 'Automation curve editor' });
   const curveBox = await curve.boundingBox();
-  const cx = (beat) => curveBox.x + (64 + beat / 8 * 816) / 900 * curveBox.width;
-  const cy = (fraction) => curveBox.y + (20 + fraction * 260) / 320 * curveBox.height;
+  const cs = await curve.evaluate(el => ({ w: el.viewBox.baseVal.width, h: el.viewBox.baseVal.height }));
+  const cx = beat => curveBox.x + (64 + beat / 8 * (cs.w - 84)) / cs.w * curveBox.width;
+  const cy = fraction => curveBox.y + (20 + fraction * (cs.h - 60)) / cs.h * curveBox.height;
   await page.mouse.dblclick(cx(2), cy(.3));
   assert.equal((await state()).document.nodes.find((n) => n.id === 'echo-motion').data.points.length, 3);
   const point = await curve.locator('[data-point="1"]').boundingBox();
@@ -32,14 +33,15 @@ module.exports = async ({ page, state, webRoot }) => {
 
   // Open a step sequence, preserving its rests and exact gate timing.
   await page.locator('[data-id="pattern"] .head').dblclick();
-  const pianoEditor = page.getByRole('dialog', { name: 'Sequencer editor', exact: true });
+  const pianoEditor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
   await pianoEditor.getByRole('spinbutton', { name: 'MIDI note', exact: true }).fill('64');
   await pianoEditor.getByRole('spinbutton', { name: 'Velocity', exact: true }).fill('80');
   await pianoEditor.getByRole('spinbutton', { name: 'Duration (beats)', exact: true }).fill('0.5');
   const piano = pianoEditor.getByRole('application', { name: 'Piano roll editor' });
   const box = await piano.boundingBox();
-  const px = (beat) => box.x + (64 + beat / 8 * 816) / 900 * box.width;
-  const py = (note) => box.y + (24 + (72 - note + .5) * 320 / 25) / 370 * box.height;
+  const ps = await piano.evaluate(el => ({ w: el.viewBox.baseVal.width, h: el.viewBox.baseVal.height }));
+  const px = beat => box.x + (64 + beat / 8 * (ps.w - 84)) / ps.w * box.width;
+  const py = note => box.y + (24 + (72 - note + .5) * (ps.h - 50) / 25) / ps.h * box.height;
   await page.mouse.dblclick(px(1), py(67));
   const handle = await piano.locator('[data-note="2"][data-resize="true"]').boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down();

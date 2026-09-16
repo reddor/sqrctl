@@ -8,7 +8,7 @@ export interface LaneAction { nodeId: string; action?: 'launch' | 'stop' | 'retu
 export interface LanePlayback { mode?: number; patternId?: string | null; start?: number; loop?: boolean; queued?: LanePlayback }
 export interface SequencingStatus { lanes: Record<string, LanePlayback>; take: { id: string; state: 'pending' | 'recording' | 'finishing' | 'ready'; mode: 'notes' | 'arrangement'; incomplete: boolean } | null }
 export interface RecordedTake { id?: string; state?: string; incomplete?: boolean; operations?: Operation[] }
-export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string }
+export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string; grabBeat?: number }
 export const PATTERN_MIME = 'application/x-sqrctl-pattern';
 export const musicalId = () => crypto.randomUUID();
 export const isSequencingNode = (node: EngineNode) => node.type === 'sequencer' || node.type === 'automation';
@@ -29,6 +29,62 @@ export function initialBank(type: string): PatternBank {
   return { patterns: [pattern], slots: [pattern.id], clips: [], ...(type === 'automation' ? { idle: [0] } : {}) };
 }
 const put = (node: EngineNode, data: PatternBank): Operation => ({ op: 'node.data', id: node.id, data });
+// IDs are local to a bank. Reuse identical content when returning to a lane,
+// but keep independently edited versions separate, including ID collisions.
+function importPattern(bank: PatternBank, pattern: MusicalPattern): string {
+  const canonical = (value: unknown): string => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
+  const content = ({ id: _id, ...rest }: MusicalPattern) => canonical(rest);
+  const key = content(pattern);
+  const match = bank.patterns.find(p => p.id === pattern.id && content(p) === key)
+    ?? bank.patterns.find(p => content(p) === key);
+  if (match) return match.id;
+  if (bank.patterns.length >= 64) throw new Error('This lane already has 64 patterns. Remove an unused pattern first.');
+  const id = bank.patterns.some(p => p.id === pattern.id) ? musicalId() : pattern.id;
+  bank.patterns.push({ ...structuredClone(pattern), id });
+  return id;
+}
+export function clipDropBeat(cursorBeat: number, grabBeat = 0, snap = 1): number {
+  const beat = cursorBeat - grabBeat;
+  return Math.max(0, snap > 0 ? Math.round(beat / snap) * snap : beat);
+}
+function validateClip(clip: ArrangementClip, others: ArrangementClip[], patternLength: number) {
+  if (![clip.beat, clip.length, clip.offset ?? 0, clip.transpose ?? 0].every(Number.isFinite) || clip.beat < 0 || clip.length <= 0 || clip.beat + clip.length > 1e6) throw new Error('Enter a valid clip position and length (within 1,000,000 beats).');
+  if ((clip.offset ?? 0) < 0 || (clip.offset ?? 0) >= patternLength) throw new Error('Offset must be within the source pattern.');
+  if (!Number.isInteger(clip.transpose ?? 0) || Math.abs(clip.transpose ?? 0) > 127) throw new Error('Transpose must be a whole number between -127 and 127.');
+  if (others.length >= 256) throw new Error('This lane already has 256 clips.');
+  if (others.some(c => clip.beat < c.beat + c.length - 1e-9 && clip.beat + clip.length > c.beat + 1e-9)) throw new Error('Clips cannot overlap in one lane. Drop into an empty interval.');
+}
+export function clipDropPreview(doc: EngineDocument, drag: PatternDrag, targetId: string, beat: number, copy = false): ArrangementClip {
+  const { source, target, from, to, pattern } = sources(doc, drag, targetId);
+  const original = drag.clipId ? from.clips.find(c => c.id === drag.clipId) : undefined;
+  if (drag.clipId && !original) throw new Error('The dragged clip no longer exists.');
+  const clip = { ...(original ?? { id: '', pattern: pattern.id, length: pattern.length, offset: 0, loop: pattern.loop ?? true }), beat: Math.max(0, beat) };
+  validateClip(clip, to.clips.filter(c => !(source.id === target.id && original && !copy && c.id === original.id)), pattern.length);
+  return clip;
+}
+export function updateClipOperations(node: EngineNode, clipId: string, changes: Partial<ArrangementClip>): Operation[] {
+  const data = bankFor(node), clip = data.clips.find(c => c.id === clipId);
+  if (!clip) throw new Error('This clip no longer exists.');
+  const next = { ...clip, ...changes };
+  const pattern = data.patterns.find(p => p.id === next.pattern);
+  if (!pattern) throw new Error('The source pattern no longer exists.');
+  validateClip(next, data.clips.filter(c => c.id !== clipId), pattern.length);
+  return [put(node, { ...data, clips: data.clips.map(c => c.id === clipId ? next : c).sort((a, b) => a.beat - b.beat) })];
+}
+export function trimClip(clip: ArrangementClip, edge: 'start' | 'end', cursorBeat: number, snap: number, patternLength: number, others: ArrangementClip[]): ArrangementClip {
+  const at = clipDropBeat(cursorBeat, 0, snap), end = clip.beat + clip.length, minimumLength = Math.min(.015625, clip.length, patternLength);
+  if (edge === 'end') {
+    const next = Math.min(1e6, ...others.filter(c => c.id !== clip.id && c.beat >= end - 1e-9).map(c => c.beat));
+    return { ...clip, length: Math.max(minimumLength, Math.min(next, at) - clip.beat) };
+  }
+  const previous = Math.max(0, ...others.filter(c => c.id !== clip.id && c.beat + c.length <= clip.beat + 1e-9).map(c => c.beat + c.length));
+  const minimum = clip.loop === false ? Math.max(previous, clip.beat - (clip.offset ?? 0)) : previous;
+  const maximum = clip.loop === false ? Math.min(end, clip.beat + patternLength - (clip.offset ?? 0)) : end;
+  const beat = Math.max(minimum, Math.min(maximum - minimumLength, at));
+  const offset = (clip.offset ?? 0) + beat - clip.beat;
+  return { ...clip, beat, length: end - beat, offset: clip.loop === false ? Math.max(0, offset) : ((offset % patternLength) + patternLength) % patternLength };
+}
 function sources(doc: EngineDocument, drag: PatternDrag, targetId: string) {
   const source = doc.nodes.find(n => n.id === drag.nodeId), target = doc.nodes.find(n => n.id === targetId);
   if (!source || !target || !isSequencingNode(source) || source.type !== target.type) throw new Error('Drop onto a lane of the same type.');
@@ -42,7 +98,7 @@ export function dropSlotOperations(doc: EngineDocument, drag: PatternDrag, targe
   const { source, target, from, to, pattern } = sources(doc, drag, targetId);
   if (slot < 0 || slot >= 128) throw new Error('Live supports up to 128 scenes.');
   let id = pattern.id;
-  if (source.id !== target.id) { id = musicalId(); to.patterns.push({ ...structuredClone(pattern), id }); }
+  if (source.id !== target.id) id = importPattern(to, pattern);
   while (to.slots.length <= slot) to.slots.push(null);
   const replaced = to.slots[slot];
   to.slots[slot] = id;
@@ -50,15 +106,15 @@ export function dropSlotOperations(doc: EngineDocument, drag: PatternDrag, targe
   return source.id === target.id ? [put(target, to)] : [put(source, from), put(target, to)];
 }
 export function placeClipOperations(doc: EngineDocument, drag: PatternDrag, targetId: string, beat: number, copy = false): Operation[] {
+  clipDropPreview(doc, drag, targetId, beat, copy);
   const { source, target, from, to, pattern } = sources(doc, drag, targetId);
   const original = drag.clipId ? from.clips.find(c => c.id === drag.clipId) : undefined;
   if (drag.clipId && !original) throw new Error('The dragged clip no longer exists.');
   let id = pattern.id;
-  if (source.id !== target.id) { id = musicalId(); to.patterns.push({ ...structuredClone(pattern), id }); }
+  if (source.id !== target.id) id = importPattern(to, pattern);
   if (original && !copy) from.clips = from.clips.filter(c => c.id !== original.id);
   if (source.id === target.id) to.clips = from.clips;
-  const clip: ArrangementClip = { ...(original ?? { length: pattern.length, offset: 0, loop: pattern.loop ?? true }), id: original && !copy ? original.id : musicalId(), pattern: id, beat: Math.max(0, beat) };
-  if (to.clips.some(c => clip.beat < c.beat + c.length - 1e-9 && clip.beat + clip.length > c.beat + 1e-9)) throw new Error('Clips cannot overlap in one lane. Drop into an empty interval.');
+  const clip: ArrangementClip = { ...(original ?? { length: pattern.length, offset: 0, loop: pattern.loop ?? true }), id: original && !copy && !to.clips.some(c => c.id === original.id) ? original.id : musicalId(), pattern: id, beat: Math.max(0, beat) };
   to.clips.push(clip); to.clips.sort((a, b) => a.beat - b.beat);
   return source.id === target.id ? [put(target, to)] : [put(source, from), put(target, to)];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bankFor, dropSlotOperations, initialBank, placeClipOperations, type PatternBank } from '../src/editor/sequencing';
+import { bankFor, clipDropBeat, clipDropPreview, dropSlotOperations, initialBank, placeClipOperations, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
 import type { EngineDocument, EngineNode } from '../src/editor/types';
 import { starterInstrument } from '../src/editor/presets';
 import { layoutDocument } from '../src/editor/layout';
@@ -43,8 +43,70 @@ describe('sequencing drag and drop', () => {
     expect(data(result).slots[0]).toBeNull();
     const target = data(result, 1);
     expect(target.slots[0]).not.toBe(patternId);
-    expect(target.patterns[1].notes).toEqual(data(result).patterns[0].notes);
-    expect(target.slots[0]).toBe(target.patterns[1].id);
+    expect(target.patterns[0].notes).toEqual(data(result).patterns[0].notes);
+    expect(target.slots[0]).toBe(target.patterns[0].id);
+    expect(target.patterns).toHaveLength(1);
+    expect(target.patterns[0].notes).not.toBe(data(result).patterns[0].notes);
+  });
+  it('reuses patterns when moving clips back and forth, including existing imported IDs', () => {
+    const { a, b, doc, patternId } = fixture();
+    bankFor(a).patterns[0].name = 'Lead';
+    a.data = { ...bankFor(a), clips: [{ id: 'clip', pattern: patternId, beat: 0, length: 4 }] };
+    const apply = (operations: ReturnType<typeof placeClipOperations>) => { for (const op of operations) if (op.op === 'node.data') doc.nodes.find(n => n.id === op.id)!.data = op.data; };
+    for (let i = 0; i < 5; i++) {
+      apply(placeClipOperations(doc, { nodeId: 'a', patternId: bankFor(a).clips[0].pattern, clipId: 'clip' }, 'b', 4));
+      apply(placeClipOperations(doc, { nodeId: 'b', patternId: bankFor(b).clips[0].pattern, clipId: 'clip' }, 'a', 0));
+    }
+    expect(bankFor(a).patterns).toHaveLength(2);
+    expect(bankFor(b).patterns).toHaveLength(2);
+    expect(bankFor(a).clips[0].pattern).toBe(patternId);
+    expect(bankFor(b).clips).toHaveLength(0);
+    // A differently identified copy from an earlier import is reusable, too.
+    bankFor(b).patterns[1].id = 'old-import';
+    const moved = data(placeClipOperations(doc, { nodeId: 'a', patternId, clipId: 'clip' }, 'b', 0), 1);
+    expect(moved.patterns).toHaveLength(2);
+    expect(moved.clips[0].pattern).toBe('old-import');
+  });
+  it('keeps edited variants separate when IDs collide and reuses repeated Live transfers', () => {
+    const { a, b, doc, patternId } = fixture();
+    bankFor(b).patterns[0].id = patternId; bankFor(b).patterns[0].notes![0].note = 90;
+    b.data.slots = [patternId];
+    const first = dropSlotOperations(doc, { nodeId: 'a', patternId, slot: 0 }, 'b', 1);
+    const imported = data(first, 1);
+    expect(imported.patterns).toHaveLength(2);
+    expect(imported.slots[1]).not.toBe(patternId);
+    expect(imported.patterns[0].notes![0].note).toBe(90);
+    b.data = imported;
+    const again = data(dropSlotOperations(doc, { nodeId: 'a', patternId }, 'b', 2), 1);
+    expect(again.patterns).toHaveLength(2);
+    expect(again.slots[1]).toBe(again.slots[2]);
+    expect(bankFor(a).patterns[0].notes![0].note).toBe(60);
+  });
+  it('snaps the start after subtracting the grab offset and rejects overlapping previews', () => {
+    expect(clipDropBeat(10.9, 2.2, 1)).toBe(9);
+    expect(clipDropBeat(10.9, 2.2, .25)).toBe(8.75);
+    expect(clipDropBeat(.5, 2, 1)).toBe(0);
+    expect(clipDropBeat(8.125, .125, 0)).toBe(8);
+    const { a, doc, patternId } = fixture();
+    a.data = { ...bankFor(a), clips: [{ id: 'clip', pattern: patternId, beat: 4, length: 4 }] };
+    expect(clipDropPreview(doc, { nodeId: 'a', patternId, clipId: 'clip' }, 'a', 5).beat).toBe(5);
+    expect(() => clipDropPreview(doc, { nodeId: 'a', patternId, clipId: 'clip' }, 'a', 5, true)).toThrow(/overlap/);
+    expect(() => updateClipOperations(a, 'clip', { length: -1 })).toThrow(/valid/);
+    expect(() => updateClipOperations(a, 'clip', { offset: 4 })).toThrow(/Offset/);
+    expect(() => updateClipOperations(a, 'clip', { transpose: .5 })).toThrow(/whole number/);
+    a.data = { ...bankFor(a), clips: [{ id: 'tiny', pattern: patternId, beat: 0, length: .001 }] };
+    expect(clipDropPreview(doc, { nodeId: 'a', patternId, clipId: 'tiny' }, 'a', 1).length).toBe(.001);
+  });
+  it('trims at adjacent boundaries and preserves the audible phase when trimming the start', () => {
+    const clip = { id: 'clip', pattern: 'p', beat: 4, length: 8, offset: 1, loop: true };
+    const neighbors = [{ ...clip, id: 'before', beat: 0, length: 2 }, { ...clip, id: 'after', beat: 14, length: 4 }];
+    expect(trimClip(clip, 'end', 16, 1, 4, neighbors)).toEqual({ ...clip, length: 10 });
+    expect(trimClip(clip, 'start', 7, 1, 4, neighbors)).toEqual({ ...clip, beat: 7, length: 5, offset: 0 });
+    expect(trimClip(clip, 'start', 0, 1, 4, neighbors)).toEqual({ ...clip, beat: 2, length: 10, offset: 3 });
+    expect(trimClip({ ...clip, loop: false }, 'start', 0, 1, 4, neighbors)).toEqual({ ...clip, loop: false, beat: 3, length: 9, offset: 0 });
+    const tail = trimClip({ ...clip, loop: false }, 'start', 11, 1, 4, neighbors);
+    expect(tail.offset).toBeLessThan(4);
+    expect(tail.beat + tail.length).toBe(12);
   });
   it('preserves clip length offset loop and transposition during moves and copies', () => {
     const { a, doc, patternId } = fixture();

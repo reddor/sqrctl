@@ -97,7 +97,7 @@ const { chromium } = require('playwright');
     assert.equal(await first.evaluate(() => window.__editor.getState().lastError), null);
     assert.equal(await first.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id)?.type, lane), 'automation');
     await first.evaluate((id) => window.__editor.getState().openPattern(id), lane);
-    const editor = first.getByRole('dialog', { name: 'Automation editor', exact: true });
+    const editor = first.getByRole('region', { name: 'Automation editor', exact: true });
     await editor.getByRole('spinbutton', { name: 'Channel 1 value', exact: true }).fill('0.75');
     await editor.getByRole('button', { name: 'Apply changes', exact: true }).click();
     await second.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id)?.data.patterns[0].points[0].values[0] === .75, lane);
