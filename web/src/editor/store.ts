@@ -165,6 +165,16 @@ interface EditorState {
   saveDocument(): string;
 }
 
+function controlMidiNode(state: EditorState) {
+  const selected = state.document?.nodes.find(n => n.id === state.midiTarget);
+  // An explicit input/piano target uses its wires, including capture routes.
+  if (selected?.type === 'midi.input') return selected;
+  const pinned = state.recordingTarget && (state.recordArmed || state.sequenceBusy || ['pending', 'recording', 'finishing'].includes(state.engineStatus?.sequencing?.take?.state ?? ''));
+  return pinned
+    ? state.document?.nodes.find(n => n.id === state.recordingTarget!.nodeId && n.incarnation === state.recordingTarget!.incarnation && n.type === 'sequencer')
+    : selected?.type === 'sequencer' ? selected : undefined;
+}
+
 export const useEditor = create<EditorState>((set, get) => {
   let transport: Transport | null = null;
   let client: SqrctlClient | null = null;
@@ -335,16 +345,16 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     selectMidiTarget(id) {
       if (id === get().midiTarget) return;
-      const pinned = get().recordingTarget && (get().recordArmed || get().sequenceBusy || ['pending', 'recording', 'finishing'].includes(get().engineStatus?.sequencing?.take?.state ?? ''));
+      const previous = controlMidiNode(get());
       set({ midiTarget: id });
-      if (!pinned) void get().sendControlMidi(null);
+      const next = controlMidiNode(get());
+      if (previous?.id !== next?.id || previous?.incarnation !== next?.incarnation) void get().sendControlMidi(null);
     },
     async sendControlMidi(data) {
       if (data === null) controlVersion++;
       const version = controlVersion;
       const target = client;
-      const state = get(), pinned = state.recordingTarget && (state.recordArmed || state.sequenceBusy || ['pending', 'recording', 'finishing'].includes(state.engineStatus?.sequencing?.take?.state ?? ''));
-      const node = state.document?.nodes.find(n => n.id === (pinned ? state.recordingTarget!.nodeId : state.midiTarget) && n.type === 'sequencer' && (!pinned || n.incarnation === state.recordingTarget!.incarnation));
+      const node = controlMidiNode(get());
       if (controlPending >= 1024 && data !== null) {
         reportError(new Error('Master MIDI overflow. Reconnect the keyboard to continue.'));
         if (midi?.masterId) void midi.setMaster(null).catch(reportError); return;
@@ -870,11 +880,11 @@ export const useEditor = create<EditorState>((set, get) => {
 
     selectMany(ids) {
       const unique = [...new Set(ids)].filter((id) => id !== 'root' && get().document?.nodes.some((n) => n.id === id && n.parent === get().currentGroup));
+      const selected = get().document?.nodes.find(n => n.id === unique.at(-1));
+      get().selectMidiTarget(selected && ['sequencer', 'midi.input'].includes(selected.type) ? selected.id : null);
       if (unique.length === get().selectedIds.length && unique.every((id, i) => get().selectedIds[i] === id)) return;
       selectionVersion++;
       set({ selectedIds: unique, selected: unique.at(-1) ?? null });
-      const selected = get().document?.nodes.find(n => n.id === unique.at(-1));
-      get().selectMidiTarget(selected?.type === 'sequencer' ? selected.id : null);
     },
 
     navigateToGroup(id) {

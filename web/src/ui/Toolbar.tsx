@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
+import { MidiControl } from './MidiControl';
 import './toolbar.css';
 
 // A shared set of quiet, monochrome icons for application and transport actions.
@@ -85,7 +86,7 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSe
     </div>
 
     <div className="toolbar-views">
-
+      <MidiControl />
       {localAudio && <button aria-label={audible ? 'Mute audio output' : 'Enable audio output'} aria-pressed={audible} disabled={!connected} title="Toggle audible output" onClick={() => void useEditor.getState().setAudible(!audible)}><Icon name={audible ? 'audio' : 'muted'} />Audio</button>}
       <button className="toolbar-icon panic-button" aria-label="Panic" title="All notes off" disabled={!connected} onClick={() => void useEditor.getState().panic()}><Icon name="panic" /></button>
     </div>

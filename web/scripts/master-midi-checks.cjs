@@ -27,9 +27,13 @@ async function install(page) {
       send(bytes) { received.push([...bytes]); }, clear() {},
     });
     const input = port('master-in', 'input', 'Studio keyboard'), output = port('master-out', 'output', 'External synth');
-    const access = { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null };
-    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => access });
-    window.__masterMidi = { input, access, received, send(bytes) { input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) })); } };
+    const secondInput = port('second-in', 'input', 'Pad controller'); secondInput.state = 'disconnected';
+    const access = { inputs: new Map([[input.id, input], [secondInput.id, secondInput]]), outputs: new Map([[output.id, output]]), onstatechange: null };
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => {
+      if (window.__masterMidi.denied) throw new Error('MIDI permission denied');
+      return access;
+    } });
+    window.__masterMidi = { input, secondInput, access, received, denied: false, send(bytes) { input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) })); } };
   });
 }
 
@@ -44,12 +48,79 @@ module.exports = async function check(page) {
     ], 'Keyboard fixture');
     s.setWorkspace('live');
   });
-  await page.getByRole('button', { name: 'Enable MIDI', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Master keyboard', exact: true }).selectOption('master-in');
+  const keyboard = page.getByRole('button', { name: 'MIDI keyboard', exact: true });
+  const chooser = page.getByRole('dialog', { name: 'MIDI keyboard', exact: true });
+  assert.equal(await page.getByRole('group', { name: 'Master MIDI controls' }).count(), 0);
+  assert.equal(await page.locator('header').getByRole('button', { name: 'MIDI keyboard', exact: true }).count(), 1);
+  await page.evaluate(() => { window.__masterMidi.denied = true; });
+  await keyboard.click();
+  await page.waitForFunction(() => window.__editor.getState().lastError === 'MIDI permission denied');
+  assert.equal(await keyboard.getAttribute('aria-pressed'), 'false');
+  assert.equal(await chooser.count(), 0);
+  await page.evaluate(() => { window.__masterMidi.denied = false; window.__masterMidi.input.state = 'disconnected'; });
+  await keyboard.click();
+  await chooser.getByText('No MIDI inputs found. Connect a keyboard, then refresh.').waitFor();
+  await page.evaluate(() => { window.__masterMidi.input.state = 'connected'; window.__masterMidi.access.onstatechange(); });
+  await chooser.getByRole('button', { name: 'Studio keyboard', exact: true }).waitFor();
+  await chooser.getByRole('button', { name: 'Close', exact: true }).click();
+  await keyboard.click();
+  await page.waitForFunction(() => window.__editor.getState().masterMidiId === 'master-in');
+  assert.equal(await chooser.count(), 0);
+  assert.equal(await keyboard.getAttribute('aria-pressed'), 'true');
+  await keyboard.click();
+  await page.waitForFunction(() => window.__editor.getState().masterMidiId === null);
+  await page.evaluate(() => { window.__masterMidi.secondInput.state = 'connected'; window.__masterMidi.access.onstatechange(); });
+  await keyboard.click();
+  await chooser.getByRole('button', { name: 'Pad controller', exact: true }).waitFor();
+  assert.equal(await chooser.getByRole('button', { name: 'External synth', exact: true }).count(), 0);
+  if (process.env.SQRCTL_TEST_ARTIFACTS) await page.screenshot({ path: require('node:path').resolve(__dirname, '..', process.env.SQRCTL_TEST_ARTIFACTS, 'midi-input-dialog.png') });
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 667 });
+  const bounds = await chooser.boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 375);
+  if (process.env.SQRCTL_TEST_ARTIFACTS) await page.screenshot({ path: require('node:path').resolve(__dirname, '..', process.env.SQRCTL_TEST_ARTIFACTS, 'midi-input-dialog-small.png') });
+  await page.setViewportSize(viewport);
+  await page.keyboard.press('Escape');
+  assert.equal(await chooser.count(), 0);
+  assert.equal(await keyboard.evaluate(button => button === document.activeElement), true);
+  await keyboard.click();
+  await chooser.getByRole('button', { name: 'Pad controller', exact: true }).click();
+  await page.waitForFunction(() => window.__editor.getState().masterMidiId === 'second-in');
+  assert.equal(await chooser.count(), 0);
+  await keyboard.click();
+  await chooser.getByRole('button', { name: 'Disconnect keyboard', exact: true }).click();
+  await page.waitForFunction(() => window.__editor.getState().masterMidiId === null);
+  await keyboard.click();
+  await chooser.getByRole('button', { name: 'Studio keyboard', exact: true }).click();
+  await page.waitForFunction(() => window.__editor.getState().masterMidiId === 'master-in');
   await page.evaluate(async () => {
     const s = window.__editor.getState();
     await s.bindMidi('out', s.midiDevices.find(d => d.id === 'master-out'));
+    await s.sequenceEdit([
+      { op: 'node.create', id: 'focus-keys', type: 'midi.input', name: 'Focus keyboard' },
+      { op: 'node.create', id: 'input-transpose', type: 'midi.transpose', data: { semitones: 12 } },
+      { op: 'connect', from: 'focus-keys', output: 'out', to: 'input-transpose', input: 'in' },
+      { op: 'connect', from: 'input-transpose', output: 'out', to: 'out', input: 'in' },
+    ], 'Input routing fixture');
+    s.setWorkspace('patch'); s.select('focus-keys');
   });
+  const inputBefore = await page.evaluate(() => JSON.stringify(window.__editor.getState().document));
+  await page.evaluate(() => window.__masterMidi.send([0x93, 61, 85]));
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '147,73,85'));
+  await page.evaluate(() => window.__editor.getState().select('second'));
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '179,123,0'));
+  await page.locator('[data-id="focus-keys"] .piano').focus();
+  assert.equal(await page.evaluate(() => window.__editor.getState().selected), 'second');
+  assert.equal(await page.evaluate(() => window.__editor.getState().midiTarget), 'focus-keys');
+  await page.evaluate(() => {
+    window.__masterMidi.send([0x93, 62, 86]);
+    window.__masterMidi.send([0xb3, 1, 91]);
+    window.__masterMidi.send([0xe3, 0, 80]);
+    window.__masterMidi.send([0x83, 62, 0]);
+  });
+  await page.waitForFunction(() => ['147,74,86', '179,1,91', '227,0,80', '131,74,0'].every(message => window.__masterMidi.received.some(bytes => bytes.join() === message)));
+  assert.equal(await page.evaluate(() => JSON.stringify(window.__editor.getState().document)), inputBefore);
+  await page.evaluate(() => window.__editor.getState().setWorkspace('live'));
   await page.getByRole('button', { name: 'Select lane Bass', exact: true }).click();
   const before = await page.evaluate(() => JSON.stringify(window.__editor.getState().document));
   await page.evaluate(() => window.__masterMidi.send([0x92, 69, 87]));
@@ -97,11 +168,17 @@ module.exports = async function check(page) {
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.take?.state === 'recording');
   const capturePlans = await page.evaluate(() => window.__workletTraffic.plans);
   await page.getByRole('button', { name: 'Select lane Second', exact: true }).click();
+  // An explicit input overrides the pinned sequencer and uses its own wires.
+  await page.evaluate(() => { const s = window.__editor.getState(); s.setWorkspace('patch'); s.select('focus-keys'); window.__masterMidi.send([0x95, 60, 88]); window.__masterMidi.send([0x85, 60, 0]); });
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '149,72,88') && window.__masterMidi.received.some(bytes => bytes.join() === '133,72,0'));
+  // This input is wired to Bass, so its notes are captured by the existing take.
+  await page.evaluate(() => window.__editor.getState().select('keys'));
   await page.evaluate(() => { for (let note = 74; note < 82; note++) window.__masterMidi.send([0x90, note, 104]); });
   await page.waitForTimeout(140);
   await page.evaluate(() => { for (let note = 74; note < 82; note++) window.__masterMidi.send([0x80, note, 0]); });
   await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '128,81,0'));
   assert.equal(await page.evaluate(() => window.__workletTraffic.plans), capturePlans, 'recorded notes must not install render plans');
+  await page.evaluate(() => window.__editor.getState().setWorkspace('live'));
   await page.getByRole('button', { name: 'Finish recording in Bass, scene 4', exact: true }).click();
   await page.waitForFunction(() => !window.__editor.getState().sequenceBusy && !!window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[3]);
   const captured = await bank(), id = captured.slots[3];
@@ -115,7 +192,7 @@ module.exports = async function check(page) {
   assert.equal(await page.evaluate(() => window.__workletTraffic.plans), launchPlans, 'Live launches must not install render plans');
 
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  await page.waitForFunction(() => !window.__editor.getState().playing && !window.__editor.getState().sequenceBusy);
+  await page.waitForFunction(() => !window.__editor.getState().playing && window.__editor.getState().engineStatus?.playing === false && !window.__editor.getState().sequenceBusy);
   await page.getByRole('button', { name: 'Record arrangement', exact: true }).click();
   await page.waitForFunction(() => window.__editor.getState().recordArmed);
   assert.deepEqual(await state(), { playing: false, armed: true, error: null });

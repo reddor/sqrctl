@@ -595,7 +595,17 @@ label {
 .connection-status { font-size: 11px; color: var(--text-dim); }
 .connection-status.active { color: var(--signal); }
 .connection-scope { width: 100%; display: block; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-input); margin: 14px 0; }
-.connection-scope text { fill: var(--text-dim); font: 18px system-ui; }
+.connection-scope text { fill: var(--text-dim); font: 16px system-ui; }
+.connection-scope .scope-empty { font-size: 20px; paint-order: stroke; stroke: var(--bg-input); stroke-width: 5px; }
+.scope-mode { display: flex; gap: 4px; margin-top: 14px; }
+.scope-mode button { flex: 1; font-size: 11px; }
+.scope-mode button[aria-pressed="true"] { color: var(--signal); border-color: var(--signal); background: var(--bg-input); }
+.scope-clipped { color: var(--warn); font-size: 11px; }
+.waterfall-black-lane { fill: #000; fill-opacity: .2; }
+.waterfall-white-lane { fill: var(--text); fill-opacity: .025; }
+.waterfall-white-key { fill: var(--text-dim); }
+.waterfall-black-key { fill: var(--border); }
+.waterfall-note { stroke: var(--bg-input); stroke-width: .4; }
 .scope-zero { stroke: var(--text-dim); opacity: .5; }
 .scope-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11px; }
 .scope-controls label { display: flex; align-items: center; gap: 5px; }

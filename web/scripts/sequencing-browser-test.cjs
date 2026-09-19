@@ -208,7 +208,7 @@ const fixture = { operations: [
     await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
     await page.setViewportSize({ width: 1600, height: 1000 });
     await require('./master-midi-checks.cjs')(page);
-    checks.push('master keyboard audition, safe destination changes, pattern overdub, armed transport, exact Live slot, unplug cleanup and undo');
+    checks.push('master keyboard selection and piano focus, transformed input recording, safe destination changes, pattern overdub, armed transport, exact Live slot, unplug cleanup and undo');
     await page.screenshot({ path: path.join(artifacts, 'master-midi.png') });
     assert.deepEqual(errors, []); await healthy();
     console.log(JSON.stringify({ checks, screenshots: artifacts }, null, 2));

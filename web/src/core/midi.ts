@@ -107,7 +107,7 @@ export class MidiDevices {
     const duplicate = [...this.bindings.values()].find((b) => b.nodeId !== nodeId && b.device.provider === device.provider && b.device.direction === device.direction && b.device.id === device.id);
     if (duplicate) throw new Error('This device is already assigned to another node in this page. Release it there first.');
     const port = device.provider === 'browser' ? (device.direction === 'input' ? this.access?.inputs.get(device.id) : this.access?.outputs.get(device.id)) : undefined;
-    if (port && port === this.master) throw new Error('This device is the master keyboard. Choose None in the global MIDI controls before assigning it to a node.');
+    if (port && port === this.master) throw new Error('This device is the master keyboard. Disconnect it with the keyboard button in the top bar before assigning it to a node.');
     if (device.provider === 'browser' && (!port || port.state !== 'connected')) throw new Error('The browser device is disconnected. Refresh devices and choose it again.');
     if (previous?.port && previous.port === port) {
       // Re-registering the same port releases held notes in the engine too.

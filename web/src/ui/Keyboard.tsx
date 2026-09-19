@@ -57,6 +57,7 @@ export function Keyboard({ node }: { node: EngineNode }) {
       </div>
     </div>
     <div ref={piano} className="piano" tabIndex={connected ? 0 : -1} aria-label="Virtual keyboard"
+      onFocusCapture={() => useEditor.getState().selectMidiTarget(node.id)}
       onKeyDown={(e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const index = keys.indexOf(e.key.toLowerCase());

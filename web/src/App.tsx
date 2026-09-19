@@ -15,7 +15,6 @@ import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
 import { SequencingWorkspace } from './ui/SequencingWorkspace';
 import { registerPwa } from './core/pwa';
-import { MidiControl } from './ui/MidiControl';
 
 export function App() {
   useLiveConnections();
@@ -85,7 +84,6 @@ export function App() {
     <div className="app">
       <div>
         <Toolbar onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
-        <MidiControl />
         {localRecovery && connected && recovery && <div className="recovery-banner" role="status">
           <span>The saved patch from {new Date(recovery.savedAt).toLocaleString()} could not be loaded automatically.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>

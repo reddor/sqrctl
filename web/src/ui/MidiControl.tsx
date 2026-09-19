@@ -1,25 +1,76 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useEditor } from '../editor/store';
 
 export function MidiControl() {
-  const devices = useEditor(s => s.midiDevices), enabled = useEditor(s => s.browserMidiEnabled);
-  const master = useEditor(s => s.masterMidiId), connected = useEditor(s => s.connected);
-  const target = useEditor(s => s.midiTarget), destination = useEditor(s => s.recordingTarget);
-  const armed = useEditor(s => s.recordArmed), take = useEditor(s => s.engineStatus?.sequencing?.take);
-  const document = useEditor(s => s.document);
-  const live = useEditor(s => s.workspace === 'live' && !s.patternNode);
-  const [busy, setBusy] = useState(false);
-  const recording = !!take && ['pending', 'recording', 'finishing'].includes(take.state);
-  const node = document?.nodes.find(n => n.id === ((armed || recording) && destination ? destination.nodeId : target));
-  const action = async (run: () => Promise<void>) => { setBusy(true); try { await run(); } finally { setBusy(false); } };
-  const subject = destination?.patternId ? 'current pattern' : destination?.slot !== undefined ? `scene ${destination.slot + 1}` : 'arrangement';
-  return <div className="midi-control-bar" role="group" aria-label="Master MIDI controls">
-    <label>Master keyboard<select aria-label="Master keyboard" value={master ?? ''} disabled={!connected || !enabled || busy} onChange={e => void action(() => useEditor.getState().setMasterMidi(e.target.value || null))}>
-      <option value="">None</option>
-      {devices.filter(d => d.provider === 'browser' && d.direction === 'input').map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-    </select></label>
-    {!enabled && <button disabled={!connected || busy} onClick={() => void action(() => useEditor.getState().enableBrowserMidi())}>Enable MIDI</button>}
-    <span className="midi-destination">→ {node ? node.name || node.id : 'Select a sequencer'}</span>
-    <span className={armed || recording ? 'recording-state' : 'muted'} role="status">{armed ? `● Armed · ${subject} · Press Play to record` : recording ? `● Recording ${subject} · Record again to finish` : node ? live ? 'Play notes to audition · ● in an empty slot records notes' : 'Play notes to audition · Record adds notes to this pattern' : 'Choose a lane in Live or a sequencer in Patch'}</span>
-  </div>;
+  const button = useRef<HTMLButtonElement>(null);
+  const devices = useEditor(s => s.midiDevices), master = useEditor(s => s.masterMidiId);
+  const connected = useEditor(s => s.connected);
+  const [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
+  const inputs = devices.filter(d => d.provider === 'browser' && d.direction === 'input');
+  const keyboard = inputs.find(d => d.id === master);
+  useEffect(() => { if (!connected) setOpen(false); }, [connected]);
+  const activate = async () => {
+    setBusy(true);
+    try {
+      if (!useEditor.getState().browserMidiEnabled) await useEditor.getState().enableBrowserMidi();
+      const state = useEditor.getState();
+      if (!state.connected || !state.browserMidiEnabled) return;
+      const available = state.midiDevices.filter(d => d.provider === 'browser' && d.direction === 'input');
+      if (available.length === 1) await state.setMasterMidi(state.masterMidiId === available[0].id ? null : available[0].id);
+      else setOpen(true);
+    } finally { setBusy(false); }
+  };
+  return <>
+    <button ref={button} className="toolbar-icon midi-keyboard-button" aria-label="MIDI keyboard" aria-pressed={!!master}
+      aria-haspopup={inputs.length === 1 ? undefined : 'dialog'} aria-expanded={open}
+      disabled={!connected || busy} title={keyboard ? `${keyboard.name} · ${inputs.length > 1 ? 'Choose MIDI input' : 'Click to disconnect'}` : 'Enable MIDI keyboard'}
+      onClick={() => void activate()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3ZM7.5 12v7M12 5v14M16.5 12v7" /><path d="M6 5h3v7H6ZM15 5h3v7h-3Z" fill="currentColor" /></svg>
+    </button>
+    {open && connected && createPortal(<MidiInputDialog onClose={() => { setOpen(false); button.current?.focus(); }} />, document.body)}
+  </>;
+}
+
+function MidiInputDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const devices = useEditor(s => s.midiDevices), master = useEditor(s => s.masterMidiId);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const inputs = devices.filter(d => d.provider === 'browser' && d.direction === 'input');
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  const close = () => { dialog.current?.close(); onClose(); };
+  const choose = async (id: string | null) => {
+    setBusy(true); setError(null);
+    try {
+      await useEditor.getState().setMasterMidi(id);
+      const state = useEditor.getState();
+      if (state.masterMidiId === id && !state.lastError) close();
+      else setError(state.lastError || 'The keyboard could not connect. Please try again.');
+    } finally { setBusy(false); }
+  };
+  const refresh = async () => {
+    setBusy(true); setError(null);
+    try { await useEditor.getState().enableBrowserMidi(); setError(useEditor.getState().lastError); }
+    finally { setBusy(false); }
+  };
+  return <dialog ref={dialog} className="dialog midi-input-dialog" aria-labelledby="midi-input-title" aria-describedby="midi-input-description"
+    onCancel={event => { event.preventDefault(); close(); }}>
+    <h2 id="midi-input-title">MIDI keyboard</h2>
+    <p id="midi-input-description">{inputs.length ? 'Choose a keyboard to play the selected MIDI input or sequencer. You can also focus an onscreen piano.' : 'No MIDI inputs found. Connect a keyboard, then refresh.'}</p>
+    <div className="midi-input-list">
+      {inputs.map(device => <button key={device.id} aria-pressed={master === device.id} disabled={busy} onClick={() => void choose(device.id)}>
+        <span>{device.name}</span>{master === device.id && <span className="midi-input-connected">Connected</span>}
+      </button>)}
+    </div>
+    {error && <p className="prop-error" role="alert">{error}</p>}
+    <div className="actions">
+      {master && <button disabled={busy} onClick={() => void choose(null)}>Disconnect keyboard</button>}
+      <button disabled={busy} onClick={() => void refresh()}>Refresh</button>
+      <button onClick={close}>Close</button>
+    </div>
+  </dialog>;
 }

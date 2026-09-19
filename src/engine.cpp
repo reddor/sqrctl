@@ -92,9 +92,20 @@ Json monitor_read(Renderer* renderer, const Json& params, const std::string& ses
                          {"peaks", m.peaks}, {"rmsChannels", m.rms_channels}, {"clips", m.clips},
                          {"events", m.events}, {"message", m.message}});
     }
-    Json scope = nullptr;
-    if (result.scope.key && result.scope.count) {
-        const auto& s = result.scope;
+    Json scope = nullptr, midi = nullptr;
+    if (result.scope && result.scope->midi) {
+        const auto& s = *result.scope;
+        Json events = Json::array();
+        for (uint32_t i = 0; i < s.event_count; ++i) {
+            const auto& e = s.events[i];
+            events.push_back({{"sequence", s.total - s.event_count + i + 1}, {"time", double(e.frame) / s.sample_rate},
+                              {"message", e.message}, {"source", std::to_string(e.source)}, {"origin", std::to_string(e.origin)}});
+        }
+        midi = {{"id", selected}, {"generation", std::to_string(s.key) + ":" + std::to_string(s.generation)},
+                {"time", double(result.frame) / s.sample_rate}, {"total", s.total}, {"events", std::move(events)}};
+    }
+    if (result.scope && result.scope->count) {
+        const auto& s = *result.scope;
         Json samples = Json::array();
         for (uint32_t c = 0; c < s.channels; ++c) {
             Json channel = Json::array();
@@ -105,7 +116,7 @@ Json monitor_read(Renderer* renderer, const Json& params, const std::string& ses
         scope = {{"id", selected}, {"sampleRate", s.sample_rate}, {"samples", std::move(samples)}};
     }
     return {{"available", true}, {"frame", std::to_string(result.frame)}, {"limited", result.limited},
-            {"edges", std::move(edges)}, {"scope", std::move(scope)}};
+            {"edges", std::move(edges)}, {"scope", std::move(scope)}, {"midi", std::move(midi)}};
 }
 Engine::Engine(EngineConfig config) : config_(config) {
     if (config.outbox_limit < 4 || config.outbox_limit > 4096)
@@ -612,7 +623,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
     if (m == "midi.control") {
         const std::string id = p.at("nodeId");
         const auto& n = document_.nodes.at(id);
-        if (n.type != "sequencer" || p.at("incarnation") != std::to_string(n.incarnation))
+        if ((n.type != "sequencer" && n.type != "midi.input") || p.at("incarnation") != std::to_string(n.incarnation))
             throw Error("conflict", "Control MIDI destination is no longer available");
         auto& targets = sessions_.at(session).control_targets;
         const bool release = p.value("release", false);

@@ -80,6 +80,8 @@ Phrase-specific launch bundles and collapsible child lanes are a follow-up. For 
 
 ## Playback and recording
 
+The top-bar MIDI keyboard plays the selected sequencer or MIDI input. Focusing an onscreen piano targets its MIDI input without changing the graph selection. An input target takes precedence during recording and follows its existing wires, including MIDI transforms and sequencer capture connections. Otherwise the recording sequencer remains the target while a take is armed or running. Switching targets releases held master-keyboard notes without releasing onscreen-piano or bound-device notes.
+
 The audio renderer owns quantization, playback and capture timing. UI polling only displays status. A launch batch stages each lane, then commits the batch to one common beat; staged lanes cannot start before the commit arrives, including across separate WASM messages. A launch from stopped transport starts immediately. During playback it queues to the selected boundary. Replacing a queued launch on a lane keeps only the newest request.
 
 A lane either follows Arrange, plays a Live pattern, or is stopped in Live. Returning releases only that sequencer's held notes and resumes Arrange at the current song position. MIDI release tails remain instrument behavior. Transport Stop/Seek clears all Live overrides and queued launches. Seek and clip offsets do not chase note-ons that precede the current position. Starting arrangement recording mid-pattern retains phase and captures subsequent note onsets; already sounding notes are not reconstructed.
@@ -96,7 +98,7 @@ These are local performance operations, including on followers. The resulting tr
 | --- | --- |
 | `sequencer.launch` | `{actions: [{nodeId, action: "launch", patternId, loop}], quantization}`. Action also accepts `"stop"` and `"return"`. Quantization is 0–64 beats, default 4. Loop defaults true. Up to 192 different lanes per batch. |
 | `sequencer.record` | `{action: "start" or "stop", nodeId?, patternId?, stopLane?}`. Omit nodeId for arrangement capture; provide a sequencer ID for MIDI capture. Optional patternId starts that pattern in sync with recording; stopLane stops the lane for a new take. The engine command starts playback; UI arming sends no start command until Play or launch. |
-| `midi.control` | `{nodeId, incarnation, events: [{data}]}` sends 1–128 packed MIDI channel messages directly through a sequencer. No device registration or graph edit is required. `{nodeId, incarnation, release: true}` releases this session's controls. Notes, sustain and bend are isolated from other sessions and sequencer playback. |
+| `midi.control` | `{nodeId, incarnation, events: [{data}]}` sends 1–128 packed MIDI channel messages through a sequencer or MIDI input node. No device registration or graph edit is required. `{nodeId, incarnation, release: true}` releases this session's controls. Notes, sustain and bend are isolated from other sessions, onscreen piano notes, device bindings and sequencer playback. |
 | `sequencer.take` | Returns latest take: id, state, mode, start/end beats, spans/notes and incomplete flag. When ready, includes transaction `operations`. Apply those once to insert the take. |
 | `status.sequencing` | `lanes` indexed by node ID, with mode, patternId, start, loop and optional queued state; concise `take` state. Modes: 0 Arrange, 1 Live, 2 stopped in Live. |
 

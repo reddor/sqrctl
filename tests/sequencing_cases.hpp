@@ -22,6 +22,34 @@ void launch(Renderer& r, uint64_t source, const char* pattern, double quantum = 
     CHECK(r.enqueue(e));
 }
 void sequencing_tests() {
+    test("master MIDI through an input follows transforms and records into its wired sequencer", [] {
+        Engine e;
+        edit(e, Json::array({node("keys", "midi.input"),
+            node("transpose", "midi.transpose", Json::object(), "root", {{"semitones", 12}}),
+            node("seq", "sequencer", Json::object(), "root", note_bank()), node("out", "midi.output"),
+            wire("a", "keys", "out", "transpose", "in"), wire("b", "transpose", "out", "seq", "in"), wire("c", "seq", "out", "out", "in")}));
+        const auto before = e.document().json();
+        const auto incarnation = std::to_string(e.document().nodes.at("keys").incarnation);
+        auto control = [&](uint32_t data) {
+            call(e, "midi.control", {{"nodeId", "keys"}, {"incarnation", incarnation}, {"events", {{{"data", data}}}}});
+        };
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"stopLane", true}});
+        render(*e.renderer(), 2400);
+        control(0x91 | (60 << 8) | (83 << 16)); render(*e.renderer(), 2400);
+        control(0x7f40b1); control(0x003c81); render(*e.renderer(), 2400);
+        control(0x0040b1); control(0x4000e1); render(*e.renderer(), 2400);
+        std::vector<Event> events;
+        Event event;
+        while (e.renderer()->poll_midi(event)) events.push_back(event);
+        CHECK(events.size() == 5 && events[0].data == (0x91 | (72 << 8) | (83 << 16)));
+        CHECK(events[2].data == (0x81 | (72 << 8)) && events[4].data == 0x4000e1);
+        call(e, "sequencer.record", {{"action", "stop"}}); render(*e.renderer(), 1);
+        const auto take = call(e, "sequencer.take").at("result");
+        CHECK(take["notes"].size() == 1 && take["notes"][0]["note"] == 72);
+        CHECK(take["notes"][0]["channel"] == 1 && take["notes"][0]["velocity"] == 83);
+        CHECK(std::abs(take["notes"][0]["duration"].get<double>() - .2) < 1e-8);
+        CHECK(e.document().json() == before);
+    });
     test("master control MIDI auditions without wiring and records only performed notes", [] {
         Engine e;
         edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", note_bank()),

@@ -453,6 +453,8 @@ void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
                 const auto output = active_->spec.midi_processors[size_t(route.processor)].source;
                 if (!affected_source(output)) affected[affected_count++] = output;
             }
+    if (!source) monitor_->silence(0, 0, render_frame_);
+    else for (size_t i = 0; i < affected_count; ++i) monitor_->silence(affected[i], origin, render_frame_);
     const auto pending_end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_, [&](const Event& event) {
         return (event.kind == EventKind::midi || event.kind == EventKind::control_midi) && affected_source(event.source) && (!source || event.origin == origin) &&
             std::any_of(active_->spec.midi_processors.begin(), active_->spec.midi_processors.end(),
@@ -685,7 +687,7 @@ void Renderer::midi(const Event& input) noexcept {
         return;
     }
     ++midi_depth_;
-    monitor_->midi(input);
+    monitor_->midi(input, render_frame_);
     for (const auto& route : active_->spec.routes)
         if (route.source == input.source) {
             Event e = input;

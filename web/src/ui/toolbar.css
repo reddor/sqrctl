@@ -41,12 +41,15 @@
 .toolbar .arrangement-record { width: 32px; padding: 0; color: #e7888d; font-size: 18px; }
 .toolbar .arrangement-record.is-recording { background: #67363e; color: #ffb3b9; }
 .toolbar .arrangement-record.is-armed { border-color: #e7888d; background: #412e34; }
-.midi-control-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 6px 14px; border-bottom: 1px solid #3a3e46; background: #202329; font-size: 12px; }
-.midi-control-bar label { display: flex; align-items: center; gap: 8px; color: #bfc9d7; }
-.midi-control-bar select { max-width: 220px; min-width: 100px; }
-.midi-control-bar button { padding: 3px 9px; }
-.midi-destination { color: #b9d8f1; }
-.midi-control-bar .recording-state { color: #f1a0a7; }
+.dialog.midi-input-dialog { margin: auto; width: min(400px, calc(100vw - 32px)); color: var(--text); }
+.midi-input-dialog::backdrop { background: #090c16b8; }
+.midi-input-dialog > p { color: var(--text-dim); line-height: 1.5; }
+.midi-input-dialog > .prop-error { color: var(--danger); }
+.midi-input-list { display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow-y: auto; }
+.midi-input-list button { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; text-align: left; overflow-wrap: anywhere; }
+.midi-input-list button[aria-pressed="true"] { border-color: var(--accent); background: #334151; }
+.midi-input-connected { flex: none; font-size: 11px; color: #9ae0b7; }
+.midi-input-dialog .actions { flex-wrap: wrap; }
 @media (max-width: 1200px) { .toolbar .app-wordmark { display: none; } }
 @media (max-width: 700px) {
   .toolbar { gap: 5px; }

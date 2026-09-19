@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { useEditor } from './store';
+import { emptyMidiHistory, updateMidiHistory, type MidiCapture, type MidiHistory } from './midiWaterfall';
 
 export interface ConnectionReading {
   id: string; kind: 'signal' | 'midi'; available: boolean; ready: boolean; channels: number; voice: boolean;
@@ -8,13 +9,14 @@ export interface ConnectionReading {
   peaks?: number[]; rmsChannels?: number[]; clips?: number;
 }
 export interface ConnectionScope { id: string; sampleRate: number; samples: number[][] }
-export interface MonitorResponse { available: boolean; reason?: string; frame?: string; limited?: boolean; edges?: ConnectionReading[]; scope?: ConnectionScope | null }
+export interface MonitorResponse { available: boolean; reason?: string; frame?: string; limited?: boolean; edges?: ConnectionReading[]; scope?: ConnectionScope | null; midi?: MidiCapture | null }
 interface MonitorState {
   readings: Record<string, ConnectionReading & { active: boolean }>;
   scope: ConnectionScope | null; reason: string; limited: boolean; running: boolean;
   graphIds: string[]; mixerIds: string[];
+  midi: MidiHistory | null;
 }
-export const useConnectionMonitor = create<MonitorState>(() => ({ readings: {}, scope: null, reason: '', limited: false, running: false, graphIds: [], mixerIds: [] }));
+export const useConnectionMonitor = create<MonitorState>(() => ({ readings: {}, scope: null, midi: null, reason: '', limited: false, running: false, graphIds: [], mixerIds: [] }));
 
 // The graph contributes its visible wires, but does not own the shared poller.
 export function useGraphConnections(ids: string[]) {
@@ -37,7 +39,8 @@ export function useLiveConnections() {
     let closed = false, timer: ReturnType<typeof setTimeout>;
     let frame: string | undefined, advanced = 0;
     const events = new Map<string, { count: number; time: number }>();
-    useConnectionMonitor.setState({ readings: {}, scope: null, reason: '', running: false, limited: ids.length + mixerIds.length > 256 });
+    let midi = emptyMidiHistory();
+    useConnectionMonitor.setState({ readings: {}, scope: null, midi: null, reason: '', running: false, limited: ids.length + mixerIds.length > 256 });
     const poll = async () => {
       let delay = 80;
       try {
@@ -56,11 +59,14 @@ export function useLiveConnections() {
           events.set(edge.id, { count: edge.events, time });
           readings[edge.id] = { ...edge, active: running && edge.available && edge.ready && (edge.kind === 'midi' ? now - time < 240 : edge.peak > 1e-5) };
         }
-        useConnectionMonitor.setState({ readings, scope: running ? result.scope ?? null : null, running,
+        if (result.midi?.id === selected) midi = updateMidiHistory(midi, result.midi);
+        else midi = emptyMidiHistory();
+        useConnectionMonitor.setState({ readings, scope: running ? result.scope ?? null : null, midi: result.midi?.id === selected ? midi : null, running,
           reason: result.available ? '' : result.reason ?? 'Monitoring is unavailable on this engine.', limited: !!result.limited || requested.length > 256 });
         if (!result.available) delay = 2000;
       } catch (error) {
-        if (!closed) useConnectionMonitor.setState({ readings: {}, scope: null, running: false, reason: error instanceof Error ? error.message : 'Monitoring is unavailable.' });
+        midi = emptyMidiHistory();
+        if (!closed) useConnectionMonitor.setState({ readings: {}, scope: null, midi: null, running: false, reason: error instanceof Error ? error.message : 'Monitoring is unavailable.' });
         delay = 2000;
       } finally { if (!closed) timer = setTimeout(() => void poll(), delay); }
     };

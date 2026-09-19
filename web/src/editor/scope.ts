@@ -1,6 +1,16 @@
 // A normalized difference estimate rejects noise and follows periodic signals.
-// Analysis uses the bounded, low-rate scope capture, never the audio stream.
+// Downsample only pitch analysis; the displayed waveform and FFT keep full-rate samples.
 export function estimatePeriod(samples: number[], sampleRate: number): number | null {
+  const stride = Math.max(1, Math.ceil(sampleRate / 12000));
+  if (stride > 1) {
+    const reduced = Array.from({ length: Math.floor(samples.length / stride) }, (_, i) => {
+      let sum = 0;
+      for (let j = 0; j < stride; j++) sum += samples[i * stride + j];
+      return sum / stride;
+    });
+    const period = estimatePeriod(reduced, sampleRate / stride);
+    return period === null ? null : period * stride;
+  }
   if (samples.length < 128 || !samples.every(Number.isFinite)) return null;
   const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
   const energy = samples.reduce((sum, v) => sum + (v - mean) ** 2, 0) / samples.length;
@@ -25,13 +35,16 @@ export function estimatePeriod(samples: number[], sampleRate: number): number | 
   return null;
 }
 export function scopeView(channels: number[][], sampleRate: number, stabilize: boolean, milliseconds = 50) {
-  const data = channels[0] ?? [], size = data.length;
-  if (!size) return { channels: [] as number[][], frequency: null, duration: 0, steady: false };
+  // Use the strongest channel for triggering, including right-only stereo signals.
+  const data = channels.reduce((best, channel) => channel.reduce((sum, v) => sum + v * v, 0) > best.reduce((sum, v) => sum + v * v, 0) ? channel : best, [] as number[]);
+  const size = Math.min(...channels.map((c) => c.length)), span = sampleRate * milliseconds / 1000;
+  if (!data.length || !Number.isFinite(sampleRate) || sampleRate <= 0 || size < span + 1)
+    return { channels: [] as number[][], frequency: null, duration: milliseconds, steady: false };
   const period = stabilize ? estimatePeriod(data, sampleRate) : null;
   const mean = data.reduce((a, b) => a + b, 0) / size;
   const trigger = (Math.min(...data) + Math.max(...data)) / 2;
   const steady = data.every((v) => Math.abs(v - mean) < Math.max(1e-5, Math.abs(mean) * 1e-5));
-  let span = Math.min(size - 1, period ? period * 2 : sampleRate * milliseconds / 1000), start = size - 1 - span;
+  let start = size - 1 - span;
   let locked = false;
   if (period) {
     // The midpoint is independent of how many partial cycles the capture contains.
@@ -42,9 +55,16 @@ export function scopeView(channels: number[][], sampleRate: number, stabilize: b
         start = i - 1 + (trigger - data[i - 1]) / (data[i] - data[i - 1]); locked = true; break;
       }
   }
-  const wave = channels.map((values) => Array.from({ length: 256 }, (_, i) => {
-    const x = Math.max(0, Math.min(size - 1, start + i / 255 * span)), at = Math.floor(x), t = x - at;
+  // Keep at least one point per input sample: a long window must not alias high pitches.
+  const points = Math.max(256, Math.ceil(span) + 1);
+  const wave = channels.map((values) => Array.from({ length: points }, (_, i) => {
+    const x = Math.max(0, Math.min(size - 1, start + i / (points - 1) * span)), at = Math.floor(x), t = x - at;
     return values[at] * (1 - t) + values[Math.min(size - 1, at + 1)] * t;
   }));
   return { channels: wave, frequency: locked && period ? sampleRate / period : null, duration: span / sampleRate * 1000, steady };
+}
+
+export function waveformPath(samples: number[]) {
+  // Clip the display only. Meter readings and spectral analysis retain the actual level.
+  return samples.map((v, i) => `${i ? 'L' : 'M'}${(48 + i / (samples.length - 1) * 528).toFixed(2)} ${(110 - Math.max(-1, Math.min(1, v)) * 90).toFixed(2)}`).join(' ');
 }
