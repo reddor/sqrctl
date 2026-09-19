@@ -8,6 +8,7 @@ import { guessWsUrl } from '../core/config';
 // way, so the editor behaves the same.
 export function ConnectDialog({ onClose }: { onClose: () => void }) {
   const connect = useEditor((s) => s.connect);
+  const remoteAvailable = useEditor((s) => s.transportKind === 'ws');
   const [kind, setKind] = useState<TransportKind>(() => useEditor.getState().transportKind ?? 'local');
   const [wsUrl, setWsUrl] = useState(() => useEditor.getState().wsUrl ?? guessWsUrl());
   const [error, setError] = useState<string | null>(null);
@@ -15,7 +16,7 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
   const doConnect = async () => {
     setError(null);
     try {
-      await connect(kind, kind === 'ws' ? { wsUrl } : undefined);
+      await connect(remoteAvailable ? kind : 'local', remoteAvailable && kind === 'ws' ? { wsUrl } : undefined);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -27,15 +28,15 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="connect-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="connect-title">Connect to engine</h2>
 
-        <div className="row">
+        {remoteAvailable && <div className="row">
           <label htmlFor="connect-kind" style={{ width: 70 }}>Transport</label>
           <select id="connect-kind" value={kind} onChange={(e) => setKind(e.target.value as TransportKind)} style={{ flex: 1 }}>
             <option value="local">Local WASM engine (AudioWorklet)</option>
             <option value="ws">Remote WebSocket server</option>
           </select>
-        </div>
+        </div>}
 
-        {kind === 'ws' && (
+        {remoteAvailable && kind === 'ws' && (
           <div className="row">
             <label htmlFor="connect-url" style={{ width: 70 }}>URL</label>
             <input id="connect-url" type="url" spellCheck={false} value={wsUrl} onChange={(e) => setWsUrl(e.target.value)} style={{ flex: 1, minWidth: 0 }} />

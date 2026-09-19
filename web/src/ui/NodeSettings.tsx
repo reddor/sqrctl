@@ -13,6 +13,9 @@ const fields: Record<string, Field[]> = {
   'audio.input': [{ key: 'channels', label: 'Channels', default: 2, min: 1, max: 32 }],
   feedback: [{ key: 'channels', label: 'Channels', default: 1, min: 1, max: 32 }],
   'midi.transpose': [{ key: 'semitones', label: 'Semitones', default: 0, min: -127, max: 127 }],
+  'midi.note': [{ key: 'channel', label: 'Channel (0–15)', default: 0, min: 0, max: 15 }],
+  'midi.to_float': [{ key: 'mode', label: 'MIDI value', default: 'cc', choices: ['cc', 'note', 'velocity', 'gate', 'pitchbend', 'pressure'] }, { key: 'controller', label: 'CC number', default: 1, min: 0, max: 127 }, { key: 'channel', label: 'Channel (0–15, -1 = all)', default: -1, min: -1, max: 15 }],
+  'midi.arpeggiator': [{ key: 'direction', label: 'Direction', default: 'up', choices: ['up', 'down', 'updown'] }, { key: 'octaves', label: 'Octaves', default: 1, min: 1, max: 4 }],
   'midi.filter': [{ key: 'channel', label: 'Channel (0–15, -1 = all)', default: -1, min: -1, max: 15 }, { key: 'low', label: 'Lowest note', default: 0, min: 0, max: 127 }, { key: 'high', label: 'Highest note', default: 127, min: 0, max: 127 }],
 };
 
@@ -24,11 +27,13 @@ export function NodeSettings({ node }: { node: EngineNode }) {
   const [error, setError] = useState('');
   const channelSource = (Array.isArray(node.data.channels) ? node.data.channels : [0]).join(', ');
   const [channels, setChannels] = useState(channelSource);
-  const dirty = JSON.stringify(data) !== base || (node.type === 'channel.map' && channels !== channelSource);
+  const intervalSource = (Array.isArray(node.data.intervals) ? node.data.intervals : [0, 4, 7]).join(', ');
+  const [intervals, setIntervals] = useState(intervalSource);
+  const dirty = JSON.stringify(data) !== base || (node.type === 'channel.map' && channels !== channelSource) || (node.type === 'midi.chord' && intervals !== intervalSource);
   const [pending, setPending] = useState(false);
-  useEffect(() => { if (!dirty) { setData(JSON.parse(source)); setBase(source); setChannels(channelSource); } }, [source, dirty, channelSource]);
+  useEffect(() => { if (!dirty) { setData(JSON.parse(source)); setBase(source); setChannels(channelSource); setIntervals(intervalSource); } }, [source, dirty, channelSource, intervalSource]);
   const put = (key: string, value: unknown) => setData((d) => ({ ...d, [key]: value }));
-  if (!schema && node.type !== 'channel.map') return null;
+  if (!schema && node.type !== 'channel.map' && node.type !== 'midi.chord') return null;
   return <form className="prop-section node-settings" aria-label="Node settings" onSubmit={(e) => {
     e.preventDefault();
     if (source !== base && dirty) { setError('Settings changed elsewhere. Reload before applying this draft.'); return; }
@@ -37,9 +42,10 @@ export function NodeSettings({ node }: { node: EngineNode }) {
       const settings = { ...data };
       for (const f of schema ?? []) if (!f.choices) settings[f.key] = numeric(data[f.key] ?? f.default);
       if (node.type === 'channel.map') settings.channels = channels.split(',').map(numeric);
+      if (node.type === 'midi.chord') settings.intervals = intervals.split(',').map(numeric);
       setPending(true);
       void useEditor.getState().setNodeData(node.id, settings, base).then((ok) => {
-        if (ok) { const saved = useEditor.getState().document?.nodes.find((n) => n.id === node.id)?.data ?? settings; setData(saved); setBase(JSON.stringify(saved)); setChannels((Array.isArray(saved.channels) ? saved.channels : [0]).join(', ')); setError(''); }
+        if (ok) { const saved = useEditor.getState().document?.nodes.find((n) => n.id === node.id)?.data ?? settings; setData(saved); setBase(JSON.stringify(saved)); setChannels((Array.isArray(saved.channels) ? saved.channels : [0]).join(', ')); setIntervals((Array.isArray(saved.intervals) ? saved.intervals : [0, 4, 7]).join(', ')); setError(''); }
         else setError(useEditor.getState().lastError ?? 'Invalid settings.');
       }).finally(() => setPending(false));
     } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
@@ -48,7 +54,11 @@ export function NodeSettings({ node }: { node: EngineNode }) {
     <div className="section-title">Settings</div>
     {schema?.map((f) => <label key={f.key}>{f.label}{f.choices ? <select aria-label={f.label} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)}>{f.choices.map((c) => <option key={c}>{c}</option>)}</select> : <input aria-label={f.label} type="number" min={f.min} max={f.max} step={1} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)} required />}</label>)}
     {node.type === 'channel.map' && <label>Source channels (0–31)<input aria-label="Source channels" value={channels} onChange={(e) => setChannels(e.target.value)} /><span>Comma-separated; repeat a channel to duplicate it.</span></label>}
-    <div className="selection-actions"><button className="tiny" type="submit" disabled={!dirty}>Apply settings</button>{dirty && <button className="tiny" type="button" onClick={() => { setData(JSON.parse(source)); setBase(source); setChannels(channelSource); setError(''); }}>Reload settings</button>}</div>
+    {node.type === 'midi.chord' && <label>Chord intervals (semitones)<input aria-label="Chord intervals" value={intervals} onChange={(e) => setIntervals(e.target.value)} /><span>Include 0 for the root. Major: 0, 4, 7 · Minor: 0, 3, 7</span></label>}
+    {node.type === 'midi.note' && <p>Play transport, then drive gate above 0.5 to send a note. Note and velocity use MIDI values 0–127.</p>}
+    {node.type === 'midi.arpeggiator' && <p>Hold MIDI notes and play transport. Rate is beats per step (0.25 = sixteenths); gate is the note length as a fraction of each step.</p>}
+    {node.type === 'midi.to_float' && <p>CC, velocity and pressure output 0–1; note outputs 0–127; gate outputs 0 or 1; pitchbend outputs −1–1.</p>}
+    <div className="selection-actions"><button className="tiny" type="submit" disabled={!dirty}>Apply settings</button>{dirty && <button className="tiny" type="button" onClick={() => { setData(JSON.parse(source)); setBase(source); setChannels(channelSource); setIntervals(intervalSource); setError(''); }}>Reload settings</button>}</div>
     {error && <p className="prop-error" role="alert">{error}</p>}
     </fieldset>
   </form>;

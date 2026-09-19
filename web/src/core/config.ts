@@ -8,7 +8,7 @@
 //   1. window.SQRCTL_CONFIG = { wsUrl, localEngine }
 //   2. a query parameter:  ?wsUrl=wss://host/sqrctl
 //   3. a served file:      /sqrctl.config.json
-//   4. same-origin guess:   ws(s)://<this host>/sqrctl
+// Without configuration, only the local WASM engine is used.
 //
 // `localEngine: false` forces the remote path even without an explicit URL.
 export interface SqrctlConfig {
@@ -33,13 +33,13 @@ const read = (raw: SqrctlConfig): SqrctlConfig => {
 
 export async function resolveConfig(): Promise<SqrctlConfig> {
   const cfg = read(window.SQRCTL_CONFIG ?? {});
-  if (cfg.wsUrl) return cfg;
+  if (cfg.wsUrl || cfg.localEngine !== undefined) return cfg;
   // Try a served config file.
   try {
-    const res = await fetch('/sqrctl.config.json', { mode: 'no-cors' });
+    const res = await fetch('/sqrctl.config.json', { cache: 'no-store' });
     if (res.ok) {
       const json = (await res.json()) as SqrctlConfig;
-      if (json.wsUrl) return { ...cfg, ...json };
+      if (json && typeof json === 'object') return read(json);
     }
   } catch {
     /* not served; fall through */

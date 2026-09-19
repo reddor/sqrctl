@@ -99,6 +99,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     require(!input.root.outputs.empty() && input.root.outputs.size() <= 2,
             "Tiny export requires mono or stereo output");
     require(input.samples.empty(), "Tiny export does not yet package sample assets");
+    require(input.midi_processors.empty(), "Tiny export does not yet support MIDI generator/processor nodes");
     PlanSpec plan = input;
     plan.probes.clear();
     std::vector<Program*> programs{&plan.root};

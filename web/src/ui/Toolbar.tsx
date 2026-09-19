@@ -52,7 +52,7 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSe
     file.text().then((text) => useEditor.getState().loadDocument(text)).catch(useEditor.getState().reportError);
     event.target.value = '';
   };
-  const saveHint = transportKind === 'local' && autosavedAt ? `Recovery copy saved ${new Date(autosavedAt).toLocaleTimeString()}` : dirty ? 'Patch has changes since the last export' : 'No changes since the last export';
+  const saveHint = transportKind === 'local' && autosavedAt ? `Patch saved on this device ${new Date(autosavedAt).toLocaleTimeString()}` : dirty ? 'Patch has changes since the last export' : 'No changes since the last export';
 
   return <header className="toolbar" aria-label="Application and transport">
     <div className="toolbar-navigation">
@@ -62,11 +62,13 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSe
     <TransportBar />
     <div className="toolbar-project">
       <span className="app-wordmark">SQRCTL</span>
-      <button className="engine-button" onClick={onOpenConnect} aria-label="Connect to engine" title={`Connect to engine · ${connectionStatus}`}>
+      {transportKind === 'ws' ? <button className="engine-button" onClick={onOpenConnect} aria-label="Connect to engine" title={`Connect to engine · ${connectionStatus}`}>
         <span className={`engine-dot ${connected ? 'online' : ''}`} />
-        {transportKind === 'local' ? 'Local' : transportKind === 'ws' ? 'WebSocket' : 'Connect'}
+        WebSocket
         <span className="engine-chevron">⌄</span>
-      </button>
+      </button> : <span className="engine-button" title={`Local engine · ${connectionStatus}`}>
+        <span className={`engine-dot ${connected ? 'online' : ''}`} />Local
+      </span>}
       {!connected && transportKind && <button onClick={() => void useEditor.getState().reconnect()}>Reconnect</button>}
       <span className="toolbar-divider" />
       <div className="toolbar-group">

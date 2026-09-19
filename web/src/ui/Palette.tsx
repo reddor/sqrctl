@@ -19,6 +19,7 @@ export function Palette() {
   for (const t of types.values()) {
     if (t.type === 'master' || t.type === 'mixer.sum') continue;
     if (t.type.startsWith('mixer.') && document && inInstrument(document, currentGroup)) continue;
+    if (['midi.note', 'midi.arpeggiator'].includes(t.type) && document && inInstrument(document, currentGroup)) continue;
     const cat = categoryOf(t.type).name;
     if (!byCategory.has(cat)) byCategory.set(cat, []);
     byCategory.get(cat)!.push(t.type);

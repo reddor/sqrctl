@@ -15,7 +15,7 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
 }, String(value));
 (async () => {
   let browser, page, log = '';
-  const server = native ? spawn(native, ['--port', String(port), '--webroot', path.join(root, 'build/native/web'), '--live'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const server = native ? spawn(native, ['--port', String(port), '--webroot', process.argv[3] || path.join(root, 'build/native/web'), '--live'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     : spawn(process.execPath, [path.join(root, 'web/node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: path.join(root, 'web'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stdout.on('data', (data) => { log += data; }); server.stderr.on('data', (data) => { log += data; });
   try {
@@ -30,6 +30,7 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
       localStorage.setItem(`sqrctl.recovery.v1:ws://${location.host}/sqrctl`, 'invalid old recovery');
       localStorage.setItem('sqrctl.recovery.v1:local', 'invalid old local recovery');
     });
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url); await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected, null, { timeout: 45000 });
     const file = path.join(root, 'build/mixer-browser-example.json');
@@ -47,15 +48,18 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
     await page.locator('.toolbar input[type=file]').setInputFiles(file);
     const panel = page.getByRole('region', { name: 'Global mixer', exact: true });
     const bass = page.locator('[data-mixer-id="bass"]'), lead = page.locator('[data-mixer-id="lead"]');
+    assert.equal(await page.getByRole('button', { name: 'Mixer', exact: true }).getAttribute('aria-expanded'), 'false');
+    await page.getByRole('button', { name: 'Mixer', exact: true }).click();
     await bass.getByRole('button', { name: 'Bass', exact: true }).waitFor();
     const toolbar = page.locator('.toolbar');
     assert.equal(await page.locator('.mixer-toolbar').count(), 0);
-    await toolbar.getByRole('button', { name: 'Connect to engine', exact: true }).click();
-    const connectDialog = page.getByRole('dialog', { name: 'Connect to engine', exact: true });
-    assert.equal(await connectDialog.getByLabel('Transport', { exact: true }).inputValue(), native ? 'ws' : 'local');
-    await connectDialog.getByLabel('Transport', { exact: true }).selectOption('ws');
-    assert.equal(await connectDialog.getByLabel('URL', { exact: true }).inputValue(), `ws://127.0.0.1:${port}/sqrctl`);
-    await connectDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    if (native) {
+      await toolbar.getByRole('button', { name: 'Connect to engine', exact: true }).click();
+      const connectDialog = page.getByRole('dialog', { name: 'Connect to engine', exact: true });
+      assert.equal(await connectDialog.getByLabel('Transport', { exact: true }).inputValue(), 'ws');
+      assert.equal(await connectDialog.getByLabel('URL', { exact: true }).inputValue(), `ws://127.0.0.1:${port}/sqrctl`);
+      await connectDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    } else assert.equal(await toolbar.getByRole('button', { name: 'Connect to engine', exact: true }).count(), 0);
     const position = toolbar.getByLabel('Play position in beats', { exact: true });
     const waitBeat = (beat) => page.waitForFunction((expected) => Math.abs(window.__editor.getState().engineStatus.beat - expected) < .001, beat);
     await toolbar.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -87,7 +91,7 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
       await peer.close();
     }
     await page.screenshot({ path: path.join(root, `build/transport-${native ? 'native' : 'wasm'}.png`) });
-    const panelBox = await panel.boundingBox(), graphBox = await page.locator('.app > .body').boundingBox();
+    const panelBox = await panel.boundingBox(), graphBox = await page.locator('.workspace-content > .body').boundingBox();
     assert.ok(panelBox.y + panelBox.height <= graphBox.y + 1, 'Mixer is above the graph');
     const scroller = panel.locator('.mixer-console');
     const scrollState = () => scroller.evaluate((el) => ({ top: el.scrollTop, remaining: el.scrollHeight - el.clientHeight - el.scrollTop, height: el.clientHeight }));
@@ -116,6 +120,22 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
     await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     assert.ok((await bass.boundingBox()).width <= 90, 'Compact DAW channel strip');
     await page.waitForFunction(() => Number(document.querySelector('[data-mixer-id="bass"] [aria-label="Left output level"]')?.getAttribute('aria-valuenow')) > -20);
+    for (const view of ['Arrange', 'Live']) {
+      await toolbar.getByRole('button', { name: view, exact: true }).click();
+      assert.equal(await page.locator('.react-flow').count(), 0, 'The patch graph is unmounted');
+      await bass.getByRole('button', { name: 'Mute channel' }).click();
+      await page.waitForFunction(() => ['Left', 'Right'].every(side =>
+        Number(document.querySelector(`[data-mixer-id="bass"] [aria-label="${side} output level"]`)?.getAttribute('aria-valuenow')) === -60));
+      await bass.getByRole('button', { name: 'Mute channel' }).click();
+      await page.waitForFunction(() => ['Left', 'Right'].every(side =>
+        Number(document.querySelector(`[data-mixer-id="bass"] [aria-label="${side} output level"]`)?.getAttribute('aria-valuenow')) > -20));
+      await toolbar.getByRole('button', { name: 'Mixer', exact: true }).click();
+      assert.equal(await panel.count(), 0);
+      await toolbar.getByRole('button', { name: 'Mixer', exact: true }).click();
+      await page.waitForFunction(() => Number(document.querySelector('[data-mixer-id="bass"] [aria-label="Left output level"]')?.getAttribute('aria-valuenow')) > -20);
+    }
+    await toolbar.getByRole('button', { name: 'Patch', exact: true }).click();
+    await page.locator('.react-flow').waitFor();
     const levels = await bass.getByRole('meter').evaluateAll((meters) => meters.map((m) => Number(m.getAttribute('aria-valuenow'))));
     assert.ok(levels[0] > levels[1] + 4, 'Independent left/right RMS meters');
     await bass.getByRole('button', { name: 'Solo channel' }).click();
@@ -200,7 +220,7 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
     assert.ok(Math.abs((await scrollState()).remaining) < 1, 'Reopening starts at the regular controls');
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
-    console.log(`PASS ${native ? 'native WebSocket' : 'WASM'} transport and mixer: beat clock/seek/tempo/playback, connection URL, recovery policy, top layout, stereo RMS, mute/solo, clip hold/reset, faders, aux knobs/undo, independent copies, bus deletion/undo, and visibility`);
+    console.log(`PASS ${native ? 'native WebSocket' : 'WASM'} transport and mixer: beat clock/seek/tempo/playback, connection URL, recovery policy, top layout, stereo RMS across Patch/Arrange/Live, mute/solo, clip hold/reset, faders, aux knobs/undo, independent copies, bus deletion/undo, and visibility`);
   } catch (error) {
     console.error(log);
     if (page) { console.error(await page.evaluate(() => ({ error: window.__editor?.getState().lastError, connected: window.__editor?.getState().connected }))); await page.screenshot({ path: path.join(root, 'build/mixer-failure.png') }); }

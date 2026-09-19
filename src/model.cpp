@@ -85,6 +85,10 @@ const std::map<std::string, Descriptor>& registry() {
         add("midi.transpose", {midi_port("in")}, {midi_port("out")});
         add("midi.filter", {midi_port("in")}, {midi_port("out")});
         add("midi.merge", {midi_port("in")}, {midi_port("out")});
+        add("midi.note", {signal("note", {60}), signal("gate"), signal("velocity", {100})}, {midi_port("out")});
+        add("midi.to_float", {midi_port("in")}, {signal("out")});
+        add("midi.chord", {midi_port("in")}, {midi_port("out")});
+        add("midi.arpeggiator", {midi_port("in"), signal("rate", {.25f}), signal("gate", {.5f})}, {midi_port("out")});
         add("sequencer", {midi_port("in")}, {midi_port("out")});
         add("automation", {}, {signal("out")});
         return r;
@@ -281,11 +285,11 @@ std::vector<Port> Document::inputs(const Node& n) const {
         for (const auto& [id, c] : nodes)
             if (c.parent == n.id && c.type == "group.input")
                 out.push_back({c.data.at("port"), c.data.value("kind", std::string("signal")),
-                               c.parameters.value("default", std::vector<float>{0})});
+                               c.data.value("kind", std::string("signal")) == "midi" ? std::vector<float>{} : c.parameters.value("default", std::vector<float>{0})});
         return out;
     }
     if (n.type == "group.output")
-        return {{"in", n.data.value("kind", std::string("signal")), {0}}};
+        return {{"in", n.data.value("kind", std::string("signal")), n.data.value("kind", std::string("signal")) == "midi" ? std::vector<float>{} : std::vector<float>{0}}};
     auto it = registry().find(n.type);
     auto ports = it == registry().end() ? std::vector<Port>{} : it->second.inputs;
     if (n.type == "mixer.channel" && n.data.contains("sends") && n.data.at("sends").is_object())
@@ -464,6 +468,41 @@ void Document::validate(bool allow_unknown) const {
         }
         if (n.type == "midi.transpose")
             require(std::abs(n.data.value("semitones", 0)) <= 127, "Transpose out of range");
+        if (n.type == "midi.note" || n.type == "midi.to_float" || n.type == "midi.chord" || n.type == "midi.arpeggiator") {
+            auto integer = [&](const char* key, int fallback, int low, int high) {
+                require(!n.data.contains(key) || n.data.at(key).is_number_integer(), "MIDI settings require integers");
+                const auto value = n.data.value(key, int64_t(fallback));
+                require(value >= low && value <= high, "MIDI setting out of range");
+            };
+            if (n.type == "midi.note" || n.type == "midi.to_float")
+                integer("channel", n.type == "midi.note" ? 0 : -1, n.type == "midi.note" ? 0 : -1, 15);
+            if (n.type == "midi.to_float") {
+                integer("controller", 1, 0, 127);
+                const auto mode = n.data.value("mode", std::string("cc"));
+                require(mode == "cc" || mode == "note" || mode == "velocity" || mode == "gate" || mode == "pitchbend" || mode == "pressure", "Invalid MIDI conversion mode");
+            }
+            if (n.type == "midi.chord") {
+                const auto intervals = n.data.value("intervals", Json{0, 4, 7});
+                require(intervals.is_array() && !intervals.empty() && intervals.size() <= 16, "Expected 1..16 chord intervals");
+                std::set<int64_t> seen;
+                for (const auto& interval : intervals) {
+                    require(interval.is_number_integer() && interval.get<int64_t>() >= -127 && interval.get<int64_t>() <= 127, "Invalid chord interval");
+                    require(seen.insert(interval.get<int64_t>()).second, "Duplicate chord interval");
+                }
+            }
+            if (n.type == "midi.arpeggiator") {
+                integer("octaves", 1, 1, 4);
+                const auto direction = n.data.value("direction", std::string("up"));
+                require(direction == "up" || direction == "down" || direction == "updown", "Invalid arpeggiator direction");
+            }
+            if (n.type == "midi.note" || n.type == "midi.arpeggiator") {
+                auto parent = n.parent;
+                while (!parent.empty()) {
+                    require(nodes.at(parent).type != "instrument", "MIDI generators belong outside instrument voices; use a regular group");
+                    parent = nodes.at(parent).parent;
+                }
+            }
+        }
         if (n.type == "midi.filter") {
             require(n.data.value("channel", -1) >= -1 && n.data.value("channel", -1) < 16,
                     "Invalid MIDI channel");

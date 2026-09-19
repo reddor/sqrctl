@@ -82,6 +82,17 @@ struct Route {
     uint64_t endpoint{};
     std::vector<MidiStep> steps;
     uint64_t capture{}; // Sequencer input tap; audible pass-through has its own route.
+    int32_t processor{-1};
+};
+enum class MidiProcessorKind : uint32_t { note, control, chord, arpeggiator };
+struct MidiProcessor {
+    uint64_t source{}, target{};
+    MidiProcessorKind kind{};
+    std::array<int32_t, 3> inputs{-1, -1, -1};
+    int32_t channel{-1}, controller{1};
+    uint32_t mode{}, octaves{1};
+    std::vector<int32_t> intervals;
+    bool operator==(const MidiProcessor&) const = default;
 };
 struct InstrumentSpec {
     uint64_t key{};
@@ -187,6 +198,7 @@ struct PlanSpec {
     std::vector<InstrumentSpec> instruments;
     std::vector<Route> routes;
     std::vector<Sequence> sequences;
+    std::vector<MidiProcessor> midi_processors;
     std::vector<Automation> automation;
     std::vector<std::vector<float>> samples;
     std::vector<ProbeSpec> probes;
@@ -225,6 +237,18 @@ struct Event {
     uint32_t channel_index{};
     uint64_t order{}; // Assigned by the audio consumer; stable ordering at equal frames.
     uint64_t revision{}, barrier{};
+};
+struct MidiProcessorRuntime {
+    // Fixed-capacity ownership tracking also handles overlapping notes and merged sources.
+    std::array<Event, 256> held{};
+    uint32_t held_count{}, parameter{UINT32_MAX};
+    float value{};
+    Event sounding;
+    bool gate{}, initialized{}, inhibited{};
+    double next_beat{}, off_beat{};
+    uint64_t step{};
+    struct Pedal { uint64_t source{}, origin{}; uint32_t channel{}; bool down{}; };
+    std::array<Pedal, 64> pedals{};
 };
 template <class T, size_t N> class SpscQueue {
     std::array<T, N> items_{};
@@ -333,6 +357,8 @@ struct PreparedPlan {
     std::vector<StateLocation> locations;
     std::vector<SequenceRuntime> sequences;
     std::vector<AutomationRuntime> automation;
+    std::vector<MidiProcessorRuntime> midi_processors;
+    bool midi_clocked{};
     CoefficientBank coefficients;
     std::array<float, 4097> sine_table{};
     explicit PreparedPlan(PlanSpec input, bool share_work = true);
@@ -368,6 +394,7 @@ class Renderer {
     float tempo_{120};
     bool playing_{};
     bool recording_{};
+    uint32_t midi_depth_{}, midi_work_{};
     uint64_t record_source_{};
     bool external_output_{true};
     uint32_t quantum_{render_quantum};
@@ -375,6 +402,9 @@ class Renderer {
     void dispatch(const Event&) noexcept;
     bool schedule(Event) noexcept;
     void midi(const Event&) noexcept;
+    void midi_processor(uint32_t, const Event&) noexcept;
+    void midi_tick() noexcept;
+    void release_midi(uint32_t, uint64_t frame) noexcept;
     void all_notes_off(uint64_t source = 0, uint64_t origin = 0) noexcept;
     void render_parameters(uint32_t) noexcept;
     void sequence_event(const Sequence&, SequenceRuntime&, const SequenceEvent&) noexcept;

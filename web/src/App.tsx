@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from './editor/store';
+import { useLiveConnections } from './editor/monitor';
 import { GraphEditor } from './ui/GraphEditor';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Palette } from './ui/Palette';
@@ -13,10 +14,12 @@ import { PatternEditor, type PatternEditorHandle } from './ui/PatternEditor';
 import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
 import { SequencingWorkspace } from './ui/SequencingWorkspace';
+import { registerPwa } from './core/pwa';
 
 export function App() {
+  useLiveConnections();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [mixerOpen, setMixerOpen] = useState(true);
+  const [mixerOpen, setMixerOpen] = useState(false);
   const [editorMixerOpen, setEditorMixerOpen] = useState(false);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
@@ -37,12 +40,8 @@ export function App() {
   useEffect(() => { if (!patternNode) setEditorMixerOpen(false); }, [patternNode]);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
 
-  // On load, prefer a server-provided WebSocket endpoint (remote/multiplayer
-  // engine). Otherwise try the bundled local WASM engine; if that is not
-  // available (e.g. the editor is served by a plain HTTP server), fall back to
-  // a same-origin WebSocket. Either path speaks the identical protocol, so the
-  // editor is the same. Failures surface in the status bar and reopen the
-  // connect dialog.
+  // A remote engine must be configured explicitly. Local startup failures stay
+  // local, including offline launches; never probe a WebSocket server.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -56,16 +55,11 @@ export function App() {
         }
         return;
       }
+      void registerPwa();
       try {
         await connect('local');
-      } catch {
-        // No local engine available (not served by the Vite dev server): try a
-        // same-origin WebSocket endpoint instead.
-        try {
-          await connect('ws');
-        } catch {
-          setDialogOpen(true);
-        }
+      } catch (error) {
+        useEditor.getState().reportError(error);
       }
     })();
     return () => { cancelled = true; };
@@ -86,8 +80,8 @@ export function App() {
     <div className="app">
       <div>
         <Toolbar onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
-        {localRecovery && recovery && <div className="recovery-banner" role="status">
-          <span>A recovery copy from {new Date(recovery.savedAt).toLocaleString()} is available.</span>
+        {localRecovery && connected && recovery && <div className="recovery-banner" role="status">
+          <span>The saved patch from {new Date(recovery.savedAt).toLocaleString()} could not be loaded automatically.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
           <button onClick={() => useEditor.getState().discardRecovery()}>Discard recovery</button>
         </div>}

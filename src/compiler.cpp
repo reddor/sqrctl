@@ -285,6 +285,11 @@ class Builder {
                 cache[n.id + "/output/out"] = out;
                 result = port == "pre" ? pre : out;
             }
+        } else if (n.type == "midi.to_float") {
+            Op op;
+            op.kernel = Kernel::parameter;
+            op.key = parameter_key(n, "output", 0);
+            result.push_back(emit(op));
         } else if (n.type == "automation") {
             const auto lane = compile_automation(n);
             for (uint32_t c = 0; c < lane.targets.size(); ++c) {
@@ -495,7 +500,8 @@ void trace_midi(const Document& d, const std::string& id, const std::string& por
     if (!path.insert(token).second)
         throw Error("cycle", "MIDI cycle at " + token);
     const auto& n = d.nodes.at(id);
-    if (n.type == "midi.input" || n.type == "sequencer") {
+    if (n.type == "midi.input" || n.type == "sequencer" || n.type == "midi.note" ||
+        n.type == "midi.chord" || n.type == "midi.arpeggiator") {
         auto source = route;
         source.source = stable_key(id + ":" + std::to_string(n.incarnation));
         std::reverse(source.steps.begin(), source.steps.end());
@@ -512,7 +518,7 @@ void trace_midi(const Document& d, const std::string& id, const std::string& por
     if (n.type == "group.input") {
         target = n.parent;
         input = n.data.at("port");
-    } else if (n.type == "group") {
+    } else if (n.type == "group" || n.type == "instrument") {
         for (const auto& [cid, c] : d.nodes)
             if (c.parent == id && c.type == "group.output" && c.data.at("port") == port) {
                 target = cid;
@@ -566,6 +572,40 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
     p.revision = d.revision;
     std::map<std::string, uint32_t> instruments;
     Builder b(d, p, assets, optimize, instruments);
+    std::map<std::string, uint32_t> midi_processors;
+    for (const auto& [id, n] : d.nodes) {
+        if (n.type != "midi.note" && n.type != "midi.to_float" && n.type != "midi.chord" && n.type != "midi.arpeggiator") continue;
+        if (p.midi_processors.size() >= 128) throw Error("capacity", "Too many MIDI processors");
+        MidiProcessor processor;
+        processor.source = stable_key(id + ":" + std::to_string(n.incarnation));
+        if (n.type == "midi.note") {
+            processor.kind = MidiProcessorKind::note;
+            processor.channel = n.data.value("channel", 0);
+        } else if (n.type == "midi.to_float") {
+            processor.kind = MidiProcessorKind::control;
+            processor.target = parameter_key(n, "output", 0);
+            processor.channel = n.data.value("channel", -1);
+            processor.controller = n.data.value("controller", 1);
+            const auto mode = n.data.value("mode", std::string("cc"));
+            processor.mode = mode == "note" ? 1 : mode == "velocity" ? 2 : mode == "gate" ? 3 : mode == "pitchbend" ? 4 : mode == "pressure" ? 5 : 0;
+        } else if (n.type == "midi.chord") {
+            processor.kind = MidiProcessorKind::chord;
+            processor.intervals = n.data.value("intervals", std::vector<int32_t>{0, 4, 7});
+        } else {
+            processor.kind = MidiProcessorKind::arpeggiator;
+            processor.octaves = n.data.value("octaves", 1u);
+            const auto direction = n.data.value("direction", std::string("up"));
+            processor.mode = direction == "down" ? 1 : direction == "updown" ? 2 : 0;
+        }
+        size_t input_index = 0;
+        for (const auto& port : d.inputs(n)) if (port.kind == "signal") {
+            const auto signal = b.input(n, port.id);
+            if (signal.size() != 1) throw Error("invalid_midi", "MIDI generator controls must be mono");
+            processor.inputs[input_index++] = int32_t(signal[0]);
+        }
+        midi_processors[id] = uint32_t(p.midi_processors.size());
+        p.midi_processors.push_back(std::move(processor));
+    }
     std::vector<Signal> sinks;
     // Additional audio.output nodes remain available as additive output sinks.
     if (master.parameters.contains("audio") || std::any_of(d.edges.begin(), d.edges.end(), [](const auto& pair) {
@@ -598,7 +638,13 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
     for (const auto& [id, n] : d.nodes) {
         int32_t instrument = -1;
         uint64_t endpoint = 0;
-        if (n.type == "instrument" && instruments.contains(id))
+        if (midi_processors.contains(id)) {
+            Route route;
+            route.processor = int32_t(midi_processors.at(id));
+            for (const auto& [eid, e] : d.edges)
+                if (e.to == id && e.input == "in") trace_midi(d, e.from, e.output, route, {}, p.routes);
+            continue;
+        } else if (n.type == "instrument" && instruments.contains(id))
             instrument = instruments.at(id);
         else if (n.type == "midi.output")
             endpoint = stable_key(id + ":" + std::to_string(n.incarnation));

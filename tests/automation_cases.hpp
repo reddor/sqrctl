@@ -62,7 +62,7 @@ void automation_tests() {
         stop.kind = EventKind::stop;
         CHECK(r->enqueue(stop));
         const auto idle = render(*r, 1);
-        CHECK(idle[0][0] == 0 && idle[1][0] == 2);
+        CHECK(idle[0][0] == 2 && idle[1][0] == 0);
         d.nodes.at("lane").data["enabled"] = false;
         r = renderer(d);
         start(*r);
@@ -191,10 +191,11 @@ void automation_tests() {
         Event stop;
         stop.kind = EventKind::stop;
         CHECK(r->enqueue(stop));
-        CHECK(render(*r, 1, 1)[0][0] == 0);
+        CHECK(std::abs(render(*r, 1, 1)[0][0] - (.25f + 1.0f / 48000)) < 1e-6);
         seek.value = .75f;
         CHECK(r->enqueue(seek));
-        CHECK(render(*r, 1, 1)[0][0] == 0);
+        const auto stopped = render(*r, 4096, 1)[0];
+        CHECK(std::all_of(stopped.begin(), stopped.end(), [](float value) { return value == .75f; }));
         start(*r);
         CHECK(std::abs(render(*r, 1, 1)[0][0] - .75f) < 1e-6);
     });

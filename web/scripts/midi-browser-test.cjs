@@ -30,13 +30,15 @@ const { chromium } = require('playwright');
       Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => access, configurable: true });
       window.__midiFixture = { input, output, access, received, send(bytes) { input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) })); } };
     });
+    await require('./seed-local-patch.cjs')(page);
     await page.goto('http://127.0.0.1:5210');
     await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
     const ids = await page.evaluate(async () => {
       const s = window.__editor.getState(), ids = {};
       await s.deleteSelection(s.document.nodes.filter((n) => n.id !== 'root').map((n) => n.id));
-      for (const [key, type, position] of [['input', 'midi.input', [30, 30]], ['transpose', 'midi.transpose', [430, 30]], ['output', 'midi.output', [830, 30]], ['gain', 'gain', [30, 380]]]) {
+      await s.persistPositions([{ id: 'mixer-sum', position: [1230, 30] }, { id: 'master', position: [1230, 380] }]);
+      for (const [key, type, position] of [['input', 'midi.input', [30, 30]], ['transpose', 'midi.transpose', [430, 30]], ['output', 'midi.output', [830, 30]], ['gain', 'gain', [30, 700]]]) {
         await s.createNode(type, position); ids[key] = window.__editor.getState().selected;
       }
       await s.setNodeData(ids.transpose, { semitones: 12 });

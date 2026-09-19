@@ -13,7 +13,7 @@ import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
 import { readPreset } from '../presets/model';
 import { ConnectionEdge } from './ConnectionEdge';
-import { useLiveConnections } from '../editor/monitor';
+import { useGraphConnections } from '../editor/monitor';
 
 const nodeTypes = { sqrctlNode: SqrctlNode, groupNode: GroupNode };
 const edgeTypes = { connection: ConnectionEdge };
@@ -53,7 +53,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   const graph = useMemo(() => document ? toGraph(document, types, groupId) : { nodes: [] as Node[], edges: [] as Edge[] }, [document, types, groupId]);
   const selectedEdges = edges.filter((e) => e.selected);
   const selectedConnection = selectedEdges.length === 1 && !selectedIds.length ? selectedEdges[0].id : null;
-  useLiveConnections(graph.edges.map((e) => e.id), selectedConnection);
+  useGraphConnections(graph.edges.map((e) => e.id));
   useEffect(() => { useEditor.setState({ selectedConnection }); return () => useEditor.setState({ selectedConnection: null }); }, [selectedConnection]);
   const path = groupPath(document, groupId);
   const parentId = path.at(-2)?.id;

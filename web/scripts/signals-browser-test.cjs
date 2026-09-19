@@ -20,6 +20,7 @@ const url = 'http://127.0.0.1:5211';
     page = await browser.newPage({ viewport: { width: 1800, height: 1100 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url);
     await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().document?.nodes.some((n) => n.type === 'master'), null, { timeout: 40000 });

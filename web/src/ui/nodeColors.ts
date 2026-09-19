@@ -33,7 +33,7 @@ export const categoryOf = (type: string): Category => {
   if (['note', 'envelope', 'adsr'].includes(type)) return CATEGORIES.voice;
   if (['channel.map', 'channel.merge', 'channel.sum', 'audio.input', 'audio.output'].includes(type))
     return CATEGORIES.io;
-  if (['midi.input', 'midi.output', 'midi.merge', 'midi.transpose', 'midi.filter'].includes(type))
+  if (type.startsWith('midi.'))
     return CATEGORIES.midi;
   if (['sequencer', 'automation'].includes(type)) return CATEGORIES.sequence;
   return CATEGORIES.structure;

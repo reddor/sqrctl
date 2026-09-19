@@ -22,6 +22,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
     page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url);
     await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected, null, { timeout: 45000 });

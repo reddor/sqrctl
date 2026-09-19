@@ -71,6 +71,14 @@ export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange
   if (node.type === 'master' && port.id === 'bpm') return { min: 1, max: 1000, step: .1 };
   const saved = editorMetadata(node).sliders?.[port.id];
   if (saved && validRange(saved)) return saved;
+  if (node.type === 'midi.note') {
+    if (port.id === 'note' || port.id === 'velocity') return { min: 0, max: 127, step: 1 };
+    if (port.id === 'gate') return { min: 0, max: 1, step: 1 };
+  }
+  if (node.type === 'midi.arpeggiator') {
+    if (port.id === 'rate') return { min: 1 / 64, max: 64, step: 1 / 64, scale: 'logarithmic' };
+    if (port.id === 'gate') return { min: .01, max: 1, step: .01 };
+  }
   if (node.type.startsWith('mixer.')) {
     if (port.id.startsWith('send:')) return { min: 0, max: 1, step: .01 };
     if (port.id === 'gain') return { min: 0, max: 4, step: 'any' };

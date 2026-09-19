@@ -33,13 +33,15 @@ export function GroupInterface({ node }: { node: EngineNode }) {
   return <div className="prop-section">
     <div className="section-title">Inputs and outputs</div>
     {ports.map((port) => <div className="port-list-row" key={port.id}>
-      <button className="tiny port-name" onClick={() => { useEditor.getState().navigateToGroup(node.id); useEditor.getState().select(port.id); }}>{port.type === 'group.input' ? '→' : '←'} {String(port.data.port)}</button>
+      <button className="tiny port-name" onClick={() => { useEditor.getState().navigateToGroup(node.id); useEditor.getState().select(port.id); }}>{port.type === 'group.input' ? '→' : '←'} {String(port.data.port)} · {port.data.kind === 'midi' ? 'MIDI' : 'Signal'}</button>
       <button className="tiny" aria-label={`Move ${port.data.port} up`} onClick={() => void useEditor.getState().reorderPort(port.id, -1)}>↑</button>
       <button className="tiny" aria-label={`Move ${port.data.port} down`} onClick={() => void useEditor.getState().reorderPort(port.id, 1)}>↓</button>
     </div>)}
     <div className="selection-actions">
       <button className="tiny" onClick={() => void useEditor.getState().createNode('group.input', [-340, ports.length * 110], node.id)}>Add input</button>
       <button className="tiny" onClick={() => void useEditor.getState().createNode('group.output', [760, ports.length * 110], node.id)}>Add output</button>
+      <button className="tiny" onClick={() => void useEditor.getState().createNode('group.input', [-340, ports.length * 110], node.id, 'midi')}>Add MIDI input</button>
+      <button className="tiny" onClick={() => void useEditor.getState().createNode('group.output', [760, ports.length * 110], node.id, 'midi')}>Add MIDI output</button>
       {node.type === 'group' && <button className="tiny" onClick={() => void useEditor.getState().ungroup(node.id)}>Ungroup</button>}
     </div>
   </div>;

@@ -112,7 +112,7 @@ void sequencing_tests() {
         auto spec = compile(d);
         CHECK(decode_plan(encode_plan(spec)).automation == spec.automation);
         auto r = renderer(d);
-        CHECK(render(*r, 1)[0][0] == -2);
+        CHECK(render(*r, 1)[0][0] == 0); // Stopped transport previews the arranged curve at beat zero.
         start(*r);
         render(*r, 2);
         launch(*r, source(d, "lane"), "ramp", 0, 1, false);

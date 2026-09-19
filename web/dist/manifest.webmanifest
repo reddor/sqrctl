@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "SQRCTL Studio",
+  "short_name": "SQRCTL",
+  "description": "Build patches, sequence music and play a synthesizer on your device, online or offline.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b1d24",
+  "theme_color": "#1b1d24",
+  "categories": ["music", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

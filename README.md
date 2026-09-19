@@ -2,6 +2,11 @@
 
 A headless C++20 synth engine with native and WebAssembly targets. The shared patch is a node tree; each engine independently builds its operator call list, including implicit adds, channel instances, group bridges, and MIDI routes. JSON never enters the audio callback.
 
+For a complete musical demo, open [Afterimage](examples/afterimage.md): an original
+64-bar synthwave song with ten synthesized instruments, editable patterns,
+automation and a full mixer. Load `examples/afterimage.json` in the editor and
+press Play, or run `node scripts/generate-afterimage.mjs --render` for a WAV.
+
 The [tiny track exporter](docs/tiny-export.md) generates a self-contained,
 size-focused player with only `song_init` and `song_render`. It supports native
 embedding and a minimal WASM target, with math operations as its only external

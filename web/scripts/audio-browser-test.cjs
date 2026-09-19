@@ -35,6 +35,7 @@ const { WebSocketServer } = require('ws');
         }
       };
     });
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url);
     await page.waitForFunction(() => window.__editor?.getState().connected);
     const dialog = page.getByRole('dialog', { name: 'Enable audio', exact: true });

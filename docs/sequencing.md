@@ -66,7 +66,7 @@ Sequencer and automation descriptors report version 2. Banks are stored in node 
 
 ### Automation in Live
 
-Automation uses the same bank/slot/clip structure. Each pattern has `points: [{beat, values}]` and `interpolation: "linear" | "hold"` instead of `notes`. Points start at zero. Every pattern in a lane has the same channel width. Bank `idle: [values...]` defines the output outside clips, while stopped, and after explicitly stopping the lane. The idle value is a signal from the automation node; it does not restore a destination's manual setting.
+Automation uses the same bank/slot/clip structure. Each pattern has `points: [{beat, values}]` and `interpolation: "linear" | "hold"` instead of `notes`. Points start at zero. Every pattern in a lane has the same channel width. Bank `idle: [values...]` defines the output outside clips and after explicitly stopping the lane. While transport is stopped, automation evaluates the arrangement at the current playhead, including clip offsets, loops and interpolation. Seeking updates that value without playing; rendering more audio while stopped holds it unchanged. The idle value is a signal from the automation node; it does not restore a destination's manual setting.
 
 Automation lanes appear in Live and can launch independently as gestures or alongside notes through a scene. A looping Live curve continues until replaced. A one-shot returns to the current arrangement curve on completion, or idle if there is no active arranged clip. An explicit lane Stop stays at idle until launch/return. Automation placements cannot transpose.
 

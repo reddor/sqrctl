@@ -34,6 +34,7 @@ const fixture = { operations: [
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
     page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url); await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
     await page.evaluate(async fixture => { const s = window.__editor.getState(); await s.setAudible(false); await s.loadDocument(JSON.stringify(fixture)); }, fixture);

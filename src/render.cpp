@@ -6,6 +6,7 @@
 #include <set>
 #include <stdexcept>
 #include <utility>
+#include <functional>
 
 namespace sqrctl {
 namespace {
@@ -244,13 +245,58 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         if (locations[i - 1].identity() == locations[i].identity())
             throw std::runtime_error("Runtime identity collision");
     for (const auto& r : spec.routes) {
-        if (r.instrument < -1 || r.instrument >= int64_t(instruments.size()) || r.steps.size() > 32)
+        if (r.instrument < -1 || r.instrument >= int64_t(instruments.size()) || r.steps.size() > 32 ||
+            r.processor < -1 || r.processor >= int64_t(spec.midi_processors.size()))
             throw std::runtime_error("Invalid MIDI route");
         for (const auto& s : r.steps)
             if (s.channel < -1 || s.channel > 15 || s.low < 0 || s.high > 127 || s.low > s.high ||
                 s.transpose < -127 || s.transpose > 127)
                 throw std::runtime_error("Invalid MIDI transform");
     }
+    if (spec.midi_processors.size() > 128) throw std::runtime_error("Too many MIDI processors");
+    std::set<uint64_t> midi_sources;
+    for (const auto& processor : spec.midi_processors) {
+        if (!processor.source || !midi_sources.insert(processor.source).second ||
+            uint32_t(processor.kind) > uint32_t(MidiProcessorKind::arpeggiator) ||
+            processor.channel < -1 || processor.channel > 15 || processor.controller < 0 || processor.controller > 127 ||
+            processor.octaves < 1 || processor.octaves > 4 || processor.mode > 5)
+            throw std::runtime_error("Invalid MIDI processor");
+        const auto input_count = processor.kind == MidiProcessorKind::note ? 3 : processor.kind == MidiProcessorKind::arpeggiator ? 2 : 0;
+        for (size_t i = 0; i < processor.inputs.size(); ++i)
+            if (int(i) < input_count ? processor.inputs[i] < 0 || size_t(processor.inputs[i]) >= spec.root.ops.size() : processor.inputs[i] != -1)
+                throw std::runtime_error("Invalid MIDI signal input");
+        if ((processor.kind == MidiProcessorKind::note && processor.channel < 0) ||
+            (processor.kind == MidiProcessorKind::arpeggiator && processor.mode > 2) ||
+            (processor.kind == MidiProcessorKind::control && !processor.target))
+            throw std::runtime_error("Invalid MIDI processor settings");
+        if (processor.intervals.size() > 16 || (processor.kind == MidiProcessorKind::chord && processor.intervals.empty()))
+            throw std::runtime_error("Invalid chord intervals");
+        std::set<int32_t> intervals;
+        for (auto interval : processor.intervals)
+            if (interval < -127 || interval > 127 || !intervals.insert(interval).second)
+                throw std::runtime_error("Invalid chord interval");
+        MidiProcessorRuntime runtime;
+        if (processor.kind == MidiProcessorKind::control) {
+            auto found = std::lower_bound(parameters.begin(), parameters.end(), processor.target,
+                [](const auto& parameter, uint64_t key) { return parameter.key < key; });
+            if (found != parameters.end() && found->key == processor.target)
+                runtime.parameter = uint32_t(found - parameters.begin());
+        }
+        midi_clocked |= input_count != 0;
+        midi_processors.push_back(runtime);
+    }
+    // Group boundaries can hide cycles from the document's direct-edge check.
+    std::vector<uint8_t> visited(spec.midi_processors.size());
+    std::function<void(size_t, uint32_t)> visit_midi = [&](size_t index, uint32_t depth) {
+        if (visited[index] == 1 || depth > 32) throw std::runtime_error("MIDI processor cycle or depth exceeds 32");
+        if (visited[index] == 2) return;
+        visited[index] = 1;
+        for (const auto& route : spec.routes)
+            if (route.source == spec.midi_processors[index].source && route.processor >= 0)
+                visit_midi(size_t(route.processor), depth + 1);
+        visited[index] = 2;
+    };
+    for (size_t i = 0; i < visited.size(); ++i) visit_midi(i, 0);
     size_t sequence_count = 0;
     size_t bank_events = 0;
     for (const auto& s : spec.sequences) {
@@ -389,21 +435,72 @@ bool Renderer::enqueue(const Event& event) noexcept {
 void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
     if (!active_)
         return;
+    // Include processor outputs so disconnected sources cannot leave sustained
+    // voices or device controllers alive downstream of a chord/arp chain.
+    std::array<uint64_t, 129> affected{};
+    size_t affected_count = 0;
+    if (source) affected[affected_count++] = source;
+    const auto affected_source = [&](uint64_t key) {
+        return !source || std::find(affected.begin(), affected.begin() + affected_count, key) != affected.begin() + affected_count;
+    };
+    for (size_t i = 0; i < affected_count; ++i)
+        for (const auto& route : active_->spec.routes)
+            if (route.source == affected[i] && route.processor >= 0) {
+                const auto output = active_->spec.midi_processors[size_t(route.processor)].source;
+                if (!affected_source(output)) affected[affected_count++] = output;
+            }
+    const auto pending_end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_, [&](const Event& event) {
+        return event.kind == EventKind::midi && affected_source(event.source) && (!source || event.origin == origin) &&
+            std::any_of(active_->spec.midi_processors.begin(), active_->spec.midi_processors.end(),
+                [&](const auto& processor) { return event.source == processor.source; });
+    });
+    scheduled_count_ = uint32_t(pending_end - scheduled_.begin());
+    std::make_heap(scheduled_.begin(), scheduled_.begin() + scheduled_count_, later);
+    for (uint32_t i = 0; i < active_->midi_processors.size(); ++i) {
+        const auto& spec = active_->spec.midi_processors[i];
+        auto& state = active_->midi_processors[i];
+        bool removed = !source;
+        for (uint32_t n = 0; n < state.held_count;) {
+            if (source && (!affected_source(state.held[n].source) || state.held[n].origin != origin)) { ++n; continue; }
+            removed = true;
+            if (spec.kind == MidiProcessorKind::chord) {
+                auto off = state.held[n];
+                off.frame = render_frame_;
+                off.data = (off.data & 0x7f0f) | 0x80;
+                midi_processor(i, off);
+            } else {
+                std::move(state.held.begin() + n + 1, state.held.begin() + state.held_count, state.held.begin() + n);
+                --state.held_count;
+            }
+        }
+        for (auto& pedal : state.pedals)
+            if (!source || (affected_source(pedal.source) && pedal.origin == origin)) pedal = {};
+        if (!removed) continue;
+        release_midi(i, render_frame_);
+        state.initialized = false;
+        if (!state.held_count) state.step = 0;
+        if (spec.kind == MidiProcessorKind::control && spec.mode >= 1 && spec.mode <= 3) {
+            if (state.held_count) {
+                const auto data = state.held[state.held_count - 1].data;
+                state.value = spec.mode == 1 ? float((data >> 8) & 127) : spec.mode == 2 ? float((data >> 16) & 127) / 127 : 1;
+            } else if (spec.mode != 1) state.value = 0;
+        }
+    }
     for (auto& inst : active_->instruments) {
         for (auto& v : inst.voices)
-            if (!source || (v.source == source && v.origin == origin)) {
+            if (!source || (affected_source(v.source) && v.origin == origin)) {
                 v.gate = false;
                 v.sustained = false;
                 v.active = false;
             }
         for (auto& c : inst.controllers)
-            if (!source || (!origin && c.source == source))
+            if (!source || (!origin && affected_source(c.source)))
                 c = {};
     }
     // Virtual disconnects send their held note-offs through the control engine.
     if (external_output_ && !origin)
         for (const auto& route : active_->spec.routes)
-            if (route.endpoint && (!source || route.source == source))
+            if (route.endpoint && affected_source(route.source))
                 for (uint32_t channel = 0; channel < 16; ++channel) {
                     Event e;
                     e.kind = EventKind::midi;
@@ -464,13 +561,14 @@ void Renderer::activate() noexcept {
             ++new_parameter;
         }
         // MIDI wiring changes reset note ownership; unrelated audio changes preserve voices.
-        bool same_routes = active_->spec.routes.size() == next->spec.routes.size();
+        bool same_routes = active_->spec.routes.size() == next->spec.routes.size() &&
+                           active_->spec.midi_processors == next->spec.midi_processors;
         if (same_routes)
             for (size_t i = 0; i < active_->spec.routes.size(); ++i) {
                 auto& x = active_->spec.routes[i];
                 auto& y = next->spec.routes[i];
                 if (x.source != y.source || x.instrument != y.instrument || x.endpoint != y.endpoint ||
-                    x.capture != y.capture || x.steps.size() != y.steps.size()) {
+                    x.capture != y.capture || x.processor != y.processor || x.steps.size() != y.steps.size()) {
                     same_routes = false;
                     break;
                 }
@@ -481,6 +579,11 @@ void Renderer::activate() noexcept {
                         same_routes = false;
             }
         if (same_routes) {
+            for (size_t i = 0; i < next->midi_processors.size(); ++i) {
+                const auto parameter = next->midi_processors[i].parameter;
+                next->midi_processors[i] = active_->midi_processors[i];
+                next->midi_processors[i].parameter = parameter;
+            }
             // Saving a take or editing another pattern must not interrupt a
             // Live pattern whose compiled content and pending launch are intact.
             const auto live_unchanged = [](const auto& before, const auto& after, const ClipPlayer& player) {
@@ -571,10 +674,18 @@ bool Renderer::schedule(Event e) noexcept {
 void Renderer::midi(const Event& input) noexcept {
     if (!active_)
         return;
+    if (!midi_depth_) midi_work_ = 0;
+    if (midi_depth_ >= 32 || ++midi_work_ > max_events) {
+        ++dropped_;
+        panic();
+        return;
+    }
+    ++midi_depth_;
     monitor_->midi(input);
     for (const auto& route : active_->spec.routes)
         if (route.source == input.source) {
             Event e = input;
+            e.frame = render_frame_;
             uint32_t status = e.data & 0xf0, channel = e.data & 15, d1 = (e.data >> 8) & 127,
                      d2 = (e.data >> 16) & 127;
             bool accepted = true;
@@ -599,6 +710,10 @@ void Renderer::midi(const Event& input) noexcept {
             if (!accepted)
                 continue;
             e.data = status | channel | (d1 << 8) | (d2 << 16);
+            if (route.processor >= 0) {
+                midi_processor(uint32_t(route.processor), e);
+                continue;
+            }
             if (route.capture) {
                 if (recording_ && record_source_ == route.capture) {
                     PerformanceEvent note{
@@ -716,6 +831,7 @@ void Renderer::midi(const Event& input) noexcept {
                         v.bend = control->bend;
             }
         }
+    --midi_depth_;
 }
 void Renderer::dispatch(const Event& e) noexcept {
     switch (e.kind) {
@@ -839,6 +955,7 @@ void Renderer::dispatch(const Event& e) noexcept {
     }
 }
 #include "sequence_render.inc"
+#include "midi_render.inc"
 void Renderer::render_parameters(uint32_t frames) noexcept {
     const float smoothing = std::min(1.0f, 1.0f / (0.003f * active_->spec.sample_rate));
     for (auto& parameter : active_->parameters) {
@@ -850,9 +967,10 @@ void Renderer::render_parameters(uint32_t frames) noexcept {
                 parameter.values[j] = parameter.current;
             }
     }
-    if (!playing_)
-        return;
-    const double step = double(tempo_) / (60.0 * active_->spec.sample_rate);
+    for (const auto& state : active_->midi_processors)
+        if (state.parameter != UINT32_MAX)
+            std::fill_n(active_->parameters[state.parameter].values.data(), frames, state.value);
+    const double step = playing_ ? double(tempo_) / (60.0 * active_->spec.sample_rate) : 0;
     for (size_t lane_index = 0; lane_index < active_->automation.size(); ++lane_index) {
         const auto& lane = active_->spec.automation[lane_index];
         auto& runtime = active_->automation[lane_index];
@@ -1039,6 +1157,7 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
             dispatch(e);
         }
         uint32_t count = std::min(quantum_, frames - offset);
+        if (active_ && playing_ && active_->midi_clocked) count = 1;
         if (active_ && playing_)
             clip_players(count);
         if (active_ && playing_)
@@ -1090,6 +1209,7 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
             render_parameters(count);
             run_program(active_->spec.root, active_->spec.root.calls, active_->states, active_->buffers,
                         active_->coefficients, nullptr, inputs, input_channels, offset, count, nullptr);
+            if (active_->midi_clocked) midi_tick();
             monitor_->capture(-1, active_->buffers, count);
             monitor_->end(active_->spec, count, render_frame_ + count);
         }

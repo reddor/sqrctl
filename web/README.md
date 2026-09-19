@@ -22,7 +22,10 @@ know how the bytes move. Two concrete transports implement the same interface:
 | `ServerEngineTransport` | A WebSocket plus a WASM follower when `hello.audio.live` is false | browser for control-only servers; server for `--live` | shared editing with local or native playback |
 
 Both speak identical JSON, so the editor, its model and its tests behave the
-same. To connect, pick a transport in the **Connect** dialog.
+same. With no server configuration, the editor runs entirely locally and hides
+the remote connection controls. Local startup errors never fall back to a
+WebSocket connection. An explicitly configured remote session retains its
+**Connect** dialog. The mixer starts hidden; use **Mixer** to open it.
 
 A shared patch has one permanent **Master** node on the root canvas. Connect
 audio to **audio out**, and set or wire **bpm** there. The toolbar tempo edits
@@ -186,7 +189,40 @@ unchanged. For the WebSocket path, start the bridge first:
 node scripts/ws-bridge.cjs --port 8787   # wraps build/native/sqrctl
 ```
 
-then connect with the **Connect** dialog → *Remote WebSocket server*.
+then open `http://127.0.0.1:5199/?wsUrl=ws://127.0.0.1:8787`.
+Remote hosting can also set `window.SQRCTL_CONFIG` or serve
+`/sqrctl.config.json` containing `{ "wsUrl": "wss://your-host/sqrctl" }`.
+Setting `localEngine: false` explicitly uses the same-origin `/sqrctl` endpoint
+when no URL is supplied; `localEngine: true` selects local WASM.
+
+## Install and use offline
+
+Run `npm run build` after building WASM, and serve the complete `web/dist/`
+directory at the origin root over HTTPS (or localhost for development).
+`npm run preview` serves a local production preview. The browser's **Install
+app** / **Add to Home Screen** action installs SQRCTL as a standalone app.
+See [MDN's installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+for browser-specific support.
+
+The first online visit in local mode installs a service worker that caches the
+app, icons, WASM binary, control worker and AudioWorklet together. Once that
+installation completes, the app can reopen and play audio offline. Audio still
+requires the **Enable audio** gesture. A new release waits until all app windows
+are closed before activating; it then removes the previous release's cache.
+Runtime server configuration, APIs and server preset libraries are never cached.
+Remote sessions still require their server and do not install the offline cache.
+Development mode deliberately does not register a service worker.
+
+Local patches are saved to localStorage on the same browser/device and origin,
+including imports and edits just before navigating away. Reload automatically
+loads that patch before editing is enabled, using existing recovery copies too.
+When no local patch has been saved, the bundled
+[`Afterimage` track](../examples/afterimage.json) loads as the starting patch and
+is autosaved. Existing patches (including empty ones) always take precedence.
+Clearing site data removes it; **Save patch** downloads a portable JSON copy.
+Run `npm run test:pwa` for production installation, offline playback, automatic
+restoration, storage failure and update lifecycle coverage. App icons can be
+regenerated from `public/icons/icon.svg` with `node scripts/generate-icons.cjs`.
 
 ## Test
 
@@ -238,8 +274,10 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   surviving nodes retain their identity. History is bounded to 60 edits / about
   8 MB, and clears on document replacement, engine reconnection, MIDI device
   binding, or a change from another editor. Failed edits do not enter history.
-- **Recovery**: local-engine changes save a recovery copy in browser storage.
-  After reload, use **Restore recovery** or **Discard recovery**. WebSocket mode
+- **Autosave**: local-engine patches save automatically in browser localStorage
+  and load automatically on reload. If a saved patch cannot be loaded, it is
+  preserved and an error is shown; compatible recovery drafts can be retried or
+  discarded. WebSocket mode
   uses the engine's current patch and does not read/write browser recovery copies
   or show recovery messages. The toolbar's amber dot indicates changes since the
   last export; unavailable browser storage is reported in local mode.

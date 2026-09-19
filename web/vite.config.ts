@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createEngineServer } from './vite.engine-plugin';
+import { createPwa } from './vite.pwa-plugin';
 
 // The SQRCTL engine ships as compiled WASM + a control worker + an AudioWorklet.
 // These files reference each other by relative URL, so they must be served from
@@ -8,7 +9,7 @@ import { createEngineServer } from './vite.engine-plugin';
 // and load the host as a plain (unbundled) module so its own relative imports
 // (../../build/wasm/sqrctl.mjs, ./worklet.mjs, ...) resolve correctly.
 export default defineConfig({
-  plugins: [react(), createEngineServer()],
+  plugins: [react(), createEngineServer(), createPwa()],
   server: {
     port: 5199,
     host: '127.0.0.1',

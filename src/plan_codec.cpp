@@ -86,7 +86,7 @@ struct Reader {
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     Writer w;
     w.u32(0x53515250);
-    w.u32(9);
+    w.u32(10);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -108,6 +108,7 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
         w.u32(uint32_t(r.instrument));
         w.u64(r.endpoint);
         w.u64(r.capture);
+        w.u32(uint32_t(r.processor));
         w.u32(uint32_t(r.steps.size()));
         for (const auto& s : r.steps) {
             w.u32(uint32_t(s.transpose));
@@ -204,13 +205,24 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
             }
         }
     }
+    w.u32(uint32_t(p.midi_processors.size()));
+    for (const auto& processor : p.midi_processors) {
+        w.u64(processor.source); w.u64(processor.target);
+        w.u32(uint32_t(processor.kind));
+        for (auto input : processor.inputs) w.u32(uint32_t(input));
+        w.u32(uint32_t(processor.channel)); w.u32(uint32_t(processor.controller));
+        w.u32(processor.mode); w.u32(processor.octaves);
+        w.u32(uint32_t(processor.intervals.size()));
+        for (auto interval : processor.intervals) w.u32(uint32_t(interval));
+    }
     return std::move(w.bytes);
 }
 PlanSpec decode_plan(std::span<const uint8_t> bytes) {
     if (bytes.size() > 40 * 1024 * 1024)
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
-    if (r.u32() != 0x53515250 || r.u32() != 9)
+    const auto magic = r.u32(), version = r.u32();
+    if (magic != 0x53515250 || (version != 9 && version != 10))
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -237,6 +249,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         route.instrument = int32_t(r.u32());
         route.endpoint = r.u64();
         route.capture = r.u64();
+        if (version >= 10) route.processor = int32_t(r.u32());
         auto n = r.count(32);
         for (uint32_t k = 0; k < n; ++k)
             route.steps.push_back({int32_t(r.u32()), int32_t(r.u32()), int32_t(r.u32()), int32_t(r.u32())});
@@ -357,6 +370,20 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
             probe.routes.push_back(std::move(route));
         }
         p.probes.push_back(std::move(probe));
+    }
+    if (version >= 10) {
+        count = r.count(128);
+        for (uint32_t i = 0; i < count; ++i) {
+            MidiProcessor processor;
+            processor.source = r.u64(); processor.target = r.u64();
+            processor.kind = MidiProcessorKind(r.u32());
+            for (auto& input : processor.inputs) input = int32_t(r.u32());
+            processor.channel = int32_t(r.u32()); processor.controller = int32_t(r.u32());
+            processor.mode = r.u32(); processor.octaves = r.u32();
+            const auto intervals = r.count(16);
+            for (uint32_t k = 0; k < intervals; ++k) processor.intervals.push_back(int32_t(r.u32()));
+            p.midi_processors.push_back(std::move(processor));
+        }
     }
     if (r.pos != bytes.size())
         throw std::runtime_error("Trailing render plan data");

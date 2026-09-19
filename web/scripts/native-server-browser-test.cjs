@@ -26,12 +26,19 @@ const { chromium } = require('playwright');
     });
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined });
     const first = await browser.newPage();
+    await first.addInitScript(() => {
+      localStorage.setItem('sqrctl.recovery.v1:local', 'local patch must stay untouched');
+    });
     const errors = [];
     first.on('pageerror', (error) => errors.push(error.message));
     await first.goto(endpoint);
     await require('./activate-audio.cjs')(first);
     await first.waitForFunction(() => window.__editor?.getState().connected);
     assert.equal(await first.evaluate(() => window.__editor.getState().transportKind), 'ws');
+    assert.equal(await first.getByRole('button', { name: 'Connect to engine', exact: true }).count(), 1);
+    assert.equal(await first.getByRole('button', { name: 'Mixer', exact: true }).getAttribute('aria-expanded'), 'false');
+    assert.equal(await first.evaluate(() => window.__editor.getState().recoveryError), null);
+    assert.equal(await first.evaluate(() => window.__editor.getState().autosavedAt), null);
     await first.evaluate(async () => {
       const state = window.__editor.getState();
       await state.createNode('constant', [100, 100]);
@@ -125,6 +132,8 @@ const { chromium } = require('playwright');
     assert.equal(await second.evaluate(() => window.__editor.getState().engineStatus?.sequencing?.take), null);
     assert.equal(await first.evaluate(() => window.__editor.getState().lastError), null);
     assert.deepEqual(errors, []);
+    await first.evaluate(() => window.__editor.getState().flushRecovery());
+    assert.equal(await first.evaluate(() => localStorage.getItem('sqrctl.recovery.v1:local')), 'local patch must stay untouched');
     await first.screenshot({ path: path.join(root, 'build/native-server-browser.png') });
     console.log('Native server browser: production assets, 64 loaded-patch connection cycles with undo/redo, two editors, MIDI reload, preset insertion, concurrent pattern drafts, and local MIDI recording replicated as a shared pattern passed.');
   } finally {

@@ -18,6 +18,7 @@ void Renderer::reset_players(bool interrupted) noexcept {
         recording_ = false;
     }
     if (active_) {
+        for (auto& state : active_->midi_processors) state.inhibited = interrupted;
         std::fill(active_->sequences.begin(), active_->sequences.end(), SequenceRuntime{});
         for (auto& lane : active_->automation)
             lane.player = {};

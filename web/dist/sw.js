@@ -1,0 +1,39 @@
+/* Replaced by the build with every app asset, including WASM and worker modules. */
+const CACHE_PREFIX = `sqrctl-app:${self.registration.scope}:`;
+const CACHE_NAME = `${CACHE_PREFIX}903fa588ae0a78e53ae2`;
+const ASSETS = new Set(["assets/afterimage-BnUidDkF.js","assets/index-CXrXqusj.js","assets/index-hypGeQ7U.css","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
+const INDEX = new URL('index.html', self.registration.scope).href;
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll([...ASSETS].map(url => new Request(url, { cache: 'reload' })));
+  })());
+  // Updates wait for all existing app windows to close. Activating mid-session
+  // could mix a new engine with the running app or interrupt audio/patch edits.
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Only the app entry point and exact build assets are cached. Runtime config,
+  // server libraries and API responses must always come from the server.
+  const navigation = request.mode === 'navigate' &&
+    (url.pathname === new URL(self.registration.scope).pathname || url.pathname === new URL(INDEX).pathname);
+  url.search = '';
+  const key = navigation ? INDEX : url.href;
+  if (!navigation && !ASSETS.has(key)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    return await cache.match(key) ?? fetch(request);
+  })());
+});

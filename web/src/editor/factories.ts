@@ -2,20 +2,21 @@ import type { EngineDocument } from './types';
 import { inInstrument } from './mixer';
 import { initialBank } from './sequencing';
 
-export function initialNodeData(type: string, doc: EngineDocument, parent: string): Record<string, unknown> | undefined {
+export function initialNodeData(type: string, doc: EngineDocument, parent: string, portKind: 'signal' | 'midi' = 'signal'): Record<string, unknown> | undefined {
   if (type === 'master') throw new Error('Every patch already has its permanent master node.');
   if (type === 'mixer.sum') throw new Error('Every patch already has its permanent Mixer Sum.');
   if (type.startsWith('mixer.') && inInstrument(doc, parent)) throw new Error('Mixer nodes must be outside instruments.');
+  if (['midi.note', 'midi.arpeggiator'].includes(type) && inInstrument(doc, parent)) throw new Error('Add MIDI generators outside the instrument, or inside a regular group.');
   if (type === 'mixer.channel') return { target: 'mixer-sum' };
   if (type === 'mixer.sendto') return {};
   if (type === 'channel.map') return { channels: [0] };
   if (type === 'sequencer' || type === 'automation') return initialBank(type);
   if (type === 'group.input' || type === 'group.output') {
     if (parent === 'root') throw new Error('Open a group or instrument before adding a group port.');
-    const prefix = type === 'group.input' ? 'input' : 'output';
+    const prefix = `${portKind === 'midi' ? 'midi-' : ''}${type === 'group.input' ? 'input' : 'output'}`;
     const used = new Set(doc.nodes.filter((n) => n.parent === parent && n.type === type).map((n) => n.data.port));
     let number = 1;
     while (used.has(`${prefix}-${number}`)) number++;
-    return { port: `${prefix}-${number}`, kind: 'signal' };
+    return { port: `${prefix}-${number}`, kind: portKind };
   }
 }

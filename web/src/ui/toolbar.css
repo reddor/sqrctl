@@ -12,7 +12,7 @@
 .toolbar svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .toolbar .toolbar-icon { width: 30px; padding: 0; }
 .toolbar-divider { align-self: center; width: 1px; height: 22px; flex: none; background: #41454e; margin: 0 2px; }
-.toolbar .engine-button { background: #1e2127; border-color: #353a43; }
+.toolbar .engine-button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 1px solid #353a43; border-radius: 4px; background: #1e2127; font-size: 11px; white-space: nowrap; color: #b9c0cc; }
 .engine-dot, .patch-state { width: 5px; height: 5px; flex: none; background: #818996; border-radius: 50%; }
 .engine-dot.online { background: #6fc694; }
 .engine-chevron { color: #818996; margin-left: 3px; }

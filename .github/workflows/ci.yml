@@ -69,4 +69,5 @@ jobs:
       - run: npm run test:browser
       - run: npm ci --prefix web && npx --prefix web playwright install --with-deps chromium
       - run: npm --prefix web run typecheck && npm --prefix web test
+      - run: npm --prefix web run test:pwa
       - run: npm --prefix web run test:browser && npm --prefix web run test:midi && npm --prefix web run test:signals

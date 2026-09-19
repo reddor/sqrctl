@@ -47,6 +47,7 @@ const fixture = { operations: [
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (/same key|Encountered two children/i.test(message.text())) errors.push(message.text()); });
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url);
     await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().document?.nodes.some((n) => n.type === 'master'), null, { timeout: 40000 });
@@ -223,6 +224,7 @@ const fixture = { operations: [
     await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 30, y: 100 } });
     await page.getByRole('menuitem', { name: /Paste here/ }).click();
     await page.waitForFunction((count) => window.__editor.getState().document.nodes.length === count + 1, beforePasteHere);
+    await page.waitForFunction(() => window.__editor.getState().selectedIds[0] !== 'mod');
     const here = await page.evaluate(() => window.__editor.getState().selectedIds[0]);
     const herePosition = (await doc()).nodes.find((n) => n.id === here).metadata[key].position;
     assert.notDeepEqual(herePosition, (await doc()).nodes.find((n) => n.id === 'mod').metadata[key].position);
@@ -306,6 +308,7 @@ const fixture = { operations: [
     await page.getByTitle(/^constant —/).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.type === 'constant' && n.parent === 'tone-nav'));
     const newConstant = (await doc()).nodes.find((n) => n.type === 'constant' && n.parent === 'tone-nav');
+    await page.waitForFunction((id) => window.__editor.getState().selected === id, newConstant.id);
     await page.locator('.graph-canvas').press('Control+c');
     await hierarchy.getByRole('button', { name: 'Synth', exact: true }).click();
     await page.locator('.graph-canvas').press('Control+v');
@@ -457,14 +460,13 @@ const fixture = { operations: [
     const recoverySnapshot = await doc();
     await page.reload();
     await require('./activate-audio.cjs')(page);
-    await page.getByRole('button', { name: 'Restore recovery', exact: true }).waitFor();
     await page.waitForFunction(() => window.__editor.getState().connected);
-    await page.getByRole('button', { name: 'Restore recovery', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.name === 'Recovered oscillator'));
     assert.equal(shape(await doc()), shape(recoverySnapshot));
     await assertHealthy();
     assert.deepEqual(errors, []);
-    checks.push('autosave survives a page reload and restores the complete patch on request');
+    assert.equal(await page.getByRole('button', { name: 'Restore recovery', exact: true }).count(), 0);
+    checks.push('autosave survives a page reload and automatically restores the complete patch');
     await page.evaluate(async () => {
       const s = window.__editor.getState();
       await s.loadDocument(JSON.stringify({ ...s.document, nodes: s.document.nodes.filter((n) => ['root', 'master'].includes(n.id)), connections: [] }));

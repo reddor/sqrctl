@@ -113,7 +113,7 @@ interface EditorState {
   refreshStatus(): Promise<void>;
 
   // edits — each sends a transaction and waits for the engine's canonical state
-  createNode(type: string, position: [number, number], parent?: string): Promise<void>;
+  createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi'): Promise<void>;
   deleteNode(id: string): Promise<void>;
   deleteSelection(ids: string[], edgeIds?: string[]): Promise<void>;
   groupSelection(ids: string[]): Promise<void>;
@@ -176,6 +176,7 @@ export const useEditor = create<EditorState>((set, get) => {
   let endpoint = 'local';
   let connectionOptions: ConnectOptions = {};
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  let recoveryReadFailed = false;
   let midi: MidiDevices | undefined;
   let midiQueue = Promise.resolve();
   let selectionVersion = 0;
@@ -469,7 +470,7 @@ export const useEditor = create<EditorState>((set, get) => {
     markSaved() { if (get().document) { get().flushRecovery(); savedKey = contentKey(get().document!); set({ dirty: false }); } },
     flushRecovery() {
       clearTimeout(recoveryTimer);
-      if (get().transportKind !== 'local' || !get().document || get().recoveryDraft || (!get().dirty && !get().autosavedAt)) return;
+      if (get().transportKind !== 'local' || !get().connected || !get().document || get().recoveryDraft || recoveryReadFailed) return;
       try { set({ autosavedAt: writeRecovery(endpoint, get().document!), recoveryError: null }); }
       catch (error) { set({ recoveryError: `Autosave unavailable: ${error instanceof Error ? error.message : String(error)}` }); }
     },
@@ -478,7 +479,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (draft && await get().loadDocument(JSON.stringify(draft.document))) { set({ recoveryDraft: null, dirty: true }); savedKey = 'recovered'; get().flushRecovery(); }
     },
     discardRecovery() {
-      try { localStorage.removeItem(recoveryKey(endpoint)); set({ recoveryDraft: null, recoveryError: null }); get().flushRecovery(); }
+      try { localStorage.removeItem(recoveryKey(endpoint)); recoveryReadFailed = false; set({ recoveryDraft: null, recoveryError: null }); get().flushRecovery(); }
       catch (error) { set({ recoveryError: String(error) }); }
     },
 
@@ -495,10 +496,11 @@ export const useEditor = create<EditorState>((set, get) => {
       endpoint = kind === 'local' ? 'local' : guessWsUrl(opts.wsUrl);
       clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
       subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
+      recoveryReadFailed = false;
       set({ transportKind: kind, wsUrl: kind === 'ws' ? endpoint : get().wsUrl, engineStatus: null, document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, audioPeak: null });
       if (kind === 'local') {
         try { set({ recoveryDraft: readRecovery(endpoint) }); }
-        catch (error) { set({ recoveryError: String(error) }); }
+        catch (error) { recoveryReadFailed = true; set({ recoveryError: `Cannot read the saved patch: ${String(error)}. Open a patch file to replace it.` }); }
       }
 
       transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : ServerEngineTransport.websocket(endpoint, opts.audioContext);
@@ -524,6 +526,22 @@ export const useEditor = create<EditorState>((set, get) => {
           types: new Map(types.map((t) => [t.type, t])),
           lastError: null,
         });
+        // Restore before exposing the initial document or enabling edits. Keep
+        // an incompatible draft intact so a failed load cannot overwrite it.
+        const draft = kind === 'local' ? get().recoveryDraft : null;
+        if (draft) {
+          try {
+            await client.loadDocument(draft.document);
+            set({ recoveryDraft: null, autosavedAt: draft.savedAt });
+          } catch (error) {
+            set({ recoveryError: `Cannot load the saved patch: ${error instanceof Error ? error.message : String(error)}` });
+          }
+        } else if (kind === 'local' && !recoveryReadFailed) {
+          // Bundle the first-run track (and precache it for offline launches).
+          // Even an intentionally empty saved patch takes precedence over it.
+          const { default: afterimage } = await import('../../../examples/afterimage.json');
+          await client.loadDocument(afterimage);
+        }
         // Subscribe to the whole document; the engine sends a snapshot first.
         await client.subscribe({ kind: 'document', id: 'root' }, { recursive: true });
         // Best-effort initial snapshot in case the subscription is slow.
@@ -539,6 +557,7 @@ export const useEditor = create<EditorState>((set, get) => {
         await get().refreshStatus();
         savedKey = get().document ? contentKey(get().document!) : '';
         set({ dirty: false, connected: true });
+        get().flushRecovery();
         await get().refreshMidiDevices();
       } catch (error) {
         set({
@@ -580,16 +599,16 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
-    async createNode(type, position, parent = get().currentGroup) {
+    async createNode(type, position, parent = get().currentGroup, portKind = 'signal') {
       const id = freshId();
       const selection = selectionVersion;
       if (await sendTransaction(() => {
-        const data = initialNodeData(type, get().document!, parent);
+        const data = initialNodeData(type, get().document!, parent, portKind);
         return [{ op: 'node.create', id, type, parent,
           ...(data ? { data } : {}),
           metadata: { [EDITOR_METADATA_KEY]: { position } },
         }];
-      }, `Add ${type}`) && selectionVersion === selection) get().select(id);
+      }, `Add ${type}`) && selectionVersion === selection) get().select(parent === get().currentGroup ? id : parent);
     },
 
     async deleteNode(id) {
@@ -808,6 +827,9 @@ export const useEditor = create<EditorState>((set, get) => {
           await synchronize(target, result.revision);
           clearHistory(); historyKey = contentKey(get().document!);
           savedKey = historyKey; set({ dirty: false });
+          recoveryReadFailed = false;
+          set({ recoveryDraft: null });
+          get().flushRecovery();
         });
       } else {
         reportError('Unrecognized document format. Expected a saved patch or an operations array.');

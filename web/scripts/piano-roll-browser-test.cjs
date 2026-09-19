@@ -26,6 +26,7 @@ const original = [
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined });
     page = await browser.newPage({ viewport: { width: 1600, height: 1050 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await require('./seed-local-patch.cjs')(page);
     await page.goto(url); await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
     await page.evaluate(async notes => {

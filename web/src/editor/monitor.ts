@@ -12,13 +12,25 @@ export interface MonitorResponse { available: boolean; reason?: string; frame?: 
 interface MonitorState {
   readings: Record<string, ConnectionReading & { active: boolean }>;
   scope: ConnectionScope | null; reason: string; limited: boolean; running: boolean;
-  mixerIds: string[];
+  graphIds: string[]; mixerIds: string[];
 }
-export const useConnectionMonitor = create<MonitorState>(() => ({ readings: {}, scope: null, reason: '', limited: false, running: false, mixerIds: [] }));
+export const useConnectionMonitor = create<MonitorState>(() => ({ readings: {}, scope: null, reason: '', limited: false, running: false, graphIds: [], mixerIds: [] }));
+
+// The graph contributes its visible wires, but does not own the shared poller.
+export function useGraphConnections(ids: string[]) {
+  const key = ids.join('\n');
+  useEffect(() => {
+    useConnectionMonitor.setState({ graphIds: key ? key.split('\n') : [] });
+    return () => { useConnectionMonitor.setState({ graphIds: [] }); };
+  }, [key]);
+}
 
 // Separate from the document store: samples never rebuild the graph or enter history.
-export function useLiveConnections(ids: string[], selected: string | null) {
+// Mount once at app level so mixer meters keep running in Arrange and Live.
+export function useLiveConnections() {
   const connected = useEditor((s) => s.connected), transport = useEditor((s) => s.transportKind);
+  const selected = useEditor((s) => s.selectedConnection);
+  const ids = useConnectionMonitor((s) => s.graphIds);
   const mixerIds = useConnectionMonitor((s) => s.mixerIds);
   const key = ids.join('\n'), mixerKey = mixerIds.join('\n');
   useEffect(() => {
