@@ -2,6 +2,24 @@ const assert = require('node:assert/strict');
 
 async function install(page) {
   await page.addInitScript(() => {
+    const WorkletNode = window.AudioWorkletNode;
+    window.__workletTraffic = { plans: 0, performance: 0, midi: 0, performanceBytes: 0, midiBytes: 0 };
+    window.AudioWorkletNode = class extends WorkletNode {
+      constructor(...args) {
+        super(...args);
+        if (args[1] !== 'sqrctl') return;
+        const send = this.port.postMessage.bind(this.port);
+        this.port.postMessage = (...message) => {
+          if (message[0].type === 'plan') window.__workletTraffic.plans++;
+          return send(...message);
+        };
+        this.port.addEventListener('message', ({ data }) => {
+          const traffic = window.__workletTraffic;
+          if (data.type === 'performance') { traffic.performance++; traffic.performanceBytes = Math.max(traffic.performanceBytes, data.records.buffer.byteLength); }
+          if (data.type === 'midi-output') { traffic.midi++; traffic.midiBytes = Math.max(traffic.midiBytes, data.records.buffer.byteLength); }
+        });
+      }
+    };
     const received = [];
     const port = (id, type, name) => Object.assign(new EventTarget(), {
       id, type, name, state: 'connected',
@@ -77,16 +95,24 @@ module.exports = async function check(page) {
   // Empty-slot recording pins the lane, creates exactly one pattern, then launches it.
   await page.getByRole('button', { name: 'Record MIDI in Bass, scene 4', exact: true }).click();
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.take?.state === 'recording');
+  const capturePlans = await page.evaluate(() => window.__workletTraffic.plans);
   await page.getByRole('button', { name: 'Select lane Second', exact: true }).click();
-  await page.evaluate(() => window.__masterMidi.send([0x90, 74, 104]));
+  await page.evaluate(() => { for (let note = 74; note < 82; note++) window.__masterMidi.send([0x90, note, 104]); });
   await page.waitForTimeout(140);
-  await page.evaluate(() => window.__masterMidi.send([0x80, 74, 0]));
+  await page.evaluate(() => { for (let note = 74; note < 82; note++) window.__masterMidi.send([0x80, note, 0]); });
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '128,81,0'));
+  assert.equal(await page.evaluate(() => window.__workletTraffic.plans), capturePlans, 'recorded notes must not install render plans');
   await page.getByRole('button', { name: 'Finish recording in Bass, scene 4', exact: true }).click();
   await page.waitForFunction(() => !window.__editor.getState().sequenceBusy && !!window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[3]);
   const captured = await bank(), id = captured.slots[3];
   assert.equal(captured.patterns.length, 2); assert.equal(captured.slots[1], null); assert.equal(captured.slots[2], null);
   assert.equal(captured.patterns[1].notes[0].note, 74); assert.equal(captured.patterns[1].length % 4, 0);
+  assert.equal(captured.patterns[1].notes.length, 8);
   await page.waitForFunction(id => window.__editor.getState().engineStatus?.sequencing?.lanes?.seq?.patternId === id, id);
+  const launchPlans = await page.evaluate(() => window.__workletTraffic.plans);
+  await page.evaluate(id => window.__editor.getState().launchPatterns([{ nodeId: 'seq', patternId: id }], 0), id);
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__workletTraffic.plans), launchPlans, 'Live launches must not install render plans');
 
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await page.waitForFunction(() => !window.__editor.getState().playing && !window.__editor.getState().sequenceBusy);
@@ -119,5 +145,9 @@ module.exports = async function check(page) {
   await page.evaluate(() => { window.__masterMidi.input.state = 'disconnected'; window.__masterMidi.access.onstatechange(); });
   await page.waitForFunction(() => window.__editor.getState().masterMidiId === null && window.__masterMidi.received.some(bytes => bytes.join() === '176,123,0'));
   assert.equal((await state()).error, null);
+  const traffic = await page.evaluate(() => window.__workletTraffic);
+  assert.ok(traffic.performance > 0 && traffic.midi > 0);
+  assert.equal(traffic.performanceBytes, 128 * 56, 'recording and launch events must not clone the WASM heap');
+  assert.equal(traffic.midiBytes, 128 * 5 * 4, 'MIDI output must not clone the WASM heap');
 };
 module.exports.install = install;

@@ -1,6 +1,6 @@
 /* Replaced by the build with every app asset, including WASM and worker modules. */
 const CACHE_PREFIX = `sqrctl-app:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}0224208d3dc3e8ad7562`;
+const CACHE_NAME = `${CACHE_PREFIX}bee78702fb6e6b51a121`;
 const ASSETS = new Set(["assets/afterimage-BnUidDkF.js","assets/index-D-aGmy8I.js","assets/index-D8JgAm-R.css","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
 const INDEX = new URL('index.html', self.registration.scope).href;
 

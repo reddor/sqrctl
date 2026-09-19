@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test scripts/preset-repository-test.cjs",
+    "test": "vitest run && node --test scripts/preset-repository-test.cjs scripts/worklet-messages-test.cjs",
     "test:watch": "vitest",
     "test:ws": "node scripts/remote-browser-test.cjs",
     "test:server": "node scripts/native-server-browser-test.cjs",
