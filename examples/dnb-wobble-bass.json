@@ -1,0 +1,670 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "31",
+  "data": {
+    "title": "DnB Wobble Bass",
+    "description": "A dirty, resonant wobble bass for 174 BPM drum and bass. Pulse oscillator with LFO-modulated width and vibrato, driven through a saturator into a resonant SVF lowpass with a saw LFO sweeping the cutoff. Sub sine layered underneath. Post-voice: stereo delay with feedback, compression, and peak limiting. Sequencer plays a grooving 2-bar pattern."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "incarnation": "0",
+      "name": "Root",
+      "parameters": {},
+      "data": {},
+      "metadata": {}
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "incarnation": "1",
+      "name": "Master",
+      "parameters": { "bpm": [174] },
+      "data": {},
+      "metadata": {}
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "incarnation": "2",
+      "name": "Mixer Sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {}
+    },
+    {
+      "id": "bass",
+      "type": "instrument",
+      "parent": "root",
+      "incarnation": "3",
+      "name": "DnB Wobble Bass",
+      "parameters": {},
+      "data": { "voices": 4 },
+      "metadata": {
+        "org.example.editor": { "position": [300, 200] }
+      }
+    },
+    {
+      "id": "keyboard",
+      "type": "midi.input",
+      "parent": "root",
+      "incarnation": "4",
+      "name": "Keyboard",
+      "parameters": {},
+      "data": {
+        "available": false,
+        "deviceKey": "editor-keyboard",
+        "deviceName": "Virtual keyboard",
+        "format": "midi1-short",
+        "provider": "keyboard"
+      },
+      "metadata": {
+        "org.example.editor": { "position": [-100, 200] }
+      }
+    },
+    {
+      "id": "pattern",
+      "type": "sequencer",
+      "parent": "root",
+      "incarnation": "5",
+      "name": "Bass Pattern",
+      "parameters": {},
+      "data": {
+        "length": 8,
+        "loop": true,
+        "notes": [
+          { "beat": 0, "duration": 0.75, "note": 24, "velocity": 100, "channel": 0 },
+          { "beat": 1.5, "duration": 0.5, "note": 24, "velocity": 80, "channel": 0 },
+          { "beat": 2, "duration": 0.5, "note": 29, "velocity": 90, "channel": 0 },
+          { "beat": 2.5, "duration": 0.5, "note": 24, "velocity": 85, "channel": 0 },
+          { "beat": 3, "duration": 1.0, "note": 24, "velocity": 100, "channel": 0 },
+          { "beat": 4, "duration": 0.75, "note": 24, "velocity": 95, "channel": 0 },
+          { "beat": 5, "duration": 0.5, "note": 24, "velocity": 80, "channel": 0 },
+          { "beat": 5.5, "duration": 0.5, "note": 21, "velocity": 90, "channel": 0 },
+          { "beat": 6, "duration": 1.0, "note": 24, "velocity": 100, "channel": 0 },
+          { "beat": 7, "duration": 1.0, "note": 24, "velocity": 90, "channel": 0 }
+        ]
+      },
+      "metadata": {
+        "org.example.editor": { "position": [-100, 400] }
+      }
+    },
+    {
+      "id": "delay_grp",
+      "type": "group",
+      "parent": "root",
+      "incarnation": "6",
+      "name": "DnB Delay",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [700, 200] }
+      }
+    },
+    {
+      "id": "comp",
+      "type": "compressor",
+      "parent": "root",
+      "incarnation": "7",
+      "name": "Bus Compressor",
+      "parameters": {
+        "threshold": [-12],
+        "ratio": [4],
+        "knee": [6],
+        "attack": [0.01],
+        "release": [0.15],
+        "makeup": [4]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [1000, 200] }
+      }
+    },
+    {
+      "id": "limiter",
+      "type": "limiter",
+      "parent": "root",
+      "incarnation": "8",
+      "name": "Output Limiter",
+      "parameters": {
+        "ceiling": [-1],
+        "release": [0.1]
+      },
+      "data": { "lookaheadMs": 5 },
+      "metadata": {
+        "org.example.editor": { "position": [1200, 200] }
+      }
+    },
+    {
+      "id": "out",
+      "type": "audio.output",
+      "parent": "root",
+      "incarnation": "9",
+      "name": "Output",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [1400, 200] }
+      }
+    },
+    {
+      "id": "voice",
+      "type": "note",
+      "parent": "bass",
+      "incarnation": "10",
+      "name": "Voice",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [0, 0] }
+      }
+    },
+    {
+      "id": "osc",
+      "type": "pulse",
+      "parent": "bass",
+      "incarnation": "11",
+      "name": "Pulse Osc",
+      "parameters": {
+        "frequency": [55],
+        "amplitude": [0.8],
+        "width": [0.25]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [400, -100] }
+      }
+    },
+    {
+      "id": "sub",
+      "type": "oscillator",
+      "parent": "bass",
+      "incarnation": "12",
+      "name": "Sub Sine",
+      "parameters": {
+        "frequency": [55],
+        "amplitude": [1]
+      },
+      "data": { "wave": "sine" },
+      "metadata": {
+        "org.example.editor": { "position": [400, 150] }
+      }
+    },
+    {
+      "id": "wobble_lfo",
+      "type": "lfo",
+      "parent": "bass",
+      "incarnation": "13",
+      "name": "Cutoff Wobble",
+      "parameters": {
+        "frequency": [3.5],
+        "depth": [300],
+        "offset": [400],
+        "reset": [0]
+      },
+      "data": { "wave": "saw" },
+      "metadata": {
+        "org.example.editor": { "position": [100, -250] }
+      }
+    },
+    {
+      "id": "width_lfo",
+      "type": "lfo",
+      "parent": "bass",
+      "incarnation": "14",
+      "name": "Width Wobble",
+      "parameters": {
+        "frequency": [1.5],
+        "depth": [0.12],
+        "offset": [0.25],
+        "reset": [0]
+      },
+      "data": { "wave": "sine" },
+      "metadata": {
+        "org.example.editor": { "position": [100, -400] }
+      }
+    },
+    {
+      "id": "vibrato_lfo",
+      "type": "lfo",
+      "parent": "bass",
+      "incarnation": "15",
+      "name": "Vibrato",
+      "parameters": {
+        "frequency": [6],
+        "depth": [3],
+        "offset": [0],
+        "reset": [0]
+      },
+      "data": { "wave": "sine" },
+      "metadata": {
+        "org.example.editor": { "position": [100, -550] }
+      }
+    },
+    {
+      "id": "drive",
+      "type": "saturator",
+      "parent": "bass",
+      "incarnation": "16",
+      "name": "Drive",
+      "parameters": {
+        "drive": [10],
+        "bias": [0],
+        "trim": [0],
+        "mix": [0.7]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [700, -100] }
+      }
+    },
+    {
+      "id": "dc",
+      "type": "dc.block",
+      "parent": "bass",
+      "incarnation": "17",
+      "name": "DC Block",
+      "parameters": {
+        "cutoff": [10]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [850, -100] }
+      }
+    },
+    {
+      "id": "filter",
+      "type": "filter.svf",
+      "parent": "bass",
+      "incarnation": "18",
+      "name": "Resonant Filter",
+      "parameters": {
+        "cutoff": [400],
+        "q": [12]
+      },
+      "data": { "mode": "lowpass" },
+      "metadata": {
+        "org.example.editor": { "position": [1000, -100] }
+      }
+    },
+    {
+      "id": "env",
+      "type": "adsr",
+      "parent": "bass",
+      "incarnation": "19",
+      "name": "Envelope",
+      "parameters": {
+        "attack": [0.001],
+        "decay": [0.15],
+        "sustain": [0.6],
+        "release": [0.02]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [100, 150] }
+      }
+    },
+    {
+      "id": "env_gain",
+      "type": "gain",
+      "parent": "bass",
+      "incarnation": "20",
+      "name": "Envelope Apply",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [1200, -50] }
+      }
+    },
+    {
+      "id": "vel_gain",
+      "type": "gain",
+      "parent": "bass",
+      "incarnation": "21",
+      "name": "Velocity Level",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [1350, -50] }
+      }
+    },
+    {
+      "id": "sub_gain",
+      "type": "gain",
+      "parent": "bass",
+      "incarnation": "22",
+      "name": "Sub Level",
+      "parameters": {
+        "gain": [0.35]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [700, 150] }
+      }
+    },
+    {
+      "id": "mix",
+      "type": "crossfade",
+      "parent": "bass",
+      "incarnation": "23",
+      "name": "Sub Mix",
+      "parameters": {
+        "mix": [0.22]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [1500, 0] }
+      }
+    },
+    {
+      "id": "bass_out",
+      "type": "group.output",
+      "parent": "bass",
+      "incarnation": "24",
+      "name": "Audio",
+      "parameters": {},
+      "data": { "port": "audio" },
+      "metadata": {
+        "org.example.editor": { "position": [1700, 0] }
+      }
+    },
+    {
+      "id": "delay_in",
+      "type": "group.input",
+      "parent": "delay_grp",
+      "incarnation": "25",
+      "name": "In",
+      "parameters": {},
+      "data": { "port": "in" },
+      "metadata": {
+        "org.example.editor": { "position": [-100, 0] }
+      }
+    },
+    {
+      "id": "delay_node",
+      "type": "delay",
+      "parent": "delay_grp",
+      "incarnation": "26",
+      "name": "Echo",
+      "parameters": {
+        "seconds": [0.25],
+        "feedback": [0.35]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [100, 0] }
+      }
+    },
+    {
+      "id": "delay_wet",
+      "type": "gain",
+      "parent": "delay_grp",
+      "incarnation": "27",
+      "name": "Wet Level",
+      "parameters": {
+        "gain": [0.8]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [300, 0] }
+      }
+    },
+    {
+      "id": "delay_mix",
+      "type": "crossfade",
+      "parent": "delay_grp",
+      "incarnation": "28",
+      "name": "Dry/Wet",
+      "parameters": {
+        "mix": [0.4]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": { "position": [500, 0] }
+      }
+    },
+    {
+      "id": "delay_out",
+      "type": "group.output",
+      "parent": "delay_grp",
+      "incarnation": "29",
+      "name": "Out",
+      "parameters": {},
+      "data": { "port": "out" },
+      "metadata": {
+        "org.example.editor": { "position": [700, 0] }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "c-01",
+      "from": "keyboard",
+      "output": "out",
+      "to": "bass",
+      "input": "midi"
+    },
+    {
+      "id": "c-02",
+      "from": "pattern",
+      "output": "out",
+      "to": "bass",
+      "input": "midi"
+    },
+    {
+      "id": "c-03",
+      "from": "bass",
+      "output": "audio",
+      "to": "delay_grp",
+      "input": "in"
+    },
+    {
+      "id": "c-04",
+      "from": "delay_grp",
+      "output": "out",
+      "to": "comp",
+      "input": "in"
+    },
+    {
+      "id": "c-05",
+      "from": "comp",
+      "output": "out",
+      "to": "limiter",
+      "input": "in"
+    },
+    {
+      "id": "c-06",
+      "from": "limiter",
+      "output": "out",
+      "to": "out",
+      "input": "in"
+    },
+    {
+      "id": "c-10",
+      "from": "voice",
+      "output": "pitch",
+      "to": "osc",
+      "input": "frequency"
+    },
+    {
+      "id": "c-11",
+      "from": "voice",
+      "output": "pitch",
+      "to": "sub",
+      "input": "frequency"
+    },
+    {
+      "id": "c-12",
+      "from": "voice",
+      "output": "gate",
+      "to": "env",
+      "input": "gate"
+    },
+    {
+      "id": "c-13",
+      "from": "voice",
+      "output": "gate",
+      "to": "wobble_lfo",
+      "input": "reset"
+    },
+    {
+      "id": "c-14",
+      "from": "voice",
+      "output": "gate",
+      "to": "width_lfo",
+      "input": "reset"
+    },
+    {
+      "id": "c-15",
+      "from": "voice",
+      "output": "gate",
+      "to": "vibrato_lfo",
+      "input": "reset"
+    },
+    {
+      "id": "c-16",
+      "from": "voice",
+      "output": "velocity",
+      "to": "vel_gain",
+      "input": "gain"
+    },
+    {
+      "id": "c-17",
+      "from": "wobble_lfo",
+      "output": "out",
+      "to": "filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "c-18",
+      "from": "width_lfo",
+      "output": "out",
+      "to": "osc",
+      "input": "width"
+    },
+    {
+      "id": "c-19",
+      "from": "vibrato_lfo",
+      "output": "out",
+      "to": "osc",
+      "input": "frequency"
+    },
+    {
+      "id": "c-20",
+      "from": "osc",
+      "output": "out",
+      "to": "drive",
+      "input": "in"
+    },
+    {
+      "id": "c-21",
+      "from": "drive",
+      "output": "out",
+      "to": "dc",
+      "input": "in"
+    },
+    {
+      "id": "c-22",
+      "from": "dc",
+      "output": "out",
+      "to": "filter",
+      "input": "in"
+    },
+    {
+      "id": "c-23",
+      "from": "filter",
+      "output": "out",
+      "to": "env_gain",
+      "input": "in"
+    },
+    {
+      "id": "c-24",
+      "from": "env",
+      "output": "out",
+      "to": "env_gain",
+      "input": "gain"
+    },
+    {
+      "id": "c-25",
+      "from": "env_gain",
+      "output": "out",
+      "to": "vel_gain",
+      "input": "in"
+    },
+    {
+      "id": "c-26",
+      "from": "vel_gain",
+      "output": "out",
+      "to": "mix",
+      "input": "a"
+    },
+    {
+      "id": "c-27",
+      "from": "sub",
+      "output": "out",
+      "to": "sub_gain",
+      "input": "in"
+    },
+    {
+      "id": "c-28",
+      "from": "sub_gain",
+      "output": "out",
+      "to": "mix",
+      "input": "b"
+    },
+    {
+      "id": "c-29",
+      "from": "mix",
+      "output": "out",
+      "to": "bass_out",
+      "input": "in"
+    },
+    {
+      "id": "c-30",
+      "from": "delay_in",
+      "output": "out",
+      "to": "delay_node",
+      "input": "in"
+    },
+    {
+      "id": "c-31",
+      "from": "delay_node",
+      "output": "out",
+      "to": "delay_wet",
+      "input": "in"
+    },
+    {
+      "id": "c-32",
+      "from": "delay_wet",
+      "output": "out",
+      "to": "delay_mix",
+      "input": "b"
+    },
+    {
+      "id": "c-33",
+      "from": "delay_in",
+      "output": "out",
+      "to": "delay_mix",
+      "input": "a"
+    },
+    {
+      "id": "c-34",
+      "from": "delay_mix",
+      "output": "out",
+      "to": "delay_out",
+      "input": "in"
+    }
+  ]
+}
