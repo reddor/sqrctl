@@ -16,6 +16,30 @@ function fixture() {
   return { midi, input, output, access, client, error, device };
 }
 describe('MIDI devices', () => {
+  it('uses a master keyboard without a node binding and releases it on unplug', async () => {
+    const { client, access, input, device } = fixture();
+    const control = vi.fn(), changed = vi.fn();
+    const midi = new MidiDevices(client as unknown as SqrctlClient, changed, vi.fn(), control);
+    await midi.enable(); await midi.setMaster('in');
+    expect(midi.masterId).toBe('in');
+    input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array([0x92, 64, 85]) }));
+    expect(control).toHaveBeenLastCalledWith(0x554092);
+    expect(client.request).not.toHaveBeenCalled();
+    await expect(midi.bind('keys', '1', device('input'), false)).rejects.toThrow('master keyboard');
+    input.state = 'disconnected'; access.onstatechange!();
+    expect(control).toHaveBeenLastCalledWith(null);
+    expect(midi.masterId).toBeNull();
+    const count = control.mock.calls.length;
+    input.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array([0x90, 60, 100]) }));
+    expect(control).toHaveBeenCalledTimes(count);
+  });
+  it('keeps node input assignments exclusive and closes the master listener', async () => {
+    const { midi, input, device } = fixture();
+    await midi.enable(); await midi.bind('keys', '1', device('input'), false);
+    await expect(midi.setMaster('in')).rejects.toThrow('Release this keyboard');
+    await midi.release('keys'); await midi.setMaster('in');
+    midi.close(); expect(midi.masterId).toBeNull(); expect(input.close).toHaveBeenCalled();
+  });
   it('validates short messages and preserves their actual output length', () => {
     for (const bytes of [[0x90, 60, 100], [0xc0, 7], [0xd0, 24], [0xf8], [0xf2, 1, 2]]) {
       expect(midiBytes(packMidi(new Uint8Array(bytes))!)).toEqual(bytes);

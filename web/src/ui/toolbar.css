@@ -40,6 +40,13 @@
 
 .toolbar .arrangement-record { width: 32px; padding: 0; color: #e7888d; font-size: 18px; }
 .toolbar .arrangement-record.is-recording { background: #67363e; color: #ffb3b9; }
+.toolbar .arrangement-record.is-armed { border-color: #e7888d; background: #412e34; }
+.midi-control-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 6px 14px; border-bottom: 1px solid #3a3e46; background: #202329; font-size: 12px; }
+.midi-control-bar label { display: flex; align-items: center; gap: 8px; color: #bfc9d7; }
+.midi-control-bar select { max-width: 220px; min-width: 100px; }
+.midi-control-bar button { padding: 3px 9px; }
+.midi-destination { color: #b9d8f1; }
+.midi-control-bar .recording-state { color: #f1a0a7; }
 @media (max-width: 1200px) { .toolbar .app-wordmark { display: none; } }
 @media (max-width: 700px) {
   .toolbar { gap: 5px; }

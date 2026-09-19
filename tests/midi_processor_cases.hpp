@@ -10,6 +10,65 @@ Document midi_processor_document(const char* type, Json data = Json::object(), J
         node("out", "midi.output"), wire("input", "keys", "out", "processor", "in"), wire("output", "processor", "out", "out", "in")}));
 }
 void midi_processor_tests() {
+    test("instrument pitch bend ranges preserve wheel position through live edits and plan roundtrips", [] {
+        auto d = document(Json::array({node("keys", "midi.input"), node("synth", "instrument"),
+            node("note", "note", Json::object(), "synth"),
+            node("send", "group.output", Json::object(), "synth", {{"port", "audio"}}),
+            node("out", "audio.output"), wire("a", "keys", "out", "synth", "midi"),
+            wire("b", "note", "pitch", "send", "in"), wire("c", "synth", "audio", "out", "in")}));
+        CHECK(compile(d).instruments[0].pitch_bend_range == 2);
+        for (float range : {0.f, 2.f, 2.5f, 12.f, 96.f}) {
+            d.nodes.at("synth").data["pitchBendRange"] = range;
+            auto plan = decode_plan(encode_plan(compile(d)));
+            CHECK(plan.instruments[0].pitch_bend_range == range);
+            auto r = std::make_unique<Renderer>();
+            r->submit(std::make_unique<PreparedPlan>(plan));
+            send_midi(*r, d, "keys", message(0xe0, 0, 0));
+            send_midi(*r, d, "keys", message(0x90, 69, 100));
+            CHECK(std::abs(render(*r, 1, 1)[0][0] - 440 * std::exp2(-range / 12)) < .001f);
+            send_midi(*r, d, "keys", message(0xe0, 127, 127));
+            const float expected = 440 * std::exp2(range * (8191.f / 8192) / 12);
+            CHECK(std::abs(render(*r, 1, 1)[0][0] - expected) <= expected * 1e-6f);
+            send_midi(*r, d, "keys", message(0xe0, 0, 64));
+            CHECK(render(*r, 1, 1)[0][0] == 440);
+        }
+        for (uint64_t origin : {0ull, 123ull}) {
+            d.nodes.at("synth").data["pitchBendRange"] = 0;
+            auto r = renderer(d);
+            send_midi(*r, d, "keys", message(0x90, 69, 100), 0, origin);
+            send_midi(*r, d, "keys", message(0xe0, 0, 32), 0, origin);
+            CHECK(render(*r, 1, 1)[0][0] == 440);
+            for (float range : {12.f, 0.f, 24.f}) {
+                d.nodes.at("synth").data["pitchBendRange"] = range;
+                ++d.revision;
+                r->submit(std::make_unique<PreparedPlan>(compile(d)));
+                CHECK(std::abs(render(*r, 1, 1)[0][0] - 440 * std::exp2(-range / 24)) < .001f);
+                r->collect();
+            }
+        }
+        for (float range : {-1.f, 96.01f, std::numeric_limits<float>::infinity()}) {
+            d.nodes.at("synth").data["pitchBendRange"] = range;
+            bool rejected = false;
+            try { d.validate(); } catch (...) { rejected = true; }
+            CHECK(rejected);
+            PlanSpec plan; plan.instruments.emplace_back().pitch_bend_range = range;
+            rejected = false;
+            try { PreparedPlan invalid(plan); } catch (...) { rejected = true; }
+            CHECK(rejected);
+        }
+    });
+    test("older instrument plans default to a two-semitone bend range", [] {
+        PlanSpec plan;
+        plan.instruments.emplace_back().key = 1;
+        auto bytes = encode_plan(plan);
+        // Empty root: header (32), op/output counts (8), instrument count (4), key/voices (12).
+        bytes.erase(bytes.begin() + 56, bytes.begin() + 60);
+        bytes[4] = 10;
+        CHECK(decode_plan(bytes).instruments[0].pitch_bend_range == 2);
+        bytes[4] = 9;
+        bytes.resize(bytes.size() - 4); // v9 has no MIDI processor table.
+        CHECK(decode_plan(bytes).instruments[0].pitch_bend_range == 2);
+    });
     test("MIDI routes through nested group and instrument interfaces with transforms in order", [] {
         auto d = document(Json::array({node("keys", "midi.input"), node("group", "group"), node("nested", "group", Json::object(), "group"),
             node("in", "group.input", Json::object(), "group", {{"port", "in"}, {"kind", "midi"}}),

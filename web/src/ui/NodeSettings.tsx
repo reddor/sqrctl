@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { useEditor } from '../editor/store';
 import type { EngineNode } from '../editor/types';
 
-type Field = { key: string; label: string; default: number | string; min?: number; max?: number; choices?: string[] };
+type Field = { key: string; label: string; default: number | string; min?: number; max?: number; step?: number | 'any'; choices?: string[] };
 const fields: Record<string, Field[]> = {
   'envelope.follow': [{ key: 'mode', label: 'Detection', default: 'peak', choices: ['peak', 'rms'] }],
   lfo: [{ key: 'wave', label: 'Waveform', default: 'sine', choices: ['sine', 'triangle', 'saw', 'square'] }],
   limiter: [{ key: 'lookaheadMs', label: 'Lookahead (ms)', default: 5, min: 0, max: 20 }],
   oscillator: [{ key: 'wave', label: 'Waveform', default: 'sine', choices: ['sine', 'saw'] }],
   'filter.svf': [{ key: 'mode', label: 'Filter mode', default: 'lowpass', choices: ['lowpass', 'highpass', 'bandpass', 'notch'] }],
-  instrument: [{ key: 'voices', label: 'Voices', default: 16, min: 1, max: 32 }],
+  instrument: [{ key: 'voices', label: 'Voices', default: 16, min: 1, max: 32 }, { key: 'pitchBendRange', label: 'Pitch bend range (± semitones)', default: 2, min: 0, max: 96, step: 'any' }],
   'audio.input': [{ key: 'channels', label: 'Channels', default: 2, min: 1, max: 32 }],
   feedback: [{ key: 'channels', label: 'Channels', default: 1, min: 1, max: 32 }],
   'midi.transpose': [{ key: 'semitones', label: 'Semitones', default: 0, min: -127, max: 127 }],
@@ -52,7 +52,8 @@ export function NodeSettings({ node }: { node: EngineNode }) {
   }}>
     <fieldset disabled={pending}>
     <div className="section-title">Settings</div>
-    {schema?.map((f) => <label key={f.key}>{f.label}{f.choices ? <select aria-label={f.label} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)}>{f.choices.map((c) => <option key={c}>{c}</option>)}</select> : <input aria-label={f.label} type="number" min={f.min} max={f.max} step={1} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)} required />}</label>)}
+    {schema?.map((f) => <label key={f.key}>{f.label}{f.choices ? <select aria-label={f.label} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)}>{f.choices.map((c) => <option key={c}>{c}</option>)}</select> : <input aria-label={f.label} type="number" min={f.min} max={f.max} step={f.step ?? 1} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)} required />}</label>)}
+    {node.type === 'instrument' && <p>Pitch wheel distance in semitones. Use 0 to disable bending; the default is ±2.</p>}
     {node.type === 'channel.map' && <label>Source channels (0–31)<input aria-label="Source channels" value={channels} onChange={(e) => setChannels(e.target.value)} /><span>Comma-separated; repeat a channel to duplicate it.</span></label>}
     {node.type === 'midi.chord' && <label>Chord intervals (semitones)<input aria-label="Chord intervals" value={intervals} onChange={(e) => setIntervals(e.target.value)} /><span>Include 0 for the root. Major: 0, 4, 7 · Minor: 0, 3, 7</span></label>}
     {node.type === 'midi.note' && <p>Play transport, then drive gate above 0.5 to send a note. Note and velocity use MIDI values 0–127.</p>}

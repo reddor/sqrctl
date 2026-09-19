@@ -86,7 +86,7 @@ struct Reader {
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     Writer w;
     w.u32(0x53515250);
-    w.u32(10);
+    w.u32(11);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -97,6 +97,7 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     for (const auto& i : p.instruments) {
         w.u64(i.key);
         w.u32(i.voices);
+        w.f32(i.pitch_bend_range);
         w.program(i.program);
         w.u32(uint32_t(i.inputs.size()));
         for (auto input : i.inputs)
@@ -222,7 +223,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
     const auto magic = r.u32(), version = r.u32();
-    if (magic != 0x53515250 || (version != 9 && version != 10))
+    if (magic != 0x53515250 || (version != 9 && version != 10 && version != 11))
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -236,6 +237,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         InstrumentSpec i;
         i.key = r.u64();
         i.voices = r.count(max_voices);
+        if (version >= 11) i.pitch_bend_range = r.f32();
         i.program = r.program();
         auto n = r.count(max_channels);
         for (uint32_t k = 0; k < n; ++k)

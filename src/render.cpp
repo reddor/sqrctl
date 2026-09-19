@@ -130,6 +130,9 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
             throw std::runtime_error("Invalid instrument capacity");
+        if (!std::isfinite(instrument.pitch_bend_range) || instrument.pitch_bend_range < 0 ||
+            instrument.pitch_bend_range > 96)
+            throw std::runtime_error("Invalid instrument pitch bend range");
         validate_program(instrument.program, 0, spec.samples.size(), operations, spec.sample_rate);
         operations += uint64_t(instrument.program.ops.size()) * (instrument.voices - 1);
         if (operations > 65536)
@@ -232,6 +235,7 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         inst.voices.resize(def.voices);
         for (uint32_t v = 0; v < def.voices; ++v) {
             auto& voice = inst.voices[v];
+            voice.bend_range = def.pitch_bend_range;
             init_states(def.program, voice.states, memory);
             voice.values.resize(def.program.calls.size() * render_quantum);
             bind_buffers(def.program, voice.values, voice.buffers, {}, inst.shared_buffers);
@@ -426,7 +430,7 @@ void Renderer::submit(std::unique_ptr<PreparedPlan> plan) {
 bool Renderer::enqueue(const Event& event) noexcept {
     if (!std::isfinite(event.value) || !incoming_.push(event)) {
         ++dropped_;
-        if (event.kind == EventKind::midi)
+        if (event.kind == EventKind::midi || event.kind == EventKind::control_midi)
             panic();
         return false;
     }
@@ -450,7 +454,7 @@ void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
                 if (!affected_source(output)) affected[affected_count++] = output;
             }
     const auto pending_end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_, [&](const Event& event) {
-        return event.kind == EventKind::midi && affected_source(event.source) && (!source || event.origin == origin) &&
+        return (event.kind == EventKind::midi || event.kind == EventKind::control_midi) && affected_source(event.source) && (!source || event.origin == origin) &&
             std::any_of(active_->spec.midi_processors.begin(), active_->spec.midi_processors.end(),
                 [&](const auto& processor) { return event.source == processor.source; });
     });
@@ -494,7 +498,7 @@ void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
                 v.active = false;
             }
         for (auto& c : inst.controllers)
-            if (!source || (!origin && affected_source(c.source)))
+            if (!source || (c.origin == origin && affected_source(c.source)))
                 c = {};
     }
     // Virtual disconnects send their held note-offs through the control engine.
@@ -724,8 +728,9 @@ void Renderer::midi(const Event& input) noexcept {
                 continue;
             }
             if (route.endpoint && external_output_) {
-                e.source = route.endpoint;
-                if (!outgoing_.push(e)) {
+                auto output = e;
+                output.source = route.endpoint;
+                if (!outgoing_.push(output)) {
                     ++dropped_;
                     output_panic_.store(true, std::memory_order_release);
                     panic();
@@ -734,18 +739,17 @@ void Renderer::midi(const Event& input) noexcept {
             if (route.instrument < 0)
                 continue;
             auto& inst = active_->instruments[size_t(route.instrument)];
-            InstrumentRuntime::Controller virtual_control;
-            InstrumentRuntime::Controller* control = input.origin ? &virtual_control : nullptr;
-            if (!input.origin)
-                for (auto& c : inst.controllers)
-                    if (c.source == e.source && c.channel == channel) {
-                        control = &c;
-                        break;
-                    }
+            InstrumentRuntime::Controller* control = nullptr;
+            for (auto& c : inst.controllers)
+                if (c.source == e.source && c.origin == e.origin && c.channel == channel) {
+                    control = &c;
+                    break;
+                }
             if (!control)
                 for (auto& c : inst.controllers)
                     if (!c.source) {
                         c.source = e.source;
+                        c.origin = e.origin;
                         c.channel = uint8_t(channel);
                         control = &c;
                         break;
@@ -825,7 +829,7 @@ void Renderer::midi(const Event& input) noexcept {
                             v.active = false;
                     }
             } else if (status == 0xe0) {
-                control->bend = (float(d1 + (d2 << 7)) - 8192) / 8192 * 2;
+                control->bend = (float(d1 + (d2 << 7)) - 8192) / 8192;
                 for (auto& v : inst.voices)
                     if (v.source == e.source && v.origin == e.origin && v.channel == channel)
                         v.bend = control->bend;
@@ -835,6 +839,16 @@ void Renderer::midi(const Event& input) noexcept {
 }
 void Renderer::dispatch(const Event& e) noexcept {
     switch (e.kind) {
+    case EventKind::control_midi: {
+        if (recording_ && playing_ && record_source_ == e.source) {
+            PerformanceEvent note{PerformanceKind::note, 0, e.source, 0, render_frame_, beat_, 0, true, e.data};
+            if (!performance_->push(note)) performance_overflow_.store(true, std::memory_order_release);
+        }
+        auto note = e;
+        note.kind = EventKind::midi;
+        midi(note);
+        break;
+    }
     case EventKind::midi:
         midi(e);
         break;
@@ -863,7 +877,7 @@ void Renderer::dispatch(const Event& e) noexcept {
                                       [&](const Event& pending) {
                                           // A new owner may already have queued notes after the release.
                                           return pending.source == e.source && pending.origin == e.origin &&
-                                                 pending.kind == EventKind::midi && pending.order < e.order;
+                                                 (pending.kind == EventKind::midi || pending.kind == EventKind::control_midi) && pending.order < e.order;
                                       });
             scheduled_count_ = uint32_t(end - scheduled_.begin());
             std::make_heap(scheduled_.begin(), scheduled_.begin() + scheduled_count_, later);

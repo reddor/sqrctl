@@ -405,6 +405,9 @@ void Document::validate(bool allow_unknown) const {
             }
             require(n.data.value("voices", 16) > 0 && n.data.value("voices", 16) <= int(max_voices),
                     "Voice count out of range");
+            const double bend_range = n.data.value("pitchBendRange", 2.0);
+            require(std::isfinite(bend_range) && bend_range >= 0 && bend_range <= 96,
+                    "Pitch bend range must be 0..96 semitones");
         }
         if (n.type == "group.input" || n.type == "group.output") {
             require(n.data.contains("port") && valid_id(n.data.at("port")),

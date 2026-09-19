@@ -39,8 +39,11 @@ export class MidiDevices {
   private access?: MIDIAccess;
   private closed = false;
   private bindings = new Map<string, Binding>();
+  private master?: MIDIInput;
+  private masterListener?: (e: MIDIMessageEvent) => void;
   constructor(private client: SqrctlClient, private changed: () => void,
-    private error: (error: unknown) => void) {}
+    private error: (error: unknown) => void,
+    private control: (data: number | null) => void = () => {}) {}
 
   get enabled() { return !!this.access; }
   get devices(): MidiDevice[] {
@@ -49,6 +52,38 @@ export class MidiDevices {
       .map((p) => ({ id: p.id, name: p.name || p.manufacturer || 'Unnamed MIDI device', direction: p.type, provider: 'browser' })) : [];
   }
   get ownedNodes() { return [...this.bindings.keys()]; }
+  get masterId() { return this.master?.id ?? null; }
+
+  async setMaster(id: string | null) {
+    if (this.closed) throw new Error('The engine connection changed.');
+    const port = id ? this.access?.inputs.get(id) : undefined;
+    if (id && (!port || port.state !== 'connected')) throw new Error('The master keyboard is disconnected.');
+    if (port && [...this.bindings.values()].some(b => b.port === port))
+      throw new Error('Release this keyboard from its MIDI node before using it as the master keyboard.');
+    if (port === this.master) return;
+    await port?.open();
+    if (this.closed) { await port?.close(); return; }
+    this.dropMaster();
+    this.master = port;
+    if (port) {
+      this.masterListener = e => {
+        const data = e.data && packMidi(e.data);
+        if (data != null && (data & 255) < 0xf0 && this.master === port) this.control(data);
+      };
+      port.addEventListener('midimessage', this.masterListener as EventListener);
+    }
+    this.changed();
+  }
+  private dropMaster() {
+    const port = this.master;
+    if (!port) return;
+    this.master = undefined;
+    if (this.masterListener) port.removeEventListener('midimessage', this.masterListener as EventListener);
+    this.masterListener = undefined;
+    this.control(null);
+    void port.close().catch(this.error);
+    this.changed();
+  }
 
   async enable() {
     if (!navigator.requestMIDIAccess) throw new Error(window.isSecureContext ? 'This browser does not support Web MIDI.' : 'Browser MIDI needs HTTPS or localhost. Server MIDI is still available over WebSocket.');
@@ -56,6 +91,7 @@ export class MidiDevices {
     if (this.closed) return;
     this.access = access;
     access.onstatechange = () => {
+      if (this.master?.state === 'disconnected') this.dropMaster();
       for (const b of this.bindings.values()) if (b.port?.state === 'disconnected') {
         this.drop(b);
         void this.unregister(b.nodeId).catch(this.error);
@@ -71,6 +107,7 @@ export class MidiDevices {
     const duplicate = [...this.bindings.values()].find((b) => b.nodeId !== nodeId && b.device.provider === device.provider && b.device.direction === device.direction && b.device.id === device.id);
     if (duplicate) throw new Error('This device is already assigned to another node in this page. Release it there first.');
     const port = device.provider === 'browser' ? (device.direction === 'input' ? this.access?.inputs.get(device.id) : this.access?.outputs.get(device.id)) : undefined;
+    if (port && port === this.master) throw new Error('This device is the master keyboard. Choose None in the global MIDI controls before assigning it to a node.');
     if (device.provider === 'browser' && (!port || port.state !== 'connected')) throw new Error('The browser device is disconnected. Refresh devices and choose it again.');
     if (previous?.port && previous.port === port) {
       // Re-registering the same port releases held notes in the engine too.
@@ -174,6 +211,7 @@ export class MidiDevices {
   }
   close() {
     this.closed = true;
+    this.dropMaster();
     if (this.access) this.access.onstatechange = null;
     for (const b of this.bindings.values()) this.drop(b);
   }

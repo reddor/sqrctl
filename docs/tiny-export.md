@@ -123,6 +123,8 @@ implementation; they are convenient comparisons, not final intro packer sizes.
   stereo output. The master BPM must reduce to the authored initial constant.
 - Synthesized instruments, authored polyphony/voice stealing, note identity,
   MIDI transpose/filter routes, arrangements, and finite expansion of loops.
+- MIDI group ports, note generators, chordizers, arpeggiators, and MIDI-to-float
+  converters, including signal modulation of generator and arpeggiator inputs.
 - Wired automation, stereo curves, hold/linear interpolation, pattern banks,
   clip offsets, repetitions, and idle values between clips.
 - The existing synthesized DSP kernels, effects, mixer and 32-sample feedback
@@ -137,9 +139,23 @@ remove the live input connection for this export profile. The exporter does not
 silently record a live performance or substitute silence for required inputs.
 Recording/launch commands and editor state are not part of the arrangement
 export. Extremely long or heavily routed arrangements are bounded to one million
-expanded/routed note events to keep offline generation predictable.
+expanded sequence events and one million routed note/converter changes to keep
+offline generation predictable.
 Exports also reject arrangements exceeding the core's held-note or controller
 capacity, instead of playing notes that the normal engine would have dropped.
+
+For patches with MIDI processors, export simulates the full arrangement with
+the core's scalar renderer over the chosen horizon, preserving event order,
+next-sample generator timing, note ownership, and converters used inside voices.
+It stores delta-timed note events and exact float changes; `controlEvents` in
+`report.json` counts the latter. Export therefore takes longer for these patches,
+and rapidly changing converter values increase the embedded data size. The
+generated player still synthesizes audio; no audio recording or core runtime is
+embedded. External MIDI destinations are omitted. CC, pressure and pitchbend
+converters retain their initial value when no authored source produces those
+messages; live MIDI routes into processors are rejected, just like live routes
+into instruments. Instruments retain their pitch bend range setting, but the
+current authored note sources do not emit pitch wheel messages.
 
 The initial pass conservatively keeps the compiled DSP topology and authored
 voice counts. It does not yet perform full dead-code elimination, per-kernel
@@ -160,16 +176,18 @@ With `SQRCTL_WASM_CLANG` configured, this also builds the minimal modules, audit
 their imports/exports, and compares their output. Fixtures cover the basic
 patch, full eight-instrument track, feedback delay, factory showcase, automation
 banks with gaps/offsets, overlapping notes and voice stealing, and a broader
-effects/mixer graph. They exercise 48 and 44.1 kHz, irregular callback sizes,
+effects/mixer graph. A MIDI fixture adds all four processor types, all arpeggiator
+directions, group ports, signal modulation, converter-driven generators and
+conversion inside an instrument. They exercise 48 and 44.1 kHz, irregular callback sizes,
 whole-buffer rendering, repeated initialization, zero-frame calls, and silence
 past the horizon. Invalid export contracts and deterministic generation are
 checked separately. Output is compared against both the core's scalar renderer
 with sharing disabled and its normal renderer with sharing enabled.
 
-Local results, 2026-09-16: all seven native fixtures match that reference
+Local results, 2026-09-19: all eight native fixtures match that reference
 exactly; the largest difference from the normal renderer is `5.22e-7`.
 Maximum WASM sample error across them is `2.39e-7`, within the test
-threshold of `1e-5`. The 118 existing behavior tests also pass with zero callback
+threshold of `1e-5`. The 132 behavior tests also pass with zero callback
 allocations/frees. The source extraction did not introduce a second DSP formula
 implementation.
 
@@ -179,6 +197,7 @@ implementation.
 | Eight-instrument track, 32 s | 7,277 | 14,658 | 8,571 | 6,575 |
 | Feedback delay, 32 s | 404 | 7,286 | 3,911 | 3,666 |
 | Factory showcase, 32 s | 1,924 | 12,678 | 6,772 | 6,048 |
+| MIDI processors, 4 s | 4,841 | 11,751 | 6,260 | 5,657 |
 
 The track's six math imports are `sin`, `fmod`, `expf`, `roundf`, `tanf`, and
 `exp2f`. Its Windows x64 native object contains 6,408 bytes of code and 7,703

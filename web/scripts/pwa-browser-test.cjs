@@ -49,7 +49,7 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     assert.deepEqual(initial.nodes.map(node => node.id).sort(), afterimage.nodes.map(node => node.id).sort());
     const byId = (a, b) => a.id.localeCompare(b.id);
     assert.deepEqual([...initial.connections].sort(byId), [...afterimage.connections].sort(byId));
-    assert.deepEqual(initial.nodes.find(node => node.id === 'master').parameters.bpm, [100]);
+    assert.deepEqual(initial.nodes.find(node => node.id === 'master').parameters.bpm, afterimage.nodes.find(node => node.id === 'master').parameters.bpm);
     assert.deepEqual(shape(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).document, storageKey)), shape(initial));
     assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
     checks.push('first launch loads and autosaves the bundled Afterimage track without starting playback');

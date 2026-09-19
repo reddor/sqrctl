@@ -8,7 +8,7 @@ Implemented September 2026 in the shared C++ engine and React editor. The patter
 2. Click a pattern's play button to launch it. Launch timing offers Now, one beat, one bar, or two bars. The shared ruler currently uses 4/4.
 3. Double-click the pattern name to edit in the full-workspace piano roll. **Preview pattern** auditions the saved pattern. Apply commits the draft; all linked uses update together.
 4. Drag slots to move them; within a lane, occupied slots swap. Ctrl-drag creates another linked use. A drop into another compatible lane reuses matching contents there, or imports an independent pattern when needed. Moving back and forth does not accumulate duplicates; edited variants remain separate. Double-click an empty slot to create a pattern.
-5. Click the red **Record arrangement** button beside Play/Stop, perform pattern or scene launches, then **Finish recording**. The take becomes editable clips in **Arrange**. The entire take is one undo/redo action.
+5. Click the red **Record arrangement** button beside Play/Stop to arm capture. It leaves stopped transport stopped; press Play or launch a scene to begin. Perform pattern or scene launches, then **Finish recording**. The take becomes editable clips in **Arrange**. The entire take is one undo/redo action.
 6. In Arrange, drag patterns from the library onto a lane. Move or Ctrl-copy clips; dragging preserves the point you grabbed and previews the snapped placement. Drag either edge to trim (the left edge preserves the pattern’s phase). Select a clip to change its beat, length, offset, transposition or loop setting, or make it unique. Double-click opens its pattern.
 
 A Live row is 28 pixels high with a play button, name, duration and progress line. Selecting/editing a pattern is separate from launching it. Scenes launch all populated slots in the row together; an empty slot leaves its lane unchanged. Choosing another view does not change playback. Lane headers show whether playback follows Arrange, is live, is queued, or is stopped. Empty scenes cannot be launched. Headers and scene labels stay visible while scrolling.
@@ -25,9 +25,15 @@ With an arrangement clip focused, Left/Right nudges by the snap interval (Shift 
 
 ### Record live notes
 
-Connect any MIDI source, including the on-screen keyboard or a registered hardware device, to the sequencer's `in` port. Its output merges the incoming MIDI and the sequencer's own playback without duplicating the monitoring path.
+Choose **Enable MIDI**, then select the browser input receiving your keyboard's MIDI output under **Master keyboard**. Select a sequencer in Patch, open its pattern editor, or select a Live lane to audition it, including while transport is stopped. The destination is shown beside the keyboard selector. This control route is local to the browser session and does not add nodes, change wiring or affect undo history. Selecting another destination, choosing None, unplugging the keyboard or closing the session releases its notes and controllers.
 
-Use the red record button in the Live lane header, or **Record MIDI input** in its editor. Play notes, then use **Finish recording**. Recording creates a new pattern and Live slot; existing patterns remain intact. The recording keeps beat timing, pitch, velocity, channel, overlapping notes and sustain-pedal duration. Notes still held at the end are closed there. The pattern length rounds up to a whole four-beat bar. It can then be dragged into Arrange.
+In the **pattern editor**, global **Record pattern** applies any pending draft and arms the current pattern. In Patch, selecting a sequencer targets its first pattern. Press Play to start the pattern from its beginning and capture; if already playing, Record starts the take immediately. Finish with Record again or Stop. Recorded notes are added to that pattern at their position within its loop, preserving existing notes and linked clips. Notes crossing the loop end are clipped there. The take is one undoable edit.
+
+In **Live**, click **●** in an empty slot to start a new note recording there. This explicit slot action starts playback, stops the lane's previous pattern, and pins keyboard input to that lane until the take finishes. Click the recording slot or global Finish recording to save and launch the new loop. Stop saves without launching it. Existing slots and arrangement clips remain intact; new pattern length rounds up to a whole four-beat bar. A take without notes creates no pattern. Global Record in Live captures pattern launches into Arrange; it does not choose an empty slot automatically.
+
+Both note workflows keep renderer beat timing, pitch, velocity, channel, overlapping notes and sustain-pedal duration. Notes still held at the end close there. Input is not quantized. Pitch bend and other channel messages pass through for auditioning; note patterns store notes and durations, not controller automation. Record destinations stay fixed while armed or recording, even when another lane is selected.
+
+For explicit patch routing, node-level browser/native device assignments and the on-screen keyboard remain available. Connect those sources to a sequencer's `in` port to monitor and record them. A browser input can be either the master keyboard or assigned to a MIDI node in that page. Hardware MIDI outputs continue to use `midi.output` node assignments.
 
 Only the selected sequencer's incoming MIDI is captured. Its own playback is not recorded again. New pattern capture and arrangement recording are separate modes, with one active take per renderer.
 
@@ -61,7 +67,7 @@ Sequencer and automation descriptors report version 2. Banks are stored in node 
 - All timing is in beats. Pattern content must fit its length. Clips in one lane cannot overlap; use another sequencer for layering.
 - `offset` is a position within the pattern. A looping clip repeats from that phase. A non-looping note clip stops producing notes when its pattern ends. Notes are cut at clip boundaries.
 - Editing linked content changes all its uses. **Make unique** clones the pattern for one clip. **Delete pattern** removes its slots and placements in the same undoable edit.
-- Node ordering follows node names, then IDs. Lane names come from the patch. Clicking a lane header reveals its node.
+- Node ordering follows node names, then IDs. Lane names come from the patch. Clicking a Live lane header selects it for the master keyboard; double-click reveals its node.
 - There is no automatic playback of a bank's first pattern: playback follows arranged clips or an explicit Live launch.
 
 ### Automation in Live
@@ -89,7 +95,8 @@ These are local performance operations, including on followers. The resulting tr
 | Method | Parameters/result |
 | --- | --- |
 | `sequencer.launch` | `{actions: [{nodeId, action: "launch", patternId, loop}], quantization}`. Action also accepts `"stop"` and `"return"`. Quantization is 0–64 beats, default 4. Loop defaults true. Up to 192 different lanes per batch. |
-| `sequencer.record` | `{action: "start" | "stop", nodeId?}`. Omit nodeId for arrangement capture; provide a sequencer ID for MIDI input capture. |
+| `sequencer.record` | `{action: "start" or "stop", nodeId?, patternId?, stopLane?}`. Omit nodeId for arrangement capture; provide a sequencer ID for MIDI capture. Optional patternId starts that pattern in sync with recording; stopLane stops the lane for a new take. The engine command starts playback; UI arming sends no start command until Play or launch. |
+| `midi.control` | `{nodeId, incarnation, events: [{data}]}` sends 1–128 packed MIDI channel messages directly through a sequencer. No device registration or graph edit is required. `{nodeId, incarnation, release: true}` releases this session's controls. Notes, sustain and bend are isolated from other sessions and sequencer playback. |
 | `sequencer.take` | Returns latest take: id, state, mode, start/end beats, spans/notes and incomplete flag. When ready, includes transaction `operations`. Apply those once to insert the take. |
 | `status.sequencing` | `lanes` indexed by node ID, with mode, patternId, start, loop and optional queued state; concise `take` state. Modes: 0 Arrange, 1 Live, 2 stopped in Live. |
 
@@ -103,4 +110,4 @@ Each bank permits 64 patterns, 128 Live slots and 256 non-overlapping arrangemen
 
 The shared native/WASM suite covers bank/reference validation, binary-plan round trips, atomic quantized scenes across callbacks, note ownership on replacement, automation one-shot/idle behavior, live-recording replay timing, fractional launch boundaries, panic, MIDI thru, velocity/channel/sustain and held-note endings. Rendering is checked for zero callback allocations/frees. Frontend unit tests cover linked/cross-lane dragging, clipping, overlap rejection and automation width checks. `npm run test:sequencing` exercises the real WASM engine in the browser, including compact rows, focused editing and draft undo, repeated cross-lane drag/drop with grab offsets, pointer trimming, keyboard clip edits, responsive layout, scene recording, whole-take undo and MIDI capture/save/load.
 
-Useful next increments are project loop/meter settings, named scenes with explicit stop slots, phrase launch bundles with collapsible automation, MIDI controller mapping, overdub/count-in/input quantization, durable recording checkpoints, and automation gesture recording. These are not implemented in this change.
+Useful next increments are project loop/meter settings, named scenes with explicit stop slots, phrase launch bundles with collapsible automation, MIDI controller mapping, count-in/input quantization, durable recording checkpoints, and automation gesture recording. These are not implemented in this change.

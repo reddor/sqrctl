@@ -7,7 +7,34 @@ export interface PatternBank extends Record<string, unknown> { patterns: Musical
 export interface LaneAction { nodeId: string; action?: 'launch' | 'stop' | 'return'; patternId?: string; loop?: boolean }
 export interface LanePlayback { mode?: number; patternId?: string | null; start?: number; loop?: boolean; queued?: LanePlayback }
 export interface SequencingStatus { lanes: Record<string, LanePlayback>; take: { id: string; state: 'pending' | 'recording' | 'finishing' | 'ready'; mode: 'notes' | 'arrangement'; incomplete: boolean } | null }
-export interface RecordedTake { id?: string; state?: string; incomplete?: boolean; operations?: Operation[] }
+export interface RecordedTake { id?: string; state?: string; incomplete?: boolean; operations?: Operation[]; notes?: PatternNote[]; start?: number; end?: number }
+export interface RecordingTarget { nodeId: string; incarnation: string; patternId?: string; slot?: number }
+export function recordingOperations(document: EngineDocument, take: RecordedTake, target: RecordingTarget | null): Operation[] {
+  if (!target) return take.operations ?? [];
+  const node = document.nodes.find(n => n.id === target.nodeId && n.incarnation === target.incarnation);
+  if (!node) throw new Error('The recorded sequencer was replaced. The take is retained.');
+  if (!take.id || !take.notes?.length) return [];
+  const data = structuredClone(bankFor(node));
+  if (target.patternId) {
+    const pattern = data.patterns.find(p => p.id === target.patternId);
+    if (!pattern) throw new Error('The recorded pattern was removed. The take is retained.');
+    const notes = take.notes.map(note => {
+      const beat = note.beat % pattern.length;
+      return { ...note, beat, duration: Math.min(note.duration, pattern.length - beat) };
+    });
+    if ((pattern.notes?.length ?? 0) + notes.length > 1024) throw new Error('This take would exceed 1024 notes. The take is retained; make room before inserting it.');
+    pattern.notes = [...(pattern.notes ?? []), ...notes].sort((a, b) => a.beat - b.beat || a.note - b.note);
+  } else {
+    const slot = target.slot ?? (data.slots.indexOf(null) >= 0 ? data.slots.indexOf(null) : data.slots.length);
+    if (slot < 0 || slot >= 128 || data.slots[slot]) throw new Error('The recording slot is no longer empty. The take is retained.');
+    if (data.patterns.length >= 64) throw new Error('This lane already has 64 patterns. The take is retained.');
+    const length = Math.max(4, Math.ceil(((take.end ?? 0) - (take.start ?? 0)) / 4) * 4);
+    data.patterns.push({ id: take.id, name: `Recorded ${data.patterns.length + 1}`, length, loop: true, notes: take.notes });
+    while (data.slots.length <= slot) data.slots.push(null);
+    data.slots[slot] = take.id;
+  }
+  return [{ op: 'node.data', id: node.id, data }];
+}
 export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string; grabBeat?: number }
 export const PATTERN_MIME = 'application/x-sqrctl-pattern';
 export const musicalId = () => crypto.randomUUID();

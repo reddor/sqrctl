@@ -76,6 +76,7 @@ struct Session {
     std::map<std::string, uint64_t> last_midi_sequence;
     // Node incarnation and held virtual notes, independent of device registration.
     std::map<std::string, std::pair<uint64_t, std::set<int>>> virtual_notes;
+    std::map<std::string, uint64_t> control_targets;
 };
 struct EngineConfig {
     float sample_rate{48000};

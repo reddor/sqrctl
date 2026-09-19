@@ -24,6 +24,7 @@ export type Method =
   | 'device.unregister'
   | 'midi.send'
   | 'midi.note'
+  | 'midi.control'
   | 'asset.put'
   | 'preset.capture'
   | 'preset.validate'

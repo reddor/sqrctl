@@ -492,7 +492,7 @@ break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_note_pitch)
 case Kernel::note_pitch:
-std::fill_n(out, frames, voice ? 440 * std::exp2((float(voice->note) - 69 + voice->bend) / 12) : 0);
+std::fill_n(out, frames, voice ? 440 * std::exp2((float(voice->note) - 69 + voice->bend * voice->bend_range) / 12) : 0);
 break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_note_gate)

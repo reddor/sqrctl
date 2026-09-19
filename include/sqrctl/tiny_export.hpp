@@ -4,7 +4,7 @@
 namespace sqrctl {
 struct TinyExport {
     std::string source, header;
-    uint32_t frames{}, operations{}, events{}, data_bytes{};
+    uint32_t frames{}, operations{}, events{}, control_events{}, data_bytes{};
     uint64_t state_instances{}, delay_samples{};
 };
 // Offline only. The first profile has fixed tempo/rate, stereo output, no live

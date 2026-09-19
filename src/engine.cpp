@@ -31,7 +31,7 @@ bool local_method(const std::string& m) {
            m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read";
 }
 bool local_performance(const std::string& m) {
-    return m == "transport" || m == "midi.send" || m == "midi.note" || m == "parameter.schedule" ||
+    return m == "transport" || m == "midi.send" || m == "midi.note" || m == "midi.control" || m == "parameter.schedule" ||
            m.starts_with("sequencer.");
 }
 bool only_metadata_changed(const Document& before, const Document& after) {
@@ -218,11 +218,16 @@ Json Engine::projection(const Subscription& s) const {
     return result;
 }
 void Engine::publish() {
-    for (auto& [session, state] : sessions_)
+    for (auto& [session, state] : sessions_) {
         std::erase_if(state.virtual_notes, [&](const auto& entry) {
             const auto node = document_.nodes.find(entry.first);
             return node == document_.nodes.end() || node->second.incarnation != entry.second.first;
         });
+        std::erase_if(state.control_targets, [&](const auto& entry) {
+            const auto node = document_.nodes.find(entry.first);
+            return node == document_.nodes.end() || node->second.incarnation != entry.second;
+        });
+    }
     for (auto& [session, s] : sessions_) {
         std::vector<std::string> remove;
         std::vector<Json> messages;
@@ -604,6 +609,52 @@ Json Engine::execute(const std::string& session, const Json& request) {
         runtime_event(e);
         return Json::object();
     }
+    if (m == "midi.control") {
+        const std::string id = p.at("nodeId");
+        const auto& n = document_.nodes.at(id);
+        if (n.type != "sequencer" || p.at("incarnation") != std::to_string(n.incarnation))
+            throw Error("conflict", "Control MIDI destination is no longer available");
+        auto& targets = sessions_.at(session).control_targets;
+        const bool release = p.value("release", false);
+        Json batch = release ? Json::array() : p.at("events");
+        if (release) {
+            if (!targets.contains(id) || targets.at(id) != n.incarnation) return {{"accepted", 0}};
+            for (uint32_t channel = 0; channel < 16; ++channel) {
+                batch.push_back({{"data", (0xb0 | channel) | (64 << 8)}});
+                batch.push_back({{"data", (0xb0 | channel) | (123 << 8)}});
+            }
+        }
+        if (!batch.is_array() || batch.empty() || batch.size() > 128)
+            throw Error("capacity", "MIDI batch must contain 1..128 events");
+        const size_t count = batch.size() + (release ? 1 : 0);
+        if ((renderer_ && renderer_->event_capacity() < count) ||
+            (!renderer_ && sessions_["@runtime"].outbox.size() + count > config_.outbox_limit))
+            throw Error("capacity", "MIDI queue full");
+        std::vector<Event> events;
+        Event e;
+        e.kind = EventKind::control_midi;
+        e.source = stable_key(id + ":" + std::to_string(n.incarnation));
+        e.origin = stable_key("control:" + session);
+        e.frame = renderer_ ? renderer_->frame() : 0;
+        e.barrier = structure_revision_;
+        for (const auto& item : batch) {
+            if (!item.at("data").is_number_unsigned() && !item.at("data").is_number_integer())
+                throw Error("invalid_midi", "Expected a MIDI channel message");
+            const auto data = item.at("data").get<int64_t>();
+            const auto status = data & 255;
+            if (data < 0 || data > 0x7f7fff || status < 0x80 || status >= 0xf0 ||
+                (data & 0x808000)) throw Error("invalid_midi", "Expected a MIDI channel message");
+            e.data = uint32_t(data);
+            events.push_back(e);
+        }
+        for (const auto& event : events) runtime_event(event);
+        if (release) {
+            e.kind = EventKind::source_offline;
+            runtime_event(e);
+            targets.erase(id);
+        } else targets[id] = n.incarnation;
+        return {{"accepted", events.size()}};
+    }
     if (m == "midi.note") {
         const std::string id = p.at("nodeId");
         const auto& n = document_.nodes.at(id);
@@ -863,6 +914,18 @@ void Engine::service() {
 #include "sequence_engine.inc"
 void Engine::disconnect(const std::string& session) {
     if (const auto found = sessions_.find(session); found != sessions_.end()) {
+        const auto controls = found->second.control_targets;
+        for (const auto& [id, incarnation] : controls) {
+            try {
+                execute(session, {{"v", 1}, {"kind", "request"}, {"requestId", "release-control"}, {"method", "midi.control"}, {"params", {{"nodeId", id}, {"incarnation", std::to_string(incarnation)}, {"release", true}}}});
+            } catch (...) {
+                Event release;
+                release.kind = EventKind::source_offline;
+                release.source = stable_key(id + ":" + std::to_string(incarnation));
+                release.origin = stable_key("control:" + session);
+                try { runtime_event(release); } catch (...) { if (renderer_) renderer_->panic(); }
+            }
+        }
         for (const auto& [id, held] : found->second.virtual_notes) {
             Event e;
             e.source = stable_key(id + ":" + std::to_string(held.first));

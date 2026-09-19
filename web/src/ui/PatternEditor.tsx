@@ -8,7 +8,7 @@ import { PatternField } from './PatternField';
 import { bankFor } from '../editor/sequencing';
 import { usePatternDraft } from './usePatternDraft';
 
-export interface PatternEditorHandle { applyAndClose(): Promise<boolean> }
+export interface PatternEditorHandle { applyAndClose(): Promise<boolean>; apply(): Promise<boolean> }
 
 export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: EngineNode; patternId?: string | null }>(function PatternEditor({ initialNode, patternId }, ref) {
   const node = useEditor((s) => s.document?.nodes.find((n) => n.id === initialNode.id));
@@ -16,6 +16,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
   const playback = useEditor(s => s.engineStatus?.sequencing?.lanes[initialNode.id]);
   const recording = !!take && ['pending', 'recording', 'finishing'].includes(take.state);
+  const armed = useEditor(s => s.recordArmed);
   const playing = useEditor((s) => s.playing), audible = useEditor((s) => s.audible), local = useEditor((s) => s.localAudio);
   const automation = initialNode.type === 'automation', editor = useRef<HTMLElement>(null);
   const workspace = useEditor(s => s.workspace);
@@ -63,7 +64,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
     if (!await apply()) return false;
     useEditor.getState().closePattern(); return true;
   };
-  useImperativeHandle(ref, () => ({ applyAndClose }));
+  useImperativeHandle(ref, () => ({ applyAndClose, apply }));
   const content = <form onPointerDownCapture={() => { history.end(); pointerGesture.current = true; history.begin(); }} onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture}
     onFocusCapture={e => { if (e.target instanceof HTMLInputElement) history.begin(); }} onBlurCapture={() => { if (!pointerGesture.current) history.end(); }} onSubmit={(e) => {
       e.preventDefault();
@@ -74,7 +75,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
       if (e.key === 'Escape') { e.preventDefault(); requestClose(); }
     }}>
       <header className="pattern-heading"><div><span className="pattern-eyebrow">{node?.name || initialNode.type} · {automation ? 'Automation' : 'Note pattern'}</span><h2>{bank ? String(data.name) : node?.name || initialNode.name || initialNode.type}</h2></div><div className="pattern-heading-actions"><button type="button" aria-label="Undo draft" title="Undo draft (Ctrl/Cmd Z)" disabled={pending || recording || !history.canUndo} onClick={history.undo}>↶</button><button type="button" aria-label="Redo draft" title="Redo draft (Ctrl/Cmd Shift Z)" disabled={pending || recording || !history.canRedo} onClick={history.redo}>↷</button><button type="button" aria-label="Close editor" disabled={pending} onClick={requestClose}>← Back to {workspace[0].toUpperCase() + workspace.slice(1)}</button></div></header>
-      <div className="pattern-content"><fieldset disabled={pending || !node || !connected || recording}>
+      <div className="pattern-content"><fieldset disabled={pending || !node || !connected || recording || armed}>
         <div className="pattern-tools pattern-main-tools">
           {bank && <label>Name<input aria-label="Pattern name" value={String(data.name ?? '')} maxLength={128} onChange={e => setData({ ...data, name: e.target.value })} /></label>}
           <PatternField label="Length (beats)" value={Number(data.length)} min={automation ? .001 : .015625} max={automation ? 1e6 : 65536} onChange={(length) => setData({ ...data, length })} />
@@ -82,11 +83,11 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
           <label className="pattern-check"><input type="checkbox" checked={patternLoops(initialNode.type, data)} onChange={(e) => setData({ ...data, loop: e.target.checked })} />{clips ? 'Loop arrangement' : 'Loop'}</label>
           {automation && !bank && <label className="pattern-check"><input type="checkbox" checked={data.enabled !== false} onChange={(e) => setData({ ...data, enabled: e.target.checked })} />Enabled</label>}
           {bank ? <button type="button" onClick={() => void useEditor.getState().launchPatterns([{ nodeId: initialNode.id, ...(playback?.mode === 1 && playback.patternId === data.id ? { action: 'stop' as const } : { patternId: String(data.id), loop: data.loop !== false }) }], 0)}>{playback?.mode === 1 && playback.patternId === data.id ? 'Stop preview' : 'Preview pattern'}</button> : <button type="button" onClick={() => void (playing ? useEditor.getState().stop() : useEditor.getState().play())}>{playing ? 'Stop' : 'Play'}</button>}
-          {bank && !automation && <button type="button" disabled={dirty} title="Record the MIDI input into a new pattern" onClick={() => void useEditor.getState().recordPerformance(initialNode.id)}>● Record MIDI input</button>}
+          {!automation && <span className="muted">Master keyboard → this sequencer · Global Record adds notes to this pattern</span>}
           {local && <button type="button" aria-pressed={audible} onClick={() => void useEditor.getState().setAudible(!audible)}>{audible ? 'Audible' : 'Muted'}</button>}
           <span className="pattern-summary">{bank ? 'Linked clips share this pattern. Make a clip unique to edit a variation.' : automation ? 'Out follows transport playback; stopped or disabled uses the first point.' : 'Notes share the transport tempo. Overlapping notes create chords.'}</span>
         </div>
-        {automation ? <AutomationEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} /> : <SequencerEditor key={generation} data={data} change={(next) => { if (!pending && !recording && node && connected) setData(next); }} snap={snap} disabled={pending || recording || !node || !connected} />}
+        {automation ? <AutomationEditor key={generation} data={data} change={(next) => { if (!pending && !recording && !armed && node && connected) setData(next); }} snap={snap} /> : <SequencerEditor key={generation} data={data} change={(next) => { if (!pending && !recording && !armed && node && connected) setData(next); }} snap={snap} disabled={pending || recording || armed || !node || !connected} />}
         {!automation && !bank && <details className="pattern-clips"><summary>Arrangement placements {clips ? `(${clips.length})` : '(single pattern)'}</summary>
           <p className="muted">Each placement starts the pattern at a song beat, with optional repeats and transposition. Editing notes preserves these placements.</p>
           {clips?.map((clip, i) => <div className="pattern-tools" key={i}>

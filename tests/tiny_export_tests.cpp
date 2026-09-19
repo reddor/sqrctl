@@ -111,6 +111,49 @@ Document effects() {
     ops.push_back({{"op", "parameter.set"}, {"nodeId", "channel"}, {"portId", "send:aux"}, {"values", {.3}}});
     return document(ops);
 }
+Document midi() {
+    auto d = voices();
+    auto ops = Json::array({
+        node("generator", "midi.note", {{"velocity", {93}}}, "root", {{"channel", 3}}),
+        node("trigger", "lfo", {{"frequency", {3.7}}}, "root", {{"wave", "square"}}),
+        node("pitches", "automation", Json::object(), "root", {{"length", 1.31}, {"loop", true},
+            {"interpolation", "hold"}, {"points", {{{"beat", 0}, {"values", {47}}},
+                {{"beat", .37}, {"values", {52}}}, {{"beat", .79}, {"values", {60}}}}}}),
+        node("group", "group"),
+        node("mi", "group.input", Json::object(), "group", {{"port", "notes"}, {"kind", "midi"}}),
+        node("mo", "group.output", Json::object(), "group", {{"port", "notes"}, {"kind", "midi"}}),
+        node("chord", "midi.chord", Json::object(), "group", {{"intervals", {-12, 0, 3, 7}}}),
+        wire("trigger", "out", "generator", "gate"), wire("pitches", "out", "generator", "note"),
+        wire("generator", "out", "group", "notes"), wire("a", "out", "group", "notes"),
+        wire("mi", "out", "chord", "in"), wire("group", "notes", "instrument", "midi"),
+        node("follower", "midi.note"), wire("follower", "out", "instrument", "midi"),
+        node("velocity-scale", "gain", {{"gain", {127}}}),
+        wire("velocity-scale", "out", "follower", "velocity"),
+        node("rate", "lfo", {{"frequency", {.91}}, {"depth", {.09}}, {"offset", {.14}}}, "group")});
+    for (const auto* direction : {"up", "down", "updown"}) {
+        ops.push_back(node(direction, "midi.arpeggiator", {{"gate", {.71}}}, "group",
+                           {{"direction", direction}, {"octaves", 2}}));
+        ops.push_back(wire("chord", "out", direction, "in"));
+        ops.push_back(wire("rate", "out", direction, "rate"));
+        ops.push_back(wire(direction, "out", "mo", "in"));
+    }
+    for (const auto* mode : {"note", "velocity", "gate", "cc", "pitchbend", "pressure"}) {
+        const std::string id = "convert-" + std::string(mode);
+        ops.push_back(node(id.c_str(), "midi.to_float", Json::object(), "root", {{"mode", mode}}));
+        ops.push_back(wire("group", "notes", id.c_str(), "in"));
+        const auto target = std::string(mode) == "velocity" ? "velocity-scale" : "follower";
+        const auto port = std::string(mode) == "velocity" ? "in" : std::string(mode) == "note" ? "note" : "gate";
+        ops.push_back(wire(id.c_str(), "out", target, port));
+    }
+    // The converter is shared by every voice; exercise its buffers inside an instrument too.
+    ops.push_back(node("instrument-midi", "group.input", Json::object(), "instrument", {{"port", "control"}, {"kind", "midi"}}));
+    ops.push_back(node("instrument-gate", "midi.to_float", Json::object(), "instrument", {{"mode", "gate"}}));
+    ops.push_back(wire("group", "notes", "instrument", "control"));
+    ops.push_back(wire("instrument-midi", "out", "instrument-gate", "in"));
+    ops.push_back(wire("instrument-gate", "out", "level", "gain"));
+    d.apply(ops, "test");
+    return d;
+}
 void check(bool ok, const char* message) {
     if (!ok)
         throw std::runtime_error(message);
@@ -175,8 +218,23 @@ int main(int argc, char** argv) {
         changed = compile(v);
         changed.sequences.front().loop = true;
         rejects(changed, UINT32_MAX, "one million expanded");
+        const auto m = midi();
+        const auto mp = compile(m, 44100);
+        const auto baked = export_tiny(mp, 44100);
+        check(baked.events > 100 && baked.control_events > 100, "MIDI events/converter values were not baked");
+        check(baked.source == export_tiny(mp, 44100).source, "MIDI baking is not deterministic");
+        changed = mp;
+        const auto processor_route = std::find_if(changed.routes.begin(), changed.routes.end(),
+            [](const auto& route) { return route.processor >= 0; });
+        processor_route->source = 123;
+        rejects(changed, 100, "live MIDI");
+        changed = mp;
+        auto& overflow = changed.sequences.front();
+        overflow.events.clear(); overflow.loop = false;
+        for (uint32_t i = 0; i < 257; ++i) overflow.events.push_back({0, i + 1, 0x643c90});
+        rejects(changed, 100, "held-note/controller capacity");
         for (const auto& [name, d] :
-             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"effects", effects()}}) {
+             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"effects", effects()}, {"midi", m}}) {
             (void)export_tiny(compile(d, 44100), 44100 * 4);
             if (argc == 2) {
                 std::filesystem::create_directories(argv[1]);

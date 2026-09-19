@@ -22,6 +22,36 @@ void launch(Renderer& r, uint64_t source, const char* pattern, double quantum = 
     CHECK(r.enqueue(e));
 }
 void sequencing_tests() {
+    test("master control MIDI auditions without wiring and records only performed notes", [] {
+        Engine e;
+        edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", note_bank()),
+                             node("out", "midi.output"), wire("out", "seq", "out", "out", "in")}));
+        const auto incarnation = std::to_string(e.document().nodes.at("seq").incarnation);
+        auto control = [&](uint32_t data, const std::string& session = "keys") {
+            call(e, "midi.control", {{"nodeId", "seq"}, {"incarnation", incarnation}, {"events", {{{"data", data}}}}}, session);
+        };
+        const auto revision = e.document().revision;
+        control(0x91 | (65 << 8) | (93 << 16));
+        render(*e.renderer(), 2400);
+        CHECK(midi_events(*e.renderer()).size() == 1);
+        CHECK(!e.renderer()->playing() && e.document().revision == revision);
+        control(0x81 | (65 << 8)); render(*e.renderer(), 1); midi_events(*e.renderer());
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"patternId", "a"}});
+        render(*e.renderer(), 2400);
+        control(0x92 | (67 << 8) | (87 << 16)); render(*e.renderer(), 2400);
+        control(0xb2 | (64 << 8) | (127 << 16));
+        control(0x82 | (67 << 8)); render(*e.renderer(), 2400);
+        control(0xb2 | (64 << 8)); render(*e.renderer(), 2400);
+        call(e, "sequencer.record", {{"action", "stop"}}); render(*e.renderer(), 1);
+        const auto take = call(e, "sequencer.take").at("result");
+        CHECK(take["notes"].size() == 1 && take["notes"][0]["note"] == 67);
+        CHECK(take["notes"][0]["velocity"] == 87 && take["notes"][0]["channel"] == 2);
+        CHECK(std::abs(take["notes"][0]["beat"].get<double>() - .1) < 1e-8);
+        CHECK(std::abs(take["notes"][0]["duration"].get<double>() - .2) < 1e-8);
+        CHECK(e.document().revision == revision);
+        call(e, "midi.control", {{"nodeId", "seq"}, {"incarnation", "old"}, {"events", {{{"data", 0x643c90}}}}}, "keys", false);
+        e.disconnect("keys"); render(*e.renderer(), 1);
+    });
     test("pattern banks validate references and non-overlap and roundtrip MIDI capture routes", [] {
         auto data = note_bank();
         data["clips"] = {{{"id", "clip"},

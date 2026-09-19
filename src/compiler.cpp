@@ -220,6 +220,7 @@ class Builder {
                 InstrumentSpec inst;
                 inst.key = stable_key(id + ":" + std::to_string(n.incarnation));
                 inst.voices = n.data.value("voices", 16);
+                inst.pitch_bend_range = n.data.value("pitchBendRange", 2.0f);
                 for (const auto& p : d.inputs(n))
                     if (p.kind == "signal") {
                         auto s = input(n, p.id);

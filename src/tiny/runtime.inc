@@ -80,6 +80,7 @@ struct Voice {
     uint8_t note;
     bool active, gate;
     static constexpr float bend = 0;
+    static constexpr float bend_range = 2;
 };
 struct Instrument {
     Voice* voices; uint16_t count; bool has_tails, has_envelopes;
@@ -117,6 +118,10 @@ float sine_table[4097];
 float* root_values = value_store;
 uint32_t frame, age, next_event_frame, remaining_events;
 const uint8_t* event_cursor;
+#if SONG_CONTROL_EVENTS
+const uint8_t* control_cursor;
+uint32_t next_control_frame, remaining_controls;
+#endif
 double beat, beat_error;
 
 void clear(void* pointer, size_t bytes) {
@@ -315,12 +320,23 @@ extern "C" void song_init(void) {
 #endif
     event_cursor = song_events; remaining_events = SONG_EVENTS;
     if (remaining_events) next_event_frame = integer(event_cursor);
+#if SONG_CONTROL_EVENTS
+    control_cursor = song_controls; remaining_controls = SONG_CONTROL_EVENTS;
+    next_control_frame = integer(control_cursor);
+#endif
 }
 extern "C" void song_render(float* output, unsigned frames) {
     while (frames--) {
         if (frame < SONG_FRAMES) {
             while (remaining_events && next_event_frame <= frame) event();
             automate();
+#if SONG_CONTROL_EVENTS
+            while (remaining_controls && next_control_frame <= frame) {
+                const auto target = integer(control_cursor);
+                automation_values[target] = constants[integer(control_cursor)];
+                if (--remaining_controls) next_control_frame += integer(control_cursor);
+            }
+#endif
             run_program(programs[0], state_store, root_values, nullptr);
             *output++ = root_values[programs[0].outputs[0]];
             *output++ = root_values[programs[0].outputs[programs[0].outputs_count > 1 ? 1 : 0]];

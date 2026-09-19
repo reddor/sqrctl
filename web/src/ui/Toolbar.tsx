@@ -22,9 +22,10 @@ function Icon({ name }: { name: 'open' | 'save' | 'undo' | 'redo' | 'start' | 'b
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
-export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSelect }: {
+export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSelect, onRecord }: {
   onOpenConnect: () => void; mixerOpen: boolean; onToggleMixer: () => void;
   onWorkspaceSelect: (view: 'patch' | 'arrange' | 'live') => Promise<void>;
+  onRecord: () => Promise<void>;
 }) {
   const connected = useEditor((s) => s.connected);
   const workspace = useEditor(s => s.workspace);
@@ -59,7 +60,7 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSe
       <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
       <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} title={editing ? 'Apply changes and return to ' + view : undefined} aria-pressed={!editing && workspace === view} onClick={() => void onWorkspaceSelect(view)} onDragEnter={() => { if (!editing) useEditor.getState().setWorkspace(view); }}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
     </div>
-    <TransportBar />
+    <TransportBar onRecord={onRecord} />
     <div className="toolbar-project">
       <span className="app-wordmark">SQRCTL</span>
       {transportKind === 'ws' ? <button className="engine-button" onClick={onOpenConnect} aria-label="Connect to engine" title={`Connect to engine · ${connectionStatus}`}>
@@ -91,7 +92,7 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSe
   </header>;
 }
 
-function TransportBar() {
+function TransportBar({ onRecord }: { onRecord: () => Promise<void> }) {
   const connected = useEditor((s) => s.connected);
   const doc = useEditor((s) => s.document);
   const status = useEditor((s) => s.engineStatus);
@@ -99,6 +100,9 @@ function TransportBar() {
   const take = status?.sequencing?.take;
   const committedTake = useEditor(s => s.committedTake);
   const sequenceBusy = useEditor(s => s.sequenceBusy);
+  const armed = useEditor(s => s.recordArmed);
+  const patternNode = useEditor(s => s.patternNode), selected = useEditor(s => s.selected), workspace = useEditor(s => s.workspace);
+  const notes = doc?.nodes.some(n => n.type === 'sequencer' && n.id === (patternNode ?? (workspace === 'patch' ? selected : null)));
   const recording = !!status?.sequencing?.take && ['pending', 'recording', 'finishing'].includes(status.sequencing.take.state);
   const [positionDraft, setPositionDraft] = useState<string | null>(null);
   const beat = status?.beat ?? 0;
@@ -116,8 +120,8 @@ function TransportBar() {
       <button className={`toolbar-icon transport-play ${playing ? 'is-playing' : ''}`} aria-label="Play" aria-pressed={playing} title="Play" disabled={!connected} onClick={() => void useEditor.getState().play()}><Icon name="play" /></button>
       <button className="toolbar-icon" aria-label="Stop" title="Stop at current position" disabled={!connected} onClick={() => void useEditor.getState().stop()}><Icon name="stop" /></button>
       <button className="toolbar-icon" aria-label="Forward one beat" title="Forward one beat" disabled={!connected} onClick={() => jump(beat + 1)}><Icon name="forward" /></button>
-      <button className={`arrangement-record ${recording ? 'is-recording' : ''}`} aria-label={recording ? 'Finish recording' : 'Record arrangement'} title={recording ? 'Finish recording' : 'Record arrangement'} aria-pressed={!!recording} disabled={!connected || sequenceBusy} onClick={() => void (recording ? useEditor.getState().finishRecording() : useEditor.getState().recordPerformance())}>{recording ? '■' : '●'}</button>
-      {take?.state === 'ready' && take.id !== committedTake && <button onClick={() => void useEditor.getState().finishRecording()} disabled={sequenceBusy}>Insert take</button>}
+      <button className={`arrangement-record ${recording ? 'is-recording' : armed ? 'is-armed' : ''}`} aria-label={recording ? 'Finish recording' : armed ? 'Disarm recording' : notes ? 'Record pattern' : 'Record arrangement'} title={recording ? 'Finish and save this take' : armed ? 'Armed · press Play to record, or click to disarm' : notes ? 'Add MIDI notes to the selected pattern · arms while stopped' : 'Record Live launches into the arrangement · arms while stopped'} aria-pressed={recording || armed} disabled={!connected || sequenceBusy} onClick={() => void onRecord()}>{recording ? '■' : '●'}</button>
+      {take?.state === 'ready' && take.id !== committedTake && <><button onClick={() => void useEditor.getState().finishRecording()} disabled={sequenceBusy}>Insert take</button><button onClick={() => useEditor.getState().discardRecording()} disabled={sequenceBusy}>Discard take</button></>}
     </div>
     <label className="transport-readout transport-position"><span>Beats</span>
       <input aria-label="Play position in beats" title="Position in beats · Enter a value to seek" type="number" min={0} step={1} disabled={!connected} value={positionDraft ?? beat.toFixed(2)}

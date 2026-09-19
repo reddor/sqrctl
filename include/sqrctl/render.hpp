@@ -99,6 +99,7 @@ struct InstrumentSpec {
     uint32_t voices{16};
     Program program;
     std::vector<uint32_t> inputs;
+    float pitch_bend_range{2}; // Semitones in either direction.
 };
 struct SequenceEvent {
     double beat{};
@@ -215,7 +216,8 @@ enum class EventKind : uint32_t {
     source_offline,
     clip,
     record,
-    clip_commit
+    clip_commit,
+    control_midi
 };
 enum class PerformanceKind : uint32_t { queued, applied, record_start, record_end, reset, overflow, note };
 struct PerformanceEvent {
@@ -312,7 +314,8 @@ struct Voice {
     bool sustained{};
     uint8_t note{}, channel{};
     uint64_t source{}, origin{}, age{}, note_key{};
-    float velocity{}, bend{};
+    float velocity{}, bend{}; // Bend is the normalized MIDI wheel position.
+    float bend_range{2};
     uint32_t released_frames{};
     float tail_level{};
     std::vector<State> states;
@@ -331,6 +334,7 @@ struct InstrumentRuntime {
     CoefficientBank coefficients;
     struct Controller {
         uint64_t source{};
+        uint64_t origin{};
         uint8_t channel{};
         bool sustain{};
         float bend{};

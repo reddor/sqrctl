@@ -62,6 +62,7 @@ int main(int argc, char** argv) {
                                      {"channels", 2},
                                      {"operations", result.operations},
                                      {"events", result.events},
+                                     {"controlEvents", result.control_events},
                                      {"embeddedDataBytes", result.data_bytes},
                                      {"stateInstances", result.state_instances},
                                      {"delaySamples", result.delay_samples},

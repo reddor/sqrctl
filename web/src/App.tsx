@@ -15,6 +15,7 @@ import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
 import { SequencingWorkspace } from './ui/SequencingWorkspace';
 import { registerPwa } from './core/pwa';
+import { MidiControl } from './ui/MidiControl';
 
 export function App() {
   useLiveConnections();
@@ -36,6 +37,10 @@ export function App() {
   const switchWorkspace = async (view: typeof workspace) => {
     if (pattern && !await patternEditor.current?.applyAndClose()) return;
     useEditor.getState().setWorkspace(view);
+  };
+  const toggleRecord = async () => {
+    if (pattern && !await patternEditor.current?.apply()) return;
+    await useEditor.getState().toggleRecord();
   };
   useEffect(() => { if (!patternNode) setEditorMixerOpen(false); }, [patternNode]);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
@@ -79,7 +84,8 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
+        <Toolbar onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
+        <MidiControl />
         {localRecovery && connected && recovery && <div className="recovery-banner" role="status">
           <span>The saved patch from {new Date(recovery.savedAt).toLocaleString()} could not be loaded automatically.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
@@ -97,7 +103,7 @@ export function App() {
         <Properties />
       </div> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       </div>
-      {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
+      {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId + ':' + Array.isArray(pattern.data.patterns)} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}

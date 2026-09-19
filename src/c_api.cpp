@@ -190,7 +190,7 @@ void sqr_render_process_io(void* renderer, const float* input, uint32_t input_ch
 }
 int sqr_render_event(void* renderer, uint32_t kind, uint64_t frame, uint64_t source, uint64_t key,
                      float value, uint32_t data, uint64_t revision, uint64_t barrier, uint64_t origin) {
-    if (!renderer || kind > uint32_t(sqrctl::EventKind::clip_commit))
+    if (!renderer || kind > uint32_t(sqrctl::EventKind::control_midi))
         return 0;
     auto* r = static_cast<sqrctl::Renderer*>(renderer);
     if (kind == uint32_t(sqrctl::EventKind::panic)) {

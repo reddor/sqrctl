@@ -88,3 +88,9 @@
 .arrangement-drop-preview { position: absolute; top: 3px; height: 40px; z-index: 4; pointer-events: none; border: 1px dashed var(--accent); background: color-mix(in srgb,var(--accent) 18%,transparent); border-radius: 3px; }
 .arrangement-drop-preview>span { position: absolute; top: 42px; left: 0; white-space: nowrap; background: var(--bg-elevated); color: var(--text); padding: 3px 6px; border-radius: 3px; font-size: 11px; box-shadow: 0 2px 8px #0008; }
 .arrangement-drop-preview.invalid { border-color: var(--danger); }
+.empty-slot-actions { display: flex; align-items: center; min-height: 28px; }
+.empty-slot-actions .empty-slot { flex: 1; }
+.live-grid .slot-record { width: 30px; border: 0; color: #d97c86; background: transparent; }
+.live-grid .slot-record:hover:not(:disabled) { color: #ffc1c8; background: #51313a; }
+.live-grid .slot-recording { width: 100%; min-height: 28px; color: #ffb3b9; background: #512f38; text-align: left; }
+.live-lane-heading button[aria-pressed="true"] { color: #b4d7f4; background: #314355; }
