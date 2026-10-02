@@ -69,12 +69,17 @@ export function ConnectionInspector({ id, document }: { id: string; document: En
         <button disabled={!capture} aria-pressed={!!frozen} onClick={() => setFrozen(frozen ? null : capture)}> {frozen ? 'Resume' : 'Freeze'}</button></div>
       {mode === 'waveform' && <div className="scope-zoom" role="group" aria-label="Waveform amplitude zoom">
         <span aria-label="Waveform amplitude range">Amplitude ±{number(amplitude)}</span>
+        <svg className="scope-clipped" viewBox="0 0 16 16" data-clipped={clipped} role="img" aria-hidden={!clipped} aria-label={`Display clipped at ±${number(amplitude)}`}>
+          <title>Display clipped at ±{number(amplitude)} · Zoom out to see the full signal</title>
+          <path d="M8 2 14 13H2Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M8 6v3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          <circle cx="8" cy="11" r=".8" fill="currentColor" />
+        </svg>
         <button aria-label="Zoom out waveform" title="Show louder signals" disabled={amplitude >= MAX_SCOPE_AMPLITUDE} onClick={() => setAmplitude(value => zoomScopeAmplitude(value, 240))}>−</button>
         <button aria-label="Zoom in waveform" title="Magnify quieter signals" disabled={amplitude <= MIN_SCOPE_AMPLITUDE} onClick={() => setAmplitude(value => zoomScopeAmplitude(value, -240))}>+</button>
         <button aria-label="Reset waveform zoom" disabled={amplitude === 1} onClick={() => setAmplitude(1)}>Reset</button>
       </div>}
       <div className="scope-caption"><strong>{mode === 'spectrum' ? 'dBFS · log frequency (Hz)' : view.frequency ? `≈ ${number(view.frequency)} Hz` : view.steady ? 'Steady value / DC' : 'Free running'}</strong><span>{mode === 'spectrum' ? `${number(spectrum.binHz)} Hz / bin` : `${milliseconds} ms`}{frozen ? ' · Frozen' : ''}</span></div>
-      {mode === 'waveform' && clipped && <p className="scope-clipped">Display clipped at ±{number(amplitude)}</p>}
       {reading?.ready && <dl className="scope-values"><div><dt>Peak</dt><dd>{number(reading.peak)}</dd></div><div><dt>RMS</dt><dd>{number(reading.rms)}</dd></div><div><dt>Value</dt><dd>{number(reading.value)}</dd></div></dl>}
       <p className="muted scope-help">{reading?.channels === 1 ? 'Mono' : `${reading?.channels ?? 0} channels · green L, purple R`}{(reading?.channels ?? 0) > 2 ? ' · showing the first two' : ''}. {reading?.voice ? 'Scope: newest sounding voice. Activity: all voices.' : 'Source signal before the receiving node.'} {mode === 'waveform' ? 'Scroll over the waveform to zoom vertically; double-click to reset to ±1. Zoom changes only the display. Stabilize aligns periodic waves without changing the time window.' : `Hann-windowed FFT · ${spectrum.size} samples. A full-scale sine reads 0 dBFS; display spans −96 to 0 dBFS.`}</p>
     </>}

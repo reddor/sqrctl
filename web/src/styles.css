@@ -604,7 +604,8 @@ label {
 .scope-mode { display: flex; gap: 4px; margin-top: 14px; }
 .scope-mode button { flex: 1; font-size: 11px; }
 .scope-mode button[aria-pressed="true"] { color: var(--signal); border-color: var(--signal); background: var(--bg-input); }
-.scope-clipped { color: var(--warn); font-size: 11px; }
+.scope-clipped { width: 16px; height: 16px; flex: 0 0 16px; color: var(--warn); opacity: 0; pointer-events: none; }
+.scope-clipped[data-clipped="true"] { opacity: 1; pointer-events: auto; }
 .waterfall-black-lane { fill: #000; fill-opacity: .2; }
 .waterfall-white-lane { fill: var(--text); fill-opacity: .025; }
 .waterfall-white-key { fill: var(--text-dim); }

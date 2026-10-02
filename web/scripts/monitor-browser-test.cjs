@@ -109,7 +109,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     await panel.getByText('Steady value / DC', { exact: true }).waitFor();
     await panel.locator('dd').filter({ hasText: /^0\.375$/ }).first().waitFor();
     await page.evaluate(async () => window.__editor.getState().setParameter('dc', 'value', [2]));
-    await panel.getByText('Display clipped at ±1', { exact: true }).waitFor();
+    await panel.getByRole('img', { name: 'Display clipped at ±1', exact: true }).waitFor();
     await page.waitForFunction(() => {
       const path = document.querySelector('.connection-scope .curve-line')?.getAttribute('d') ?? '';
       return path && [...path.matchAll(/[ML][\d.]+ ([\d.]+)/g)].every((match) => Number(match[1]) === 20);
@@ -119,11 +119,11 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     await panel.getByRole('img', { name: 'Live connection waveform' }).hover();
     await page.mouse.wheel(0, 480);
     await panel.getByLabel('Waveform amplitude range').filter({ hasText: 'Amplitude ±4' }).waitFor();
-    assert.equal(await panel.locator('.scope-clipped').count(), 0, 'Zooming out reveals an over-range signal');
+    assert.equal(await panel.getByRole('img', { name: /^Display clipped/ }).count(), 0, 'Zooming out reveals an over-range signal');
     const loud = await panel.locator('.connection-scope .curve-line').first().getAttribute('d');
     assert([...loud.matchAll(/[ML][\d.]+ ([\d.]+)/g)].every(match => Number(match[1]) === 65));
     await panel.getByRole('img', { name: 'Live connection waveform' }).dblclick();
-    await panel.getByText('Display clipped at ±1', { exact: true }).waitFor();
+    await panel.getByRole('img', { name: 'Display clipped at ±1', exact: true }).waitFor();
     await selectWire(page, 'transposed');
     await panel.getByText(/Note on · G5/).waitFor();
     for (const note of [72, 76, 79]) await panel.locator(`.waterfall-note[data-note="${note}"]`).first().waitFor();
