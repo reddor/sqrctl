@@ -1,9 +1,39 @@
-import { freshId } from './actions';
+import { freshId, pasteOperations, selectionClosure } from './actions';
 import { EDITOR_METADATA_KEY, type EngineDocument, type Operation, type NodeTypeDescriptor } from './types';
 import { starterSynthPreset } from '../presets/builtins';
 import { initialBank } from './sequencing';
 import { layoutDocument } from './layout';
 import { editorMetadata } from './parameters';
+import { descriptorFor, isGroupType } from './ports';
+import { presetError, readPreset, type Preset } from '../presets/model';
+
+export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
+  const preset = readPreset(value), target = doc.nodes.find(n => n.id === nodeId);
+  const root = preset.graph.nodes.find(n => n.id === preset.graph.root)!;
+  if (!target || target.id === 'root' || !isGroupType(target.type) || target.type !== root.type) {
+    throw new Error('Replace an instrument with an instrument preset, or a group with a group preset.');
+  }
+  const removed = selectionClosure(doc, [nodeId]);
+  const remaining = { ...doc, nodes: doc.nodes.filter(n => !removed.has(n.id)), connections: doc.connections.filter(e => !removed.has(e.from) && !removed.has(e.to)) };
+  const reason = presetError(preset, remaining, target.parent, types, supported);
+  if (reason) throw new Error(reason);
+  const position = layoutDocument(doc, types).get(nodeId)!;
+  const nodes = preset.graph.nodes.map(n => ({ ...structuredClone(n), incarnation: '', ...(n.id === root.id ? {
+    name: preset.title, metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(n), position: [0, 0] }, 'org.sqrctl.preset': { id: preset.id, revision: preset.revision } },
+  } : {}) }));
+  const insertion = pasteOperations(remaining, { nodes, connections: preset.graph.connections, roots: [root.id] }, [position.x, position.y], target.parent);
+  const oldPorts = descriptorFor(doc, target, types)!;
+  const newPorts = descriptorFor({ ...remaining, nodes }, nodes.find(n => n.id === root.id)!, types)!;
+  const matches = (direction: 'inputs' | 'outputs', id: string) => oldPorts[direction].some(p => p.id === id && newPorts[direction].some(next => next.id === p.id && next.kind === p.kind));
+  const rootId = insertion.ids[0];
+  const wires = doc.connections.filter(e => (e.from === nodeId || e.to === nodeId)
+    && (e.from === nodeId ? matches('outputs', e.output) : !removed.has(e.from))
+    && (e.to === nodeId ? matches('inputs', e.input) : !removed.has(e.to)));
+  if (remaining.connections.length + preset.graph.connections.length + wires.length > 2048) throw new Error('This patch has insufficient graph capacity.');
+  const operations: Operation[] = [{ op: 'node.delete', id: nodeId }, ...insertion.operations,
+    ...wires.map(e => ({ ...e, op: 'connect' as const, from: e.from === nodeId ? rootId : e.from, to: e.to === nodeId ? rootId : e.to }))];
+  return { operations, rootId, parent: target.parent };
+}
 
 export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()) {
   const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'channel'].map((key) => [key, freshId()]));

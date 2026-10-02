@@ -6,7 +6,7 @@ import { bankFor } from '../editor/sequencing';
 
 export function PatternPreview({ node }: { node: EngineNode }) {
   const automation = node.type === 'automation';
-  const data = Array.isArray(node.data.patterns) ? bankFor(node).patterns[0] : node.data;
+  const data = (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0] : node.data) ?? { length: 4, notes: [], points: [{ beat: 0, values: bankFor(node).idle ?? [0] }] };
   const notes = automation ? [] : sequenceNotes(data);
   const length = automation ? Number(data.length) : sequenceLength(data);
   const loop = patternLoops(node.type, data);

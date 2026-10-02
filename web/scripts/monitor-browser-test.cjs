@@ -53,7 +53,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     };
     const small = verticalRange(await panel.locator('.connection-scope .curve-line').first().getAttribute('d'));
     assert(small > 34 && small < 38, `0.2 signal should occupy 20% of the +/-1 plot, got ${small}`);
-    for (const window of ['20', '50', '100']) {
+    for (const window of ['5', '20', '50', '100']) {
       assert.equal(await panel.getByLabel('Scope time window').isEnabled(), true);
       await panel.getByLabel('Scope time window').selectOption(window);
       await panel.locator('.scope-caption span').filter({ hasText: new RegExp(`^${window} ms$`) }).waitFor();
@@ -63,6 +63,31 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     const frozen = await panel.locator('.connection-scope .curve-line').first().getAttribute('d');
     await page.waitForTimeout(240);
     assert.equal(await panel.locator('.connection-scope .curve-line').first().getAttribute('d'), frozen);
+    await panel.getByLabel('Scope time window').selectOption('5');
+    const plot = panel.getByRole('img', { name: 'Live connection waveform' });
+    const revision = await page.evaluate(() => window.__editor.getState().document.revision);
+    await plot.hover();
+    const scroll = await panel.evaluate(el => el.closest('.properties').scrollTop);
+    await page.mouse.wheel(0, -480);
+    await panel.getByLabel('Waveform amplitude range').filter({ hasText: 'Amplitude ±0.25' }).waitFor();
+    const magnified = verticalRange(await plot.locator('.curve-line').first().getAttribute('d'));
+    assert(magnified > 140 && magnified < 146, `Zoom should magnify the quiet trace, got ${magnified}`);
+    const right = verticalRange(await plot.locator('.curve-line').nth(1).getAttribute('d'));
+    assert(right > 70 && right < 74, 'Stereo traces use the same scale');
+    assert.equal(await panel.evaluate(el => el.closest('.properties').scrollTop), scroll, 'Wheel zoom must not scroll the inspector');
+    assert(Math.abs(Number(await panel.locator('.scope-values dd').first().textContent()) - .2) < .001, 'Peak meter retains the actual signal level');
+    assert.equal(await page.evaluate(() => window.__editor.getState().document.revision), revision);
+    await page.screenshot({ path: path.join(artifacts, 'scope-5ms-zoom.png') });
+    await panel.getByRole('button', { name: 'Spectrum', exact: true }).click();
+    assert.equal(await panel.getByRole('group', { name: 'Waveform amplitude zoom' }).count(), 0);
+    await panel.getByRole('button', { name: 'Waveform', exact: true }).click();
+    await plot.hover();
+    await page.mouse.wheel(0, 960);
+    await panel.getByLabel('Waveform amplitude range').filter({ hasText: 'Amplitude ±4' }).waitFor();
+    const reduced = verticalRange(await plot.locator('.curve-line').first().getAttribute('d'));
+    assert(reduced > 8 && reduced < 10);
+    await panel.getByRole('button', { name: 'Reset waveform zoom', exact: true }).click();
+    await panel.getByLabel('Waveform amplitude range').filter({ hasText: /^Amplitude ±1$/ }).waitFor();
     await panel.getByRole('button', { name: 'Resume', exact: true }).click();
     await panel.getByLabel('Stabilize').uncheck();
     await panel.getByText('Free running', { exact: true }).waitFor();
@@ -91,6 +116,14 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     });
     const clipped = await panel.locator('.connection-scope .curve-line').first().getAttribute('d');
     assert([...clipped.matchAll(/[ML][\d.]+ ([\d.]+)/g)].every((match) => Number(match[1]) === 20));
+    await panel.getByRole('img', { name: 'Live connection waveform' }).hover();
+    await page.mouse.wheel(0, 480);
+    await panel.getByLabel('Waveform amplitude range').filter({ hasText: 'Amplitude ±4' }).waitFor();
+    assert.equal(await panel.locator('.scope-clipped').count(), 0, 'Zooming out reveals an over-range signal');
+    const loud = await panel.locator('.connection-scope .curve-line').first().getAttribute('d');
+    assert([...loud.matchAll(/[ML][\d.]+ ([\d.]+)/g)].every(match => Number(match[1]) === 65));
+    await panel.getByRole('img', { name: 'Live connection waveform' }).dblclick();
+    await panel.getByText('Display clipped at ±1', { exact: true }).waitFor();
     await selectWire(page, 'transposed');
     await panel.getByText(/Note on · G5/).waitFor();
     for (const note of [72, 76, 79]) await panel.locator(`.waterfall-note[data-note="${note}"]`).first().waitFor();
@@ -125,7 +158,7 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
     await page.locator('[data-id="tone"] [data-active="true"]').waitFor();
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
-    console.log(`PASS ${native ? 'native WebSocket' : 'WASM'} connection activity, fixed amplitude and time windows, frequency lock, FFT, freeze, DC clipping, MIDI waterfall, stop, delete/undo${native ? ', and concurrent scopes' : ''}`);
+    console.log(`PASS ${native ? 'native WebSocket' : 'WASM'} connection activity, 5/20/50/100 ms windows, vertical wheel zoom and reset, unchanged meters, frequency lock, FFT, freeze, DC clipping, MIDI waterfall, stop, delete/undo${native ? ', and concurrent scopes' : ''}`);
     console.log(`Screenshots: ${artifacts}`);
   } catch (error) {
     console.error(log);

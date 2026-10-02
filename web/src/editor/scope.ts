@@ -64,7 +64,12 @@ export function scopeView(channels: number[][], sampleRate: number, stabilize: b
   return { channels: wave, frequency: locked && period ? sampleRate / period : null, duration: span / sampleRate * 1000, steady };
 }
 
-export function waveformPath(samples: number[]) {
+export const MIN_SCOPE_AMPLITUDE = 0.0001, MAX_SCOPE_AMPLITUDE = 10000;
+export function zoomScopeAmplitude(amplitude: number, deltaPixels: number) {
+  // Pixel deltas keep trackpads smooth; 240 pixels doubles/halves the visible range.
+  return Math.max(MIN_SCOPE_AMPLITUDE, Math.min(MAX_SCOPE_AMPLITUDE, amplitude * 2 ** (Math.max(-4800, Math.min(4800, deltaPixels)) / 240)));
+}
+export function waveformPath(samples: number[], amplitude = 1) {
   // Clip the display only. Meter readings and spectral analysis retain the actual level.
-  return samples.map((v, i) => `${i ? 'L' : 'M'}${(48 + i / (samples.length - 1) * 528).toFixed(2)} ${(110 - Math.max(-1, Math.min(1, v)) * 90).toFixed(2)}`).join(' ');
+  return samples.map((v, i) => `${i ? 'L' : 'M'}${(80 + i / Math.max(1, samples.length - 1) * 496).toFixed(2)} ${(110 - Math.max(-1, Math.min(1, v / amplitude)) * 90).toFixed(2)}`).join(' ');
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bankFor, clipDropBeat, clipDropPreview, dropSlotOperations, initialBank, placeClipOperations, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
+import { bankFor, clipDropBeat, clipDropPreview, deletePatternOperations, dropSlotOperations, initialBank, liveSceneRows, placeClipOperations, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
 import type { EngineDocument, EngineNode } from '../src/editor/types';
 import { starterInstrument } from '../src/editor/presets';
 import { layoutDocument } from '../src/editor/layout';
@@ -17,6 +17,33 @@ const data = (operations: ReturnType<typeof dropSlotOperations>, index = 0) => {
   return operation.data as PatternBank;
 };
 describe('sequencing drag and drop', () => {
+  it('deletes the final pattern and all linked uses without losing automation idle width', () => {
+    const { auto } = fixture();
+    const bank = bankFor(auto), id = bank.patterns[0].id;
+    bank.idle = [.2, .7]; bank.slots = [id, null, id]; bank.clips = [{ id: 'clip', pattern: id, beat: 0, length: 4 }]; auto.data = bank;
+    const deleted = data(deletePatternOperations(auto, id));
+    expect(deleted).toMatchObject({ patterns: [], slots: [null, null, null], clips: [], idle: [.2, .7] });
+    expect(bankFor(auto).patterns).toHaveLength(1);
+  });
+  it('keeps spare scene rows after drops, fills the viewport and caps at 128', () => {
+    const { a, doc, patternId } = fixture();
+    expect(liveSceneRows(doc.nodes)).toBe(8);
+    a.data = data(dropSlotOperations(doc, { nodeId: a.id, patternId, slot: 0 }, a.id, 7));
+    expect(liveSceneRows(doc.nodes)).toBe(10);
+    expect(liveSceneRows(doc.nodes, 20)).toBe(20);
+    a.data = data(dropSlotOperations(doc, { nodeId: a.id, patternId, slot: 7 }, a.id, 127));
+    expect(liveSceneRows(doc.nodes)).toBe(128);
+    a.data = data(deletePatternOperations(a, patternId));
+    expect(liveSceneRows(doc.nodes)).toBe(8);
+  });
+  it('accepts a drop into an empty automation bank of the same width', () => {
+    const { auto, doc } = fixture();
+    const empty = { ...lane('empty', 'automation'), data: { patterns: [], slots: [], clips: [], idle: [0] } }; doc.nodes.push(empty);
+    const copied = data(dropSlotOperations(doc, { nodeId: auto.id, patternId: bankFor(auto).patterns[0].id }, empty.id, 0), 1);
+    expect(copied.patterns).toHaveLength(1);
+    empty.data.idle = [0, 0];
+    expect(() => dropSlotOperations(doc, { nodeId: auto.id, patternId: bankFor(auto).patterns[0].id }, empty.id, 0)).toThrow(/width/);
+  });
   it('places a playable starter keyboard below existing cards and routes it through the sequencer once', () => {
     const { doc } = fixture();
     const existing = layoutDocument(doc);

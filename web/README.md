@@ -97,6 +97,22 @@ draft open and shows the reason. The **Nodes** and **Presets** libraries use
 collapsible categories; searching presets reveals matching rows across groups.
 Select a preset for its description, ports and library actions, or double-click,
 drag it onto the canvas, or use **+** to insert it.
+Drop a preset onto an existing node to replace its contents: instruments accept
+instrument presets, and groups accept group presets. The replacement stays at
+the same position. External wires survive only when the port ID, direction and
+signal/MIDI type match; other wires are removed. Undo restores the original
+subtree and all its connections.
+
+Live fills the workspace with scrollable scene rows and sticky lane controls.
+Channels stay 230 pixels wide; a faint grid continues across unused space, with
+**Add channel** beside the last lane to create another instrument and sequencer.
+Drop a pattern into an empty row to build a scene; more empty rows appear after
+the last occupied scene. Ctrl/Cmd-drag copies. Use **×**, **Delete pattern**, or
+Delete/Backspace on the selected pattern to delete it and all its Live slots and
+arrangement clips, including the last pattern in a lane. **Clear slot** removes
+only that placement. Undo restores either edit. **Stop all channels** stops all
+note and automation lanes at the selected launch boundary while keeping the
+transport running; **Return all to arrangement** resumes arrangement playback.
 
 In the piano roll, the mouse wheel or trackpad scrolls the notes and piano keys
 vertically through the full MIDI pitch range. **Shift-scroll** pans through
@@ -382,7 +398,7 @@ For feedback, load `examples/feedback-delay.json` with **Load patch…**, then P
 
 ## Connection monitoring
 
-Wires light up from actual signal levels or MIDI traffic. Select a connection to inspect it in Properties. **Waveform** uses a fixed ±1 amplitude scale, clipping the display above/below that range while preserving the original peak/RMS/current value. The **20 / 50 / 100 ms** window stays fixed with **Stabilize** enabled: periodic waves align to a rising crossing, so different pitches show different numbers of cycles. Noisy or irregular signals run freely. **Freeze** holds the capture and allows switching views.
+Wires light up from actual signal levels or MIDI traffic. Select a connection to inspect it in Properties. **Waveform** starts at ±1 amplitude. Scroll up over the waveform to magnify quiet signals, or down to reveal louder signals; **+ / −** also adjust the range. The axis labels, amplitude readout and display-clipping message follow the zoom. **Reset** or a double-click restores ±1. Zoom affects only the display, preserving the original peak/RMS/current value and audio. The **5 / 20 / 50 / 100 ms** window stays fixed with **Stabilize** enabled: periodic waves align to a rising crossing, so different pitches show different numbers of cycles. Noisy or irregular signals run freely. **Freeze** holds the capture and allows zooming and switching views.
 
 **Spectrum** shows independent stereo FFT traces on a logarithmic frequency axis from 20 Hz to 20 kHz (or Nyquist at lower sample rates), with a fixed −96 to 0 dBFS scale. A Hann window reduces spectral leakage and its gain is compensated: a full-scale, bin-centered sine reads 0 dBFS. Bin spacing is shown below the plot; FFT size uses the largest power of two available in the capture. Analysis uses unclipped samples.
 

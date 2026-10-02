@@ -23,7 +23,7 @@ import { contentKey, documentOperations, EditHistory } from './history';
 import { initialNodeData } from './factories';
 import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
-import { starterInstrument } from './presets';
+import { replacePresetOperations, starterInstrument } from './presets';
 import { connectionError } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
@@ -77,6 +77,7 @@ interface EditorState {
   requestPresetSave(id: string | null): void;
   capturePreset(nodeId: string): Promise<PresetCapture>;
   insertPreset(preset: Preset, position: [number, number], parent?: string): Promise<void>;
+  replacePreset(preset: Preset, nodeId: string): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
   wsUrl: string | null;
@@ -442,6 +443,15 @@ export const useEditor = create<EditorState>((set, get) => {
         if (selection === selectionVersion && get().currentGroup === parent) get().select(result.rootId);
       });
     },
+    async replacePreset(preset, nodeId) {
+      const selection = selectionVersion;
+      let replacement: ReturnType<typeof replacePresetOperations> | undefined;
+      const ok = await sendTransaction(() => {
+        replacement = replacePresetOperations(get().document!, preset, nodeId, get().types, get().presetsSupported);
+        return replacement.operations;
+      }, `Replace with ${preset.title}`);
+      if (ok && replacement && selection === selectionVersion && get().currentGroup === replacement.parent) get().select(replacement.rootId);
+    },
     connected: false,
     transportKind: null,
     wsUrl: null,
@@ -466,7 +476,15 @@ export const useEditor = create<EditorState>((set, get) => {
     recordingTarget: null,
     committedTake: null,
     sequenceEdit(operations, label) { return sendTransaction(operations, label); },
-    openPattern(id, patternId) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); if (node.type === 'sequencer') get().selectMidiTarget(id); set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0]?.id ?? null : null) }); } },
+    openPattern(id, patternId) {
+      const node = get().document?.nodes.find(n => n.id === id);
+      if (!node || !['automation', 'sequencer'].includes(node.type)) return;
+      get().select(id);
+      if (node.type === 'sequencer') get().selectMidiTarget(id);
+      const bank = bankFor(node);
+      if (!bank.patterns.length) { set({ workspace: 'live', patternNode: null, patternId: null }); return; }
+      set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bank.patterns[0].id : null) });
+    },
     async launchPatterns(actions, quantization = 4) {
       try {
         if (!client) return;

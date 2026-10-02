@@ -11,7 +11,13 @@ Implemented September 2026 in the shared C++ engine and React editor. The patter
 5. Click the red **Record arrangement** button beside Play/Stop to arm capture. It leaves stopped transport stopped; press Play or launch a scene to begin. Perform pattern or scene launches, then **Finish recording**. The take becomes editable clips in **Arrange**. The entire take is one undo/redo action.
 6. In Arrange, drag patterns from the library onto a lane. Move or Ctrl-copy clips; dragging preserves the point you grabbed and previews the snapped placement. Drag either edge to trim (the left edge preserves the pattern’s phase). Select a clip to change its beat, length, offset, transposition or loop setting, or make it unique. Double-click opens its pattern.
 
-A Live row is 28 pixels high with a play button, name, duration and progress line. Selecting/editing a pattern is separate from launching it. Scenes launch all populated slots in the row together; an empty slot leaves its lane unchanged. Choosing another view does not change playback. Lane headers show whether playback follows Arrange, is live, is queued, or is stopped. Empty scenes cannot be launched. Headers and scene labels stay visible while scrolling.
+A Live row is 44 pixels high with a play button, name, duration, delete control and progress line. The grid fills the available width and height, with at least two empty rows beyond the last occupied scene (up to the 128-scene limit). Drop a pattern into an empty row to build a scene; Ctrl/Cmd-drag copies it. Selecting/editing a pattern is separate from launching it. Scenes launch all populated slots in the row together; an empty slot leaves its lane unchanged. Choosing another view does not change playback. Lane headers show whether playback follows Arrange, is live, is queued, or is stopped. Empty scenes cannot be launched. Headers, scene labels and lane controls stay visible while scrolling.
+
+**Stop all channels** submits one quantized stop for every note and automation lane. The transport keeps running, note lanes stay silent and automation holds its idle value until another launch or **Return all to arrangement**. This is separate from the transport Stop, which clears overrides.
+
+Use a slot's **×**, **Delete pattern**, or Delete/Backspace on the selected Live pattern to remove the pattern and all its slot/clip references. The last pattern can also be deleted, leaving an empty bank; automation retains its idle values and output width. **Clear slot** removes only that placement. All these edits support undo/redo.
+
+Channels stay 230 pixels wide when the viewport changes. A faint grid extends across the unused horizontal space, with **Add channel** next to the last lane to create another instrument and sequencer. Scroll horizontally to reach additional channels.
 
 ### Editing and navigation
 

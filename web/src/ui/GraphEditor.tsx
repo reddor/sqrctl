@@ -33,6 +33,13 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [presetDrop, setPresetDrop] = useState<{ id: string; valid: boolean } | null>(null);
+  useEffect(() => {
+    const clear = () => setPresetDrop(null);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => { window.removeEventListener('dragend', clear); window.removeEventListener('drop', clear); };
+  }, []);
   // Fitting on the first individual handle measurement can zoom into a single
   // node. Wait until the entire level has dimensions before framing it.
   useEffect(() => {
@@ -79,11 +86,18 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
 
   const onDrop = (event: React.DragEvent) => {
     event.preventDefault();
+    setPresetDrop(null);
+    if (!connected) return;
     const type = event.dataTransfer.getData('application/sqrctl-node');
     const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const preset = event.dataTransfer.getData('application/sqrctl-preset');
     if (preset) {
-      try { void useEditor.getState().insertPreset(readPreset(JSON.parse(preset)), [p.x, p.y], groupId); }
+      try {
+        const value = readPreset(JSON.parse(preset));
+        const id = (event.target as Element).closest('.react-flow__node')?.getAttribute('data-id');
+        if (id) void useEditor.getState().replacePreset(value, id);
+        else void useEditor.getState().insertPreset(value, [p.x, p.y], groupId);
+      }
       catch (error) { useEditor.getState().reportError(error); }
       return;
     }
@@ -179,7 +193,18 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   return (
     <div className="graph-canvas" ref={wrapper} tabIndex={0} aria-label="Node graph editor" onKeyDown={onKeyDown}
       onMouseDownCapture={(e) => { if (!isEditing(e.target) && !(e.target as HTMLElement).closest('button')) wrapper.current?.focus({ preventScroll: true }); }}
-      onDrop={onDrop} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}>
+      onDrop={onDrop} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setPresetDrop(null); }}
+      onDragOver={e => {
+        if (!connected) return;
+        const preset = e.dataTransfer.types.includes('application/sqrctl-preset');
+        if (!preset && !e.dataTransfer.types.includes('application/sqrctl-node')) return;
+        e.preventDefault();
+        const id = preset ? (e.target as Element).closest('.react-flow__node')?.getAttribute('data-id') : null;
+        const target = document?.nodes.find(n => n.id === id);
+        const valid = !!target && isGroupType(target.type) && e.dataTransfer.types.includes(`application/sqrctl-preset-${target.type}`);
+        setPresetDrop(id ? { id, valid } : null);
+        e.dataTransfer.dropEffect = id && !valid ? 'none' : 'copy';
+      }}>
       <nav className="graph-breadcrumbs" aria-label="Graph hierarchy">
         <button className="go-up" aria-label="Go to parent group" title="Go to parent (Alt+↑)" disabled={!parentId} onClick={() => parentId && navigate(parentId)}>↑</button>
         <ol>
@@ -190,7 +215,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
           </li>)}
         </ol>
       </nav>
-      <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+      <ReactFlow nodes={nodes.map(n => n.id === presetDrop?.id ? { ...n, className: `${n.className ?? ''} preset-drop-${presetDrop.valid ? 'valid' : 'invalid'}` } : n)} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
         nodeTypes={nodeTypes} edgeTypes={edgeTypes} onConnect={onConnect}
         isValidConnection={(c) => !!document && !!c.sourceHandle && !!c.targetHandle && !connectionError(document, types, c.source, c.sourceHandle, c.target, c.targetHandle, reconnecting.current)}
         edgesReconnectable
@@ -219,7 +244,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         <Controls showInteractive={false} />
         <MiniMap nodeColor={(n) => n.data?.isGroup ? '#2c303c' : '#4f9cf9'} maskColor="rgba(20,22,28,0.7)" style={{ background: '#1b1d24' }} />
       </ReactFlow>
-      <div className="canvas-hint">Double-click a group to open · Drag to select · Space-drag to pan · Right-click for actions</div>
+      <div className={`canvas-hint ${presetDrop ? 'preset-drop-hint' : ''}`} role={presetDrop ? 'status' : undefined}>{presetDrop ? presetDrop.valid ? 'Drop to replace · Matching port IDs and types keep their wires' : 'Replace instrument ↔ instrument or group ↔ group only' : 'Double-click a group to open · Drag presets onto groups to replace · Space-drag to pan'}</div>
       {document && !nodes.length && <div className="canvas-empty">{groupId === 'root' ? 'The graph is empty.' : 'This group is empty.'}<span>Add a node from the palette to get started.</span></div>}
       {menu && <div ref={menuRef} role="menu" aria-label="Graph actions" className="graph-menu" style={{ left: menu.x, top: menu.y }}>
         {menu.edgeId ? <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button> : <>

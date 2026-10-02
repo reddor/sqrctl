@@ -49,7 +49,7 @@ const fixture = { operations: [
     assert.equal(await transport.getByRole('button', { name: 'Record arrangement', exact: true }).count(), 1);
     assert.ok((await page.getByRole('button', { name: 'Mixer', exact: true }).boundingBox()).x < (await transport.boundingBox()).x);
     await page.getByRole('button', { name: 'Live', exact: true }).click();
-    assert.ok((await page.locator('.live-slot-line').first().boundingBox()).height <= 30);
+    assert.ok((await page.locator('.live-slot-line').first().boundingBox()).height >= 40);
     await page.getByRole('button', { name: 'Select Bass A on Bass', exact: true }).dblclick();
     assert.equal(await page.getByRole('main', { name: 'Live sequencer' }).isVisible(), false);
     const editor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
@@ -71,7 +71,7 @@ const fixture = { operations: [
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns[0].name === 'Bass main');
     await page.getByRole('button', { name: 'Close editor', exact: true }).click();
-    checks.push('left navigation, transport recording, compact rows, focused editor and draft undo/redo');
+    checks.push('left navigation, transport recording, accessible Live rows, focused editor and draft undo/redo');
 
     await page.locator('.live-slot-line').filter({ has: page.getByRole('button', { name: 'Select Bass B on Bass', exact: true }) }).dragTo(page.getByRole('button', { name: 'Create pattern in Bass, scene 3', exact: true }));
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[2] === 'b');
@@ -210,6 +210,8 @@ const fixture = { operations: [
     await require('./master-midi-checks.cjs')(page);
     checks.push('master keyboard selection and piano focus, transformed input recording, safe destination changes, pattern overdub, armed transport, exact Live slot, unplug cleanup and undo');
     await page.screenshot({ path: path.join(artifacts, 'master-midi.png') });
+    await require('./live-overhaul-checks.cjs')(page, artifacts);
+    checks.push('full-area Live grid, growing scenes, final-pattern deletion, all-channel stop, compatible preset replacement and undo/redo');
     assert.deepEqual(errors, []); await healthy();
     console.log(JSON.stringify({ checks, screenshots: artifacts }, null, 2));
   } catch (error) {

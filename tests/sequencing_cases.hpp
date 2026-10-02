@@ -22,6 +22,28 @@ void launch(Renderer& r, uint64_t source, const char* pattern, double quantum = 
     CHECK(r.enqueue(e));
 }
 void sequencing_tests() {
+    test("empty pattern banks keep silent MIDI and the automation idle width", [] {
+        Engine e;
+        const Json empty = {{"patterns", Json::array()}, {"slots", {nullptr}}, {"clips", Json::array()}};
+        auto automation = empty;
+        automation["idle"] = {.25, .75};
+        edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", note_bank()),
+                             node("motion", "automation", Json::object(), "root", automation),
+                             node("out", "midi.output"), node("audio", "audio.output"),
+                             wire("midi", "seq", "out", "out", "in"), wire("cv", "motion", "out", "audio", "in")}));
+        edit(e, Json::array({{{"op", "node.data"}, {"id", "seq"}, {"data", empty}}}));
+        call(e, "transport", {{"action", "play"}});
+        const auto audio = render(*e.renderer(), 256);
+        CHECK(midi_events(*e.renderer()).empty());
+        CHECK(audio[0][0] == .25f && audio[1][0] == .75f);
+        const auto before = e.document().json();
+        auto invalid = empty;
+        invalid["slots"] = {"missing"};
+        call(e, "transaction", {{"operations", {{{"op", "node.data"}, {"id", "seq"}, {"data", invalid}}}}}, "test", false);
+        CHECK(e.document().json() == before);
+        edit(e, Json::array({{{"op", "node.data"}, {"id", "seq"}, {"data", note_bank()}}}));
+        CHECK(e.document().nodes.at("seq").data.at("patterns").size() == 2);
+    });
     test("master MIDI through an input follows transforms and records into its wired sequencer", [] {
         Engine e;
         edit(e, Json::array({node("keys", "midi.input"),

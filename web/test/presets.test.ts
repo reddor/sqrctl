@@ -2,11 +2,42 @@ import { describe, it, expect } from 'vitest';
 import { builtins, gainPreset, starterSynthPreset } from '../src/presets/builtins';
 import { readPreset, presetError, presetCategory } from '../src/presets/model';
 import { editorMetadata, validRange, sliderPosition, sliderValue } from '../src/editor/parameters';
-import { starterInstrument } from '../src/editor/presets';
-import type { EngineDocument, NodeTypeDescriptor } from '../src/editor/types';
+import { replacePresetOperations, starterInstrument } from '../src/editor/presets';
+import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from '../src/editor/types';
 const types = new Map(Object.keys({ ...gainPreset.requirements.nodeTypes, ...starterSynthPreset.requirements.nodeTypes }).map((type) => [type, { type, version: 1, inputs: [], outputs: [] } as NodeTypeDescriptor]));
 const doc: EngineDocument = { format: 1, revision: '0', nextId: '2', data: {}, connections: [], nodes: [{ id: 'root', type: 'group', parent: '', incarnation: '0', name: 'Root', parameters: {}, data: {}, metadata: {} }, { id: 'synth', type: 'instrument', parent: 'root', incarnation: '1', name: 'Synth', parameters: {}, data: {}, metadata: {} }] };
 describe('portable presets', () => {
+  it('replaces the subtree at its position and retains only matching port IDs, kinds and directions', () => {
+    const node = (id: string, type: string, parent = 'root', data = {}): EngineNode => ({ id, type, parent, data, name: id, incarnation: id, parameters: {}, metadata: {} });
+    const target = node('old', 'group'); target.metadata = { [EDITOR_METADATA_KEY]: { position: [180, 230] } };
+    const source = node('src', 'gain'), sink = node('sink', 'gain');
+    const ports = [node('in', 'group.input', 'old', { port: 'in', kind: 'signal' }), node('out', 'group.output', 'old', { port: 'out', kind: 'signal' }),
+      node('changed', 'group.input', 'old', { port: 'changed', kind: 'midi' }), node('gone', 'group.output', 'old', { port: 'gone', kind: 'signal' })];
+    const original: EngineDocument = { ...doc, nodes: [...doc.nodes, target, source, sink, ...ports, node('nested', 'group', 'old'), node('child', 'gain', 'nested')], connections: [
+      { id: 'keep-in', from: 'src', output: 'out', to: 'old', input: 'in' }, { id: 'keep-out', from: 'old', output: 'out', to: 'sink', input: 'in' },
+      { id: 'drop-kind', from: 'synth', output: 'midi', to: 'old', input: 'changed' }, { id: 'drop-missing', from: 'old', output: 'gone', to: 'sink', input: 'gain' },
+    ] };
+    const preset = { ...structuredClone(gainPreset), graph: { root: 'p', nodes: [node('p', 'group', ''), node('i', 'group.input', 'p', { port: 'in' }), node('o', 'group.output', 'p', { port: 'out' }), node('c', 'group.input', 'p', { port: 'changed', kind: 'signal' })].map(({ incarnation: _, ...n }) => n), connections: [] } };
+    const before = structuredClone(original);
+    const { operations, rootId } = replacePresetOperations(original, preset, target.id, types);
+    expect(operations[0]).toEqual({ op: 'node.delete', id: 'old' });
+    expect(operations.filter(op => op.op === 'connect')).toEqual([
+      { op: 'connect', id: 'keep-in', from: 'src', output: 'out', to: rootId, input: 'in' },
+      { op: 'connect', id: 'keep-out', from: rootId, output: 'out', to: 'sink', input: 'in' },
+    ]);
+    const created = operations.filter(op => op.op === 'node.create');
+    expect(created.find(op => op.id === rootId)?.metadata?.[EDITOR_METADATA_KEY]).toMatchObject({ position: [180, 230] });
+    expect(created.every(op => !original.nodes.some(n => n.id === op.id))).toBe(true);
+    expect(created.filter(op => op.id !== rootId).every(op => op.parent === rootId)).toBe(true);
+    expect(original).toEqual(before);
+  });
+  it('restricts replacements to the same root type and protects the root canvas', () => {
+    expect(() => replacePresetOperations(doc, gainPreset, 'synth', types)).toThrow(/instrument.*instrument/);
+    expect(() => replacePresetOperations(doc, gainPreset, 'root', types)).toThrow(/instrument.*instrument/);
+    const replacement = replacePresetOperations(doc, starterSynthPreset, 'synth', types);
+    expect(replacement.operations.some(op => op.op === 'node.create' && op.type === 'instrument')).toBe(true);
+    expect(replacement.parent).toBe('root');
+  });
   it('gives every factory control an explicit usable range and scale', () => {
     expect(new Set(builtins.map(p => p.id)).size).toBe(builtins.length);
     for (const preset of builtins) {

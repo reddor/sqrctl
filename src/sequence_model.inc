@@ -3,7 +3,7 @@
 namespace {
 void validate_bank(const Json& data) {
     const auto& patterns = data.at("patterns");
-    require(patterns.is_array() && !patterns.empty() && patterns.size() <= 64, "Expected 1..64 patterns");
+    require(patterns.is_array() && patterns.size() <= 64, "Expected up to 64 patterns");
     std::set<std::string> ids;
     for (const auto& pattern : patterns) {
         const auto id = pattern.at("id").get<std::string>();
@@ -103,6 +103,12 @@ Sequence compile_sequence_bank(const Node& node) {
 Automation compile_automation_bank(const Node& node) {
     validate_bank(node.data);
     Automation result;
+    if (node.data.at("patterns").empty()) {
+        // An empty bank still owns its output width and holds the authored idle value.
+        Node idle = node;
+        idle.data = {{"length", 1}, {"points", {{{"beat", 0}, {"values", node.data.value("idle", Json::array({0}))}}}}};
+        result = compile_automation(idle);
+    }
     size_t count = 0;
     for (const auto& data : node.data.at("patterns")) {
         Node copy = node;

@@ -49,7 +49,11 @@ export function PresetLibrary() {
       return group.length > 0 && <LibraryGroup key={category} title={category} count={group.length} reveal={!!search.trim()}>{group.map((entry) => {
       const { preset } = entry, reason = !connected ? 'Connect to an engine to insert.' : presetError(preset, doc, parent, types, supported);
       return <div key={`${entry.source}/${preset.id}`} className={`preset-item ${selected?.source === entry.source && selected.preset.id === preset.id ? 'selected' : ''}`}>
-        <button className="preset-title" aria-pressed={selected?.source === entry.source && selected.preset.id === preset.id} title={`${preset.title} · ${entry.source === 'personal' ? 'My presets' : entry.source === 'server' ? 'Server presets' : 'Built-in'}\n${preset.description}${reason ? '\n' + reason : ''}`} draggable={!reason} onDragStart={(e) => { if (reason) e.preventDefault(); else e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(preset)); }} onClick={() => { setSelected(entry); setRemove(false); }} onDoubleClick={() => { if (!reason) insert(preset); }}>{preset.title}</button>
+        <button className="preset-title" aria-pressed={selected?.source === entry.source && selected.preset.id === preset.id} title={`${preset.title} · ${entry.source === 'personal' ? 'My presets' : entry.source === 'server' ? 'Server presets' : 'Built-in'}\n${preset.description}${reason ? '\n' + reason : ''}`} draggable={!reason || reason.includes('capacity')} onDragStart={(e) => { if (reason && !reason.includes('capacity')) e.preventDefault(); else {
+          e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(preset));
+          e.dataTransfer.setData('application/sqrctl-preset-' + preset.graph.nodes.find(n => n.id === preset.graph.root)!.type, '');
+          e.dataTransfer.effectAllowed = 'copy';
+        } }} onClick={() => { setSelected(entry); setRemove(false); }} onDoubleClick={() => { if (!reason) insert(preset); }}>{preset.title}</button>
         <button className="preset-insert" aria-label={`Insert ${preset.title}`} disabled={!!reason} title={reason ?? 'Insert an independent group'} onClick={() => insert(preset)}>+</button>
       </div>;
     })}</LibraryGroup>;
@@ -68,7 +72,7 @@ export function PresetLibrary() {
       </div>
       {remove && <div><p>Delete this library entry? Inserted groups keep their contents.</p><button className="tiny danger" disabled={pending} onClick={() => void act(async () => { await usePresetLibrary.getState().remove(selected); setRemove(false); })}>Delete preset</button><button className="tiny" onClick={() => setRemove(false)}>Cancel</button></div>}
     </div>}
-    <p className="preset-hint muted">Drag to add · Double-click or + to insert</p>
+    <p className="preset-hint muted">Drag to add · Drop on a matching group or instrument to replace · Double-click or + to insert</p>
   </div>;
 }
 

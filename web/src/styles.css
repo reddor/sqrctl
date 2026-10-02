@@ -104,6 +104,9 @@ label {
 .app > .mixer-panel { grid-row: 2; }
 .app > .body { grid-row: 3; }
 .app > .statusbar { grid-row: 4; }
+.react-flow__node.preset-drop-valid { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 10px; }
+.react-flow__node.preset-drop-invalid { outline: 2px dashed var(--danger); outline-offset: 5px; border-radius: 10px; }
+.canvas-hint.preset-drop-hint { color: var(--text); background: var(--bg-elevated); border: 1px solid var(--accent); padding: 9px 14px; border-radius: 6px; }
 
 /* ---- Layout ---- */
 .body {
@@ -612,6 +615,11 @@ label {
 .scope-controls label { display: flex; align-items: center; gap: 5px; }
 .scope-controls select { width: auto; }
 .scope-controls button { font-size: 11px; }
+.connection-waveform { cursor: ns-resize; }
+.connection-waveform .scope-amplitude-label { font-size: 13px; }
+.scope-zoom { display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+.scope-zoom span { flex: 1; color: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.scope-zoom button { padding: 3px 8px; font-size: 11px; }
 .scope-caption { display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin: 14px 0; color: var(--text-dim); }
 .scope-caption strong { color: var(--signal); font-weight: 500; }
 .scope-values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--bg-input); padding: 12px; border-radius: 8px; }

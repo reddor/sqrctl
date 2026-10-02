@@ -23,7 +23,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
   const [confirmClose, setConfirmClose] = useState(false);
   const pointerGesture = useRef(false);
   const bank = Array.isArray(initialNode.data.patterns);
-  const read = (current: EngineNode) => bank ? bankFor(current).patterns.find(p => p.id === patternId) ?? bankFor(current).patterns[0] : current.data;
+  const read = (current: EngineNode) => bank ? bankFor(current).patterns.find(p => p.id === patternId) ?? bankFor(current).patterns[0] ?? {} : current.data;
   const source = JSON.stringify(node?.data);
   const [base, setBase] = useState(source);
   const history = usePatternDraft(() => patternDraft(initialNode.type, read(initialNode)));

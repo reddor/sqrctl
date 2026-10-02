@@ -56,6 +56,17 @@ export function initialBank(type: string): PatternBank {
   return { patterns: [pattern], slots: [pattern.id], clips: [], ...(type === 'automation' ? { idle: [0] } : {}) };
 }
 const put = (node: EngineNode, data: PatternBank): Operation => ({ op: 'node.data', id: node.id, data });
+export function deletePatternOperations(node: EngineNode, patternId: string): Operation[] {
+  const bank = bankFor(node);
+  if (!bank.patterns.some(p => p.id === patternId)) throw new Error('This pattern no longer exists.');
+  return [put(node, { ...bank, patterns: bank.patterns.filter(p => p.id !== patternId),
+    slots: bank.slots.map(id => id === patternId ? null : id), clips: bank.clips.filter(c => c.pattern !== patternId),
+    ...(node.type === 'automation' ? { idle: bank.idle ?? bank.patterns[0]?.points?.[0]?.values ?? [0] } : {}) })];
+}
+export function liveSceneRows(nodes: EngineNode[], minimum = 8): number {
+  const occupied = Math.max(0, ...nodes.map(n => bankFor(n).slots.reduce((last, id, i) => id ? i + 1 : last, 0)));
+  return Math.min(128, Math.max(minimum, occupied + 2));
+}
 // IDs are local to a bank. Reuse identical content when returning to a lane,
 // but keep independently edited versions separate, including ID collisions.
 function importPattern(bank: PatternBank, pattern: MusicalPattern): string {
@@ -118,7 +129,7 @@ function sources(doc: EngineDocument, drag: PatternDrag, targetId: string) {
   const from = structuredClone(bankFor(source)), to = source.id === target.id ? from : structuredClone(bankFor(target));
   const pattern = from.patterns.find(p => p.id === drag.patternId);
   if (!pattern) throw new Error('The dragged pattern no longer exists.');
-  if (source.type === 'automation' && pattern.points?.[0]?.values.length !== to.patterns[0].points?.[0]?.values.length) throw new Error('Automation lanes must have matching channel widths.');
+  if (source.type === 'automation' && pattern.points?.[0]?.values.length !== (to.patterns[0]?.points?.[0]?.values.length ?? to.idle?.length ?? 1)) throw new Error('Automation lanes must have matching channel widths.');
   return { source, target, from, to, pattern };
 }
 export function dropSlotOperations(doc: EngineDocument, drag: PatternDrag, targetId: string, slot: number, copy = false): Operation[] {
