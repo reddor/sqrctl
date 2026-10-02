@@ -6,6 +6,7 @@ import { ParameterNumber, ParameterSliders, SliderSettings } from './ParameterCo
 import { DataEditor } from './DataEditor';
 import { GroupInterface, PortProperties, MoveSelection } from './GroupProperties';
 import { NodeSettings } from './NodeSettings';
+import { WavetableEditor } from './WavetableEditor';
 import { MidiProperties } from './MidiProperties';
 import { ConnectionInspector } from './ConnectionInspector';
 import { MixerRouting } from './Mixer';
@@ -83,7 +84,12 @@ export function Properties() {
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
+      {node.type === 'oscillator.wavetable' && <WavetableEditor key={`wavetable-${node.id}`} node={node} />}
+      {node.type === 'adsr.curved' && <p className="muted">Each curve runs from −1 (fast initial movement) to +1 (slow initial movement). Zero is linear. Attack, decay and release keep their set durations.</p>}
       <MixerRouting node={node} />
+      {node.type === 'noise.dust' && <p className="muted">Density is the average number of random impulses per second. Bipolar impulses excite rattles, resonators and impact textures.</p>}
+      {node.type === 'envelope.percussive' && <p className="muted">A positive trigger edge starts a complete attack and decay. Timing and curves are captured at the trigger; short notes leave the hit ringing. Retriggers start from the current level.</p>}
+      {node.type === 'resonator.string.stiff' && <p className="muted">Stiffness stretches upper partials while compensating fundamental tuning. Pickup changes harmonic cancellations from near the bridge (0.02) toward the middle (0.5). Feed external excitation for struck or sustained textures.</p>}
       {['automation', 'sequencer'].includes(node.type) && <div className="prop-section"><button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>Open {node.type === 'automation' ? 'automation' : 'piano roll'} editor ↗</button><p className="muted">Double-click the node to edit its {node.type === 'automation' ? 'curve' : 'notes'}. The canvas preview updates when you apply changes.</p></div>}
       {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}

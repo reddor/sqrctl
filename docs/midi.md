@@ -2,6 +2,16 @@
 
 Load [midi-playground.json](../examples/midi-playground.json) in the editor and press Play for a complete example. Open the Chord + arpeggio group to change the chord intervals, direction or octave range. The Chord roots automation is also useful for checking stopped playhead values.
 
+The preset browser's **MIDI** category contains reusable chord, arpeggiator, octave-layer, keyboard-split, CC-to-cutoff and signal-to-MIDI groups. These additional patches demonstrate them with factory instruments and effects. Load a JSON patch using the editor's Open action, enable local audio when using WASM, and press Play; none requires a physical MIDI device.
+
+| Example | What to try |
+| --- | --- |
+| [MIDI chord and arpeggio](../examples/midi-chord-arp.json) | A sixteen-beat root progression feeds a major-seventh chord, two-octave arpeggio, Velvet keys and stereo echo. Hold extra notes on Live keys; rate is beats per step, gate is a fraction. Open the chord/arpeggiator to edit intervals, direction and octaves. Optionally bind the MIDI output to an external synth. |
+| [Keyboard split and expression](../examples/midi-split-expression.json) | Below MIDI note 60 plays Round bass; 60 and above plays PWM strings. CC1 (mod wheel) opens the strings filter from 1800 to 7800 Hz; pitch bend spans ±2 semitones. Use the demo sequence or connect a keyboard to its input. Open the split to change note ranges/channel, or the CC converter to change controller. |
+| [Signal-driven notes](../examples/midi-signal-notes.json) | Three looping hold curves supply pitch, gate and velocity to Signal to MIDI, which plays Plucked string through Small room. Edit the curves to change the eight-beat phrase. Gate above 0.5 starts a note; lowering it releases the note. |
+
+Chord/arp and split examples use pattern banks with one arranged pass and a Live slot per sequence. Signal-driven notes loops until Stop. Stop/seek releases generated notes. For a purely live chord/arp performance, clear the root sequence's arrangement clip; keep its MIDI input/output wires for keyboard monitoring. For offline/tiny export, disconnect live MIDI input routes first. Regenerate these examples with `node scripts/generate-presets.mjs`.
+
 Select a group or instrument and use **Add MIDI input** / **Add MIDI output** under Inputs and outputs. The port type is shown beside its name. Inside the group, connect the `group.input` / `group.output` nodes like any MIDI node. Nested groups, fan-out and merged inputs work. Existing ports can change type in Group interface after disconnecting their wires. MIDI ports have no numeric defaults.
 
 Select an instrument and set **Pitch bend range (± semitones)** in Settings. The default is 2 semitones; 0 disables bending, and fractional ranges up to 96 are supported. The patch stores this as `data.pitchBendRange`. Changing the range retunes held notes at their current wheel position, including when re-enabling a range of 0. Each instrument has its own range; the MIDI-to-float pitchbend mode continues to output a normalized -1–1 signal.

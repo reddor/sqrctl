@@ -6,10 +6,10 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../..'), native = process.argv[2];
 const port = native ? 5216 : 5215, url = `http://127.0.0.1:${port}`;
-const library = JSON.parse(fs.readFileSync(path.join(root,'web/src/presets/library.json')));
+const library = [...JSON.parse(fs.readFileSync(path.join(root,'web/src/presets/library.json'))), JSON.parse(fs.readFileSync(path.join(root,'web/src/presets/feedback-delay.json')))];
 (async () => {
   let browser, log = '';
-  const server = native ? spawn(native,['--port',String(port),'--webroot',path.join(root,'build/midi/web')],{windowsHide:true,stdio:['ignore','pipe','pipe']})
+  const server = native ? spawn(native,['--port',String(port),'--webroot',process.env.SQRCTL_WEBROOT || path.join(root,'build/native/web')],{windowsHide:true,stdio:['ignore','pipe','pipe']})
     : spawn(process.execPath,[path.join(root,'web/node_modules/vite/bin/vite.js'),'--port',String(port),'--strictPort'],{cwd:path.join(root,'web'),windowsHide:true,stdio:['ignore','pipe','pipe']});
   server.stdout.on('data',chunk=>log+=chunk); server.stderr.on('data',chunk=>log+=chunk);
   try {
@@ -58,7 +58,30 @@ const library = JSON.parse(fs.readFileSync(path.join(root,'web/src/presets/libra
     await page.locator('.react-flow__controls-fitview').click();
     await page.waitForTimeout(350);
     await page.screenshot({path:path.join(root,`build/factory-presets-${native?'native':'wasm'}.png`)});
+    // Play the complete examples, then round-trip them through document save/load.
+    for (const name of ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes']) {
+      const json = fs.readFileSync(path.join(root, `examples/${name}.json`), 'utf8');
+      const loaded = await page.evaluate(json => window.__editor.getState().loadDocument(json), json);
+      assert(loaded, `${name}: ${await page.evaluate(() => window.__editor.getState().lastError)}`);
+      await page.evaluate(() => window.__editor.getState().play());
+      await page.waitForTimeout(350);
+      assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null, name);
+      if (name === 'generator-showcase' || name === 'wavetable-showcase' || name === 'percussion-strings-showcase') {
+        for (const beat of (name === 'percussion-strings-showcase' ? [0, 8, 16, 24, 32, 40] : [0, 8, 16, 24])) {
+          await page.evaluate(async beat => { const s = window.__editor.getState(); await s.stop(); await s.seek(beat); await s.play(); }, beat);
+          await page.waitForFunction(async () => {
+            const read = await window.__editor.getState().readConnections(['mixer-master'], '');
+            return read.edges?.[0]?.ready && read.edges[0].peak > .0001;
+          }, null, { timeout: 15000 });
+        }
+      }
+      await page.evaluate(() => window.__editor.getState().stop());
+      const saved = await page.evaluate(() => window.__editor.getState().saveDocument());
+      assert(await page.evaluate(json => window.__editor.getState().loadDocument(json), saved), name);
+    }
+    await require('./wavetable-editor-checks.cjs')(page, root, native);
+    await require('./percussion-editor-checks.cjs')(page, root);
     assert.deepEqual(errors,[]);
-    console.log(`Factory browser (${native?'native WS':'WASM'}): ${library.length} presets inserted and undone, public slider ranges preserved.`);
+    console.log(`Factory browser (${native?'native WS':'WASM'}): ${library.length} presets inserted and undone, seven examples played and round-tripped, fourteen new voices rendered, wavetable editor apply/undo/conflict/save verified.`);
   } finally { if(browser)await browser.close();server.kill(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

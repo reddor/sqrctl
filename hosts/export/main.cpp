@@ -66,6 +66,9 @@ int main(int argc, char** argv) {
                                      {"embeddedDataBytes", result.data_bytes},
                                      {"stateInstances", result.state_instances},
                                      {"delaySamples", result.delay_samples},
+                                     {"wavetableBanks", result.wavetable_banks},
+                                     {"wavetableDescriptionBytes", result.wavetable_description_bytes},
+                                     {"wavetableTableBytes", result.wavetable_table_bytes},
                                      {"profile", "fixed-tempo-scalar"},
                                      {"functions", {"song_init", "song_render"}}};
         std::filesystem::create_directories(output);

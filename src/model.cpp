@@ -33,6 +33,16 @@ const std::map<std::string, Descriptor>& registry() {
         add("constant", {signal("value")}, {signal("out")});
         add("oscillator", {signal("frequency", {440}), signal("amplitude", {1})}, {signal("out")});
         add("noise", {signal("amplitude", {1})}, {signal("out")});
+        add("noise.color", {signal("amplitude", {1})}, {signal("out")});
+        add("noise.dust", {signal("density", {100}), signal("amplitude", {1})}, {signal("out")});
+        add("envelope.percussive", {signal("trigger"), signal("attack", {.001f}), signal("decay", {.2f}), signal("attackCurve"), signal("decayCurve", {-.6f})}, {signal("out")});
+        add("resonator.string.stiff", {signal("excitation"), signal("frequency", {220}), signal("gate"), signal("decay", {2}), signal("brightness", {.5f}), signal("pluck", {.5f}), signal("stiffness", {.3f}), signal("pickup", {.22f})}, {signal("out")});
+        add("oscillator.phase", {signal("frequency", {440}), signal("amplitude", {1}), signal("phase"), signal("feedback")}, {signal("out")});
+        add("oscillator.wavetable", {signal("frequency", {440}), signal("amplitude", {1}), signal("position")}, {signal("out")});
+        add("adsr.curved", {signal("gate"), signal("attack", {.01f}), signal("decay", {.1f}), signal("sustain", {.7f}), signal("release", {.2f}), signal("attackCurve"), signal("decayCurve"), signal("releaseCurve")}, {signal("out")});
+        add("oscillator.morph", {signal("frequency", {440}), signal("amplitude", {1}), signal("shape"), signal("width", {.5f})}, {signal("out")});
+        add("exciter.burst", {signal("gate"), signal("duration", {.006f}), signal("brightness", {.65f}), signal("amplitude", {.5f})}, {signal("out")});
+        add("resonator.modal", {signal("excitation"), signal("frequency", {220}), signal("decay", {2}), signal("structure", {.2f}), signal("brightness", {.7f}), signal("damping", {.3f})}, {signal("out")});
         add("pulse", {signal("frequency", {440}), signal("amplitude", {1}), signal("width", {0.5f})},
             {signal("out")});
         add("add", {signal("a"), signal("b")}, {signal("out")});
@@ -442,6 +452,20 @@ void Document::validate(bool allow_unknown) const {
             const auto mode = n.data.value("mode", std::string("peak"));
             require(mode == "peak" || mode == "rms", "Invalid follower mode");
         }
+        if (n.type == "noise.color") {
+            const auto color = n.data.value("color", std::string("white"));
+            require(color == "white" || color == "pink" || color == "brown" || color == "blue", "Invalid noise color");
+        }
+        if (n.type == "oscillator.wavetable" && n.data.contains("frames")) {
+            const auto& frames = n.data.at("frames");
+            require(frames.is_array() && !frames.empty() && frames.size() <= 8, "Wavetables require 1..8 harmonic frames");
+            for (const auto& frame : frames) {
+                require(frame.is_array() && frame.size() == 32, "Each wavetable frame requires 32 harmonic amplitudes");
+                for (const auto& coefficient : frame)
+                    require(coefficient.is_number_integer() && coefficient >= -32767 && coefficient <= 32767,
+                            "Harmonic amplitudes must be integers from -32767 to 32767");
+            }
+        }
         if (n.type == "lfo") {
             const auto wave = n.data.value("wave", std::string("sine"));
             require(wave == "sine" || wave == "triangle" || wave == "saw" || wave == "square", "Invalid LFO waveform");
@@ -505,6 +529,10 @@ void Document::validate(bool allow_unknown) const {
                     parent = nodes.at(parent).parent;
                 }
             }
+        }
+        if (n.type == "resonator.modal") {
+            const auto modes = n.data.value("modes", Json(8));
+            require(modes.is_number_integer() && modes >= 1 && modes <= 16, "Modal mode count must be an integer from 1 to 16");
         }
         if (n.type == "midi.filter") {
             require(n.data.value("channel", -1) >= -1 && n.data.value("channel", -1) < 16,

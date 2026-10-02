@@ -4,10 +4,12 @@ import type { EngineNode } from '../editor/types';
 
 type Field = { key: string; label: string; default: number | string; min?: number; max?: number; step?: number | 'any'; choices?: string[] };
 const fields: Record<string, Field[]> = {
+  'noise.color': [{ key: 'color', label: 'Noise color', default: 'white', choices: ['white', 'pink', 'brown', 'blue'] }],
   'envelope.follow': [{ key: 'mode', label: 'Detection', default: 'peak', choices: ['peak', 'rms'] }],
   lfo: [{ key: 'wave', label: 'Waveform', default: 'sine', choices: ['sine', 'triangle', 'saw', 'square'] }],
   limiter: [{ key: 'lookaheadMs', label: 'Lookahead (ms)', default: 5, min: 0, max: 20 }],
   oscillator: [{ key: 'wave', label: 'Waveform', default: 'sine', choices: ['sine', 'saw'] }],
+  'resonator.modal': [{ key: 'modes', label: 'Resonant modes', default: 8, min: 1, max: 16 }],
   'filter.svf': [{ key: 'mode', label: 'Filter mode', default: 'lowpass', choices: ['lowpass', 'highpass', 'bandpass', 'notch'] }],
   instrument: [{ key: 'voices', label: 'Voices', default: 16, min: 1, max: 32 }, { key: 'pitchBendRange', label: 'Pitch bend range (± semitones)', default: 2, min: 0, max: 96, step: 'any' }],
   'audio.input': [{ key: 'channels', label: 'Channels', default: 2, min: 1, max: 32 }],
@@ -54,6 +56,7 @@ export function NodeSettings({ node }: { node: EngineNode }) {
     <div className="section-title">Settings</div>
     {schema?.map((f) => <label key={f.key}>{f.label}{f.choices ? <select aria-label={f.label} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)}>{f.choices.map((c) => <option key={c}>{c}</option>)}</select> : <input aria-label={f.label} type="number" min={f.min} max={f.max} step={f.step ?? 1} value={String(data[f.key] ?? f.default)} onChange={(e) => put(f.key, e.target.value)} required />}</label>)}
     {node.type === 'instrument' && <p>Pitch wheel distance in semitones. Use 0 to disable bending; the default is ±2.</p>}
+    {node.type === 'resonator.modal' && <p>Feed excitation from a burst, impulse or audio signal. Structure moves from harmonic to stretched partials. Decay is the fundamental’s nominal RT60 in seconds; damping shortens higher modes.</p>}
     {node.type === 'channel.map' && <label>Source channels (0–31)<input aria-label="Source channels" value={channels} onChange={(e) => setChannels(e.target.value)} /><span>Comma-separated; repeat a channel to duplicate it.</span></label>}
     {node.type === 'midi.chord' && <label>Chord intervals (semitones)<input aria-label="Chord intervals" value={intervals} onChange={(e) => setIntervals(e.target.value)} /><span>Include 0 for the root. Major: 0, 4, 7 · Minor: 0, 3, 7</span></label>}
     {node.type === 'midi.note' && <p>Play transport, then drive gate above 0.5 to send a note. Note and velocity use MIDI values 0–127.</p>}

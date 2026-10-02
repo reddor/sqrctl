@@ -62,6 +62,7 @@ template<class T> struct View {
     T& operator[](size_t i) { return pointer[i]; }
     const T& operator[](size_t i) const { return pointer[i]; }
     uint32_t size() const { return count; }
+    T* data() const { return pointer; }
 };
 struct State {
     double phase;
@@ -72,6 +73,22 @@ struct State {
     dsp::array<float, 8> cache;
 };
 struct Op { Kernel kernel; uint16_t in[8]; uint32_t arg, seed; float value; };
+bool random_kernel(Kernel k) {
+    return k == Kernel::noise || k == Kernel::string_resonator || k == Kernel::random_smooth
+#ifdef SQR_KERNEL_burst
+        || k == Kernel::burst
+#endif
+#ifdef SQR_KERNEL_colored_noise
+        || k == Kernel::colored_noise
+#endif
+#ifdef SQR_KERNEL_dust
+        || k == Kernel::dust
+#endif
+#ifdef SQR_KERNEL_stiff_string
+        || k == Kernel::stiff_string
+#endif
+        ;
+}
 struct Program { Op* ops; uint16_t count, outputs_count; uint16_t* outputs; uint16_t* inputs; };
 struct Voice {
     State* states; float* values;
@@ -112,7 +129,12 @@ float curve_values[SONG_CURVE_VALUES];
 Clip clips[SONG_CLIPS];
 Lane lanes[SONG_LANES];
 float automation_values[SONG_TARGETS];
-#ifdef SQR_KERNEL_sine
+#ifdef SQR_KERNEL_wavetable
+struct WavetableRuntime { uint32_t frames; View<float> samples; };
+WavetableRuntime wavetable_banks[SONG_WAVETABLES];
+float wavetable_store[SONG_WAVE_SAMPLES];
+#endif
+#if defined(SQR_KERNEL_sine) || defined(SQR_KERNEL_phase_oscillator) || defined(SQR_KERNEL_wavetable)
 float sine_table[4097];
 #endif
 float* root_values = value_store;
@@ -182,7 +204,14 @@ void run_instrument(uint32_t index) {
             ++voice.released_frames;
             float level = 0;
             for (uint32_t i = 0; i < program.count; ++i)
-                if (program.ops[i].kernel == Kernel::envelope || program.ops[i].kernel == Kernel::adsr)
+                if (program.ops[i].kernel == Kernel::envelope || program.ops[i].kernel == Kernel::adsr
+#ifdef SQR_KERNEL_curved_adsr
+                    || program.ops[i].kernel == Kernel::curved_adsr
+#endif
+#ifdef SQR_KERNEL_percussion_envelope
+                    || program.ops[i].kernel == Kernel::percussion_envelope
+#endif
+                )
                     level = dsp::max(level, dsp::abs(voice.states[i].current));
             if (inst.has_tails) level = dsp::max(level, voice.released_frames < SONG_RATE * 2 ? 1.f : voice.tail_level);
             if (level < 1e-6f || voice.released_frames > SONG_RATE * (inst.has_tails ? 60 : 10)) voice.active = false;
@@ -210,7 +239,7 @@ void event() {
             s.phase = 0; s.aux = 0; s.cursor = 0; s.cache[6] = s.cache[7] = 0; ++s.epoch;
             s.current = 0;
             const auto& op = program.ops[i];
-            if (op.kernel == Kernel::noise || op.kernel == Kernel::string_resonator || op.kernel == Kernel::random_smooth)
+            if (random_kernel(op.kernel))
                 s.random = (op.seed ^ uint32_t(salt) ^ uint32_t(salt >> 32)) | 1;
         }
     } else {
@@ -266,7 +295,7 @@ extern "C" void song_init(void) {
             for (uint32_t k = 0; k < 8; ++k) op.in[k] = k < arities[tag & 63] ? uint16_t(integer(p) - 1) : 65535;
             op.value = tag & 64 ? constants[integer(p)] : 0;
             op.arg = tag & 128 ? integer(p) : 0;
-            op.seed = op.kernel == Kernel::noise || op.kernel == Kernel::string_resonator || op.kernel == Kernel::random_smooth ? integer(p) : 0;
+            op.seed = random_kernel(op.kernel) ? integer(p) : 0;
         }
         op_offset += program.count;
         program.outputs_count = uint16_t(integer(p)); program.outputs = indices + index_offset;
@@ -281,7 +310,23 @@ extern "C" void song_init(void) {
             for (uint32_t i = 0; i < program.count; ++i) {
                 const auto k = program.ops[i].kernel;
                 inst.has_tails |= k == Kernel::string_resonator || k == Kernel::delay || k == Kernel::reverb;
+#ifdef SQR_KERNEL_modal_resonator
+                inst.has_tails |= k == Kernel::modal_resonator;
+#endif
+#ifdef SQR_KERNEL_burst
+                inst.has_tails |= k == Kernel::burst;
+#endif
+#ifdef SQR_KERNEL_stiff_string
+                inst.has_tails |= k == Kernel::stiff_string;
+#endif
+#ifdef SQR_KERNEL_percussion_envelope
+                inst.has_tails |= k == Kernel::percussion_envelope;
+                inst.has_envelopes |= k == Kernel::percussion_envelope;
+#endif
                 inst.has_envelopes |= k == Kernel::envelope || k == Kernel::adsr;
+#ifdef SQR_KERNEL_curved_adsr
+                inst.has_envelopes |= k == Kernel::curved_adsr;
+#endif
             }
         }
         for (uint32_t v = 0; v < count; ++v) {
@@ -290,7 +335,14 @@ extern "C" void song_init(void) {
                 const auto& op = program.ops[i]; auto& s = state_store[state_offset++];
                 s.current = op.value; s.random = op.seed | 1; s.epoch = 1;
                 const auto k = op.kernel;
-                const uint32_t size = k == Kernel::delay || k == Kernel::fixed_delay || k == Kernel::string_resonator || k == Kernel::reverb ? op.arg : k == Kernel::feedback_read ? feedback_quantum : 0;
+                const uint32_t size =
+#ifdef SQR_KERNEL_stiff_string
+                    k == Kernel::stiff_string ? op.arg :
+#endif
+#ifdef SQR_KERNEL_modal_resonator
+                    k == Kernel::modal_resonator ? op.arg * 5 :
+#endif
+                    k == Kernel::delay || k == Kernel::fixed_delay || k == Kernel::string_resonator || k == Kernel::reverb ? op.arg : k == Kernel::feedback_read ? feedback_quantum : 0;
                 s.memory = {delay_store + memory_offset, size}; s.stamps = {stamp_store + memory_offset, size}; memory_offset += size;
             }
         }
@@ -315,8 +367,26 @@ extern "C" void song_init(void) {
             clip.beat = real(p); clip.length = real(p); clip.offset = real(p); clip.loop = *p++ != 0;
         }
     }
-#ifdef SQR_KERNEL_sine
+#if defined(SQR_KERNEL_sine) || defined(SQR_KERNEL_phase_oscillator) || defined(SQR_KERNEL_wavetable)
     for (uint32_t i = 0; i <= 4096; ++i) sine_table[i] = float(dsp::sin(double(i) * 2 * pi / 4096));
+#endif
+#ifdef SQR_KERNEL_wavetable
+    const uint8_t* wave = wave_data;
+    uint32_t wave_offset = 0;
+    for (auto& bank : wavetable_banks) {
+        bank.frames = *wave++;
+        bank.samples = {wavetable_store + wave_offset, bank.frames * wavetable_stride * wavetable_bands};
+        for (uint32_t frame = 0; frame < bank.frames; ++frame) {
+            int16_t harmonics[32];
+            for (auto& harmonic : harmonics) {
+                const auto low = *wave++;
+                const uint32_t bits = low | uint32_t(*wave++) << 8;
+                harmonic = int16_t(bits < 32768 ? int(bits) : int(bits) - 65536);
+            }
+            generate_wavetable(wavetable_store + wave_offset, harmonics, sine_table);
+            wave_offset += wavetable_stride * wavetable_bands;
+        }
+    }
 #endif
     event_cursor = song_events; remaining_events = SONG_EVENTS;
     if (remaining_events) next_event_frame = integer(event_cursor);

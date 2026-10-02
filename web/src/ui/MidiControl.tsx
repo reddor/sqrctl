@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useEditor } from '../editor/store';
+import { controlMidiNode, useEditor } from '../editor/store';
 
 export function MidiControl() {
   const button = useRef<HTMLButtonElement>(null);
   const devices = useEditor(s => s.midiDevices), master = useEditor(s => s.masterMidiId);
   const connected = useEditor(s => s.connected);
+  const destination = useEditor(controlMidiNode);
   const [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
   const inputs = devices.filter(d => d.provider === 'browser' && d.direction === 'input');
   const keyboard = inputs.find(d => d.id === master);
@@ -28,6 +29,10 @@ export function MidiControl() {
       onClick={() => void activate()}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3ZM7.5 12v7M12 5v14M16.5 12v7" /><path d="M6 5h3v7H6ZM15 5h3v7h-3Z" fill="currentColor" /></svg>
     </button>
+    {master && <span className="midi-destination" role="status" aria-label="Master MIDI destination"
+      title={destination ? `Master keyboard → ${destination.name || destination.id}. Select another MIDI input or sequencer to change destination; other selections keep it here.` : 'Select a MIDI input or sequencer to play the master keyboard.'}>
+      {destination ? `→ ${destination.name || destination.id}` : 'Select a MIDI node'}
+    </span>}
     {open && connected && createPortal(<MidiInputDialog onClose={() => { setOpen(false); button.current?.focus(); }} />, document.body)}
   </>;
 }
@@ -60,7 +65,7 @@ function MidiInputDialog({ onClose }: { onClose: () => void }) {
   return <dialog ref={dialog} className="dialog midi-input-dialog" aria-labelledby="midi-input-title" aria-describedby="midi-input-description"
     onCancel={event => { event.preventDefault(); close(); }}>
     <h2 id="midi-input-title">MIDI keyboard</h2>
-    <p id="midi-input-description">{inputs.length ? 'Choose a keyboard to play the selected MIDI input or sequencer. You can also focus an onscreen piano.' : 'No MIDI inputs found. Connect a keyboard, then refresh.'}</p>
+    <p id="midi-input-description">{inputs.length ? 'Choose a keyboard, then select a MIDI input or sequencer to play. The destination stays assigned while you edit other nodes. Focusing an onscreen piano also changes the destination.' : 'No MIDI inputs found. Connect a keyboard, then refresh.'}</p>
     <div className="midi-input-list">
       {inputs.map(device => <button key={device.id} aria-pressed={master === device.id} disabled={busy} onClick={() => void choose(device.id)}>
         <span>{device.name}</span>{master === device.id && <span className="midi-input-connected">Connected</span>}

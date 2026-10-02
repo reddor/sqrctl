@@ -1,0 +1,1112 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "31",
+  "data": {
+    "title": "Signal-driven MIDI",
+    "description": "Press Play: hold automation supplies MIDI note numbers and gate pulses, converted by Signal to MIDI. Velocity automation adds accents. Edit the three curves to build a custom note generator."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          120
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "generator.unit",
+      "type": "group",
+      "name": "Signal to MIDI",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "note": {
+              "min": 0,
+              "max": 127,
+              "step": 1,
+              "scale": "linear"
+            },
+            "velocity": {
+              "min": 1,
+              "max": 127,
+              "step": 1,
+              "scale": "linear"
+            },
+            "gate": {
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "scale": "linear"
+            }
+          },
+          "position": [
+            420,
+            100
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "generator.unit",
+      "id": "generator.generator",
+      "type": "midi.note",
+      "name": "generator",
+      "parameters": {},
+      "data": {
+        "channel": 0
+      },
+      "metadata": {},
+      "incarnation": "4"
+    },
+    {
+      "parent": "generator.unit",
+      "id": "generator.control-note",
+      "type": "group.input",
+      "name": "note",
+      "parameters": {
+        "default": [
+          60
+        ]
+      },
+      "data": {
+        "port": "note",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 127,
+              "step": 1,
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "5"
+    },
+    {
+      "parent": "generator.unit",
+      "id": "generator.control-velocity",
+      "type": "group.input",
+      "name": "velocity",
+      "parameters": {
+        "default": [
+          100
+        ]
+      },
+      "data": {
+        "port": "velocity",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 1,
+              "max": 127,
+              "step": 1,
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "6"
+    },
+    {
+      "parent": "generator.unit",
+      "id": "generator.control-gate",
+      "type": "group.input",
+      "name": "gate",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "data": {
+        "port": "gate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "7"
+    },
+    {
+      "parent": "generator.unit",
+      "id": "generator.output-out",
+      "type": "group.output",
+      "name": "out output",
+      "parameters": {},
+      "data": {
+        "port": "out",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3
+        }
+      },
+      "incarnation": "8"
+    },
+    {
+      "parent": "root",
+      "id": "synth.unit",
+      "type": "instrument",
+      "name": "Plucked string",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "brightness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            840,
+            100
+          ]
+        }
+      },
+      "incarnation": "9"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "10"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.string",
+      "type": "resonator.string",
+      "name": "string",
+      "parameters": {
+        "pluck": [
+          0.35
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "11"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          3
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "12"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-brightness",
+      "type": "group.input",
+      "name": "brightness",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "brightness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "13"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "14"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "15"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "16"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "17"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3
+        }
+      },
+      "incarnation": "18"
+    },
+    {
+      "parent": "root",
+      "id": "room.unit",
+      "type": "group",
+      "name": "Small room",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.1,
+              "max": 15,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "damping": {
+              "min": 0,
+              "max": 0.98,
+              "step": "any",
+              "scale": "linear"
+            },
+            "mix": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          },
+          "position": [
+            1260,
+            100
+          ]
+        }
+      },
+      "incarnation": "19"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.reverb",
+      "type": "reverb",
+      "name": "reverb",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "20"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.input-in",
+      "type": "group.input",
+      "name": "Audio input",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "21"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.1,
+              "max": 15,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "22"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.control-damping",
+      "type": "group.input",
+      "name": "damping",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "damping",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.98,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "23"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.control-mix",
+      "type": "group.input",
+      "name": "mix",
+      "parameters": {
+        "default": [
+          0.22
+        ]
+      },
+      "data": {
+        "port": "mix",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "24"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.output-out",
+      "type": "group.output",
+      "name": "out output",
+      "parameters": {},
+      "data": {
+        "port": "out",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4
+        }
+      },
+      "incarnation": "25"
+    },
+    {
+      "parent": "root",
+      "id": "pitches",
+      "type": "automation",
+      "name": "pitches",
+      "data": {
+        "length": 8,
+        "loop": true,
+        "interpolation": "hold",
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              60
+            ]
+          },
+          {
+            "beat": 1,
+            "values": [
+              64
+            ]
+          },
+          {
+            "beat": 2,
+            "values": [
+              67
+            ]
+          },
+          {
+            "beat": 3,
+            "values": [
+              71
+            ]
+          },
+          {
+            "beat": 4,
+            "values": [
+              69
+            ]
+          },
+          {
+            "beat": 5,
+            "values": [
+              67
+            ]
+          },
+          {
+            "beat": 6,
+            "values": [
+              64
+            ]
+          },
+          {
+            "beat": 7,
+            "values": [
+              62
+            ]
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            20
+          ]
+        }
+      },
+      "incarnation": "26"
+    },
+    {
+      "parent": "root",
+      "id": "gates",
+      "type": "automation",
+      "name": "gates",
+      "data": {
+        "length": 8,
+        "loop": true,
+        "interpolation": "hold",
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 0.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 0.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 0.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 1,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 1.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 1.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 1.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 2,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 2.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 2.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 2.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 3,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 3.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 3.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 3.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 4,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 4.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 4.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 4.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 5.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 5.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 5.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 6,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 6.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 6.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 6.8,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 7,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 7.3,
+            "values": [
+              0
+            ]
+          },
+          {
+            "beat": 7.5,
+            "values": [
+              1
+            ]
+          },
+          {
+            "beat": 7.8,
+            "values": [
+              0
+            ]
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            340
+          ]
+        }
+      },
+      "incarnation": "27"
+    },
+    {
+      "parent": "root",
+      "id": "velocities",
+      "type": "automation",
+      "name": "velocities",
+      "data": {
+        "length": 8,
+        "loop": true,
+        "interpolation": "hold",
+        "points": [
+          {
+            "beat": 0,
+            "values": [
+              105
+            ]
+          },
+          {
+            "beat": 2,
+            "values": [
+              72
+            ]
+          },
+          {
+            "beat": 4,
+            "values": [
+              95
+            ]
+          },
+          {
+            "beat": 6,
+            "values": [
+              65
+            ]
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            660
+          ]
+        }
+      },
+      "incarnation": "28"
+    },
+    {
+      "parent": "root",
+      "id": "channel",
+      "type": "mixer.channel",
+      "name": "Demo mix",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2100,
+            100
+          ]
+        }
+      },
+      "incarnation": "29"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "generator.wire-1",
+      "from": "generator.control-note",
+      "output": "out",
+      "to": "generator.generator",
+      "input": "note"
+    },
+    {
+      "id": "generator.wire-2",
+      "from": "generator.control-velocity",
+      "output": "out",
+      "to": "generator.generator",
+      "input": "velocity"
+    },
+    {
+      "id": "generator.wire-3",
+      "from": "generator.control-gate",
+      "output": "out",
+      "to": "generator.generator",
+      "input": "gate"
+    },
+    {
+      "id": "generator.wire-4",
+      "from": "generator.generator",
+      "output": "out",
+      "to": "generator.output-out",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-1",
+      "from": "synth.note",
+      "output": "pitch",
+      "to": "synth.string",
+      "input": "frequency"
+    },
+    {
+      "id": "synth.wire-2",
+      "from": "synth.note",
+      "output": "gate",
+      "to": "synth.string",
+      "input": "gate"
+    },
+    {
+      "id": "synth.wire-3",
+      "from": "synth.control-decay",
+      "output": "out",
+      "to": "synth.string",
+      "input": "decay"
+    },
+    {
+      "id": "synth.wire-4",
+      "from": "synth.control-brightness",
+      "output": "out",
+      "to": "synth.string",
+      "input": "brightness"
+    },
+    {
+      "id": "synth.wire-5",
+      "from": "synth.string",
+      "output": "out",
+      "to": "synth.dc",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-6",
+      "from": "synth.dc",
+      "output": "out",
+      "to": "synth.velocity",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-7",
+      "from": "synth.note",
+      "output": "velocity",
+      "to": "synth.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "synth.wire-8",
+      "from": "synth.velocity",
+      "output": "out",
+      "to": "synth.level",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-9",
+      "from": "synth.control-level",
+      "output": "out",
+      "to": "synth.level",
+      "input": "gain"
+    },
+    {
+      "id": "synth.wire-10",
+      "from": "synth.level",
+      "output": "out",
+      "to": "synth.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "room.wire-1",
+      "from": "room.input-in",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "in"
+    },
+    {
+      "id": "room.wire-2",
+      "from": "room.control-decay",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "decay"
+    },
+    {
+      "id": "room.wire-3",
+      "from": "room.control-damping",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "damping"
+    },
+    {
+      "id": "room.wire-4",
+      "from": "room.control-mix",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "mix"
+    },
+    {
+      "id": "room.wire-5",
+      "from": "room.reverb",
+      "output": "out",
+      "to": "room.output-out",
+      "input": "in"
+    },
+    {
+      "id": "demo-47",
+      "from": "pitches",
+      "to": "generator.unit",
+      "input": "note",
+      "output": "out"
+    },
+    {
+      "id": "demo-48",
+      "from": "gates",
+      "to": "generator.unit",
+      "input": "gate",
+      "output": "out"
+    },
+    {
+      "id": "demo-49",
+      "from": "velocities",
+      "to": "generator.unit",
+      "input": "velocity",
+      "output": "out"
+    },
+    {
+      "id": "demo-50",
+      "from": "generator.unit",
+      "to": "synth.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-51",
+      "from": "synth.unit",
+      "to": "room.unit",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "demo-53",
+      "from": "room.unit",
+      "to": "channel",
+      "input": "in",
+      "output": "out"
+    }
+  ]
+}

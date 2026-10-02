@@ -1,0 +1,2281 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "77",
+  "data": {
+    "title": "MIDI keyboard split and expression",
+    "description": "Press Play for low bass and high PWM chords. Live keys record through the sequence. Notes below C4 (60) play bass; higher notes play strings. CC1 opens the strings filter. Use the pitch wheel for ±2 semitones."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          112
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "split.unit",
+      "type": "group",
+      "name": "Keyboard split",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            100
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "split.unit",
+      "id": "split.input-in",
+      "type": "group.input",
+      "name": "Keyboard",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "4"
+    },
+    {
+      "parent": "split.unit",
+      "id": "split.low",
+      "type": "midi.filter",
+      "name": "low",
+      "parameters": {},
+      "data": {
+        "channel": -1,
+        "low": 0,
+        "high": 59
+      },
+      "metadata": {},
+      "incarnation": "5"
+    },
+    {
+      "parent": "split.unit",
+      "id": "split.output-low",
+      "type": "group.output",
+      "name": "low output",
+      "parameters": {},
+      "data": {
+        "port": "low",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1
+        }
+      },
+      "incarnation": "6"
+    },
+    {
+      "parent": "split.unit",
+      "id": "split.high",
+      "type": "midi.filter",
+      "name": "high",
+      "parameters": {},
+      "data": {
+        "channel": -1,
+        "low": 60,
+        "high": 127
+      },
+      "metadata": {},
+      "incarnation": "7"
+    },
+    {
+      "parent": "split.unit",
+      "id": "split.output-high",
+      "type": "group.output",
+      "name": "high output",
+      "parameters": {},
+      "data": {
+        "port": "high",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2
+        }
+      },
+      "incarnation": "8"
+    },
+    {
+      "parent": "root",
+      "id": "bass.unit",
+      "type": "instrument",
+      "name": "Round bass",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "attack": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "sweep": {
+              "min": 0,
+              "max": 10000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "cutoff": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "q": {
+              "min": 0.5,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            900,
+            750
+          ]
+        }
+      },
+      "incarnation": "9"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "10"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.osc",
+      "type": "oscillator",
+      "name": "saw oscillator",
+      "parameters": {
+        "amplitude": [
+          0.12
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      },
+      "metadata": {},
+      "incarnation": "11"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.layer",
+      "type": "oscillator",
+      "name": "sine oscillator",
+      "parameters": {
+        "amplitude": [
+          0.1
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "12"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.layer-tuning",
+      "type": "multiply",
+      "name": "layer-tuning",
+      "parameters": {
+        "b": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "13"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.sum",
+      "type": "add",
+      "name": "sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "14"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.env",
+      "type": "adsr",
+      "name": "Amplitude ADSR",
+      "parameters": {
+        "attack": [
+          0.004
+        ],
+        "decay": [
+          0.24
+        ],
+        "sustain": [
+          0.6
+        ],
+        "release": [
+          0.2
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "15"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.004
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "16"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.24
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "17"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.2
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "18"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.6
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "19"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.filter-env",
+      "type": "adsr",
+      "name": "Tone envelope",
+      "parameters": {
+        "attack": [
+          0.003
+        ],
+        "decay": [
+          0.3
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.15
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "20"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "21"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-sweep",
+      "type": "group.input",
+      "name": "sweep",
+      "parameters": {
+        "default": [
+          2600
+        ]
+      },
+      "data": {
+        "port": "sweep",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 10000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "22"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.touch",
+      "type": "gain",
+      "name": "touch",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "23"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.filter",
+      "type": "filter.svf",
+      "name": "filter",
+      "parameters": {},
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "24"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-cutoff",
+      "type": "group.input",
+      "name": "cutoff",
+      "parameters": {
+        "default": [
+          240
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "25"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-q",
+      "type": "group.input",
+      "name": "q",
+      "parameters": {
+        "default": [
+          1.1
+        ]
+      },
+      "data": {
+        "port": "q",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0.5,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "26"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "drive": [
+          3
+        ],
+        "trim": [
+          -3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "27"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "29"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "30"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.75
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "31"
+    },
+    {
+      "parent": "bass.unit",
+      "id": "bass.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8
+        }
+      },
+      "incarnation": "32"
+    },
+    {
+      "parent": "root",
+      "id": "expression.unit",
+      "type": "group",
+      "name": "Mod wheel to cutoff",
+      "parameters": {
+        "base": [
+          1800
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "amount": {
+              "min": 0,
+              "max": 14000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "base": {
+              "min": 20,
+              "max": 4000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          },
+          "position": [
+            820,
+            100
+          ]
+        }
+      },
+      "incarnation": "33"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.input-in",
+      "type": "group.input",
+      "name": "Keyboard + mod wheel",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "34"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.cc",
+      "type": "midi.to_float",
+      "name": "cc",
+      "parameters": {},
+      "data": {
+        "mode": "cc",
+        "controller": 1,
+        "channel": -1
+      },
+      "metadata": {},
+      "incarnation": "35"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "36"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.control-amount",
+      "type": "group.input",
+      "name": "amount",
+      "parameters": {
+        "default": [
+          6000
+        ]
+      },
+      "data": {
+        "port": "amount",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 14000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "37"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.offset",
+      "type": "add",
+      "name": "offset",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "38"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.control-base",
+      "type": "group.input",
+      "name": "base",
+      "parameters": {
+        "default": [
+          300
+        ]
+      },
+      "data": {
+        "port": "base",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 4000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "39"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.smooth",
+      "type": "slew",
+      "name": "smooth",
+      "parameters": {
+        "rise": [
+          0.025
+        ],
+        "fall": [
+          0.04
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "40"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.output-notes",
+      "type": "group.output",
+      "name": "notes output",
+      "parameters": {},
+      "data": {
+        "port": "notes",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3
+        }
+      },
+      "incarnation": "41"
+    },
+    {
+      "parent": "expression.unit",
+      "id": "expression.output-cutoff",
+      "type": "group.output",
+      "name": "cutoff output",
+      "parameters": {},
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4
+        }
+      },
+      "incarnation": "42"
+    },
+    {
+      "parent": "root",
+      "id": "strings.unit",
+      "type": "instrument",
+      "name": "PWM strings",
+      "parameters": {
+        "sweep": [
+          0
+        ],
+        "attack": [
+          0.12
+        ]
+      },
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "motion": {
+              "min": 0.03,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "attack": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "sweep": {
+              "min": 0,
+              "max": 10000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "cutoff": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "q": {
+              "min": 0.5,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            1220,
+            100
+          ]
+        }
+      },
+      "incarnation": "43"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "44"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.998,
+          1.002
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "45"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.osc",
+      "type": "pulse",
+      "name": "osc",
+      "parameters": {
+        "amplitude": [
+          0.12
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "46"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.pwm",
+      "type": "lfo",
+      "name": "pwm",
+      "parameters": {
+        "depth": [
+          0.27
+        ],
+        "offset": [
+          0.5
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "47"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-motion",
+      "type": "group.input",
+      "name": "motion",
+      "parameters": {
+        "default": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "port": "motion",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.03,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "48"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.env",
+      "type": "adsr",
+      "name": "Amplitude ADSR",
+      "parameters": {
+        "attack": [
+          0.65
+        ],
+        "decay": [
+          1.2
+        ],
+        "sustain": [
+          0.8
+        ],
+        "release": [
+          1.8
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "49"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "50"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          1.2
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "51"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          1.8
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "52"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "53"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.filter-env",
+      "type": "adsr",
+      "name": "Tone envelope",
+      "parameters": {
+        "attack": [
+          1.1
+        ],
+        "decay": [
+          2
+        ],
+        "sustain": [
+          0.3
+        ],
+        "release": [
+          1.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "54"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "55"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-sweep",
+      "type": "group.input",
+      "name": "sweep",
+      "parameters": {
+        "default": [
+          2200
+        ]
+      },
+      "data": {
+        "port": "sweep",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 10000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "56"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.touch",
+      "type": "gain",
+      "name": "touch",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "57"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.filter",
+      "type": "filter.svf",
+      "name": "filter",
+      "parameters": {},
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "58"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-cutoff",
+      "type": "group.input",
+      "name": "cutoff",
+      "parameters": {
+        "default": [
+          1600
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "59"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-q",
+      "type": "group.input",
+      "name": "q",
+      "parameters": {
+        "default": [
+          0.75
+        ]
+      },
+      "data": {
+        "port": "q",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": 0.5,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "60"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "61"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "62"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "63"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "64"
+    },
+    {
+      "parent": "strings.unit",
+      "id": "strings.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 9
+        }
+      },
+      "incarnation": "65"
+    },
+    {
+      "parent": "root",
+      "id": "room.unit",
+      "type": "group",
+      "name": "Small room",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.1,
+              "max": 15,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "damping": {
+              "min": 0,
+              "max": 0.98,
+              "step": "any",
+              "scale": "linear"
+            },
+            "mix": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          },
+          "position": [
+            1640,
+            100
+          ]
+        }
+      },
+      "incarnation": "66"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.reverb",
+      "type": "reverb",
+      "name": "reverb",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "67"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.input-in",
+      "type": "group.input",
+      "name": "Audio input",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "68"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.1,
+              "max": 15,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "69"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.control-damping",
+      "type": "group.input",
+      "name": "damping",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "damping",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.98,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "70"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.control-mix",
+      "type": "group.input",
+      "name": "mix",
+      "parameters": {
+        "default": [
+          0.22
+        ]
+      },
+      "data": {
+        "port": "mix",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "71"
+    },
+    {
+      "parent": "room.unit",
+      "id": "room.output-out",
+      "type": "group.output",
+      "name": "out output",
+      "parameters": {},
+      "data": {
+        "port": "out",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4
+        }
+      },
+      "incarnation": "72"
+    },
+    {
+      "parent": "root",
+      "id": "keys",
+      "type": "midi.input",
+      "name": "Keyboard + CC1 + pitch wheel",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            100
+          ]
+        }
+      },
+      "incarnation": "73"
+    },
+    {
+      "parent": "root",
+      "id": "sequence",
+      "type": "sequencer",
+      "name": "Split performance",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "Split performance",
+            "length": 16,
+            "loop": true,
+            "notes": [
+              {
+                "note": 36,
+                "beat": 0,
+                "duration": 3.6,
+                "velocity": 95
+              },
+              {
+                "note": 60,
+                "beat": 0,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 64,
+                "beat": 0,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 67,
+                "beat": 0,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 41,
+                "beat": 4,
+                "duration": 3.6,
+                "velocity": 95
+              },
+              {
+                "note": 65,
+                "beat": 4,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 69,
+                "beat": 4,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 72,
+                "beat": 4,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 36,
+                "beat": 8,
+                "duration": 3.6,
+                "velocity": 95
+              },
+              {
+                "note": 60,
+                "beat": 8,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 64,
+                "beat": 8,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 67,
+                "beat": 8,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 41,
+                "beat": 12,
+                "duration": 3.6,
+                "velocity": 95
+              },
+              {
+                "note": 65,
+                "beat": 12,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 69,
+                "beat": 12,
+                "duration": 3.6,
+                "velocity": 64
+              },
+              {
+                "note": 72,
+                "beat": 12,
+                "duration": 3.6,
+                "velocity": 64
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 16,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            500
+          ]
+        }
+      },
+      "incarnation": "74"
+    },
+    {
+      "parent": "root",
+      "id": "channel",
+      "type": "mixer.channel",
+      "name": "Demo mix",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2100,
+            100
+          ]
+        }
+      },
+      "incarnation": "75"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "split.wire-1",
+      "from": "split.input-in",
+      "output": "out",
+      "to": "split.low",
+      "input": "in"
+    },
+    {
+      "id": "split.wire-2",
+      "from": "split.low",
+      "output": "out",
+      "to": "split.output-low",
+      "input": "in"
+    },
+    {
+      "id": "split.wire-3",
+      "from": "split.input-in",
+      "output": "out",
+      "to": "split.high",
+      "input": "in"
+    },
+    {
+      "id": "split.wire-4",
+      "from": "split.high",
+      "output": "out",
+      "to": "split.output-high",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-1",
+      "from": "bass.note",
+      "output": "pitch",
+      "to": "bass.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "bass.wire-2",
+      "from": "bass.note",
+      "output": "pitch",
+      "to": "bass.layer-tuning",
+      "input": "a"
+    },
+    {
+      "id": "bass.wire-3",
+      "from": "bass.layer-tuning",
+      "output": "out",
+      "to": "bass.layer",
+      "input": "frequency"
+    },
+    {
+      "id": "bass.wire-4",
+      "from": "bass.osc",
+      "output": "out",
+      "to": "bass.sum",
+      "input": "a"
+    },
+    {
+      "id": "bass.wire-5",
+      "from": "bass.layer",
+      "output": "out",
+      "to": "bass.sum",
+      "input": "b"
+    },
+    {
+      "id": "bass.wire-6",
+      "from": "bass.note",
+      "output": "gate",
+      "to": "bass.env",
+      "input": "gate"
+    },
+    {
+      "id": "bass.wire-7",
+      "from": "bass.control-attack",
+      "output": "out",
+      "to": "bass.env",
+      "input": "attack"
+    },
+    {
+      "id": "bass.wire-8",
+      "from": "bass.control-decay",
+      "output": "out",
+      "to": "bass.env",
+      "input": "decay"
+    },
+    {
+      "id": "bass.wire-9",
+      "from": "bass.control-release",
+      "output": "out",
+      "to": "bass.env",
+      "input": "release"
+    },
+    {
+      "id": "bass.wire-10",
+      "from": "bass.control-sustain",
+      "output": "out",
+      "to": "bass.env",
+      "input": "sustain"
+    },
+    {
+      "id": "bass.wire-11",
+      "from": "bass.note",
+      "output": "gate",
+      "to": "bass.filter-env",
+      "input": "gate"
+    },
+    {
+      "id": "bass.wire-12",
+      "from": "bass.filter-env",
+      "output": "out",
+      "to": "bass.sweep",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-13",
+      "from": "bass.control-sweep",
+      "output": "out",
+      "to": "bass.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "bass.wire-14",
+      "from": "bass.sweep",
+      "output": "out",
+      "to": "bass.touch",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-15",
+      "from": "bass.note",
+      "output": "velocity",
+      "to": "bass.touch",
+      "input": "gain"
+    },
+    {
+      "id": "bass.wire-16",
+      "from": "bass.sum",
+      "output": "out",
+      "to": "bass.filter",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-17",
+      "from": "bass.control-cutoff",
+      "output": "out",
+      "to": "bass.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "bass.wire-18",
+      "from": "bass.touch",
+      "output": "out",
+      "to": "bass.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "bass.wire-19",
+      "from": "bass.control-q",
+      "output": "out",
+      "to": "bass.filter",
+      "input": "q"
+    },
+    {
+      "id": "bass.wire-20",
+      "from": "bass.filter",
+      "output": "out",
+      "to": "bass.drive",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-21",
+      "from": "bass.drive",
+      "output": "out",
+      "to": "bass.amp",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-22",
+      "from": "bass.env",
+      "output": "out",
+      "to": "bass.amp",
+      "input": "gain"
+    },
+    {
+      "id": "bass.wire-23",
+      "from": "bass.amp",
+      "output": "out",
+      "to": "bass.velocity",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-24",
+      "from": "bass.note",
+      "output": "velocity",
+      "to": "bass.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "bass.wire-25",
+      "from": "bass.velocity",
+      "output": "out",
+      "to": "bass.level",
+      "input": "in"
+    },
+    {
+      "id": "bass.wire-26",
+      "from": "bass.control-level",
+      "output": "out",
+      "to": "bass.level",
+      "input": "gain"
+    },
+    {
+      "id": "bass.wire-27",
+      "from": "bass.level",
+      "output": "out",
+      "to": "bass.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "expression.wire-1",
+      "from": "expression.input-in",
+      "output": "out",
+      "to": "expression.cc",
+      "input": "in"
+    },
+    {
+      "id": "expression.wire-2",
+      "from": "expression.cc",
+      "output": "out",
+      "to": "expression.sweep",
+      "input": "in"
+    },
+    {
+      "id": "expression.wire-3",
+      "from": "expression.control-amount",
+      "output": "out",
+      "to": "expression.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "expression.wire-4",
+      "from": "expression.sweep",
+      "output": "out",
+      "to": "expression.offset",
+      "input": "a"
+    },
+    {
+      "id": "expression.wire-5",
+      "from": "expression.control-base",
+      "output": "out",
+      "to": "expression.offset",
+      "input": "b"
+    },
+    {
+      "id": "expression.wire-6",
+      "from": "expression.offset",
+      "output": "out",
+      "to": "expression.smooth",
+      "input": "in"
+    },
+    {
+      "id": "expression.wire-7",
+      "from": "expression.input-in",
+      "output": "out",
+      "to": "expression.output-notes",
+      "input": "in"
+    },
+    {
+      "id": "expression.wire-8",
+      "from": "expression.smooth",
+      "output": "out",
+      "to": "expression.output-cutoff",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-1",
+      "from": "strings.note",
+      "output": "pitch",
+      "to": "strings.tuning",
+      "input": "a"
+    },
+    {
+      "id": "strings.wire-2",
+      "from": "strings.tuning",
+      "output": "out",
+      "to": "strings.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "strings.wire-3",
+      "from": "strings.control-motion",
+      "output": "out",
+      "to": "strings.pwm",
+      "input": "frequency"
+    },
+    {
+      "id": "strings.wire-4",
+      "from": "strings.pwm",
+      "output": "out",
+      "to": "strings.osc",
+      "input": "width"
+    },
+    {
+      "id": "strings.wire-5",
+      "from": "strings.note",
+      "output": "gate",
+      "to": "strings.env",
+      "input": "gate"
+    },
+    {
+      "id": "strings.wire-6",
+      "from": "strings.control-attack",
+      "output": "out",
+      "to": "strings.env",
+      "input": "attack"
+    },
+    {
+      "id": "strings.wire-7",
+      "from": "strings.control-decay",
+      "output": "out",
+      "to": "strings.env",
+      "input": "decay"
+    },
+    {
+      "id": "strings.wire-8",
+      "from": "strings.control-release",
+      "output": "out",
+      "to": "strings.env",
+      "input": "release"
+    },
+    {
+      "id": "strings.wire-9",
+      "from": "strings.control-sustain",
+      "output": "out",
+      "to": "strings.env",
+      "input": "sustain"
+    },
+    {
+      "id": "strings.wire-10",
+      "from": "strings.note",
+      "output": "gate",
+      "to": "strings.filter-env",
+      "input": "gate"
+    },
+    {
+      "id": "strings.wire-11",
+      "from": "strings.filter-env",
+      "output": "out",
+      "to": "strings.sweep",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-12",
+      "from": "strings.control-sweep",
+      "output": "out",
+      "to": "strings.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "strings.wire-13",
+      "from": "strings.sweep",
+      "output": "out",
+      "to": "strings.touch",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-14",
+      "from": "strings.note",
+      "output": "velocity",
+      "to": "strings.touch",
+      "input": "gain"
+    },
+    {
+      "id": "strings.wire-15",
+      "from": "strings.osc",
+      "output": "out",
+      "to": "strings.filter",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-16",
+      "from": "strings.control-cutoff",
+      "output": "out",
+      "to": "strings.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "strings.wire-17",
+      "from": "strings.touch",
+      "output": "out",
+      "to": "strings.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "strings.wire-18",
+      "from": "strings.control-q",
+      "output": "out",
+      "to": "strings.filter",
+      "input": "q"
+    },
+    {
+      "id": "strings.wire-19",
+      "from": "strings.filter",
+      "output": "out",
+      "to": "strings.amp",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-20",
+      "from": "strings.env",
+      "output": "out",
+      "to": "strings.amp",
+      "input": "gain"
+    },
+    {
+      "id": "strings.wire-21",
+      "from": "strings.amp",
+      "output": "out",
+      "to": "strings.velocity",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-22",
+      "from": "strings.note",
+      "output": "velocity",
+      "to": "strings.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "strings.wire-23",
+      "from": "strings.velocity",
+      "output": "out",
+      "to": "strings.level",
+      "input": "in"
+    },
+    {
+      "id": "strings.wire-24",
+      "from": "strings.control-level",
+      "output": "out",
+      "to": "strings.level",
+      "input": "gain"
+    },
+    {
+      "id": "strings.wire-25",
+      "from": "strings.level",
+      "output": "out",
+      "to": "strings.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "room.wire-1",
+      "from": "room.input-in",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "in"
+    },
+    {
+      "id": "room.wire-2",
+      "from": "room.control-decay",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "decay"
+    },
+    {
+      "id": "room.wire-3",
+      "from": "room.control-damping",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "damping"
+    },
+    {
+      "id": "room.wire-4",
+      "from": "room.control-mix",
+      "output": "out",
+      "to": "room.reverb",
+      "input": "mix"
+    },
+    {
+      "id": "room.wire-5",
+      "from": "room.reverb",
+      "output": "out",
+      "to": "room.output-out",
+      "input": "in"
+    },
+    {
+      "id": "demo-146",
+      "from": "keys",
+      "to": "sequence",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-147",
+      "from": "sequence",
+      "to": "split.unit",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-148",
+      "from": "split.unit",
+      "to": "bass.unit",
+      "input": "midi",
+      "output": "low"
+    },
+    {
+      "id": "demo-149",
+      "from": "split.unit",
+      "to": "expression.unit",
+      "input": "in",
+      "output": "high"
+    },
+    {
+      "id": "demo-150",
+      "from": "expression.unit",
+      "to": "strings.unit",
+      "input": "midi",
+      "output": "notes"
+    },
+    {
+      "id": "demo-151",
+      "from": "expression.unit",
+      "to": "strings.unit",
+      "input": "cutoff",
+      "output": "cutoff"
+    },
+    {
+      "id": "demo-152",
+      "from": "strings.unit",
+      "to": "room.unit",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "demo-153",
+      "from": "bass.unit",
+      "to": "room.unit",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "demo-155",
+      "from": "room.unit",
+      "to": "channel",
+      "input": "in",
+      "output": "out"
+    }
+  ]
+}

@@ -43,7 +43,9 @@ enum class Kernel : uint32_t {
     follower, slew, to_db, from_db, dynamics_curve, max_abs,
     limiter_gain, fixed_delay, saturator, dc_block, string_resonator,
     lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
-    mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send
+    mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send,
+    phase_oscillator, morph_oscillator, burst, modal_resonator, wavetable, curved_adsr,
+    colored_noise, dust, percussion_envelope, stiff_string
 };
 struct Op {
     Kernel kernel{};
@@ -190,6 +192,15 @@ struct ProbeSpec {
     bool midi{};
     std::vector<Route> routes;
 };
+using HarmonicFrame = std::array<int16_t, 32>;
+struct WavetableSpec {
+    std::vector<HarmonicFrame> frames;
+    bool operator==(const WavetableSpec&) const = default;
+};
+struct WavetableRuntime {
+    uint32_t frames{};
+    std::vector<float> samples;
+};
 struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
@@ -202,6 +213,7 @@ struct PlanSpec {
     std::vector<MidiProcessor> midi_processors;
     std::vector<Automation> automation;
     std::vector<std::vector<float>> samples;
+    std::vector<WavetableSpec> wavetables;
     std::vector<ProbeSpec> probes;
     uint32_t implicit_adds{};
 };
@@ -365,6 +377,7 @@ struct PreparedPlan {
     bool midi_clocked{};
     CoefficientBank coefficients;
     std::array<float, 4097> sine_table{};
+    std::vector<WavetableRuntime> wavetable_banks;
     explicit PreparedPlan(PlanSpec input, bool share_work = true);
     PreparedPlan(const PreparedPlan&) = delete;
     PreparedPlan& operator=(const PreparedPlan&) = delete;

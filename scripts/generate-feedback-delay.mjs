@@ -17,13 +17,18 @@ const nodes = [
   n('memory', 'feedback', 'echo', '5 · Return after 32 samples', 420, 350, {}, { channels: 2 }),
   n('output', 'group.output', 'echo', 'Dry + echoes', 1260, 0, {}, { port: 'out' }),
 ];
-nodes[0].metadata[key].sliders = { seconds: { min: 0.01, max: 2, step: 0.01 }, repeats: { min: 0, max: 0.95, step: 0.01 }, wet: { min: 0, max: 1, step: 0.01 } };
+nodes[0].metadata[key].sliders = { seconds: { min: 0.01, max: 2, step: 'any', scale: 'logarithmic' }, repeats: { min: 0, max: 0.95, step: 0.01, scale: 'linear' }, wet: { min: 0, max: 1, step: 'any', scale: 'power' } };
+for (const node of nodes.filter(n => n.type.startsWith('group.'))) {
+  node.data.kind = 'signal';
+  const range = nodes[0].metadata[key].sliders[node.data.port];
+  if (range) node.metadata[key].sliders = { default: range };
+}
 for (const [i, id] of ['input', 'time', 'repeats', 'wet'].entries()) nodes.find((n) => n.id === id).metadata[key].portOrder = i;
 const connections = [wire('input', 'out', 'sum', 'a'), wire('memory', 'out', 'sum', 'b'), wire('sum', 'out', 'delay', 'in'),
   wire('time', 'out', 'delay', 'seconds'), wire('delay', 'out', 'wet-gain', 'in'), wire('wet', 'out', 'wet-gain', 'gain'),
   wire('delay', 'out', 'return-gain', 'in'), wire('repeats', 'out', 'return-gain', 'gain'), wire('return-gain', 'out', 'memory', 'in'),
   wire('input', 'out', 'output', 'in'), wire('wet-gain', 'out', 'output', 'in')];
-const preset = { format: 'sqrctl.preset', version: 1, id: 'sqrctl.feedback-delay', revision: '1', title: 'Feedback delay',
+const preset = { format: 'sqrctl.preset', version: 1, id: 'sqrctl.feedback-delay', revision: '2', title: 'Feedback delay',
   description: 'Stereo echoes with an explicit feedback loop. Connect in and out. Seconds sets left/right echo times, repeats sets the return gain (keep below 1), and wet sets the echo level. Double-click to follow the numbered nodes: delay → repeat gain → 32-sample feedback → dry + return. Internal delay feedback is zero.',
   tags: ['effect', 'delay', 'feedback', 'example'], assets: [], requirements: { nodeTypes: Object.fromEntries(nodes.map((n) => [n.type, 1])), context: 'any' },
   graph: { root: 'echo', nodes, connections } };

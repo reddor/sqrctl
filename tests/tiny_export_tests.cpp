@@ -154,6 +154,57 @@ Document midi() {
     d.apply(ops, "test");
     return d;
 }
+Document generators() {
+    auto d = voices();
+    d.apply(Json::array({
+        node("phase", "oscillator.phase", {{"amplitude", {.05}}, {"feedback", {.17}}}, "instrument"),
+        node("morph", "oscillator.morph", {{"amplitude", {.1}}}, "instrument"),
+        node("burst", "exciter.burst", {{"duration", {.007}}}, "instrument"),
+        node("modal", "resonator.modal", {{"structure", {.31}}, {"decay", {1.3}}}, "instrument", {{"modes", 12}}),
+        wire("note", "pitch", "phase", "frequency"), wire("osc", "out", "phase", "phase"),
+        wire("note", "pitch", "morph", "frequency"), wire("port", "out", "morph", "shape"),
+        wire("phase", "out", "amp", "in"), wire("morph", "out", "amp", "in"),
+        wire("note", "gate", "burst", "gate"), wire("burst", "out", "modal", "excitation"),
+        wire("note", "pitch", "modal", "frequency"), wire("modal", "out", "level", "in")
+    }), "test");
+    return d;
+}
+Document wavetables() {
+    auto d = voices();
+    d.nodes.at("osc").type = "oscillator.wavetable";
+    std::vector<HarmonicFrame> frames(8);
+    for (size_t f = 0; f < 8; ++f)
+        for (size_t h = 0; h < 32; ++h) frames[f][h] = int16_t((h % 2 ? -1 : 1) * int(32767 / (h + f + 1)));
+    d.nodes.at("osc").data = {{"frames", frames}};
+    d.nodes.at("osc").parameters["frequency"] = {440, -15000};
+    d.nodes.at("env").type = "adsr.curved";
+    d.nodes.at("env").parameters["attackCurve"] = {-.7};
+    d.nodes.at("env").parameters["decayCurve"] = {.5};
+    d.nodes.at("env").parameters["releaseCurve"] = {-.9};
+    d.apply(Json::array({wire("port", "out", "osc", "position"),
+        node("scan", "oscillator.wavetable", {{"frequency", {-3700}}, {"amplitude", {.07}}, {"position", {1}}}, "instrument", {{"frames", frames}}),
+        wire("scan", "out", "amp", "in")}), "test");
+    const auto p = compile(d);
+    const auto exported = export_tiny(p, 44100);
+    if (p.wavetables.size() != 1 || exported.wavetable_banks != 1 || exported.wavetable_description_bytes != 512 || exported.wavetable_table_bytes != 393408)
+        throw std::runtime_error("Wavetable descriptions were not shared/packed correctly");
+    return d;
+}
+Document percussion_strings() {
+    auto d = voices();
+    d.nodes.at("osc").type = "resonator.string.stiff";
+    d.nodes.at("osc").parameters = {{"pluck", {.2}}, {"stiffness", {.7}}, {"pickup", {.27}}};
+    d.nodes.at("env").type = "envelope.percussive";
+    d.nodes.at("env").parameters = {{"attack", {.001}}, {"decay", {.4}}, {"attackCurve", {.4}}, {"decayCurve", {-.8}}};
+    for (auto& [id, c] : d.edges) if (c.to == "env" && c.input == "gate") c.input = "trigger";
+    d.nodes.at("noise").type = "noise.color"; d.nodes.at("noise").data = {{"color", "pink"}};
+    d.apply(Json::array({wire("note", "gate", "osc", "gate"), wire("port", "out", "osc", "stiffness"),
+        node("brown", "noise.color", {{"amplitude", {.01}}}, "instrument", {{"color", "brown"}}),
+        node("blue", "noise.color", {{"amplitude", {.02}}}, "instrument", {{"color", "blue"}}),
+        node("dust", "noise.dust", {{"density", {3000}}, {"amplitude", {.05}}}, "instrument"),
+        wire("brown", "out", "amp", "in"), wire("blue", "out", "amp", "in"), wire("dust", "out", "osc", "excitation")}), "test");
+    return d;
+}
 void check(bool ok, const char* message) {
     if (!ok)
         throw std::runtime_error(message);
@@ -234,7 +285,7 @@ int main(int argc, char** argv) {
         for (uint32_t i = 0; i < 257; ++i) overflow.events.push_back({0, i + 1, 0x643c90});
         rejects(changed, 100, "held-note/controller capacity");
         for (const auto& [name, d] :
-             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"effects", effects()}, {"midi", m}}) {
+             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"effects", effects()}, {"midi", m}, {"generators", generators()}, {"wavetables", wavetables()}, {"percussion-strings", percussion_strings()}}) {
             (void)export_tiny(compile(d, 44100), 44100 * 4);
             if (argc == 2) {
                 std::filesystem::create_directories(argv[1]);

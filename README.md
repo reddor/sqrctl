@@ -7,6 +7,22 @@ For a complete musical demo, open [Afterimage](examples/afterimage.md): an origi
 automation and a full mixer. Load `examples/afterimage.json` in the editor and
 press Play, or run `node scripts/generate-afterimage.mjs --render` for a WAV.
 
+For something darker, [Blackwater Array](examples/blackwater-array.md) is a
+174 BPM, 128-bar drum-and-bass song with eerie evolving pads, chopped breaks,
+distorted Reese/FM bass and a deep mono sub. Open `examples/blackwater-array.json`,
+or run `node scripts/generate-blackwater-array.mjs --render` for the 3:05 WAV.
+
+For warm electric piano, [Amber Hour](examples/amber-hour.md) is a 3:03 soul/jazz
+track at 88 BPM, built around the new **Amber suitcase** preset: touch-sensitive
+tine synthesis, preamp/cabinet colour, compression, stereo tremolo, chorus and
+room. Load `examples/amber-hour.json`, or render with
+`node scripts/generate-amber-hour.mjs --render`.
+
+For something deliberately uneventful, [Mezzanine](examples/mezzanine.md) is a
+2:39 elevator bossa at 112 BPM: soft flute, nylon-style plucks, warm piano and
+polite percussion in C major. Open `examples/mezzanine.json`, or render with
+`node scripts/generate-mezzanine.mjs --render`.
+
 The [tiny track exporter](docs/tiny-export.md) generates a self-contained,
 size-focused player with only `song_init` and `song_render`. It supports native
 embedding and a minimal WASM target, with math operations as its only external
@@ -14,6 +30,12 @@ runtime dependencies.
 
 The [global mixer](docs/mixer.md) provides channels and sends across groups, with a permanent
 Mixer Sum, live stereo RMS/peak meters, and a shared mixer panel in the web editor.
+
+The [generator showcase](examples/generator-showcase.json) auditions four new
+sample-free voices: phase modulation with local feedback, triangle/saw/pulse
+morphing, wooden mallets and struck metal. Their source nodes and controls are
+described in the [audio toolkit](docs/audio-toolkit.md). Each kernel is optional
+in tiny exports; unused sources do not bring their DSP into existing songs.
 
 This is the first implementation of [PLAN.md](PLAN.md). It provides a usable engine and host integration, with explicit limits listed below. There is no legacy patch compatibility requirement.
 
@@ -349,6 +371,8 @@ dry ──► add ──► delay ──┬──► wet gain ──► output (
 ## Compiler and current bounds
 
 The [audio toolkit and factory library](docs/audio-toolkit.md) adds linked dynamics, anti-aliased shaping, fractional rubberband delays, string synthesis, modulation and stereo reverb. Load `examples/factory-showcase.json` to try a complete arrangement, or insert individual groups from the preset browser.
+
+The refreshed factory library contains 51 presets with explicit control ranges and linear, logarithmic or power slider scales. Start with Starter synth, Level control and Resonant lowpass; try Amber suitcase, PWM strings, Silk phaser and Touch wah for richer sounds. Phase metal, Morph reed, Wooden modes and Struck alloy demonstrate the new sound generators. Spectral drift, Drawbar glass, Vowel current and Prism pluck add procedural wavetables with a harmonic editor and curved ADSR; audition them in the [wavetable showcase](examples/wavetable-showcase.json). Punch kick, Brush snare, Dust shaker, Dispersive wire, Double course and Rosin wash demonstrate one-shot percussion, colored noise and richer strings in the [percussion/string showcase](examples/percussion-strings-showcase.json). The **MIDI** category includes chords, arpeggiation, octave layering, keyboard splitting, CC mapping and signal-to-note conversion. The [MIDI guide](docs/midi.md) links three playable examples that demonstrate these with synths and effects.
 
 The compiler follows output dependencies, eliminates group/routing wrappers, expands channels, inserts adds and MIDI fan-in routes, and folds immutable constant math. Mutable parameters remain runtime bindings. Ordinary signal inputs expand cyclically to the widest input; merging/reduction is explicit. The renderer executes operators in blocks of up to 32 samples, splitting at MIDI, parameter and sequencer event boundaries. Signals still support per-sample modulation and irregular host callbacks. Feedback retains a fixed 32-sample delay.
 

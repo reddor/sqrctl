@@ -20,17 +20,19 @@ const CATEGORIES: Record<string, Category> = {
 };
 
 export const categoryOf = (type: string): Category => {
+  if (['noise.color', 'noise.dust', 'resonator.string.stiff'].includes(type)) return CATEGORIES.sources;
+  if (type === 'envelope.percussive') return CATEGORIES.voice;
   if (type.startsWith('mixer.')) return CATEGORIES.mixer;
   if (['lfo', 'random.smooth', 'sample.hold', 'slew', 'envelope.follow'].includes(type)) return CATEGORIES.modulation;
   if (['compressor', 'limiter', 'dynamics.curve'].includes(type)) return CATEGORIES.dynamics;
   if (['saturator', 'wavefolder', 'dc.block', 'reverb', 'filter.allpass', 'crossfade'].includes(type)) return CATEGORIES.effects;
-  if (type === 'resonator.string') return CATEGORIES.sources;
+  if (['resonator.string', 'resonator.modal', 'exciter.burst', 'oscillator.phase', 'oscillator.morph'].includes(type)) return CATEGORIES.sources;
   if (['amplitude.toDb', 'db.toAmplitude'].includes(type)) return CATEGORIES.math;
   if (['group', 'instrument', 'group.input', 'group.output'].includes(type)) return CATEGORIES.structure;
-  if (['constant', 'oscillator', 'noise', 'pulse', 'sample'].includes(type)) return CATEGORIES.sources;
+  if (['constant', 'oscillator', 'oscillator.wavetable', 'noise', 'pulse', 'sample'].includes(type)) return CATEGORIES.sources;
   if (['add', 'multiply', 'gain', 'clip'].includes(type)) return CATEGORIES.math;
   if (['filter', 'filter.svf', 'delay', 'feedback'].includes(type)) return CATEGORIES.effects;
-  if (['note', 'envelope', 'adsr'].includes(type)) return CATEGORIES.voice;
+  if (['note', 'envelope', 'adsr', 'adsr.curved'].includes(type)) return CATEGORIES.voice;
   if (['channel.map', 'channel.merge', 'channel.sum', 'audio.input', 'audio.output'].includes(type))
     return CATEGORIES.io;
   if (type.startsWith('midi.'))

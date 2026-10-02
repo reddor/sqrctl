@@ -1,0 +1,2650 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "83",
+  "data": {
+    "title": "Generator showcase",
+    "description": "Press Play: four dry voices in sequence — Phase metal, Morph reed, Wooden modes and Struck alloy. Each takes eight beats. Open an instrument to explore the new generators."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          112
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "phase-metal.unit",
+      "type": "instrument",
+      "name": "Phase metal",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "ratio": {
+              "min": 0.25,
+              "max": 6,
+              "step": "any",
+              "scale": "linear"
+            },
+            "feedback": {
+              "min": -0.3,
+              "max": 0.3,
+              "step": "any",
+              "scale": "linear"
+            },
+            "index": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "power"
+            },
+            "attack": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            0
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "4"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.ratio",
+      "type": "multiply",
+      "name": "ratio",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "5"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-ratio",
+      "type": "group.input",
+      "name": "Modulator ratio",
+      "parameters": {
+        "default": [
+          2
+        ]
+      },
+      "data": {
+        "port": "ratio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.25,
+              "max": 6,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "6"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.modulator",
+      "type": "oscillator.phase",
+      "name": "modulator",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "7"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-feedback",
+      "type": "group.input",
+      "name": "Feedback · cycles",
+      "parameters": {
+        "default": [
+          0.08
+        ]
+      },
+      "data": {
+        "port": "feedback",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": -0.3,
+              "max": 0.3,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "8"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.index-env",
+      "type": "adsr",
+      "name": "index-env",
+      "parameters": {
+        "attack": [
+          0.001
+        ],
+        "decay": [
+          0.65
+        ],
+        "sustain": [
+          0.08
+        ],
+        "release": [
+          0.3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "9"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.index",
+      "type": "gain",
+      "name": "index",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "10"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-index",
+      "type": "group.input",
+      "name": "Phase index · cycles",
+      "parameters": {
+        "default": [
+          0.3
+        ]
+      },
+      "data": {
+        "port": "index",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "11"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.touch",
+      "type": "gain",
+      "name": "touch",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "12"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.carrier",
+      "type": "oscillator.phase",
+      "name": "carrier",
+      "parameters": {
+        "amplitude": [
+          0.15
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "13"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.env",
+      "type": "adsr",
+      "name": "Amplitude ADSR",
+      "parameters": {
+        "attack": [
+          0.003
+        ],
+        "decay": [
+          1.1
+        ],
+        "sustain": [
+          0.15
+        ],
+        "release": [
+          0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "14"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.003
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "15"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          1.1
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "16"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.6
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "17"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.15
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "18"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "19"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "20"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "21"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "22"
+    },
+    {
+      "parent": "phase-metal.unit",
+      "id": "phase-metal.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8
+        }
+      },
+      "incarnation": "23"
+    },
+    {
+      "parent": "root",
+      "id": "phase-metal-sequence",
+      "type": "sequencer",
+      "name": "1 · phase-metal",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "phase-metal",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 1,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 2,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 3,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 4,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 5,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      },
+      "incarnation": "24"
+    },
+    {
+      "parent": "root",
+      "id": "phase-metal-channel",
+      "type": "mixer.channel",
+      "name": "phase-metal",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            0
+          ]
+        }
+      },
+      "incarnation": "25"
+    },
+    {
+      "parent": "root",
+      "id": "morph-reed.unit",
+      "type": "instrument",
+      "name": "Morph reed",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "motion": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "shape": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "width": {
+              "min": 0.05,
+              "max": 0.95,
+              "step": "any",
+              "scale": "linear"
+            },
+            "cutoff": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "attack": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            650
+          ]
+        }
+      },
+      "incarnation": "26"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "27"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.998,
+          1.002
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.osc",
+      "type": "oscillator.morph",
+      "name": "osc",
+      "parameters": {
+        "amplitude": [
+          0.12
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "29"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.motion",
+      "type": "lfo",
+      "name": "motion",
+      "parameters": {
+        "depth": [
+          0.12
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "30"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-motion",
+      "type": "group.input",
+      "name": "motion",
+      "parameters": {
+        "default": [
+          0.21,
+          0.27
+        ]
+      },
+      "data": {
+        "port": "motion",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "31"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-shape",
+      "type": "group.input",
+      "name": "Triangle → saw → pulse",
+      "parameters": {
+        "default": [
+          0.32
+        ]
+      },
+      "data": {
+        "port": "shape",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "32"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-width",
+      "type": "group.input",
+      "name": "width",
+      "parameters": {
+        "default": [
+          0.38
+        ]
+      },
+      "data": {
+        "port": "width",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 0.95,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "33"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.filter",
+      "type": "filter.svf",
+      "name": "filter",
+      "parameters": {
+        "q": [
+          0.8
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "34"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-cutoff",
+      "type": "group.input",
+      "name": "cutoff",
+      "parameters": {
+        "default": [
+          3300
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "35"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.env",
+      "type": "adsr",
+      "name": "Amplitude ADSR",
+      "parameters": {
+        "attack": [
+          0.15
+        ],
+        "decay": [
+          0.5
+        ],
+        "sustain": [
+          0.7
+        ],
+        "release": [
+          0.8
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "36"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.15
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "37"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.5
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "38"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "39"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "40"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "41"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "42"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "43"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "44"
+    },
+    {
+      "parent": "morph-reed.unit",
+      "id": "morph-reed.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 9
+        }
+      },
+      "incarnation": "45"
+    },
+    {
+      "parent": "root",
+      "id": "morph-reed-sequence",
+      "type": "sequencer",
+      "name": "2 · morph-reed",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "morph-reed",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 8,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 9,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 10,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 11,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 12,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 13,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            650
+          ]
+        }
+      },
+      "incarnation": "46"
+    },
+    {
+      "parent": "root",
+      "id": "morph-reed-channel",
+      "type": "mixer.channel",
+      "name": "morph-reed",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            650
+          ]
+        }
+      },
+      "incarnation": "47"
+    },
+    {
+      "parent": "root",
+      "id": "wooden-modes.unit",
+      "type": "instrument",
+      "name": "Wooden modes",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "strike": {
+              "min": 0.00002,
+              "max": 0.025,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "hardness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "structure": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "decay": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "brightness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "damping": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            1300
+          ]
+        }
+      },
+      "incarnation": "48"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "49"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.burst",
+      "type": "exciter.burst",
+      "name": "burst",
+      "parameters": {
+        "amplitude": [
+          0.8
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "50"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-strike",
+      "type": "group.input",
+      "name": "Strike · seconds",
+      "parameters": {
+        "default": [
+          0.008
+        ]
+      },
+      "data": {
+        "port": "strike",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.00002,
+              "max": 0.025,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "51"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-hardness",
+      "type": "group.input",
+      "name": "hardness",
+      "parameters": {
+        "default": [
+          0.4
+        ]
+      },
+      "data": {
+        "port": "hardness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "52"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.modal",
+      "type": "resonator.modal",
+      "name": "modal",
+      "parameters": {},
+      "data": {
+        "modes": 8
+      },
+      "metadata": {},
+      "incarnation": "53"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-structure",
+      "type": "group.input",
+      "name": "structure",
+      "parameters": {
+        "default": [
+          0.08
+        ]
+      },
+      "data": {
+        "port": "structure",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "54"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "55"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-brightness",
+      "type": "group.input",
+      "name": "brightness",
+      "parameters": {
+        "default": [
+          0.6
+        ]
+      },
+      "data": {
+        "port": "brightness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "56"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-damping",
+      "type": "group.input",
+      "name": "damping",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "damping",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "57"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "58"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "59"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "60"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.22
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "61"
+    },
+    {
+      "parent": "wooden-modes.unit",
+      "id": "wooden-modes.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7
+        }
+      },
+      "incarnation": "62"
+    },
+    {
+      "parent": "root",
+      "id": "wooden-modes-sequence",
+      "type": "sequencer",
+      "name": "3 · wooden-modes",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "wooden-modes",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 16,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 17,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 18,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 19,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 20,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 21,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1300
+          ]
+        }
+      },
+      "incarnation": "63"
+    },
+    {
+      "parent": "root",
+      "id": "wooden-modes-channel",
+      "type": "mixer.channel",
+      "name": "wooden-modes",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            1300
+          ]
+        }
+      },
+      "incarnation": "64"
+    },
+    {
+      "parent": "root",
+      "id": "struck-alloy.unit",
+      "type": "instrument",
+      "name": "Struck alloy",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "strike": {
+              "min": 0.00002,
+              "max": 0.025,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "hardness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "structure": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "decay": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "brightness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "damping": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            1950
+          ]
+        }
+      },
+      "incarnation": "65"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "66"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.burst",
+      "type": "exciter.burst",
+      "name": "burst",
+      "parameters": {
+        "amplitude": [
+          0.8
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "67"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-strike",
+      "type": "group.input",
+      "name": "Strike · seconds",
+      "parameters": {
+        "default": [
+          0.003
+        ]
+      },
+      "data": {
+        "port": "strike",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.00002,
+              "max": 0.025,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "68"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-hardness",
+      "type": "group.input",
+      "name": "hardness",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "hardness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "69"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.modal",
+      "type": "resonator.modal",
+      "name": "modal",
+      "parameters": {},
+      "data": {
+        "modes": 8
+      },
+      "metadata": {},
+      "incarnation": "70"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-structure",
+      "type": "group.input",
+      "name": "structure",
+      "parameters": {
+        "default": [
+          0.55
+        ]
+      },
+      "data": {
+        "port": "structure",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "71"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          3.5
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "72"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-brightness",
+      "type": "group.input",
+      "name": "brightness",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "brightness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "73"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-damping",
+      "type": "group.input",
+      "name": "damping",
+      "parameters": {
+        "default": [
+          0.12
+        ]
+      },
+      "data": {
+        "port": "damping",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "74"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "75"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "76"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "77"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.22
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "78"
+    },
+    {
+      "parent": "struck-alloy.unit",
+      "id": "struck-alloy.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7
+        }
+      },
+      "incarnation": "79"
+    },
+    {
+      "parent": "root",
+      "id": "struck-alloy-sequence",
+      "type": "sequencer",
+      "name": "4 · struck-alloy",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "struck-alloy",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 24,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 25,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 26,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 27,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 28,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 29,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1950
+          ]
+        }
+      },
+      "incarnation": "80"
+    },
+    {
+      "parent": "root",
+      "id": "struck-alloy-channel",
+      "type": "mixer.channel",
+      "name": "struck-alloy",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            1950
+          ]
+        }
+      },
+      "incarnation": "81"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "phase-metal.wire-1",
+      "from": "phase-metal.note",
+      "output": "pitch",
+      "to": "phase-metal.ratio",
+      "input": "a"
+    },
+    {
+      "id": "phase-metal.wire-2",
+      "from": "phase-metal.control-ratio",
+      "output": "out",
+      "to": "phase-metal.ratio",
+      "input": "b"
+    },
+    {
+      "id": "phase-metal.wire-3",
+      "from": "phase-metal.ratio",
+      "output": "out",
+      "to": "phase-metal.modulator",
+      "input": "frequency"
+    },
+    {
+      "id": "phase-metal.wire-4",
+      "from": "phase-metal.control-feedback",
+      "output": "out",
+      "to": "phase-metal.modulator",
+      "input": "feedback"
+    },
+    {
+      "id": "phase-metal.wire-5",
+      "from": "phase-metal.note",
+      "output": "gate",
+      "to": "phase-metal.index-env",
+      "input": "gate"
+    },
+    {
+      "id": "phase-metal.wire-6",
+      "from": "phase-metal.index-env",
+      "output": "out",
+      "to": "phase-metal.index",
+      "input": "in"
+    },
+    {
+      "id": "phase-metal.wire-7",
+      "from": "phase-metal.control-index",
+      "output": "out",
+      "to": "phase-metal.index",
+      "input": "gain"
+    },
+    {
+      "id": "phase-metal.wire-8",
+      "from": "phase-metal.index",
+      "output": "out",
+      "to": "phase-metal.touch",
+      "input": "in"
+    },
+    {
+      "id": "phase-metal.wire-9",
+      "from": "phase-metal.note",
+      "output": "velocity",
+      "to": "phase-metal.touch",
+      "input": "gain"
+    },
+    {
+      "id": "phase-metal.wire-10",
+      "from": "phase-metal.touch",
+      "output": "out",
+      "to": "phase-metal.modulator",
+      "input": "amplitude"
+    },
+    {
+      "id": "phase-metal.wire-11",
+      "from": "phase-metal.note",
+      "output": "pitch",
+      "to": "phase-metal.carrier",
+      "input": "frequency"
+    },
+    {
+      "id": "phase-metal.wire-12",
+      "from": "phase-metal.modulator",
+      "output": "out",
+      "to": "phase-metal.carrier",
+      "input": "phase"
+    },
+    {
+      "id": "phase-metal.wire-13",
+      "from": "phase-metal.note",
+      "output": "gate",
+      "to": "phase-metal.env",
+      "input": "gate"
+    },
+    {
+      "id": "phase-metal.wire-14",
+      "from": "phase-metal.control-attack",
+      "output": "out",
+      "to": "phase-metal.env",
+      "input": "attack"
+    },
+    {
+      "id": "phase-metal.wire-15",
+      "from": "phase-metal.control-decay",
+      "output": "out",
+      "to": "phase-metal.env",
+      "input": "decay"
+    },
+    {
+      "id": "phase-metal.wire-16",
+      "from": "phase-metal.control-release",
+      "output": "out",
+      "to": "phase-metal.env",
+      "input": "release"
+    },
+    {
+      "id": "phase-metal.wire-17",
+      "from": "phase-metal.control-sustain",
+      "output": "out",
+      "to": "phase-metal.env",
+      "input": "sustain"
+    },
+    {
+      "id": "phase-metal.wire-18",
+      "from": "phase-metal.carrier",
+      "output": "out",
+      "to": "phase-metal.amp",
+      "input": "in"
+    },
+    {
+      "id": "phase-metal.wire-19",
+      "from": "phase-metal.env",
+      "output": "out",
+      "to": "phase-metal.amp",
+      "input": "gain"
+    },
+    {
+      "id": "phase-metal.wire-20",
+      "from": "phase-metal.amp",
+      "output": "out",
+      "to": "phase-metal.velocity",
+      "input": "in"
+    },
+    {
+      "id": "phase-metal.wire-21",
+      "from": "phase-metal.note",
+      "output": "velocity",
+      "to": "phase-metal.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "phase-metal.wire-22",
+      "from": "phase-metal.velocity",
+      "output": "out",
+      "to": "phase-metal.level",
+      "input": "in"
+    },
+    {
+      "id": "phase-metal.wire-23",
+      "from": "phase-metal.control-level",
+      "output": "out",
+      "to": "phase-metal.level",
+      "input": "gain"
+    },
+    {
+      "id": "phase-metal.wire-24",
+      "from": "phase-metal.level",
+      "output": "out",
+      "to": "phase-metal.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-49",
+      "from": "phase-metal-sequence",
+      "to": "phase-metal.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-50",
+      "from": "phase-metal.unit",
+      "to": "phase-metal-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "morph-reed.wire-1",
+      "from": "morph-reed.note",
+      "output": "pitch",
+      "to": "morph-reed.tuning",
+      "input": "a"
+    },
+    {
+      "id": "morph-reed.wire-2",
+      "from": "morph-reed.tuning",
+      "output": "out",
+      "to": "morph-reed.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "morph-reed.wire-3",
+      "from": "morph-reed.control-motion",
+      "output": "out",
+      "to": "morph-reed.motion",
+      "input": "frequency"
+    },
+    {
+      "id": "morph-reed.wire-4",
+      "from": "morph-reed.control-shape",
+      "output": "out",
+      "to": "morph-reed.motion",
+      "input": "offset"
+    },
+    {
+      "id": "morph-reed.wire-5",
+      "from": "morph-reed.motion",
+      "output": "out",
+      "to": "morph-reed.osc",
+      "input": "shape"
+    },
+    {
+      "id": "morph-reed.wire-6",
+      "from": "morph-reed.control-width",
+      "output": "out",
+      "to": "morph-reed.osc",
+      "input": "width"
+    },
+    {
+      "id": "morph-reed.wire-7",
+      "from": "morph-reed.osc",
+      "output": "out",
+      "to": "morph-reed.filter",
+      "input": "in"
+    },
+    {
+      "id": "morph-reed.wire-8",
+      "from": "morph-reed.control-cutoff",
+      "output": "out",
+      "to": "morph-reed.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "morph-reed.wire-9",
+      "from": "morph-reed.note",
+      "output": "gate",
+      "to": "morph-reed.env",
+      "input": "gate"
+    },
+    {
+      "id": "morph-reed.wire-10",
+      "from": "morph-reed.control-attack",
+      "output": "out",
+      "to": "morph-reed.env",
+      "input": "attack"
+    },
+    {
+      "id": "morph-reed.wire-11",
+      "from": "morph-reed.control-decay",
+      "output": "out",
+      "to": "morph-reed.env",
+      "input": "decay"
+    },
+    {
+      "id": "morph-reed.wire-12",
+      "from": "morph-reed.control-release",
+      "output": "out",
+      "to": "morph-reed.env",
+      "input": "release"
+    },
+    {
+      "id": "morph-reed.wire-13",
+      "from": "morph-reed.control-sustain",
+      "output": "out",
+      "to": "morph-reed.env",
+      "input": "sustain"
+    },
+    {
+      "id": "morph-reed.wire-14",
+      "from": "morph-reed.filter",
+      "output": "out",
+      "to": "morph-reed.amp",
+      "input": "in"
+    },
+    {
+      "id": "morph-reed.wire-15",
+      "from": "morph-reed.env",
+      "output": "out",
+      "to": "morph-reed.amp",
+      "input": "gain"
+    },
+    {
+      "id": "morph-reed.wire-16",
+      "from": "morph-reed.amp",
+      "output": "out",
+      "to": "morph-reed.velocity",
+      "input": "in"
+    },
+    {
+      "id": "morph-reed.wire-17",
+      "from": "morph-reed.note",
+      "output": "velocity",
+      "to": "morph-reed.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "morph-reed.wire-18",
+      "from": "morph-reed.velocity",
+      "output": "out",
+      "to": "morph-reed.level",
+      "input": "in"
+    },
+    {
+      "id": "morph-reed.wire-19",
+      "from": "morph-reed.control-level",
+      "output": "out",
+      "to": "morph-reed.level",
+      "input": "gain"
+    },
+    {
+      "id": "morph-reed.wire-20",
+      "from": "morph-reed.level",
+      "output": "out",
+      "to": "morph-reed.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-93",
+      "from": "morph-reed-sequence",
+      "to": "morph-reed.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-94",
+      "from": "morph-reed.unit",
+      "to": "morph-reed-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "wooden-modes.wire-1",
+      "from": "wooden-modes.note",
+      "output": "gate",
+      "to": "wooden-modes.burst",
+      "input": "gate"
+    },
+    {
+      "id": "wooden-modes.wire-2",
+      "from": "wooden-modes.control-strike",
+      "output": "out",
+      "to": "wooden-modes.burst",
+      "input": "duration"
+    },
+    {
+      "id": "wooden-modes.wire-3",
+      "from": "wooden-modes.control-hardness",
+      "output": "out",
+      "to": "wooden-modes.burst",
+      "input": "brightness"
+    },
+    {
+      "id": "wooden-modes.wire-4",
+      "from": "wooden-modes.burst",
+      "output": "out",
+      "to": "wooden-modes.modal",
+      "input": "excitation"
+    },
+    {
+      "id": "wooden-modes.wire-5",
+      "from": "wooden-modes.note",
+      "output": "pitch",
+      "to": "wooden-modes.modal",
+      "input": "frequency"
+    },
+    {
+      "id": "wooden-modes.wire-6",
+      "from": "wooden-modes.control-structure",
+      "output": "out",
+      "to": "wooden-modes.modal",
+      "input": "structure"
+    },
+    {
+      "id": "wooden-modes.wire-7",
+      "from": "wooden-modes.control-decay",
+      "output": "out",
+      "to": "wooden-modes.modal",
+      "input": "decay"
+    },
+    {
+      "id": "wooden-modes.wire-8",
+      "from": "wooden-modes.control-brightness",
+      "output": "out",
+      "to": "wooden-modes.modal",
+      "input": "brightness"
+    },
+    {
+      "id": "wooden-modes.wire-9",
+      "from": "wooden-modes.control-damping",
+      "output": "out",
+      "to": "wooden-modes.modal",
+      "input": "damping"
+    },
+    {
+      "id": "wooden-modes.wire-10",
+      "from": "wooden-modes.modal",
+      "output": "out",
+      "to": "wooden-modes.dc",
+      "input": "in"
+    },
+    {
+      "id": "wooden-modes.wire-11",
+      "from": "wooden-modes.dc",
+      "output": "out",
+      "to": "wooden-modes.velocity",
+      "input": "in"
+    },
+    {
+      "id": "wooden-modes.wire-12",
+      "from": "wooden-modes.note",
+      "output": "velocity",
+      "to": "wooden-modes.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "wooden-modes.wire-13",
+      "from": "wooden-modes.velocity",
+      "output": "out",
+      "to": "wooden-modes.level",
+      "input": "in"
+    },
+    {
+      "id": "wooden-modes.wire-14",
+      "from": "wooden-modes.control-level",
+      "output": "out",
+      "to": "wooden-modes.level",
+      "input": "gain"
+    },
+    {
+      "id": "wooden-modes.wire-15",
+      "from": "wooden-modes.level",
+      "output": "out",
+      "to": "wooden-modes.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-127",
+      "from": "wooden-modes-sequence",
+      "to": "wooden-modes.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-128",
+      "from": "wooden-modes.unit",
+      "to": "wooden-modes-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "struck-alloy.wire-1",
+      "from": "struck-alloy.note",
+      "output": "gate",
+      "to": "struck-alloy.burst",
+      "input": "gate"
+    },
+    {
+      "id": "struck-alloy.wire-2",
+      "from": "struck-alloy.control-strike",
+      "output": "out",
+      "to": "struck-alloy.burst",
+      "input": "duration"
+    },
+    {
+      "id": "struck-alloy.wire-3",
+      "from": "struck-alloy.control-hardness",
+      "output": "out",
+      "to": "struck-alloy.burst",
+      "input": "brightness"
+    },
+    {
+      "id": "struck-alloy.wire-4",
+      "from": "struck-alloy.burst",
+      "output": "out",
+      "to": "struck-alloy.modal",
+      "input": "excitation"
+    },
+    {
+      "id": "struck-alloy.wire-5",
+      "from": "struck-alloy.note",
+      "output": "pitch",
+      "to": "struck-alloy.modal",
+      "input": "frequency"
+    },
+    {
+      "id": "struck-alloy.wire-6",
+      "from": "struck-alloy.control-structure",
+      "output": "out",
+      "to": "struck-alloy.modal",
+      "input": "structure"
+    },
+    {
+      "id": "struck-alloy.wire-7",
+      "from": "struck-alloy.control-decay",
+      "output": "out",
+      "to": "struck-alloy.modal",
+      "input": "decay"
+    },
+    {
+      "id": "struck-alloy.wire-8",
+      "from": "struck-alloy.control-brightness",
+      "output": "out",
+      "to": "struck-alloy.modal",
+      "input": "brightness"
+    },
+    {
+      "id": "struck-alloy.wire-9",
+      "from": "struck-alloy.control-damping",
+      "output": "out",
+      "to": "struck-alloy.modal",
+      "input": "damping"
+    },
+    {
+      "id": "struck-alloy.wire-10",
+      "from": "struck-alloy.modal",
+      "output": "out",
+      "to": "struck-alloy.dc",
+      "input": "in"
+    },
+    {
+      "id": "struck-alloy.wire-11",
+      "from": "struck-alloy.dc",
+      "output": "out",
+      "to": "struck-alloy.velocity",
+      "input": "in"
+    },
+    {
+      "id": "struck-alloy.wire-12",
+      "from": "struck-alloy.note",
+      "output": "velocity",
+      "to": "struck-alloy.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "struck-alloy.wire-13",
+      "from": "struck-alloy.velocity",
+      "output": "out",
+      "to": "struck-alloy.level",
+      "input": "in"
+    },
+    {
+      "id": "struck-alloy.wire-14",
+      "from": "struck-alloy.control-level",
+      "output": "out",
+      "to": "struck-alloy.level",
+      "input": "gain"
+    },
+    {
+      "id": "struck-alloy.wire-15",
+      "from": "struck-alloy.level",
+      "output": "out",
+      "to": "struck-alloy.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-161",
+      "from": "struck-alloy-sequence",
+      "to": "struck-alloy.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-162",
+      "from": "struck-alloy.unit",
+      "to": "struck-alloy-channel",
+      "input": "in",
+      "output": "audio"
+    }
+  ]
+}

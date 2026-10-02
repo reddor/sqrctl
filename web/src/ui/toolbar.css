@@ -4,6 +4,7 @@
 .toolbar-navigation { gap: 10px; }
 .toolbar-navigation button[aria-pressed="true"] { background: #334151; color: #c0d8ee; border-color: #47596e; }
 .toolbar-views { justify-content: flex-end; }
+.midi-destination { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c0d8ee; font-size: 11px; }
 .app-wordmark { margin-right: 4px; font-size: 12px; font-weight: 750; letter-spacing: .1em; color: #cbd0d8; }
 .toolbar button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: 11px; white-space: nowrap; color: #b9c0cc; }
 .toolbar button:hover:not(:disabled) { color: #f1f3f6; background: #393e47; }

@@ -1,0 +1,3384 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "110",
+  "data": {
+    "title": "Percussion and strings",
+    "description": "Six dry voices, eight beats each: Punch kick, Brush snare, Dust shaker, Dispersive wire, Double course and Rosin wash. Percussion uses short triggers; strings ring beyond note-off."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          112
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "punch-kick.unit",
+      "type": "instrument",
+      "name": "Punch kick",
+      "parameters": {},
+      "data": {
+        "voices": 2,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.01,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "sweep": {
+              "min": 0,
+              "max": 400,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tune": {
+              "min": 25,
+              "max": 100,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            0
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "4"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.env",
+      "type": "envelope.percussive",
+      "name": "One-shot hit",
+      "parameters": {
+        "attack": [
+          0.001
+        ],
+        "decay": [
+          0.45
+        ],
+        "decayCurve": [
+          -0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "5"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.45
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "6"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.65
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "7"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.pitch-env",
+      "type": "envelope.percussive",
+      "name": "One-shot hit",
+      "parameters": {
+        "attack": [
+          0
+        ],
+        "decay": [
+          0.035
+        ],
+        "decayCurve": [
+          -0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "8"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "9"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.control-sweep",
+      "type": "group.input",
+      "name": "sweep",
+      "parameters": {
+        "default": [
+          150
+        ]
+      },
+      "data": {
+        "port": "sweep",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 400,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "10"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.body",
+      "type": "oscillator",
+      "name": "body",
+      "parameters": {
+        "amplitude": [
+          0.24
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "11"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.control-tune",
+      "type": "group.input",
+      "name": "tune",
+      "parameters": {
+        "default": [
+          48
+        ]
+      },
+      "data": {
+        "port": "tune",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 25,
+              "max": 100,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "12"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.click",
+      "type": "exciter.burst",
+      "name": "click",
+      "parameters": {
+        "duration": [
+          0.002
+        ],
+        "amplitude": [
+          0.04
+        ],
+        "brightness": [
+          0.9
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "13"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.sum",
+      "type": "add",
+      "name": "sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "14"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "15"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "16"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "17"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "18"
+    },
+    {
+      "parent": "punch-kick.unit",
+      "id": "punch-kick.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "19"
+    },
+    {
+      "parent": "root",
+      "id": "punch-kick-sequence",
+      "type": "sequencer",
+      "name": "1 · punch-kick",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "punch-kick",
+            "length": 48,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0,
+                "duration": 0.05,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 1,
+                "duration": 0.05,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 2,
+                "duration": 0.05,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 3,
+                "duration": 0.05,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 4,
+                "duration": 0.05,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 5,
+                "duration": 0.05,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 48,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      },
+      "incarnation": "20"
+    },
+    {
+      "parent": "root",
+      "id": "punch-kick-channel",
+      "type": "mixer.channel",
+      "name": "punch-kick",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            0
+          ]
+        }
+      },
+      "incarnation": "21"
+    },
+    {
+      "parent": "root",
+      "id": "brush-snare.unit",
+      "type": "instrument",
+      "name": "Brush snare",
+      "parameters": {},
+      "data": {
+        "voices": 4,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.01,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "cutoff": {
+              "min": 200,
+              "max": 12000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "body": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            650
+          ]
+        }
+      },
+      "incarnation": "22"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "23"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.env",
+      "type": "envelope.percussive",
+      "name": "One-shot hit",
+      "parameters": {
+        "attack": [
+          0.002
+        ],
+        "decay": [
+          0.24
+        ],
+        "decayCurve": [
+          -0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "24"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.24
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "25"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.65
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "26"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.noise",
+      "type": "noise.color",
+      "name": "noise",
+      "parameters": {
+        "amplitude": [
+          0.4
+        ]
+      },
+      "data": {
+        "color": "pink"
+      },
+      "metadata": {},
+      "incarnation": "27"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.wires",
+      "type": "filter.svf",
+      "name": "wires",
+      "parameters": {},
+      "data": {
+        "mode": "highpass"
+      },
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.control-cutoff",
+      "type": "group.input",
+      "name": "cutoff",
+      "parameters": {
+        "default": [
+          1600
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 200,
+              "max": 12000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "29"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.burst",
+      "type": "exciter.burst",
+      "name": "burst",
+      "parameters": {
+        "duration": [
+          0.003
+        ],
+        "amplitude": [
+          0.08
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "30"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.body",
+      "type": "resonator.modal",
+      "name": "body",
+      "parameters": {
+        "frequency": [
+          180
+        ],
+        "decay": [
+          0.15
+        ],
+        "structure": [
+          0.15
+        ]
+      },
+      "data": {
+        "modes": 2
+      },
+      "metadata": {},
+      "incarnation": "31"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.body-level",
+      "type": "gain",
+      "name": "body-level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "32"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.control-body",
+      "type": "group.input",
+      "name": "body",
+      "parameters": {
+        "default": [
+          0.4
+        ]
+      },
+      "data": {
+        "port": "body",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "33"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.sum",
+      "type": "add",
+      "name": "sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "34"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "35"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "36"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "37"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "38"
+    },
+    {
+      "parent": "brush-snare.unit",
+      "id": "brush-snare.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "39"
+    },
+    {
+      "parent": "root",
+      "id": "brush-snare-sequence",
+      "type": "sequencer",
+      "name": "2 · brush-snare",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "brush-snare",
+            "length": 48,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 8,
+                "duration": 0.05,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 9,
+                "duration": 0.05,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 10,
+                "duration": 0.05,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 11,
+                "duration": 0.05,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 12,
+                "duration": 0.05,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 13,
+                "duration": 0.05,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 48,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            650
+          ]
+        }
+      },
+      "incarnation": "40"
+    },
+    {
+      "parent": "root",
+      "id": "brush-snare-channel",
+      "type": "mixer.channel",
+      "name": "brush-snare",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            650
+          ]
+        }
+      },
+      "incarnation": "41"
+    },
+    {
+      "parent": "root",
+      "id": "dust-shaker.unit",
+      "type": "instrument",
+      "name": "Dust shaker",
+      "parameters": {},
+      "data": {
+        "voices": 4,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.01,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "density": {
+              "min": 20,
+              "max": 10000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tune": {
+              "min": 800,
+              "max": 7000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            1300
+          ]
+        }
+      },
+      "incarnation": "42"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "43"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.env",
+      "type": "envelope.percussive",
+      "name": "One-shot hit",
+      "parameters": {
+        "attack": [
+          0.008
+        ],
+        "decay": [
+          0.18
+        ],
+        "decayCurve": [
+          -0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "44"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.18
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "45"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.65
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "46"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.dust",
+      "type": "noise.dust",
+      "name": "dust",
+      "parameters": {
+        "amplitude": [
+          0.22
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "47"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.control-density",
+      "type": "group.input",
+      "name": "density",
+      "parameters": {
+        "default": [
+          2400
+        ]
+      },
+      "data": {
+        "port": "density",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 10000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "48"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.ring",
+      "type": "resonator.modal",
+      "name": "ring",
+      "parameters": {
+        "decay": [
+          0.008
+        ],
+        "structure": [
+          0.7
+        ],
+        "damping": [
+          0.8
+        ],
+        "brightness": [
+          0.7
+        ]
+      },
+      "data": {
+        "modes": 4
+      },
+      "metadata": {},
+      "incarnation": "49"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.control-tune",
+      "type": "group.input",
+      "name": "tune",
+      "parameters": {
+        "default": [
+          2800
+        ]
+      },
+      "data": {
+        "port": "tune",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 800,
+              "max": 7000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "50"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "51"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "52"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "53"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.45
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "54"
+    },
+    {
+      "parent": "dust-shaker.unit",
+      "id": "dust-shaker.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "55"
+    },
+    {
+      "parent": "root",
+      "id": "dust-shaker-sequence",
+      "type": "sequencer",
+      "name": "3 · dust-shaker",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "dust-shaker",
+            "length": 48,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 16,
+                "duration": 0.05,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 17,
+                "duration": 0.05,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 18,
+                "duration": 0.05,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 19,
+                "duration": 0.05,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 20,
+                "duration": 0.05,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 21,
+                "duration": 0.05,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 48,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1300
+          ]
+        }
+      },
+      "incarnation": "56"
+    },
+    {
+      "parent": "root",
+      "id": "dust-shaker-channel",
+      "type": "mixer.channel",
+      "name": "dust-shaker",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            1300
+          ]
+        }
+      },
+      "incarnation": "57"
+    },
+    {
+      "parent": "root",
+      "id": "dispersive-wire.unit",
+      "type": "instrument",
+      "name": "Dispersive wire",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "brightness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "stiffness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "pickup": {
+              "min": 0.02,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            1950
+          ]
+        }
+      },
+      "incarnation": "58"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "59"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          1
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "60"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.string",
+      "type": "resonator.string.stiff",
+      "name": "string",
+      "parameters": {
+        "pluck": [
+          0.3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "61"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          3.5
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "62"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.control-brightness",
+      "type": "group.input",
+      "name": "brightness",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "brightness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "63"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.control-stiffness",
+      "type": "group.input",
+      "name": "stiffness",
+      "parameters": {
+        "default": [
+          0.6
+        ]
+      },
+      "data": {
+        "port": "stiffness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "64"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.control-pickup",
+      "type": "group.input",
+      "name": "pickup",
+      "parameters": {
+        "default": [
+          0.22
+        ]
+      },
+      "data": {
+        "port": "pickup",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0.02,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "65"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "66"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "67"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "68"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "69"
+    },
+    {
+      "parent": "dispersive-wire.unit",
+      "id": "dispersive-wire.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "70"
+    },
+    {
+      "parent": "root",
+      "id": "dispersive-wire-sequence",
+      "type": "sequencer",
+      "name": "4 · dispersive-wire",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "dispersive-wire",
+            "length": 48,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 24,
+                "duration": 0.4,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 25,
+                "duration": 0.4,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 26,
+                "duration": 0.4,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 27,
+                "duration": 0.4,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 28,
+                "duration": 0.4,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 29,
+                "duration": 0.4,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 48,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1950
+          ]
+        }
+      },
+      "incarnation": "71"
+    },
+    {
+      "parent": "root",
+      "id": "dispersive-wire-channel",
+      "type": "mixer.channel",
+      "name": "dispersive-wire",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            1950
+          ]
+        }
+      },
+      "incarnation": "72"
+    },
+    {
+      "parent": "root",
+      "id": "double-course.unit",
+      "type": "instrument",
+      "name": "Double course",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "brightness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "stiffness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "pickup": {
+              "min": 0.02,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            2600
+          ]
+        }
+      },
+      "incarnation": "73"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "74"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.998,
+          1.002
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "75"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.string",
+      "type": "resonator.string.stiff",
+      "name": "string",
+      "parameters": {
+        "pluck": [
+          0.3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "76"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          3.5
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "77"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.control-brightness",
+      "type": "group.input",
+      "name": "brightness",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "brightness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "78"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.control-stiffness",
+      "type": "group.input",
+      "name": "stiffness",
+      "parameters": {
+        "default": [
+          0.15,
+          0.3
+        ]
+      },
+      "data": {
+        "port": "stiffness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "79"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.control-pickup",
+      "type": "group.input",
+      "name": "pickup",
+      "parameters": {
+        "default": [
+          0.18,
+          0.27
+        ]
+      },
+      "data": {
+        "port": "pickup",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0.02,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "80"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "81"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "82"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "83"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "84"
+    },
+    {
+      "parent": "double-course.unit",
+      "id": "double-course.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "85"
+    },
+    {
+      "parent": "root",
+      "id": "double-course-sequence",
+      "type": "sequencer",
+      "name": "5 · double-course",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "double-course",
+            "length": 48,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 32,
+                "duration": 0.4,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 33,
+                "duration": 0.4,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 34,
+                "duration": 0.4,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 35,
+                "duration": 0.4,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 36,
+                "duration": 0.4,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 37,
+                "duration": 0.4,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 48,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            2600
+          ]
+        }
+      },
+      "incarnation": "86"
+    },
+    {
+      "parent": "root",
+      "id": "double-course-channel",
+      "type": "mixer.channel",
+      "name": "double-course",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            2600
+          ]
+        }
+      },
+      "incarnation": "87"
+    },
+    {
+      "parent": "root",
+      "id": "rosin-wash.unit",
+      "type": "instrument",
+      "name": "Rosin wash",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "brightness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "stiffness": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "pickup": {
+              "min": 0.02,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "attack": {
+              "min": 0.01,
+              "max": 2,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "pressure": {
+              "min": 0,
+              "max": 0.12,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            3250
+          ]
+        }
+      },
+      "incarnation": "88"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "89"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          1
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "90"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.string",
+      "type": "resonator.string.stiff",
+      "name": "string",
+      "parameters": {
+        "pluck": [
+          0
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "91"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          1
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "92"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-brightness",
+      "type": "group.input",
+      "name": "brightness",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "brightness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "93"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-stiffness",
+      "type": "group.input",
+      "name": "stiffness",
+      "parameters": {
+        "default": [
+          0.6
+        ]
+      },
+      "data": {
+        "port": "stiffness",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "94"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-pickup",
+      "type": "group.input",
+      "name": "pickup",
+      "parameters": {
+        "default": [
+          0.22
+        ]
+      },
+      "data": {
+        "port": "pickup",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0.02,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "95"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.env",
+      "type": "adsr.curved",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.3
+        ],
+        "decay": [
+          0.4
+        ],
+        "sustain": [
+          0.8
+        ],
+        "release": [
+          0.6
+        ],
+        "attackCurve": [
+          -0.4
+        ],
+        "releaseCurve": [
+          -0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "96"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.3
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 2,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "97"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.friction",
+      "type": "noise.color",
+      "name": "friction",
+      "parameters": {},
+      "data": {
+        "color": "brown"
+      },
+      "metadata": {},
+      "incarnation": "98"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-pressure",
+      "type": "group.input",
+      "name": "pressure",
+      "parameters": {
+        "default": [
+          0.045
+        ]
+      },
+      "data": {
+        "port": "pressure",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.12,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "99"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.excite",
+      "type": "gain",
+      "name": "excite",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "100"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "101"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "102"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "103"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "104"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "105"
+    },
+    {
+      "parent": "rosin-wash.unit",
+      "id": "rosin-wash.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7
+        }
+      },
+      "incarnation": "106"
+    },
+    {
+      "parent": "root",
+      "id": "rosin-wash-sequence",
+      "type": "sequencer",
+      "name": "6 · rosin-wash",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "rosin-wash",
+            "length": 48,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 40,
+                "duration": 0.85,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 41,
+                "duration": 0.85,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 42,
+                "duration": 0.85,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 43,
+                "duration": 0.85,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 44,
+                "duration": 0.85,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 45,
+                "duration": 0.85,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 48,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            3250
+          ]
+        }
+      },
+      "incarnation": "107"
+    },
+    {
+      "parent": "root",
+      "id": "rosin-wash-channel",
+      "type": "mixer.channel",
+      "name": "rosin-wash",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            3250
+          ]
+        }
+      },
+      "incarnation": "108"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "punch-kick.wire-1",
+      "from": "punch-kick.note",
+      "output": "gate",
+      "to": "punch-kick.env",
+      "input": "trigger"
+    },
+    {
+      "id": "punch-kick.wire-2",
+      "from": "punch-kick.control-decay",
+      "output": "out",
+      "to": "punch-kick.env",
+      "input": "decay"
+    },
+    {
+      "id": "punch-kick.wire-3",
+      "from": "punch-kick.control-curve",
+      "output": "out",
+      "to": "punch-kick.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "punch-kick.wire-4",
+      "from": "punch-kick.note",
+      "output": "gate",
+      "to": "punch-kick.pitch-env",
+      "input": "trigger"
+    },
+    {
+      "id": "punch-kick.wire-5",
+      "from": "punch-kick.pitch-env",
+      "output": "out",
+      "to": "punch-kick.sweep",
+      "input": "in"
+    },
+    {
+      "id": "punch-kick.wire-6",
+      "from": "punch-kick.control-sweep",
+      "output": "out",
+      "to": "punch-kick.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "punch-kick.wire-7",
+      "from": "punch-kick.control-tune",
+      "output": "out",
+      "to": "punch-kick.body",
+      "input": "frequency"
+    },
+    {
+      "id": "punch-kick.wire-8",
+      "from": "punch-kick.sweep",
+      "output": "out",
+      "to": "punch-kick.body",
+      "input": "frequency"
+    },
+    {
+      "id": "punch-kick.wire-9",
+      "from": "punch-kick.note",
+      "output": "gate",
+      "to": "punch-kick.click",
+      "input": "gate"
+    },
+    {
+      "id": "punch-kick.wire-10",
+      "from": "punch-kick.body",
+      "output": "out",
+      "to": "punch-kick.sum",
+      "input": "a"
+    },
+    {
+      "id": "punch-kick.wire-11",
+      "from": "punch-kick.click",
+      "output": "out",
+      "to": "punch-kick.sum",
+      "input": "b"
+    },
+    {
+      "id": "punch-kick.wire-12",
+      "from": "punch-kick.sum",
+      "output": "out",
+      "to": "punch-kick.amp",
+      "input": "in"
+    },
+    {
+      "id": "punch-kick.wire-13",
+      "from": "punch-kick.env",
+      "output": "out",
+      "to": "punch-kick.amp",
+      "input": "gain"
+    },
+    {
+      "id": "punch-kick.wire-14",
+      "from": "punch-kick.amp",
+      "output": "out",
+      "to": "punch-kick.velocity",
+      "input": "in"
+    },
+    {
+      "id": "punch-kick.wire-15",
+      "from": "punch-kick.note",
+      "output": "velocity",
+      "to": "punch-kick.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "punch-kick.wire-16",
+      "from": "punch-kick.velocity",
+      "output": "out",
+      "to": "punch-kick.level",
+      "input": "in"
+    },
+    {
+      "id": "punch-kick.wire-17",
+      "from": "punch-kick.control-level",
+      "output": "out",
+      "to": "punch-kick.level",
+      "input": "gain"
+    },
+    {
+      "id": "punch-kick.wire-18",
+      "from": "punch-kick.level",
+      "output": "out",
+      "to": "punch-kick.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-39",
+      "from": "punch-kick-sequence",
+      "to": "punch-kick.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-40",
+      "from": "punch-kick.unit",
+      "to": "punch-kick-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "brush-snare.wire-1",
+      "from": "brush-snare.note",
+      "output": "gate",
+      "to": "brush-snare.env",
+      "input": "trigger"
+    },
+    {
+      "id": "brush-snare.wire-2",
+      "from": "brush-snare.control-decay",
+      "output": "out",
+      "to": "brush-snare.env",
+      "input": "decay"
+    },
+    {
+      "id": "brush-snare.wire-3",
+      "from": "brush-snare.control-curve",
+      "output": "out",
+      "to": "brush-snare.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "brush-snare.wire-4",
+      "from": "brush-snare.noise",
+      "output": "out",
+      "to": "brush-snare.wires",
+      "input": "in"
+    },
+    {
+      "id": "brush-snare.wire-5",
+      "from": "brush-snare.control-cutoff",
+      "output": "out",
+      "to": "brush-snare.wires",
+      "input": "cutoff"
+    },
+    {
+      "id": "brush-snare.wire-6",
+      "from": "brush-snare.note",
+      "output": "gate",
+      "to": "brush-snare.burst",
+      "input": "gate"
+    },
+    {
+      "id": "brush-snare.wire-7",
+      "from": "brush-snare.burst",
+      "output": "out",
+      "to": "brush-snare.body",
+      "input": "excitation"
+    },
+    {
+      "id": "brush-snare.wire-8",
+      "from": "brush-snare.body",
+      "output": "out",
+      "to": "brush-snare.body-level",
+      "input": "in"
+    },
+    {
+      "id": "brush-snare.wire-9",
+      "from": "brush-snare.control-body",
+      "output": "out",
+      "to": "brush-snare.body-level",
+      "input": "gain"
+    },
+    {
+      "id": "brush-snare.wire-10",
+      "from": "brush-snare.wires",
+      "output": "out",
+      "to": "brush-snare.sum",
+      "input": "a"
+    },
+    {
+      "id": "brush-snare.wire-11",
+      "from": "brush-snare.body-level",
+      "output": "out",
+      "to": "brush-snare.sum",
+      "input": "b"
+    },
+    {
+      "id": "brush-snare.wire-12",
+      "from": "brush-snare.sum",
+      "output": "out",
+      "to": "brush-snare.amp",
+      "input": "in"
+    },
+    {
+      "id": "brush-snare.wire-13",
+      "from": "brush-snare.env",
+      "output": "out",
+      "to": "brush-snare.amp",
+      "input": "gain"
+    },
+    {
+      "id": "brush-snare.wire-14",
+      "from": "brush-snare.amp",
+      "output": "out",
+      "to": "brush-snare.velocity",
+      "input": "in"
+    },
+    {
+      "id": "brush-snare.wire-15",
+      "from": "brush-snare.note",
+      "output": "velocity",
+      "to": "brush-snare.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "brush-snare.wire-16",
+      "from": "brush-snare.velocity",
+      "output": "out",
+      "to": "brush-snare.level",
+      "input": "in"
+    },
+    {
+      "id": "brush-snare.wire-17",
+      "from": "brush-snare.control-level",
+      "output": "out",
+      "to": "brush-snare.level",
+      "input": "gain"
+    },
+    {
+      "id": "brush-snare.wire-18",
+      "from": "brush-snare.level",
+      "output": "out",
+      "to": "brush-snare.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-79",
+      "from": "brush-snare-sequence",
+      "to": "brush-snare.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-80",
+      "from": "brush-snare.unit",
+      "to": "brush-snare-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "dust-shaker.wire-1",
+      "from": "dust-shaker.note",
+      "output": "gate",
+      "to": "dust-shaker.env",
+      "input": "trigger"
+    },
+    {
+      "id": "dust-shaker.wire-2",
+      "from": "dust-shaker.control-decay",
+      "output": "out",
+      "to": "dust-shaker.env",
+      "input": "decay"
+    },
+    {
+      "id": "dust-shaker.wire-3",
+      "from": "dust-shaker.control-curve",
+      "output": "out",
+      "to": "dust-shaker.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "dust-shaker.wire-4",
+      "from": "dust-shaker.control-density",
+      "output": "out",
+      "to": "dust-shaker.dust",
+      "input": "density"
+    },
+    {
+      "id": "dust-shaker.wire-5",
+      "from": "dust-shaker.dust",
+      "output": "out",
+      "to": "dust-shaker.ring",
+      "input": "excitation"
+    },
+    {
+      "id": "dust-shaker.wire-6",
+      "from": "dust-shaker.control-tune",
+      "output": "out",
+      "to": "dust-shaker.ring",
+      "input": "frequency"
+    },
+    {
+      "id": "dust-shaker.wire-7",
+      "from": "dust-shaker.ring",
+      "output": "out",
+      "to": "dust-shaker.amp",
+      "input": "in"
+    },
+    {
+      "id": "dust-shaker.wire-8",
+      "from": "dust-shaker.env",
+      "output": "out",
+      "to": "dust-shaker.amp",
+      "input": "gain"
+    },
+    {
+      "id": "dust-shaker.wire-9",
+      "from": "dust-shaker.amp",
+      "output": "out",
+      "to": "dust-shaker.velocity",
+      "input": "in"
+    },
+    {
+      "id": "dust-shaker.wire-10",
+      "from": "dust-shaker.note",
+      "output": "velocity",
+      "to": "dust-shaker.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "dust-shaker.wire-11",
+      "from": "dust-shaker.velocity",
+      "output": "out",
+      "to": "dust-shaker.level",
+      "input": "in"
+    },
+    {
+      "id": "dust-shaker.wire-12",
+      "from": "dust-shaker.control-level",
+      "output": "out",
+      "to": "dust-shaker.level",
+      "input": "gain"
+    },
+    {
+      "id": "dust-shaker.wire-13",
+      "from": "dust-shaker.level",
+      "output": "out",
+      "to": "dust-shaker.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-110",
+      "from": "dust-shaker-sequence",
+      "to": "dust-shaker.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-111",
+      "from": "dust-shaker.unit",
+      "to": "dust-shaker-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "dispersive-wire.wire-1",
+      "from": "dispersive-wire.note",
+      "output": "pitch",
+      "to": "dispersive-wire.tuning",
+      "input": "a"
+    },
+    {
+      "id": "dispersive-wire.wire-2",
+      "from": "dispersive-wire.tuning",
+      "output": "out",
+      "to": "dispersive-wire.string",
+      "input": "frequency"
+    },
+    {
+      "id": "dispersive-wire.wire-3",
+      "from": "dispersive-wire.note",
+      "output": "gate",
+      "to": "dispersive-wire.string",
+      "input": "gate"
+    },
+    {
+      "id": "dispersive-wire.wire-4",
+      "from": "dispersive-wire.control-decay",
+      "output": "out",
+      "to": "dispersive-wire.string",
+      "input": "decay"
+    },
+    {
+      "id": "dispersive-wire.wire-5",
+      "from": "dispersive-wire.control-brightness",
+      "output": "out",
+      "to": "dispersive-wire.string",
+      "input": "brightness"
+    },
+    {
+      "id": "dispersive-wire.wire-6",
+      "from": "dispersive-wire.control-stiffness",
+      "output": "out",
+      "to": "dispersive-wire.string",
+      "input": "stiffness"
+    },
+    {
+      "id": "dispersive-wire.wire-7",
+      "from": "dispersive-wire.control-pickup",
+      "output": "out",
+      "to": "dispersive-wire.string",
+      "input": "pickup"
+    },
+    {
+      "id": "dispersive-wire.wire-8",
+      "from": "dispersive-wire.string",
+      "output": "out",
+      "to": "dispersive-wire.dc",
+      "input": "in"
+    },
+    {
+      "id": "dispersive-wire.wire-9",
+      "from": "dispersive-wire.dc",
+      "output": "out",
+      "to": "dispersive-wire.velocity",
+      "input": "in"
+    },
+    {
+      "id": "dispersive-wire.wire-10",
+      "from": "dispersive-wire.note",
+      "output": "velocity",
+      "to": "dispersive-wire.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "dispersive-wire.wire-11",
+      "from": "dispersive-wire.velocity",
+      "output": "out",
+      "to": "dispersive-wire.level",
+      "input": "in"
+    },
+    {
+      "id": "dispersive-wire.wire-12",
+      "from": "dispersive-wire.control-level",
+      "output": "out",
+      "to": "dispersive-wire.level",
+      "input": "gain"
+    },
+    {
+      "id": "dispersive-wire.wire-13",
+      "from": "dispersive-wire.level",
+      "output": "out",
+      "to": "dispersive-wire.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-140",
+      "from": "dispersive-wire-sequence",
+      "to": "dispersive-wire.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-141",
+      "from": "dispersive-wire.unit",
+      "to": "dispersive-wire-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "double-course.wire-1",
+      "from": "double-course.note",
+      "output": "pitch",
+      "to": "double-course.tuning",
+      "input": "a"
+    },
+    {
+      "id": "double-course.wire-2",
+      "from": "double-course.tuning",
+      "output": "out",
+      "to": "double-course.string",
+      "input": "frequency"
+    },
+    {
+      "id": "double-course.wire-3",
+      "from": "double-course.note",
+      "output": "gate",
+      "to": "double-course.string",
+      "input": "gate"
+    },
+    {
+      "id": "double-course.wire-4",
+      "from": "double-course.control-decay",
+      "output": "out",
+      "to": "double-course.string",
+      "input": "decay"
+    },
+    {
+      "id": "double-course.wire-5",
+      "from": "double-course.control-brightness",
+      "output": "out",
+      "to": "double-course.string",
+      "input": "brightness"
+    },
+    {
+      "id": "double-course.wire-6",
+      "from": "double-course.control-stiffness",
+      "output": "out",
+      "to": "double-course.string",
+      "input": "stiffness"
+    },
+    {
+      "id": "double-course.wire-7",
+      "from": "double-course.control-pickup",
+      "output": "out",
+      "to": "double-course.string",
+      "input": "pickup"
+    },
+    {
+      "id": "double-course.wire-8",
+      "from": "double-course.string",
+      "output": "out",
+      "to": "double-course.dc",
+      "input": "in"
+    },
+    {
+      "id": "double-course.wire-9",
+      "from": "double-course.dc",
+      "output": "out",
+      "to": "double-course.velocity",
+      "input": "in"
+    },
+    {
+      "id": "double-course.wire-10",
+      "from": "double-course.note",
+      "output": "velocity",
+      "to": "double-course.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "double-course.wire-11",
+      "from": "double-course.velocity",
+      "output": "out",
+      "to": "double-course.level",
+      "input": "in"
+    },
+    {
+      "id": "double-course.wire-12",
+      "from": "double-course.control-level",
+      "output": "out",
+      "to": "double-course.level",
+      "input": "gain"
+    },
+    {
+      "id": "double-course.wire-13",
+      "from": "double-course.level",
+      "output": "out",
+      "to": "double-course.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-170",
+      "from": "double-course-sequence",
+      "to": "double-course.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-171",
+      "from": "double-course.unit",
+      "to": "double-course-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "rosin-wash.wire-1",
+      "from": "rosin-wash.note",
+      "output": "pitch",
+      "to": "rosin-wash.tuning",
+      "input": "a"
+    },
+    {
+      "id": "rosin-wash.wire-2",
+      "from": "rosin-wash.tuning",
+      "output": "out",
+      "to": "rosin-wash.string",
+      "input": "frequency"
+    },
+    {
+      "id": "rosin-wash.wire-3",
+      "from": "rosin-wash.note",
+      "output": "gate",
+      "to": "rosin-wash.string",
+      "input": "gate"
+    },
+    {
+      "id": "rosin-wash.wire-4",
+      "from": "rosin-wash.control-decay",
+      "output": "out",
+      "to": "rosin-wash.string",
+      "input": "decay"
+    },
+    {
+      "id": "rosin-wash.wire-5",
+      "from": "rosin-wash.control-brightness",
+      "output": "out",
+      "to": "rosin-wash.string",
+      "input": "brightness"
+    },
+    {
+      "id": "rosin-wash.wire-6",
+      "from": "rosin-wash.control-stiffness",
+      "output": "out",
+      "to": "rosin-wash.string",
+      "input": "stiffness"
+    },
+    {
+      "id": "rosin-wash.wire-7",
+      "from": "rosin-wash.control-pickup",
+      "output": "out",
+      "to": "rosin-wash.string",
+      "input": "pickup"
+    },
+    {
+      "id": "rosin-wash.wire-8",
+      "from": "rosin-wash.note",
+      "output": "gate",
+      "to": "rosin-wash.env",
+      "input": "gate"
+    },
+    {
+      "id": "rosin-wash.wire-9",
+      "from": "rosin-wash.control-attack",
+      "output": "out",
+      "to": "rosin-wash.env",
+      "input": "attack"
+    },
+    {
+      "id": "rosin-wash.wire-10",
+      "from": "rosin-wash.control-pressure",
+      "output": "out",
+      "to": "rosin-wash.friction",
+      "input": "amplitude"
+    },
+    {
+      "id": "rosin-wash.wire-11",
+      "from": "rosin-wash.friction",
+      "output": "out",
+      "to": "rosin-wash.excite",
+      "input": "in"
+    },
+    {
+      "id": "rosin-wash.wire-12",
+      "from": "rosin-wash.env",
+      "output": "out",
+      "to": "rosin-wash.excite",
+      "input": "gain"
+    },
+    {
+      "id": "rosin-wash.wire-13",
+      "from": "rosin-wash.excite",
+      "output": "out",
+      "to": "rosin-wash.string",
+      "input": "excitation"
+    },
+    {
+      "id": "rosin-wash.wire-14",
+      "from": "rosin-wash.string",
+      "output": "out",
+      "to": "rosin-wash.dc",
+      "input": "in"
+    },
+    {
+      "id": "rosin-wash.wire-15",
+      "from": "rosin-wash.dc",
+      "output": "out",
+      "to": "rosin-wash.amp",
+      "input": "in"
+    },
+    {
+      "id": "rosin-wash.wire-16",
+      "from": "rosin-wash.env",
+      "output": "out",
+      "to": "rosin-wash.amp",
+      "input": "gain"
+    },
+    {
+      "id": "rosin-wash.wire-17",
+      "from": "rosin-wash.amp",
+      "output": "out",
+      "to": "rosin-wash.velocity",
+      "input": "in"
+    },
+    {
+      "id": "rosin-wash.wire-18",
+      "from": "rosin-wash.note",
+      "output": "velocity",
+      "to": "rosin-wash.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "rosin-wash.wire-19",
+      "from": "rosin-wash.velocity",
+      "output": "out",
+      "to": "rosin-wash.level",
+      "input": "in"
+    },
+    {
+      "id": "rosin-wash.wire-20",
+      "from": "rosin-wash.control-level",
+      "output": "out",
+      "to": "rosin-wash.level",
+      "input": "gain"
+    },
+    {
+      "id": "rosin-wash.wire-21",
+      "from": "rosin-wash.level",
+      "output": "out",
+      "to": "rosin-wash.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-214",
+      "from": "rosin-wash-sequence",
+      "to": "rosin-wash.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-215",
+      "from": "rosin-wash.unit",
+      "to": "rosin-wash-channel",
+      "input": "in",
+      "output": "audio"
+    }
+  ]
+}

@@ -161,6 +161,9 @@ void test(const char* name, const std::function<void()>& run) {
 #include "metadata_cases.hpp"
 #include "preset_cases.hpp"
 #include "effects_cases.hpp"
+#include "generator_cases.hpp"
+#include "wavetable_cases.hpp"
+#include "percussion_string_cases.hpp"
 #include "follower_cases.hpp"
 #include "virtual_keyboard_cases.hpp"
 #include "mixer_cases.hpp"
@@ -175,6 +178,9 @@ int main() {
         virtual_keyboard_tests();
         dsp_tests();
         effects_tests();
+        generator_tests();
+        wavetable_tests();
+        percussion_string_tests();
         automation_tests();
         sharing_tests();
         metadata_tests();

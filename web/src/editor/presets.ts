@@ -6,7 +6,7 @@ import { layoutDocument } from './layout';
 import { editorMetadata } from './parameters';
 
 export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()) {
-  const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'note', 'osc', 'env', 'gain', 'send', 'channel'].map((key) => [key, freshId()]));
+  const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'channel'].map((key) => [key, freshId()]));
   const ops: Operation[] = [];
   const add = (id: string, type: string, parent: string, x: number, y: number, name: string, data = {}, parameters = {}) => ops.push({ op: 'node.create', id, type, parent, name, data, parameters, metadata: { [EDITOR_METADATA_KEY]: { position: [x, y] } } });
   const wire = (from: string, output: string, to: string, input: string) => ops.push({ op: 'connect', from, output, to, input });
@@ -19,10 +19,10 @@ export function starterInstrument(doc: EngineDocument, types = new Map<string, N
     if (rect && node.id !== 'master' && !editorMetadata(node).position) ops.push({ op: 'node.metadata.set', id: node.id, key: EDITOR_METADATA_KEY, value: { ...editorMetadata(node), position: [rect.x, rect.y] } });
   }
   const y = Math.max(20, ...existing.map(node => { const rect = layout.get(node.id); return rect ? rect.y + rect.height : 0; })) + 80;
-  const presetIds: Record<string, string> = { synth: ids.instrument, note: ids.note, osc: ids.osc, env: ids.env, gain: ids.gain, send: ids.send };
+  const presetIds = Object.fromEntries(starterSynthPreset.graph.nodes.map(node => [node.id, node.id === starterSynthPreset.graph.root ? ids.instrument : freshId()]));
   for (const node of starterSynthPreset.graph.nodes) {
-    ops.push({ op: 'node.create', ...structuredClone(node), id: presetIds[node.id], parent: node.id === 'synth' ? 'root' : presetIds[node.parent],
-      ...(node.id === 'synth' ? { metadata: { [EDITOR_METADATA_KEY]: { position: [500, y] } } } : {}) });
+    ops.push({ op: 'node.create', ...structuredClone(node), id: presetIds[node.id], parent: node.id === starterSynthPreset.graph.root ? 'root' : presetIds[node.parent],
+      ...(node.id === starterSynthPreset.graph.root ? { metadata: { ...structuredClone(node.metadata), [EDITOR_METADATA_KEY]: { ...editorMetadata(node), position: [500, y] } } } : {}) });
   }
   add(ids.keys, 'midi.input', 'root', 80, y, 'Keyboard');
   const bank = initialBank('sequencer');

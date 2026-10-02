@@ -99,18 +99,52 @@ module.exports = async function check(page) {
     await s.sequenceEdit([
       { op: 'node.create', id: 'focus-keys', type: 'midi.input', name: 'Focus keyboard' },
       { op: 'node.create', id: 'input-transpose', type: 'midi.transpose', data: { semitones: 12 } },
+      { op: 'node.create', id: 'edit-group', type: 'group', name: 'Edit while playing' },
+      { op: 'node.create', id: 'edit-gain', type: 'gain', parent: 'edit-group' },
       { op: 'connect', from: 'focus-keys', output: 'out', to: 'input-transpose', input: 'in' },
       { op: 'connect', from: 'input-transpose', output: 'out', to: 'out', input: 'in' },
     ], 'Input routing fixture');
     s.setWorkspace('patch'); s.select('focus-keys');
   });
-  const inputBefore = await page.evaluate(() => JSON.stringify(window.__editor.getState().document));
   await page.evaluate(() => window.__masterMidi.send([0x93, 61, 85]));
   await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '147,73,85'));
+  const heldStart = await page.evaluate(() => window.__masterMidi.received.length);
+  // Selection, empty canvas, group navigation and parameter edits keep held notes
+  // and controllers routed through the original input, across every workspace.
+  await page.evaluate(async () => {
+    const s = window.__editor.getState();
+    s.select('input-transpose'); s.select(null);
+    s.selectMany(['focus-keys', 'input-transpose']);
+    s.navigateToGroup('edit-group'); s.select('edit-gain');
+    await s.setParameter('edit-gain', 'gain', [.75]);
+    s.navigateToGroup('root'); s.openPattern('motion'); s.closePattern();
+    s.setWorkspace('arrange'); s.setWorkspace('live');
+  });
+  await page.getByRole('button', { name: 'Select lane Filter', exact: true }).click();
+  await page.getByRole('button', { name: 'Select Rise on Filter', exact: true }).click();
+  await page.getByRole('button', { name: 'Create pattern in Filter, scene 4', exact: true }).click();
+  assert.equal(await page.evaluate(() => window.__editor.getState().midiTarget), 'focus-keys');
+  assert.equal(await page.getByLabel('Master MIDI destination', { exact: true }).textContent(), '→ Focus keyboard');
+  if (process.env.SQRCTL_TEST_ARTIFACTS) await page.screenshot({ path: require('node:path').resolve(__dirname, '..', process.env.SQRCTL_TEST_ARTIFACTS, 'midi-sticky-destination.png') });
+  await page.evaluate(() => {
+    window.__masterMidi.send([0xb3, 64, 127]);
+    window.__masterMidi.send([0xe3, 0, 80]);
+    window.__masterMidi.send([0x83, 61, 0]);
+    window.__masterMidi.send([0xb3, 64, 0]);
+  });
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '179,64,0'));
+  const heldMessages = await page.evaluate(start => window.__masterMidi.received.slice(start).map(bytes => bytes.join()), heldStart);
+  for (const message of ['179,64,127', '227,0,80', '131,73,0', '179,64,0']) assert.ok(heldMessages.includes(message), message);
+  assert.ok(!heldMessages.includes('179,123,0'), 'ordinary editing must not release held MIDI notes');
+  await page.evaluate(() => { window.__editor.getState().setWorkspace('patch'); window.__masterMidi.send([0x93, 61, 85]); });
+  await page.waitForFunction(() => window.__masterMidi.received.filter(bytes => bytes.join() === '147,73,85').length === 2);
+  const inputBefore = await page.evaluate(() => JSON.stringify(window.__editor.getState().document));
   await page.evaluate(() => window.__editor.getState().select('second'));
   await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '179,123,0'));
   await page.locator('[data-id="focus-keys"] .piano').focus();
   assert.equal(await page.evaluate(() => window.__editor.getState().selected), 'second');
+  assert.equal(await page.evaluate(() => window.__editor.getState().midiTarget), 'focus-keys');
+  await page.evaluate(() => window.__editor.getState().selectMany(['second']));
   assert.equal(await page.evaluate(() => window.__editor.getState().midiTarget), 'focus-keys');
   await page.evaluate(() => {
     window.__masterMidi.send([0x93, 62, 86]);
@@ -168,6 +202,7 @@ module.exports = async function check(page) {
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.take?.state === 'recording');
   const capturePlans = await page.evaluate(() => window.__workletTraffic.plans);
   await page.getByRole('button', { name: 'Select lane Second', exact: true }).click();
+  assert.equal(await page.getByLabel('Master MIDI destination', { exact: true }).textContent(), '→ Bass', 'show the actual pinned recording destination');
   // An explicit input overrides the pinned sequencer and uses its own wires.
   await page.evaluate(() => { const s = window.__editor.getState(); s.setWorkspace('patch'); s.select('focus-keys'); window.__masterMidi.send([0x95, 60, 88]); window.__masterMidi.send([0x85, 60, 0]); });
   await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '149,72,88') && window.__masterMidi.received.some(bytes => bytes.join() === '133,72,0'));
@@ -214,6 +249,18 @@ module.exports = async function check(page) {
   assert.equal((await state()).playing, false);
   assert.equal((await bank()).patterns.at(-1).notes[0].note, 77);
   assert.ok((await bank()).patterns.at(-1).notes[0].duration > 0);
+
+  // Deletion clears a sticky destination; undo must not silently attach the
+  // keyboard to the replacement node, even though its ID is the same.
+  await page.evaluate(async () => {
+    const s = window.__editor.getState();
+    s.selectMidiTarget('focus-keys');
+    await s.deleteNode('focus-keys');
+  });
+  assert.equal(await page.evaluate(() => window.__editor.getState().midiTarget), null);
+  await page.evaluate(() => window.__editor.getState().undo());
+  assert.equal(await page.evaluate(() => window.__editor.getState().midiTarget), null);
+  assert.equal(await page.getByLabel('Master MIDI destination', { exact: true }).textContent(), 'Select a MIDI node');
 
   // Hot unplug relinquishes the master and sends the release to its last destination.
   await page.getByRole('button', { name: 'Select lane Bass', exact: true }).click();

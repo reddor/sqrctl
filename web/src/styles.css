@@ -272,6 +272,7 @@ label {
 .node-keyboard { height: 164px; padding: 10px 12px; border-top: 1px solid var(--border); user-select: none; }
 .keyboard-controls, .octave-controls, .keyboard-hint { display: flex; align-items: center; justify-content: space-between; }
 .keyboard-controls { height: 26px; margin-bottom: 8px; font-size: 11px; color: var(--text-dim); }
+.keyboard-midi-target { color: var(--accent); }
 .octave-controls { gap: 8px; }
 .octave-controls span { min-width: 54px; text-align: center; }
 .octave-controls button { width: 26px; height: 26px; padding: 0; font-size: 16px; }
@@ -689,3 +690,12 @@ label {
 .pattern-footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 750px) { .pattern-heading, .pattern-content, .pattern-footer { padding: 12px; } .pattern-summary { text-align: left; } .pattern-footer { flex-wrap: wrap; } }
 @media (max-width: 1100px) { .pattern-summary { display: none; } .workspace-content > .body { grid-template-columns: 170px minmax(0, 1fr) 320px; } }
+.wavetable-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.wave-frame-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.wave-preview { display: block; width: 100%; height: 100px; background: #121922; border-radius: 6px; }
+.wave-preview polyline { fill: none; stroke: #56c08a; stroke-width: 1.5; }
+.wave-preview .wave-zero { stroke: #38414f; }
+.harmonic-bars { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); height: 90px; margin-top: 10px; background: linear-gradient(transparent 49%, #38414f 50%, transparent 51%); }
+.harmonic-bars input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 100%; height: 90px; min-width: 0; margin: 0; padding: 0; accent-color: #56c08a; }
+.wave-harmonic-value { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 8px 0; }
+.wave-harmonic-value input { width: 74px; }

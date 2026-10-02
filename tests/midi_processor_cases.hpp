@@ -61,6 +61,7 @@ void midi_processor_tests() {
         PlanSpec plan;
         plan.instruments.emplace_back().key = 1;
         auto bytes = encode_plan(plan);
+        bytes.resize(bytes.size() - 4); // Before v13 there was no wavetable bank table.
         // Empty root: header (32), op/output counts (8), instrument count (4), key/voices (12).
         bytes.erase(bytes.begin() + 56, bytes.begin() + 60);
         bytes[4] = 10;

@@ -51,7 +51,8 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.current = op.value;
         s.random = uint32_t(op.key ^ (op.key >> 32)) | 1;
         const size_t count = (op.kernel == Kernel::delay || op.kernel == Kernel::fixed_delay ||
-                             op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb) ? op.arg
+                             op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::reverb) ? op.arg
+                             : op.kernel == Kernel::modal_resonator ? op.arg * 5
                              : op.kernel == Kernel::feedback_read ? feedback_quantum
                                                                   : 0;
         memory += count * 3;
@@ -61,13 +62,13 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.stamps.resize(count);
     }
 }
-void validate_program(const Program& p, size_t instruments, size_t samples, uint64_t& ops, float sr) {
+void validate_program(const Program& p, size_t instruments, size_t samples, size_t wavetables, uint64_t& ops, float sr) {
     ops += p.ops.size();
     if (p.ops.size() > max_operations || ops > 65536 || p.outputs.size() > max_channels)
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::mixer_send) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::stiff_string) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
@@ -76,14 +77,16 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
                 throw std::runtime_error("Invalid instruction dependency");
         if (op.kernel == Kernel::delay && (op.arg < 2 || op.arg > 384001))
             throw std::runtime_error("Invalid delay capacity");
-        if ((op.kernel == Kernel::fixed_delay || op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb) && (op.arg < 2 || op.arg > 384001))
+        if ((op.kernel == Kernel::fixed_delay || op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::reverb) && (op.arg < 2 || op.arg > 384001))
             throw std::runtime_error("Invalid effect capacity");
         if (op.kernel == Kernel::limiter_gain && op.arg > 3840)
             throw std::runtime_error("Invalid limiter lookahead");
         if ((op.kernel == Kernel::follower || op.kernel == Kernel::saturator) && op.arg > 1)
             throw std::runtime_error("Invalid effect mode");
-        if (op.kernel == Kernel::lfo && op.arg > 3)
+        if ((op.kernel == Kernel::lfo || op.kernel == Kernel::colored_noise) && op.arg > 3)
             throw std::runtime_error("Invalid LFO mode");
+        if (op.kernel == Kernel::modal_resonator && (op.arg < 1 || op.arg > 16))
+            throw std::runtime_error("Invalid modal mode count");
         if (op.kernel == Kernel::mixer_pan && op.arg > 3)
             throw std::runtime_error("Invalid mixer pan layout");
         if (op.kernel == Kernel::reverb && (op.arg != uint32_t(sr * .2f) + 16 || op.value < 0 || op.value >= 32))
@@ -92,6 +95,8 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
             throw std::runtime_error("Invalid instrument reference");
         if (op.kernel == Kernel::sample && op.arg >= samples)
             throw std::runtime_error("Invalid sample reference");
+        if (op.kernel == Kernel::wavetable && op.arg >= wavetables)
+            throw std::runtime_error("Invalid wavetable reference");
         if (op.kernel == Kernel::svf && op.arg > 3)
             throw std::runtime_error("Invalid filter mode");
         if ((op.kernel == Kernel::external || op.kernel == Kernel::audio_input) && op.arg >= 32)
@@ -122,21 +127,35 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         throw std::runtime_error("Invalid master BPM reference");
     if (!std::isfinite(spec.sample_rate) || spec.sample_rate < 8000 || spec.sample_rate > 192000 ||
         spec.instruments.size() > 32 || spec.routes.size() > 512 || spec.sequences.size() > 64 ||
-        spec.samples.size() > 128)
+        spec.samples.size() > 128 || spec.wavetables.size() > 32)
         throw std::runtime_error("Invalid plan limits");
     uint64_t operations = 0;
     size_t memory = 0;
-    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), operations, spec.sample_rate);
+    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate);
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
             throw std::runtime_error("Invalid instrument capacity");
         if (!std::isfinite(instrument.pitch_bend_range) || instrument.pitch_bend_range < 0 ||
             instrument.pitch_bend_range > 96)
             throw std::runtime_error("Invalid instrument pitch bend range");
-        validate_program(instrument.program, 0, spec.samples.size(), operations, spec.sample_rate);
+        validate_program(instrument.program, 0, spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate);
         operations += uint64_t(instrument.program.ops.size()) * (instrument.voices - 1);
         if (operations > 65536)
             throw std::runtime_error("Voice state capacity exceeded");
+    }
+    for (const auto& bank : spec.wavetables) {
+        if (bank.frames.empty() || bank.frames.size() > 8)
+            throw std::runtime_error("Invalid wavetable frame count");
+        WavetableRuntime runtime;
+        runtime.frames = uint32_t(bank.frames.size());
+        runtime.samples.resize(bank.frames.size() * wavetable_stride * wavetable_bands);
+        for (size_t frame = 0; frame < bank.frames.size(); ++frame) {
+            for (auto harmonic : bank.frames[frame])
+                if (harmonic == -32768) throw std::runtime_error("Invalid wavetable harmonic");
+            generate_wavetable(runtime.samples.data() + frame * wavetable_stride * wavetable_bands,
+                               bank.frames[frame].data(), sine_table.data());
+        }
+        wavetable_banks.push_back(std::move(runtime));
     }
     auto collect_parameters = [&](Program& program) {
         program.calls.clear();
@@ -228,10 +247,11 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
             bind_buffers(def.program, inst.shared_values, inst.shared_buffers, analysis.uniform);
         }
         for (uint32_t op = 0; op < def.program.ops.size(); ++op)
-            if (def.program.ops[op].kernel == Kernel::envelope || def.program.ops[op].kernel == Kernel::adsr)
+            if (def.program.ops[op].kernel == Kernel::envelope || def.program.ops[op].kernel == Kernel::adsr ||
+                def.program.ops[op].kernel == Kernel::curved_adsr || def.program.ops[op].kernel == Kernel::percussion_envelope)
                 inst.envelopes.push_back(op);
         for (const auto& op : def.program.ops)
-            inst.has_tails |= op.kernel == Kernel::string_resonator || op.kernel == Kernel::delay || op.kernel == Kernel::reverb;
+            inst.has_tails |= op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::percussion_envelope || op.kernel == Kernel::delay || op.kernel == Kernel::reverb || op.kernel == Kernel::modal_resonator || op.kernel == Kernel::burst;
         inst.voices.resize(def.voices);
         for (uint32_t v = 0; v < def.voices; ++v) {
             auto& voice = inst.voices[v];
@@ -783,7 +803,7 @@ void Renderer::midi(const Event& input) noexcept {
                 for (size_t i = 0; i < program.ops.size(); ++i) {
                     if (program.ops[i].kernel != Kernel::parameter)
                         voice->states[i].current = 0;
-                    if (program.ops[i].kernel == Kernel::noise || program.ops[i].kernel == Kernel::string_resonator || program.ops[i].kernel == Kernel::random_smooth) {
+                    if (program.ops[i].kernel == Kernel::noise || program.ops[i].kernel == Kernel::string_resonator || program.ops[i].kernel == Kernel::random_smooth || program.ops[i].kernel == Kernel::burst || program.ops[i].kernel == Kernel::colored_noise || program.ops[i].kernel == Kernel::dust || program.ops[i].kernel == Kernel::stiff_string) {
                         // Silent release padding depends on block boundaries. Seed each
                         // new note independently so that padding cannot alter its sound.
                         const uint64_t seed = program.ops[i].key ^ (note_age * 0x9e3779b97f4a7c15ull);
@@ -1085,6 +1105,7 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
                            uint32_t frames, const float* const* external) noexcept {
     const float sr = active_->spec.sample_rate;
     const auto* sine_table = active_->sine_table.data();
+    const auto& wavetable_banks = active_->wavetable_banks;
     const std::array<float, render_quantum> zero{};
     for (const auto i : calls) {
         const auto& op = p.ops[i];

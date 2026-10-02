@@ -33,8 +33,8 @@ constexpr const char* names[] = {"constant",      "parameter",
                                  "allpass",       "reverb",
                                  "mixer_pan",     "mixer_level",
                                  "mixer_gate",    "mixer_solo",
-                                 "mixer_send"};
-static_assert(std::size(names) == size_t(Kernel::mixer_send) + 1 && std::size(names) < 64);
+                                 "mixer_send", "phase_oscillator", "morph_oscillator", "burst", "modal_resonator", "wavetable", "curved_adsr", "colored_noise", "dust", "percussion_envelope", "stiff_string"};
+static_assert(std::size(names) == size_t(Kernel::stiff_string) + 1 && std::size(names) < 64);
 void require(bool value, const char* message) {
     if (!value)
         throw std::runtime_error(message);
@@ -118,8 +118,9 @@ void bake_midi(const PlanSpec& input, uint32_t frames, const std::map<uint64_t, 
 }
 uint32_t memory_size(const Op& op) {
     return op.kernel == Kernel::delay || op.kernel == Kernel::fixed_delay ||
-                   op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb
+                   op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::reverb
                ? op.arg
+           : op.kernel == Kernel::modal_resonator ? op.arg * 5
            : op.kernel == Kernel::feedback_read ? feedback_quantum
                                                 : 0;
 }
@@ -177,6 +178,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
             targets[processor.target] = target_count++;
     uint8_t arities[std::size(names)]{};
     std::set<Kernel> kernels;
+    std::vector<WavetableSpec> wave_banks;
     TinyExport result;
     result.frames = frames;
     uint64_t index_count = 0, voice_count = 0;
@@ -191,6 +193,12 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         result.operations += uint32_t(p.ops.size());
         result.state_instances += p.ops.size() * voices;
         for (auto& op : p.ops) {
+            if (op.kernel == Kernel::wavetable) {
+                const auto& bank = input.wavetables[op.arg];
+                const auto found = std::find(wave_banks.begin(), wave_banks.end(), bank);
+                op.arg = uint32_t(found - wave_banks.begin());
+                if (found == wave_banks.end()) wave_banks.push_back(bank);
+            }
             require(op.kernel != Kernel::audio_input, "Tiny export cannot depend on live audio input");
             require(op.kernel != Kernel::sample, "Tiny export does not yet package sample assets");
             if (op.kernel == Kernel::parameter) {
@@ -366,7 +374,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
             if (op.arg)
                 data.integer(op.arg);
             if (op.kernel == Kernel::noise || op.kernel == Kernel::string_resonator ||
-                op.kernel == Kernel::random_smooth)
+                op.kernel == Kernel::random_smooth || op.kernel == Kernel::burst || op.kernel == Kernel::colored_noise || op.kernel == Kernel::dust || op.kernel == Kernel::stiff_string)
                 data.integer(uint32_t(op.key ^ (op.key >> 32)));
         }
         data.integer(uint32_t(p.outputs.size()));
@@ -428,8 +436,22 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         }
     }
     require(curve_count <= 65535 && target_count <= 65535, "Tiny export exceeds curve/parameter capacity");
-    result.data_bytes = uint32_t(data.data.size() + events.data.size() + control_events.data.size() + constants.size() * sizeof(float) +
-                                 std::size(arities));
+    // Trailing entries for unused kernel families need not ship with a song.
+    const size_t arity_count = kernels.empty() ? 1 : size_t(*kernels.rbegin()) + 1;
+    Bytes wave_data;
+    for (const auto& bank : wave_banks) {
+        wave_data.byte(uint8_t(bank.frames.size()));
+        result.wavetable_description_bytes += uint32_t(bank.frames.size()) * 64;
+        result.wavetable_table_bytes += uint32_t(bank.frames.size()) * 2049 * 6 * sizeof(float);
+        for (const auto& frame : bank.frames)
+            for (auto harmonic : frame) {
+                const auto bits = uint16_t(harmonic);
+                wave_data.byte(uint8_t(bits)); wave_data.byte(uint8_t(bits >> 8));
+            }
+    }
+    result.wavetable_banks = uint32_t(wave_banks.size());
+    result.data_bytes = uint32_t(wave_data.data.size() + data.data.size() + events.data.size() + control_events.data.size() + constants.size() * sizeof(float) +
+                                 arity_count);
     std::ostringstream definitions;
     definitions << "#define SQRCTL_TINY 1\n";
     for (auto kernel : kernels)
@@ -446,6 +468,8 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     define("CONTROL_EVENTS", controls.size());
     define("LANE_COUNT", plan.automation.size());
     define("CURVE_COUNT", curve_count);
+    define("WAVETABLES", wave_banks.size());
+    define("WAVE_SAMPLES", result.wavetable_table_bytes / sizeof(float));
     storage("OPS", result.operations);
     storage("INDICES", index_count);
     storage("STATES", result.state_instances);
@@ -461,8 +485,8 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     storage("TARGETS", target_count);
     std::ostringstream tables;
     tables << "const uint8_t arities[] = {";
-    for (auto a : arities)
-        tables << unsigned(a) << ',';
+    for (size_t k = 0; k < arity_count; ++k)
+        tables << unsigned(arities[k]) << ',';
     tables << "};\n";
     tables << "const float constants[] = {";
     if (constants.empty())
@@ -472,6 +496,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     tables << "};\n";
     bytes_source(tables, "song_data", data.data);
     bytes_source(tables, "song_events", events.data);
+    if (!wave_banks.empty()) bytes_source(tables, "wave_data", wave_data.data);
     if (!controls.empty()) bytes_source(tables, "song_controls", control_events.data);
     result.source = tiny_sources::runtime;
     std::string support = tiny_sources::support, cases = tiny_sources::cases,

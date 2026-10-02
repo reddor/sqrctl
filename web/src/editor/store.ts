@@ -165,7 +165,7 @@ interface EditorState {
   saveDocument(): string;
 }
 
-function controlMidiNode(state: EditorState) {
+export function controlMidiNode(state: EditorState) {
   const selected = state.document?.nodes.find(n => n.id === state.midiTarget);
   // An explicit input/piano target uses its wires, including capture routes.
   if (selected?.type === 'midi.input') return selected;
@@ -323,9 +323,16 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const publishDocument = () => {
     const document = structuredCloneSafe(model.document);
+    const midiTarget = get().document?.nodes.find(n => n.id === get().midiTarget);
     const currentGroup = survivingGroup(document, get().document, get().currentGroup);
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
     set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    // A sticky destination survives navigation and edits, but never a replacement
+    // node with the same ID (including document loads and undoing a deletion).
+    if (midiTarget && !document?.nodes.some(n => n.id === midiTarget.id && n.incarnation === midiTarget.incarnation && n.type === midiTarget.type)) {
+      set({ midiTarget: null });
+      void get().sendControlMidi(null);
+    }
     if (document) midi?.reconcile(document);
     if (document) {
       const key = contentKey(document);
@@ -344,6 +351,7 @@ export const useEditor = create<EditorState>((set, get) => {
       catch (error) { reportError(error); }
     },
     selectMidiTarget(id) {
+      if (id !== null && !get().document?.nodes.some(n => n.id === id && ['sequencer', 'midi.input'].includes(n.type))) return;
       if (id === get().midiTarget) return;
       const previous = controlMidiNode(get());
       set({ midiTarget: id });
@@ -458,7 +466,7 @@ export const useEditor = create<EditorState>((set, get) => {
     recordingTarget: null,
     committedTake: null,
     sequenceEdit(operations, label) { return sendTransaction(operations, label); },
-    openPattern(id, patternId) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); get().selectMidiTarget(node.type === 'sequencer' ? id : null); set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0]?.id ?? null : null) }); } },
+    openPattern(id, patternId) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); if (node.type === 'sequencer') get().selectMidiTarget(id); set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0]?.id ?? null : null) }); } },
     async launchPatterns(actions, quantization = 4) {
       try {
         if (!client) return;
@@ -880,9 +888,11 @@ export const useEditor = create<EditorState>((set, get) => {
 
     selectMany(ids) {
       const unique = [...new Set(ids)].filter((id) => id !== 'root' && get().document?.nodes.some((n) => n.id === id && n.parent === get().currentGroup));
-      const selected = get().document?.nodes.find(n => n.id === unique.at(-1));
-      get().selectMidiTarget(selected && ['sequencer', 'midi.input'].includes(selected.type) ? selected.id : null);
       if (unique.length === get().selectedIds.length && unique.every((id, i) => get().selectedIds[i] === id)) return;
+      // Editing other nodes or deselecting must not interrupt the keyboard.
+      // Ignore repeated canvas selection notifications after focusing a piano.
+      const selected = get().document?.nodes.find(n => n.id === unique.at(-1));
+      if (selected && ['sequencer', 'midi.input'].includes(selected.type)) get().selectMidiTarget(selected.id);
       selectionVersion++;
       set({ selectedIds: unique, selected: unique.at(-1) ?? null });
     },
@@ -891,7 +901,6 @@ export const useEditor = create<EditorState>((set, get) => {
       if (id === get().currentGroup || !groupPath(get().document, id).length) return;
       selectionVersion++;
       set({ currentGroup: id, selectedIds: [], selected: null });
-      get().selectMidiTarget(null);
     },
     async play() {
       if (get().recordArmed) { await get().recordPerformance(get().recordingTarget?.nodeId); return; }

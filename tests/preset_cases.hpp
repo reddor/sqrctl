@@ -1,5 +1,20 @@
 #include "sqrctl/preset.hpp"
 void preset_tests() {
+    test("MIDI generator presets require an outside-instrument context", [] {
+        for (const auto* type : {"midi.note", "midi.arpeggiator"}) {
+            Engine e;
+            edit(e, Json::array({node("g", "group"), node("generator", type, Json::object(), "g"),
+                                 node("send", "group.output", Json::object(), "g", {{"port", "out"}, {"kind", "midi"}}),
+                                 wire("a", "generator", "out", "send", "in"), node("synth", "instrument")}));
+            const auto preset = call(e, "preset.capture", {{"nodeId", "g"}, {"presetId", "midi"}, {"title", "MIDI"}}).at("result").at("preset");
+            CHECK(preset.at("requirements").at("context") == "outside-instrument");
+            CHECK(call(e, "preset.validate", {{"preset", preset}}).at("ok") == true);
+            CHECK(call(e, "preset.instantiate", {{"preset", preset}}).at("ok") == true);
+            const auto before = e.document().json();
+            CHECK(call(e, "preset.instantiate", {{"preset", preset}, {"parent", "synth"}}, "test", false).at("ok") == false);
+            CHECK(e.document().json() == before);
+        }
+    });
     test("presets capture and instantiate wired automation without target references", [] {
         Engine e;
         edit(e, Json::array({node("g", "group"),
