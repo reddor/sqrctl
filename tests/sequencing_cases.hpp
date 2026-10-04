@@ -21,7 +21,114 @@ void launch(Renderer& r, uint64_t source, const char* pattern, double quantum = 
     e.value = float(quantum);
     CHECK(r.enqueue(e));
 }
+void live_graph(Engine& e) {
+    auto bank = note_bank();
+    bank["clips"] = {{{"id", "arr"}, {"pattern", "a"}, {"beat", 0}, {"length", 16}}};
+    const Json motion = {{"patterns", {{{"id", "curve"}, {"length", 1}, {"points", {point(0, {.8})}}}}},
+                         {"slots", {"curve"}}, {"clips", Json::array()}, {"idle", {.2}}};
+    edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", bank),
+                         node("silent", "sequencer", Json::object(), "root", bank),
+                         node("motion", "automation", Json::object(), "root", motion),
+                         node("out", "midi.output"), node("audio", "audio.output"),
+                         wire("seq-out", "seq", "out", "out", "in"),
+                         wire("silent-out", "silent", "out", "out", "in"),
+                         wire("cv", "motion", "out", "audio", "in")}));
+    call(e, "sequencer.launch", {{"quantization", 0}, {"actions", {
+        {{"nodeId", "seq"}, {"patternId", "b"}}, {{"nodeId", "silent"}, {"action", "stop"}},
+        {{"nodeId", "motion"}, {"patternId", "curve"}}}}});
+}
+Json live_status(Engine& e) {
+    e.service();
+    return call(e, "status").at("result").at("sequencing").at("lanes");
+}
 void sequencing_tests() {
+    test("stopping and resuming preserves Live patterns, stopped lanes and queued scene boundaries", [] {
+        Engine e;
+        live_graph(e);
+        CHECK(std::abs(render(*e.renderer(), 6000)[0][0] - .8f) < 1e-6);
+        const auto played = midi_events(*e.renderer());
+        CHECK(played.size() == 1 && ((played[0].data >> 8) & 127) == 67);
+        call(e, "sequencer.launch", {{"quantization", 1}, {"actions", {{{"nodeId", "seq"}, {"patternId", "a"}}}}});
+        render(*e.renderer(), 1);
+        const auto before = live_status(e);
+        CHECK(before["seq"]["queued"]["start"] == 1);
+        call(e, "transport", {{"action", "stop"}});
+        const auto beat = e.renderer()->beat();
+        CHECK(std::abs(render(*e.renderer(), 1000)[0][0] - .8f) < 1e-6);
+        CHECK(!e.renderer()->playing() && e.renderer()->beat() == beat);
+        CHECK(live_status(e) == before);
+        midi_events(*e.renderer()); // Transport releases device notes immediately.
+        call(e, "transport", {{"action", "play"}});
+        render(*e.renderer(), 17999);
+        CHECK(midi_events(*e.renderer()).empty());
+        CHECK(live_status(e)["seq"]["patternId"] == "b");
+        render(*e.renderer(), 1);
+        const auto notes = midi_events(*e.renderer());
+        CHECK(notes.size() == 1 && ((notes[0].data >> 8) & 127) == 60);
+        const auto after = live_status(e);
+        CHECK(after["seq"]["patternId"] == "a" && !after["seq"].contains("queued"));
+        CHECK(after["silent"]["mode"] == 2 && after["motion"]["patternId"] == "curve");
+    });
+    test("routing changes preserve Live selection, launch phase and pending actions", [] {
+        Engine e;
+        live_graph(e);
+        render(*e.renderer(), 2400);
+        midi_events(*e.renderer());
+        call(e, "sequencer.launch", {{"quantization", 2}, {"actions", {{{"nodeId", "motion"}, {"action", "stop"}}}}});
+        render(*e.renderer(), 1);
+        const auto before = live_status(e);
+        edit(e, Json::array({node("keys", "midi.input"), wire("keys-out", "keys", "out", "out", "in")}));
+        CHECK(std::abs(render(*e.renderer(), 1)[0][0] - .8f) < 1e-6);
+        CHECK(live_status(e) == before);
+        midi_events(*e.renderer());
+        render(*e.renderer(), 21600);
+        const auto notes = midi_events(*e.renderer());
+        CHECK(notes.size() == 1 && (notes[0].data & 0xf0) == 0x90 && ((notes[0].data >> 8) & 127) == 67);
+        CHECK(notes[0].frame == 24000);
+        call(e, "transport", {{"action", "stop"}});
+        render(*e.renderer(), 1);
+        edit(e, Json::array({{{"op", "node.delete"}, {"id", "keys"}}}));
+        render(*e.renderer(), 1);
+        CHECK(live_status(e) == before);
+        call(e, "transport", {{"action", "play"}});
+        const auto audio = render(*e.renderer(), 24000);
+        CHECK(std::abs(audio[0].back() - .2f) < 1e-6);
+        CHECK(live_status(e)["motion"]["mode"] == 2);
+        call(e, "sequencer.launch", {{"quantization", 0}, {"actions", {{{"nodeId", "seq"}, {"action", "return"}}}}});
+        render(*e.renderer(), 24000);
+        const auto returned = midi_events(*e.renderer());
+        CHECK(live_status(e)["seq"]["mode"] == 0);
+        CHECK(std::any_of(returned.begin(), returned.end(), [](const auto& n) { return (n.data & 0xf0) == 0x90 && ((n.data >> 8) & 127) == 60; }));
+    });
+    test("editing a playing pattern keeps Live mode and deleting it stops instead of returning to Arrange", [] {
+        Engine e;
+        live_graph(e);
+        render(*e.renderer(), 2400);
+        midi_events(*e.renderer());
+        const auto before = live_status(e);
+        auto bank = e.document().nodes.at("seq").data;
+        bank["patterns"][1]["notes"][0]["note"] = 72;
+        auto motion = e.document().nodes.at("motion").data;
+        motion["patterns"][0]["points"][0]["values"] = {.6};
+        edit(e, Json::array({{{"op", "node.data"}, {"id", "seq"}, {"data", bank}},
+                             {{"op", "node.data"}, {"id", "motion"}, {"data", motion}}}));
+        CHECK(std::abs(render(*e.renderer(), 21601)[0][0] - .6f) < 1e-6);
+        const auto notes = midi_events(*e.renderer());
+        CHECK(live_status(e) == before);
+        CHECK(notes.size() == 2 && (notes[0].data & 0xf0) == 0x80 && ((notes[0].data >> 8) & 127) == 67);
+        CHECK((notes[1].data & 0xf0) == 0x90 && ((notes[1].data >> 8) & 127) == 72 && notes[1].frame == 24000);
+        call(e, "sequencer.launch", {{"quantization", 2}, {"actions", {{{"nodeId", "seq"}, {"patternId", "b"}}}}});
+        render(*e.renderer(), 1);
+        bank["patterns"].erase(1); bank["slots"][1] = nullptr;
+        edit(e, Json::array({{{"op", "node.data"}, {"id", "seq"}, {"data", bank}}}));
+        render(*e.renderer(), 1);
+        auto status = live_status(e);
+        CHECK(status["seq"]["mode"] == 2 && status["seq"]["queued"]["mode"] == 2);
+        midi_events(*e.renderer());
+        render(*e.renderer(), 48000);
+        CHECK(midi_events(*e.renderer()).empty());
+        CHECK(live_status(e)["seq"]["mode"] == 2);
+    });
     test("empty pattern banks keep silent MIDI and the automation idle width", [] {
         Engine e;
         const Json empty = {{"patterns", Json::array()}, {"slots", {nullptr}}, {"clips", Json::array()}};

@@ -31,6 +31,19 @@ module.exports = async (page, artifacts) => {
   await page.waitForFunction(row => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[row] === 'p', rows - 1);
   assert.ok(await page.locator('.live-grid tbody tr').count() >= rows + 2, 'Dropping creates fresh trailing scenes');
   await undo();
+  await page.keyboard.down('Control');
+  try { await source.dragTo(page.getByRole('button', { name: 'Create pattern in Bass, scene 3', exact: true })); }
+  finally { await page.keyboard.up('Control'); }
+  await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns.length === 2);
+  const duplicate = (await bank('seq')).slots[2];
+  assert.notEqual(duplicate, 'p', 'Ctrl-drag creates an independent pattern');
+  await page.getByRole('button', { name: 'Delete Pulse copy on Bass', exact: true }).click();
+  await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[2] === null);
+  assert.deepEqual((await bank('seq')).slots.slice(0, 2), ['p', 'p']);
+  assert.equal((await bank('seq')).clips.length, 1, 'Deleting a duplicate preserves the original arrangement');
+  await undo();
+  assert.equal((await bank('seq')).slots[2], duplicate);
+  await undo();
   await page.getByRole('button', { name: 'Delete Pulse on Bass', exact: true }).first().click();
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns.length === 0);
   assert.deepEqual((await bank('seq')).slots, [null, null]);
@@ -44,7 +57,37 @@ module.exports = async (page, artifacts) => {
   await page.getByRole('button', { name: 'Close editor', exact: true }).click();
   assert.equal((await bank('motion')).patterns[0].points[0].values.length, 2);
   await healthy();
+  const waitModes = (seq, motion) => page.waitForFunction(({ seq, motion }) => {
+    const lanes = window.__editor.getState().engineStatus.sequencing.lanes;
+    return lanes.seq?.mode === seq && lanes.motion?.mode === motion;
+  }, { seq, motion });
+  await page.getByRole('button', { name: 'Launch scene 1', exact: true }).click();
+  await waitModes(1, 1);
+  const playing = await page.evaluate(() => window.__editor.getState().engineStatus.sequencing.lanes);
+  await page.evaluate(() => window.__editor.getState().stop());
+  await page.waitForFunction(() => !window.__editor.getState().playing);
+  await waitModes(1, 1);
   await page.evaluate(() => window.__editor.getState().play());
+  await waitModes(1, 1);
+  assert.deepEqual(await page.evaluate(() => window.__editor.getState().engineStatus.sequencing.lanes), playing, 'Resume preserves Live pattern and phase');
+  await page.evaluate(() => window.__editor.getState().sequenceEdit([
+    { op: 'node.create', id: 'midi-out', type: 'midi.output' },
+    { op: 'connect', id: 'seq-out', from: 'seq', output: 'out', to: 'midi-out', input: 'in' },
+  ], 'Connect MIDI output'));
+  await page.waitForFunction(() => window.__editor.getState().engineStatus.activeRevision === window.__editor.getState().document.revision);
+  await waitModes(1, 1);
+  assert.deepEqual(await page.evaluate(() => window.__editor.getState().engineStatus.sequencing.lanes), playing, 'Node and routing edits preserve Live playback');
+  await undo();
+  await waitModes(1, 1);
+  await page.getByRole('button', { name: 'Launch scene 2', exact: true }).click();
+  await waitModes(1, 2);
+  await page.getByRole('button', { name: 'Launch scene 3', exact: true }).click();
+  await waitModes(2, 2);
+  await page.evaluate(() => window.__editor.getState().stop());
+  await page.waitForFunction(() => !window.__editor.getState().playing);
+  await waitModes(2, 2);
+  await page.evaluate(() => window.__editor.getState().play());
+  await waitModes(2, 2);
   await page.getByRole('button', { name: 'Launch Pulse on Bass', exact: true }).first().click();
   await page.getByRole('button', { name: 'Stop all channels', exact: true }).click();
   await page.waitForFunction(() => ['seq', 'motion'].every(id => window.__editor.getState().engineStatus.sequencing.lanes[id]?.mode === 2));

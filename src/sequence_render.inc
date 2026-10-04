@@ -10,7 +10,7 @@ void Renderer::performance(PerformanceKind kind, uint64_t source, const ClipPlay
     if (!performance_->push(event))
         performance_overflow_.store(true, std::memory_order_release);
 }
-void Renderer::reset_players(bool interrupted) noexcept {
+void Renderer::reset_players(bool interrupted, bool preserve_live) noexcept {
     if (recording_) {
         if (interrupted)
             performance(PerformanceKind::overflow);
@@ -19,11 +19,15 @@ void Renderer::reset_players(bool interrupted) noexcept {
     }
     if (active_) {
         for (auto& state : active_->midi_processors) state.inhibited = interrupted;
-        std::fill(active_->sequences.begin(), active_->sequences.end(), SequenceRuntime{});
+        for (auto& state : active_->sequences) {
+            const auto player = state.player;
+            state = {};
+            if (preserve_live) state.player = player;
+        }
         for (auto& lane : active_->automation)
-            lane.player = {};
+            if (!preserve_live) lane.player = {};
     }
-    performance(PerformanceKind::reset);
+    if (!preserve_live) performance(PerformanceKind::reset);
 }
 void Renderer::sequence_event(const Sequence& sequence, SequenceRuntime& state,
                               const SequenceEvent& note) noexcept {

@@ -428,7 +428,7 @@ class Renderer {
     void release_sequence(uint64_t, SequenceRuntime&) noexcept;
     void performance(PerformanceKind, uint64_t source = 0, const ClipPlayer* player = nullptr) noexcept;
     void clip_players(uint32_t&) noexcept;
-    void reset_players(bool interrupted = false) noexcept;
+    void reset_players(bool interrupted = false, bool preserve_live = false) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,
                      const std::vector<float*>&, CoefficientBank&, Voice*, const float* const*, uint32_t,
                      uint32_t, uint32_t, const float* const*) noexcept;

@@ -107,12 +107,16 @@ Live fills the workspace with scrollable scene rows and sticky lane controls.
 Channels stay 120 pixels wide; a faint grid continues across unused space, with
 **Add channel** beside the last lane to create another instrument and sequencer.
 Drop a pattern into an empty row to build a scene; more empty rows appear after
-the last occupied scene. Ctrl/Cmd-drag copies. Use **×**, **Delete pattern**, or
+the last occupied scene. Ctrl/Cmd-drag creates an independent duplicate. Scene
+launches stop lanes with empty slots at the same boundary as populated slots;
+an entirely empty scene stops all lanes. Use **×**, **Delete pattern**, or
 Delete/Backspace on the selected pattern to delete it and all its Live slots and
 arrangement clips, including the last pattern in a lane. **Clear slot** removes
 only that placement. Undo restores either edit. **Stop all channels** stops all
 note and automation lanes at the selected launch boundary while keeping the
 transport running; **Return all to arrangement** resumes arrangement playback.
+Transport Stop preserves Live selections and queued launches for resuming.
+Pattern and routing edits also preserve Live state on surviving lanes.
 
 In the piano roll, the mouse wheel or trackpad scrolls the notes and piano keys
 vertically through the full MIDI pitch range. **Shift-scroll** pans through

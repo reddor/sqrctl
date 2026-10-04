@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
-import { bankFor, deletePatternOperations, dropSlotOperations, isSequencingNode, liveSceneRows, musicalId, newPattern, PATTERN_MIME, placeClipOperations, updateClipOperations, type ArrangementClip, type PatternDrag } from '../editor/sequencing';
+import { bankFor, deletePatternOperations, dropSlotOperations, isSequencingNode, liveSceneRows, musicalId, newPattern, PATTERN_MIME, placeClipOperations, sceneActions, updateClipOperations, type ArrangementClip, type PatternDrag } from '../editor/sequencing';
 import type { EngineNode, Operation } from '../editor/types';
 import { ArrangementTimeline } from './ArrangementTimeline';
 import './sequencing.css';
@@ -111,7 +111,7 @@ export function SequencingWorkspace() {
           <div className="live-lane-heading"><button aria-label={`Select lane ${node.name || node.id}`} aria-pressed={midiTarget === node.id} onClick={() => useEditor.getState().selectMidiTarget(node.id)} onDoubleClick={() => reveal(node)} title={node.type === 'sequencer' ? 'Select for master keyboard · double-click to reveal in Patch' : 'Double-click to reveal in Patch'}>{node.name || node.type}{midiTarget === node.id ? ' ♫' : ''}</button></div>
           <small>{status?.sequencing?.lanes[node.id]?.queued ? 'Queued…' : status?.sequencing?.lanes[node.id]?.mode === 1 ? 'Live playing' : status?.sequencing?.lanes[node.id]?.mode === 2 ? 'Lane stopped' : 'Following arrangement'} · {node.type === 'automation' ? 'CV' : 'MIDI'}</small>
         </th>)}{spareColumns.map(i => <th key={`spare-${i}`} className="live-spare" aria-label={i === 0 ? 'Add a channel' : 'Space for another channel'}>{i === 0 && <button className="add-live-channel" disabled={!connected || recording || busy} title="Add an instrument with a sequencer channel" onClick={() => void useEditor.getState().addStarterInstrument()}>＋ Add channel</button>}</th>)}</tr></thead>
-        <tbody>{Array.from({ length: rows }, (_, row) => <tr key={row}><th><button className="scene-launch" disabled={!connected || busy || !lanes.some(n => bankFor(n).slots[row])} aria-label={`Launch scene ${row + 1}`} onClick={() => { const actions = lanes.flatMap(node => { const bank = bankFor(node), id = bank.slots[row], pattern = bank.patterns.find(p => p.id === id); return id && pattern ? [{ nodeId: node.id, patternId: id, loop: pattern.loop ?? true }] : []; }); if (actions.length) void useEditor.getState().launchPatterns(actions, quantization); }}>▶ <span>Scene {row + 1}</span></button></th>{lanes.map(node => {
+        <tbody>{Array.from({ length: rows }, (_, row) => <tr key={row}><th><button className="scene-launch" disabled={!connected || busy} aria-label={`Launch scene ${row + 1}`} onClick={() => void useEditor.getState().launchPatterns(sceneActions(lanes, row), quantization)}>▶ <span>Scene {row + 1}</span></button></th>{lanes.map(node => {
           const data = bankFor(node), id = data.slots[row], pattern = data.patterns.find(p => p.id === id), playback = status?.sequencing?.lanes[node.id];
           const active = playback?.mode === 1 && playback.patternId === id, queued = playback?.queued?.mode === 1 && playback.queued.patternId === id;
           const recordingHere = recording && recordTarget?.nodeId === node.id && recordTarget.slot === row;

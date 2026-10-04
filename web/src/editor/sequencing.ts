@@ -67,6 +67,13 @@ export function liveSceneRows(nodes: EngineNode[], minimum = 8): number {
   const occupied = Math.max(0, ...nodes.map(n => bankFor(n).slots.reduce((last, id, i) => id ? i + 1 : last, 0)));
   return Math.min(128, Math.max(minimum, occupied + 2));
 }
+export function sceneActions(nodes: EngineNode[], row: number): LaneAction[] {
+  return nodes.map(node => {
+    const bank = bankFor(node), pattern = bank.patterns.find(p => p.id === bank.slots[row]);
+    return pattern ? { nodeId: node.id, patternId: pattern.id, loop: pattern.loop ?? true }
+      : { nodeId: node.id, action: 'stop' };
+  });
+}
 // IDs are local to a bank. Reuse identical content when returning to a lane,
 // but keep independently edited versions separate, including ID collisions.
 function importPattern(bank: PatternBank, pattern: MusicalPattern): string {
@@ -136,7 +143,11 @@ export function dropSlotOperations(doc: EngineDocument, drag: PatternDrag, targe
   const { source, target, from, to, pattern } = sources(doc, drag, targetId);
   if (slot < 0 || slot >= 128) throw new Error('Live supports up to 128 scenes.');
   let id = pattern.id;
-  if (source.id !== target.id) id = importPattern(to, pattern);
+  if (copy) {
+    if (to.patterns.length >= 64) throw new Error('This lane already has 64 patterns. Remove an unused pattern first.');
+    id = musicalId();
+    to.patterns.push({ ...structuredClone(pattern), id, name: `${pattern.name} copy` });
+  } else if (source.id !== target.id) id = importPattern(to, pattern);
   while (to.slots.length <= slot) to.slots.push(null);
   const replaced = to.slots[slot];
   to.slots[slot] = id;

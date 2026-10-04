@@ -604,48 +604,77 @@ void Renderer::activate() noexcept {
                         x.steps[j].high != y.steps[j].high)
                         same_routes = false;
             }
+        if (!same_routes) {
+            all_notes_off();
+            reset_players(true, true);
+        }
+        // Live selection belongs to the lane, independently of its MIDI routes
+        // and compiled note cursors. Keep it through edits to surviving nodes.
+        const auto migrate_player = [&](uint64_t source, ClipPlayer player, const auto& patterns) {
+            bool changed = !same_routes;
+            const auto exists = [&](uint64_t key) {
+                return std::any_of(patterns.begin(), patterns.end(), [&](const auto& p) { return p.key == key; });
+            };
+            if (player.mode == 1 && !exists(player.pattern)) {
+                changed = true;
+                player.mode = 2;
+                player.pattern = 0;
+            }
+            if (player.pending && player.pending_mode == 1 && !exists(player.pending_pattern)) {
+                changed = true;
+                player.pending_mode = 2;
+                player.pending_pattern = 0;
+            }
+            if (!changed) return player;
+            performance(PerformanceKind::applied, source, &player);
+            if (player.pending && std::isfinite(player.pending_beat)) {
+                ClipPlayer queued;
+                queued.mode = player.pending_mode;
+                queued.pattern = player.pending_pattern;
+                queued.start = player.pending_beat;
+                queued.loop = player.pending_loop;
+                performance(PerformanceKind::queued, source, &queued);
+            }
+            return player;
+        };
+        for (size_t old = 0; old < active_->spec.sequences.size(); ++old) {
+            const auto& source = active_->spec.sequences[old];
+            auto& state = active_->sequences[old];
+            const auto found = std::find_if(next->spec.sequences.begin(), next->spec.sequences.end(),
+                                            [&](const auto& s) { return s.source == source.source; });
+            if (found == next->spec.sequences.end()) {
+                if (same_routes) release_sequence(source.source, state);
+                continue;
+            }
+            auto& fresh = next->sequences[size_t(found - next->spec.sequences.begin())];
+            const auto same_pattern = [&](uint64_t key) {
+                const auto a = std::find_if(source.patterns.begin(), source.patterns.end(), [&](const auto& p) { return p.key == key; });
+                const auto b = std::find_if(found->patterns.begin(), found->patterns.end(), [&](const auto& p) { return p.key == key; });
+                return a != source.patterns.end() && b != found->patterns.end() && *a == *b;
+            };
+            // Keep held notes and timing when only slots, other patterns or the
+            // overridden arrangement changed. Edited notes get fresh cursors.
+            if (same_routes && (*found == source || state.player.mode == 2 ||
+                                (state.player.mode == 1 && same_pattern(state.player.pattern))))
+                fresh = state;
+            else if (same_routes)
+                release_sequence(source.source, state);
+            fresh.player = migrate_player(source.source, state.player, found->patterns);
+        }
+        for (size_t old = 0; old < active_->spec.automation.size(); ++old) {
+            const auto& source = active_->spec.automation[old];
+            const auto found = std::find_if(next->spec.automation.begin(), next->spec.automation.end(),
+                                            [&](const auto& a) { return a.key == source.key; });
+            if (found != next->spec.automation.end())
+                next->automation[size_t(found - next->spec.automation.begin())].player =
+                    migrate_player(source.key, active_->automation[old].player, found->patterns);
+        }
         if (same_routes) {
+            // Copy downstream state after releasing any changed sequence notes.
             for (size_t i = 0; i < next->midi_processors.size(); ++i) {
                 const auto parameter = next->midi_processors[i].parameter;
                 next->midi_processors[i] = active_->midi_processors[i];
                 next->midi_processors[i].parameter = parameter;
-            }
-            // Saving a take or editing another pattern must not interrupt a
-            // Live pattern whose compiled content and pending launch are intact.
-            const auto live_unchanged = [](const auto& before, const auto& after, const ClipPlayer& player) {
-                const auto same_pattern = [&](uint64_t key) {
-                    const auto a = std::find_if(before.patterns.begin(), before.patterns.end(), [&](const auto& p) { return p.key == key; });
-                    const auto b = std::find_if(after.patterns.begin(), after.patterns.end(), [&](const auto& p) { return p.key == key; });
-                    return a != before.patterns.end() && b != after.patterns.end() && *a == *b;
-                };
-                return player.mode && (player.mode == 2 || same_pattern(player.pattern)) &&
-                    (!player.pending || player.pending_mode != 1 || same_pattern(player.pending_pattern));
-            };
-            for (size_t old = 0; old < active_->spec.sequences.size(); ++old) {
-                const auto& source = active_->spec.sequences[old];
-                auto found = std::find_if(next->spec.sequences.begin(), next->spec.sequences.end(),
-                                          [&](const auto& s) { return s.source == source.source; });
-                if (found != next->spec.sequences.end() &&
-                    (*found == source || live_unchanged(source, *found, active_->sequences[old].player)))
-                    next->sequences[size_t(found - next->spec.sequences.begin())] = active_->sequences[old];
-                else {
-                    release_sequence(source.source, active_->sequences[old]);
-                    ClipPlayer reset;
-                    performance(PerformanceKind::applied, source.source, &reset);
-                }
-            }
-            for (size_t old = 0; old < active_->spec.automation.size(); ++old) {
-                const auto& source = active_->spec.automation[old];
-                auto found = std::find_if(next->spec.automation.begin(), next->spec.automation.end(),
-                                          [&](const auto& a) { return a.key == source.key; });
-                if (found != next->spec.automation.end() && source.targets == found->targets &&
-                    (*found == source || live_unchanged(source, *found, active_->automation[old].player)))
-                    next->automation[size_t(found - next->spec.automation.begin())].player =
-                        active_->automation[old].player;
-                else {
-                    ClipPlayer reset;
-                    performance(PerformanceKind::applied, source.key, &reset);
-                }
             }
             for (size_t i = 0; i < next->instruments.size(); ++i)
                 for (size_t j = 0; j < active_->instruments.size(); ++j)
@@ -671,9 +700,6 @@ void Renderer::activate() noexcept {
                             dest.tail_level = src.tail_level;
                         }
                     }
-        } else {
-            all_notes_off();
-            reset_players(true);
         }
     }
     if (tempo_revision_ <= next->spec.revision) {
@@ -909,7 +935,7 @@ void Renderer::dispatch(const Event& e) noexcept {
         playing_ = true;
         break;
     case EventKind::stop:
-        reset_players();
+        reset_players(false, true);
         playing_ = false;
         all_notes_off();
         scheduled_count_ = 0;
