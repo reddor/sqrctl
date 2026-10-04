@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useEditor } from '../editor/store';
 import { MidiControl } from './MidiControl';
+import { MainMenu } from './MainMenu';
+import type { SqrctlConfig } from '../core/config';
 import './toolbar.css';
 
 // A shared set of quiet, monochrome icons for application and transport actions.
-function Icon({ name }: { name: 'open' | 'save' | 'undo' | 'redo' | 'start' | 'back' | 'play' | 'stop' | 'forward' | 'mixer' | 'audio' | 'muted' | 'panic' }) {
+function Icon({ name }: { name: 'undo' | 'redo' | 'start' | 'back' | 'play' | 'stop' | 'forward' | 'mixer' | 'audio' | 'muted' | 'panic' }) {
   const paths = {
-    open: 'M3 7V4h6l2 2h10v3M3 8h18l-3 11H3Z',
-    save: 'M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-8h10v8',
     undo: 'M8 5 3 10l5 5M3 10h10a7 7 0 0 1 7 7',
     redo: 'm16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7',
     start: 'M5 5v14m14-14-10 7 10 7Z',
@@ -23,7 +23,8 @@ function Icon({ name }: { name: 'open' | 'save' | 'undo' | 'redo' | 'start' | 'b
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
-export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSelect, onRecord }: {
+export function Toolbar({ config, onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSelect, onRecord }: {
+  config: SqrctlConfig;
   onOpenConnect: () => void; mixerOpen: boolean; onToggleMixer: () => void;
   onWorkspaceSelect: (view: 'patch' | 'arrange' | 'live') => Promise<void>;
   onRecord: () => Promise<void>;
@@ -33,56 +34,39 @@ export function Toolbar({ onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSe
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
   const editing = useEditor(s => !!s.patternNode);
   const recording = take && ['pending', 'recording', 'finishing'].includes(take.state);
-  const hasDocument = useEditor((s) => !!s.document);
+  const connectionBlocked = useEditor(s => !!s.patternNode || s.recordArmed || s.sequenceBusy || ['pending', 'recording', 'finishing'].includes(s.engineStatus?.sequencing?.take?.state ?? '') || (s.engineStatus?.sequencing?.take?.state === 'ready' && s.engineStatus.sequencing.take.id !== s.committedTake));
   const connectionStatus = useEditor((s) => s.connectionStatus);
   const transportKind = useEditor((s) => s.transportKind);
   const canUndo = useEditor((s) => s.canUndo), canRedo = useEditor((s) => s.canRedo);
   const undoLabel = useEditor((s) => s.undoLabel), redoLabel = useEditor((s) => s.redoLabel);
   const dirty = useEditor((s) => s.dirty), autosavedAt = useEditor((s) => s.autosavedAt);
   const localAudio = useEditor((s) => s.localAudio), audible = useEditor((s) => s.audible);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const save = () => {
-    const text = useEditor.getState().saveDocument();
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = 'patch.json'; a.click(); URL.revokeObjectURL(url);
-    useEditor.getState().markSaved();
-  };
-  const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    file.text().then((text) => useEditor.getState().loadDocument(text)).catch(useEditor.getState().reportError);
-    event.target.value = '';
-  };
-  const saveHint = transportKind === 'local' && autosavedAt ? `Patch saved on this device ${new Date(autosavedAt).toLocaleTimeString()}` : dirty ? 'Patch has changes since the last export' : 'No changes since the last export';
+  const recoveryError = useEditor(s => s.recoveryError);
+  const saveHint = recoveryError ? recoveryError : transportKind === 'local' && autosavedAt ? `Saved in this browser at ${new Date(autosavedAt).toLocaleTimeString()}${dirty ? ' · Changes since last download' : ''}` : dirty ? 'Changes since last download' : 'No changes since opening or downloading';
+  const engineLabel = transportKind === 'ws' ? localAudio ? 'Shared editing' : 'Audio server' : 'Local';
 
   return <header className="toolbar" aria-label="Application and transport">
+    <MainMenu config={config} onOpenConnect={onOpenConnect} />
     <div className="toolbar-navigation">
       <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
       <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} title={editing ? 'Apply changes and return to ' + view : undefined} aria-pressed={!editing && workspace === view} onClick={() => void onWorkspaceSelect(view)} onDragEnter={() => { if (!editing) useEditor.getState().setWorkspace(view); }}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
     </div>
     <TransportBar onRecord={onRecord} />
     <div className="toolbar-project">
-      <span className="app-wordmark">SQRCTL</span>
-      {transportKind === 'ws' ? <button className="engine-button" onClick={onOpenConnect} aria-label="Connect to engine" title={`Connect to engine · ${connectionStatus}`}>
+      {(config.menu?.connect ?? transportKind === 'ws') ? <button className="engine-button" disabled={connectionBlocked} onClick={onOpenConnect} aria-label="Connect to engine" title={`${engineLabel} · ${connectionStatus}`}>
         <span className={`engine-dot ${connected ? 'online' : ''}`} />
-        WebSocket
+        {engineLabel}
         <span className="engine-chevron">⌄</span>
-      </button> : <span className="engine-button" title={`Local engine · ${connectionStatus}`}>
-        <span className={`engine-dot ${connected ? 'online' : ''}`} />Local
+      </button> : <span className="engine-button" title={`${engineLabel} · ${connectionStatus}`}>
+        <span className={`engine-dot ${connected ? 'online' : ''}`} />{engineLabel}
       </span>}
       {!connected && transportKind && <button onClick={() => void useEditor.getState().reconnect()}>Reconnect</button>}
       <span className="toolbar-divider" />
       <div className="toolbar-group">
-        <button aria-label="Load patch…" title="Load patch" disabled={!connected || !!recording || editing} onClick={() => fileRef.current?.click()}><Icon name="open" /><span className="file-action-label">Open</span></button>
-        <input ref={fileRef} type="file" accept=".json" hidden onChange={onFile} />
-        <button aria-label="Save patch…" title="Save patch" disabled={!hasDocument} onClick={save}><Icon name="save" /><span className="file-action-label">Save</span></button>
-      </div>
-      <div className="toolbar-group">
         <button className="toolbar-icon" aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo || !!recording || editing} onClick={() => void useEditor.getState().undo()}><Icon name="undo" /></button>
         <button className="toolbar-icon" aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo || !!recording || editing} onClick={() => void useEditor.getState().redo()}><Icon name="redo" /></button>
       </div>
-      <span className={`patch-state ${dirty ? 'modified' : ''}`} title={saveHint} aria-label={dirty ? 'Modified patch' : 'Saved patch'} />
+      <span className={`patch-state ${dirty || recoveryError ? 'modified' : ''}`} title={saveHint} aria-label={saveHint} />
     </div>
 
     <div className="toolbar-views">

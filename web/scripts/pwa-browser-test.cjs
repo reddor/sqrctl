@@ -6,7 +6,7 @@ const path = require('node:path');
 const { once } = require('node:events');
 const { chromium } = require('playwright');
 const activateAudio = require('./activate-audio.cjs');
-const dist = path.resolve(__dirname, '../dist');
+const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '../dist');
 const storageKey = 'sqrctl.recovery.v1:local';
 const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node), connections: doc.connections, data: doc.data, transport: doc.transport });
 
@@ -57,7 +57,7 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     assert.equal(await page.getByRole('button', { name: 'Mixer', exact: true }).getAttribute('aria-expanded'), 'false');
     assert.equal(await page.getByRole('region', { name: 'Global mixer', exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.__websocketAttempts), 0);
-    await page.screenshot({ path: path.resolve(__dirname, '../../build/editor-pwa.png') });
+    await page.screenshot({ path: path.resolve(process.env.SQRCTL_SCREENSHOT_DIR || path.resolve(__dirname, '../../build'), 'editor-pwa.png') });
     await page.getByRole('button', { name: 'Mixer', exact: true }).click();
     await page.getByRole('region', { name: 'Global mixer', exact: true }).waitFor();
     checks.push('local mode has no remote control or WebSocket attempts; mixer starts hidden and can be opened');

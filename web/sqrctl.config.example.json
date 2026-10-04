@@ -1,0 +1,21 @@
+{
+  "localEngine": true,
+  "menu": {
+    "newProject": true,
+    "openFile": true,
+    "download": true,
+    "connect": false
+  },
+  "services": {
+    "snapshots": "/api/v1/snapshots",
+    "projects": "/api/v1/projects"
+  },
+  "links": {
+    "home": "/",
+    "documentation": "/docs/",
+    "downloads": "/downloads/",
+    "account": "/account/",
+    "projects": "/projects/",
+    "collaboration": "/sessions/"
+  }
+}

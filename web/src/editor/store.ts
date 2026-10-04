@@ -4,7 +4,7 @@ import { SqrctlClient } from '../core/client';
 import { MidiDevices, type MidiDevice } from '../core/midi';
 import { LocalEngineTransport } from '../core/localEngine';
 import { ServerEngineTransport } from '../core/serverEngine';
-import { guessWsUrl } from '../core/config';
+import { guessWsUrl, type InitialDocument } from '../core/config';
 import type { Transport, ConnectionStatus } from '../core/transport';
 import { DocumentModel } from './model';
 import {
@@ -36,6 +36,7 @@ export type TransportKind = 'local' | 'ws';
 interface ConnectOptions {
   wsUrl?: string;
   audioContext?: AudioContext;
+  document?: InitialDocument;
 }
 
 interface EditorState {
@@ -631,7 +632,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (statusTimer) clearInterval(statusTimer);
       clearTimeout(recoveryTimer);
       connectionOptions = opts;
-      endpoint = kind === 'local' ? 'local' : guessWsUrl(opts.wsUrl);
+      endpoint = kind === 'local' ? (opts.document ? `local:${opts.document.recoveryKey}` : 'local') : guessWsUrl(opts.wsUrl);
       clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
       subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
       recoveryReadFailed = false;
@@ -674,11 +675,10 @@ export const useEditor = create<EditorState>((set, get) => {
           } catch (error) {
             set({ recoveryError: `Cannot load the saved patch: ${error instanceof Error ? error.message : String(error)}` });
           }
-        } else if (kind === 'local' && !recoveryReadFailed) {
-          // Bundle the first-run track (and precache it for offline launches).
-          // Even an intentionally empty saved patch takes precedence over it.
-          const { default: afterimage } = await import('../../../examples/afterimage.json');
-          await client.loadDocument(afterimage);
+        } else if (kind === 'local' && !recoveryReadFailed && opts.document) {
+          const response = await fetch(opts.document.url, { cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(15000) });
+          if (!response.ok) throw new Error('This project could not be loaded. Your local project has been kept.');
+          await client.loadDocument(await response.json());
         }
         // Subscribe to the whole document; the engine sends a snapshot first.
         await client.subscribe({ kind: 'document', id: 'root' }, { recursive: true });

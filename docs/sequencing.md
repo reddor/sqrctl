@@ -17,7 +17,7 @@ A Live row is 44 pixels high with a play button, name, duration, delete control 
 
 Use a slot's **×**, **Delete pattern**, or Delete/Backspace on the selected Live pattern to remove the pattern and all its slot/clip references. The last pattern can also be deleted, leaving an empty bank; automation retains its idle values and output width. **Clear slot** removes only that placement. All these edits support undo/redo.
 
-Channels stay 230 pixels wide when the viewport changes. A faint grid extends across the unused horizontal space, with **Add channel** next to the last lane to create another instrument and sequencer. Scroll horizontally to reach additional channels.
+Channels stay 120 pixels wide when the viewport changes. A faint grid extends across the unused horizontal space, with **Add channel** next to the last lane to create another instrument and sequencer. Scroll horizontally to reach additional channels.
 
 ### Editing and navigation
 

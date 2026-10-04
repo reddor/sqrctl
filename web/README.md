@@ -104,7 +104,7 @@ signal/MIDI type match; other wires are removed. Undo restores the original
 subtree and all its connections.
 
 Live fills the workspace with scrollable scene rows and sticky lane controls.
-Channels stay 230 pixels wide; a faint grid continues across unused space, with
+Channels stay 120 pixels wide; a faint grid continues across unused space, with
 **Add channel** beside the last lane to create another instrument and sequencer.
 Drop a pattern into an empty row to build a scene; more empty rows appear after
 the last occupied scene. Ctrl/Cmd-drag copies. Use **×**, **Delete pattern**, or
@@ -211,6 +211,13 @@ Remote hosting can also set `window.SQRCTL_CONFIG` or serve
 Setting `localEngine: false` explicitly uses the same-origin `/sqrctl` endpoint
 when no URL is supplied; `localEngine: true` selects local WASM.
 
+The leftmost **SQRCTL** menu contains New project, Open file, Download project,
+and About. Runtime configuration can hide file/engine actions and enable hosted
+snapshot/cloud-copy endpoints and site links. See the
+[hosting integration contract](../docs/web-hosting.md) and
+[example configuration](sqrctl.config.example.json). Hosted storage, accounts,
+and share URL routing belong to the separate `sqrctl.de` application.
+
 ## Install and use offline
 
 Run `npm run build` after building WASM, and serve the complete `web/dist/`
@@ -235,7 +242,7 @@ loads that patch before editing is enabled, using existing recovery copies too.
 When no local patch has been saved, the bundled
 [`Afterimage` track](../examples/afterimage.json) loads as the starting patch and
 is autosaved. Existing patches (including empty ones) always take precedence.
-Clearing site data removes it; **Save patch** downloads a portable JSON copy.
+Clearing site data removes it; **SQRCTL → Download project…** downloads a JSON copy.
 Run `npm run test:pwa` for production installation, offline playback, automatic
 restoration, storage failure and update lifecycle coverage. App icons can be
 regenerated from `public/icons/icon.svg` with `node scripts/generate-icons.cjs`.
@@ -246,6 +253,7 @@ regenerated from `public/icons/icon.svg` with `node scripts/generate-icons.cjs`.
 npm test            # unit tests: client correlation + editor model
 npm run test:ws     # WebSocket path: WsTransport -> bridge -> native engine
 npm run test:browser  # local engine path: real AudioWorklet in Chromium
+npm run test:menu     # menu, local files and configurable external services
 ```
 
 - **Unit** — request/response correlation, event routing, document/patch model,
@@ -297,7 +305,7 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   uses the engine's current patch and does not read/write browser recovery copies
   or show recovery messages. The toolbar's amber dot indicates changes since the
   last export; unavailable browser storage is reported in local mode.
-  Save patch still downloads an explicit JSON file. Pending raw JSON/settings
+  **SQRCTL → Download project…** downloads an explicit JSON file. Pending raw JSON/settings
   drafts must be applied before they become part of the patch or recovery copy.
 - **Starter instrument**: the palette button creates a wired eight-voice synth,
   keyboard input, melody sequencer and audio output connection in one edit.

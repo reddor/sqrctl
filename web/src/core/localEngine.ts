@@ -26,7 +26,7 @@ export class LocalEngineTransport implements Transport {
 
   constructor(
     private readonly audioContext?: AudioContext,
-    private readonly moduleUrl: string = '/engine/hosts/wasm/host.mjs',
+    private readonly moduleUrl: string = `${import.meta.env.BASE_URL}engine/hosts/wasm/host.mjs`,
     private readonly upstream?: Transport,
   ) {}
 

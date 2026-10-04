@@ -5,6 +5,8 @@ import type { EngineNode, Operation } from '../editor/types';
 import { ArrangementTimeline } from './ArrangementTimeline';
 import './sequencing.css';
 
+const LIVE_CHANNEL_WIDTH = 120;
+
 function NumberEdit({ label, value, change, min = 0, step = .25 }: { label: string; value: number; change: (value: number) => void; min?: number; step?: number }) {
   const display = Number(value.toFixed(6));
   return <label>{label}<input key={value} aria-label={label} type="number" min={min} step={step} defaultValue={display} onBlur={e => { const next = e.currentTarget.valueAsNumber; e.currentTarget.value = String(display); if (Number.isFinite(next) && next >= min && next !== display) change(next); }} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.value = String(display); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} /></label>;
@@ -47,7 +49,7 @@ export function SequencingWorkspace() {
   const selectedClip = clipNode && bankFor(clipNode).clips.find(c => c.id === clipSelection?.clipId);
   const recording = !!status?.sequencing?.take && ['pending', 'recording', 'finishing'].includes(status.sequencing.take.state);
   const rows = liveSceneRows(lanes, Math.max(extraRows, visibleRows));
-  const spareColumns = Array.from({ length: Math.max(1, Math.ceil((stageWidth - 144) / 230) - lanes.length) }, (_, i) => i);
+  const spareColumns = Array.from({ length: Math.max(1, Math.ceil((stageWidth - 144) / LIVE_CHANNEL_WIDTH) - lanes.length) }, (_, i) => i);
   const beat = status?.beat ?? 0;
   const beats = Math.max(32, Math.ceil((Math.max(beat, ...lanes.flatMap(n => bankFor(n).clips.map(c => c.beat + c.length))) + 8) / 4) * 4);
   const zoom = Math.min(preferredZoom, 8_000_000 / beats);
@@ -103,8 +105,8 @@ export function SequencingWorkspace() {
       </div>
     </div>
     {!lanes.length ? <div className="sequence-empty"><h2>Patterns become a song</h2><p>Add an instrument, launch patterns in Live, then record the performance into Arrange.</p><p>Choose a master keyboard above, select a lane to audition, and record into an empty slot.</p></div> : <div className="sequence-stage" ref={stage}>
-      {view === 'live' ? <div className="live-scroll" onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setDropTarget(null); }}><table className="live-grid" style={{ width: 144 + (lanes.length + spareColumns.length) * 230 }} aria-label="Pattern launcher">
-        <colgroup><col style={{ width: 144 }} /><col span={lanes.length + spareColumns.length} style={{ width: 230 }} /></colgroup>
+      {view === 'live' ? <div className="live-scroll" onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setDropTarget(null); }}><table className="live-grid" style={{ width: 144 + (lanes.length + spareColumns.length) * LIVE_CHANNEL_WIDTH }} aria-label="Pattern launcher">
+        <colgroup><col style={{ width: 144 }} /><col span={lanes.length + spareColumns.length} style={{ width: LIVE_CHANNEL_WIDTH }} /></colgroup>
         <thead><tr><th className="scene-heading">Scenes</th>{lanes.map(node => <th key={node.id} className={node.type === 'automation' ? 'automation-lane' : ''}>
           <div className="live-lane-heading"><button aria-label={`Select lane ${node.name || node.id}`} aria-pressed={midiTarget === node.id} onClick={() => useEditor.getState().selectMidiTarget(node.id)} onDoubleClick={() => reveal(node)} title={node.type === 'sequencer' ? 'Select for master keyboard · double-click to reveal in Patch' : 'Double-click to reveal in Patch'}>{node.name || node.type}{midiTarget === node.id ? ' ♫' : ''}</button></div>
           <small>{status?.sequencing?.lanes[node.id]?.queued ? 'Queued…' : status?.sequencing?.lanes[node.id]?.mode === 1 ? 'Live playing' : status?.sequencing?.lanes[node.id]?.mode === 2 ? 'Lane stopped' : 'Following arrangement'} · {node.type === 'automation' ? 'CV' : 'MIDI'}</small>
@@ -124,7 +126,7 @@ export function SequencingWorkspace() {
             }); }}>
             {recordingHere ? <button className="slot-recording" aria-label={`Finish recording in ${node.name || node.id}, scene ${row + 1}`} disabled={busy} onClick={() => void useEditor.getState().finishRecording()}>■ Recording…</button> : pattern ? <div className="live-slot-line" draggable={connected && !recording} onDragStart={e => startDrag(e, { nodeId: node.id, patternId: pattern.id, slot: row })}>
               <button className="clip-launch" disabled={!connected || busy} aria-label={`Launch ${pattern.name} on ${node.name || node.id}`} title={queued ? 'Queued for next launch boundary' : active ? 'Playing · click to retrigger' : 'Launch pattern'} onClick={() => launch(node, pattern.id)}>{queued ? '◷' : '▶'}</button>
-              <button className="clip-name" aria-label={`Select ${pattern.name} on ${node.name || node.id}`} onClick={() => { useEditor.getState().selectMidiTarget(node.id); setSelection({ nodeId: node.id, patternId: pattern.id, slot: row }); setClipSelection(null); }} onDoubleClick={() => useEditor.getState().openPattern(node.id, pattern.id)} onKeyDown={e => { if (e.key === 'Enter') useEditor.getState().openPattern(node.id, pattern.id); }}>{pattern.name}</button>
+              <button className="clip-name" title={pattern.name} aria-label={`Select ${pattern.name} on ${node.name || node.id}`} onClick={() => { useEditor.getState().selectMidiTarget(node.id); setSelection({ nodeId: node.id, patternId: pattern.id, slot: row }); setClipSelection(null); }} onDoubleClick={() => useEditor.getState().openPattern(node.id, pattern.id)} onKeyDown={e => { if (e.key === 'Enter') useEditor.getState().openPattern(node.id, pattern.id); }}>{pattern.name}</button>
               <span className="clip-length">{Number((pattern.length / 4).toFixed(2))} bar{pattern.length === 4 ? '' : 's'}</span>
               <button className="slot-delete" aria-label={`Delete ${pattern.name} on ${node.name || node.id}`} title="Delete pattern and all its slots and arrangement clips · Undo restores everything" disabled={!connected || recording || busy} onClick={() => void deletePattern(node, pattern.id)}>×</button>
               {active && <span className="clip-progress" style={{ width: `${Math.max(0, ((beat - (playback?.start ?? 0)) % pattern.length) / pattern.length) * 100}%` }} />}
@@ -132,9 +134,9 @@ export function SequencingWorkspace() {
           </td>;
         })}{spareColumns.map(i => <td key={`spare-${i}`} className="live-spare live-spare-slot" />)}</tr>)}</tbody>
         <tfoot><tr><th><button onClick={() => setExtraRows(rows + 4)} disabled={rows >= 128}>＋ More scenes</button></th>{lanes.map(node => <td key={node.id}><div className="lane-actions">
-          <button aria-label={`Stop lane ${node.name || node.id}`} disabled={!connected || busy} title="Stop this channel, overriding the arrangement" onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'stop' }], quantization)}>■ Stop</button>
+          <button aria-label={`Stop lane ${node.name || node.id}`} disabled={!connected || busy} title="Stop this channel, overriding the arrangement" onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'stop' }], quantization)}>■</button>
           <button aria-label={`Return ${node.name || node.id} to arrangement`} disabled={!connected || busy} title="Follow the arrangement" onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'return' }], quantization)}>↩</button>
-          <button onClick={() => void addPattern(node)} disabled={!connected || recording || busy}>＋ Pattern</button>
+          <button aria-label={`Add pattern to ${node.name || node.id}`} title="Add pattern" onClick={() => void addPattern(node)} disabled={!connected || recording || busy}>＋</button>
         </div></td>)}{spareColumns.map(i => <td key={`spare-${i}`} className="live-spare" />)}</tr></tfoot>
       </table></div> : <div className="arrange-layout">
         <aside className="arrange-library" aria-label="Pattern library">{lanes.map(node => <section key={node.id}><h3>{node.name || node.type}</h3>{bankFor(node).patterns.map(pattern => <button key={pattern.id} aria-pressed={selection?.nodeId === node.id && selection.patternId === pattern.id} draggable={connected && !recording} onDragStart={e => startDrag(e, { nodeId: node.id, patternId: pattern.id })} onClick={() => { setSelection({ nodeId: node.id, patternId: pattern.id }); setClipSelection(null); }} onDoubleClick={() => useEditor.getState().openPattern(node.id, pattern.id)}>{pattern.name}</button>)}</section>)}</aside>

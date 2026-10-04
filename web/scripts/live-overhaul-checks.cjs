@@ -21,7 +21,7 @@ module.exports = async (page, artifacts) => {
   const bounds = await page.getByRole('table', { name: 'Pattern launcher' }).boundingBox();
   const area = await page.locator('.sequence-stage').boundingBox();
   assert.ok(bounds.width > area.width - 30, 'Live fills the available width');
-  assert.equal(Math.round((await page.locator('.live-grid thead th').nth(1).boundingBox()).width), 230, 'Channels stay at a fixed width');
+  assert.equal(Math.round((await page.locator('.live-grid thead th').nth(1).boundingBox()).width), 120, 'Channels stay at a fixed width');
   assert.ok(await page.locator('.live-spare-slot').count() > 0, 'Grid continues into space for additional channels');
   assert.ok(bounds.height >= area.height - 2, 'Live fills the available height');
   const rows = await page.locator('.live-grid tbody tr').count();
@@ -53,7 +53,7 @@ module.exports = async (page, artifacts) => {
   await page.waitForFunction(() => Object.values(window.__editor.getState().engineStatus.sequencing.lanes).every(l => !l.mode));
   await page.screenshot({ path: path.join(artifacts, 'live-overhaul.png') });
   await page.setViewportSize({ width: 900, height: 700 });
-  assert.equal(Math.round((await page.locator('.live-grid thead th').nth(1).boundingBox()).width), 230, 'Channel width survives viewport resizing');
+  assert.equal(Math.round((await page.locator('.live-grid thead th').nth(1).boundingBox()).width), 120, 'Channel width survives viewport resizing');
   assert.ok(await page.getByRole('button', { name: 'Stop all channels', exact: true }).isVisible());
   assert.ok((await page.locator('.sequence-stage').boundingBox()).height > 300);
   await page.screenshot({ path: path.join(artifacts, 'live-overhaul-small.png') });
