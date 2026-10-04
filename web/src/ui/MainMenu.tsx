@@ -127,8 +127,7 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
       </div>
     </div>}
     {about && <MenuDialog title="About SQRCTL" returnFocus={trigger.current} onClose={() => setAbout(false)}>
-      <p>A modular synthesizer and sequencer.</p>
-      <p className="muted">Web editor {packageInfo.version}. Local projects stay in this browser until you download them or send a copy to a configured service.</p>
+      <p>Web editor {packageInfo.version}. (c) Simon Ley 2012-2026</p>
       <div className="actions"><button onClick={() => setAbout(false)}>Close</button></div>
     </MenuDialog>}
     {hosted && <MenuDialog title={hosted === 'snapshots' ? 'Share snapshot' : 'Save a cloud copy'} returnFocus={trigger.current} onClose={() => { if (!pending) setHosted(null); }}>
