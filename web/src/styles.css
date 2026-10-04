@@ -594,6 +594,8 @@ label {
 .curve-grid { stroke: var(--border); fill: none; }
 .curve-line { fill: none; stroke-width: 2; }
 .connection-wire path, .connection-wire circle { transition: stroke .12s, fill .12s, opacity .12s; }
+.connection-drop-target circle { fill: transparent; stroke: transparent; stroke-width: 2; }
+.connection-drop-target.highlighted circle { fill: var(--bg-panel); stroke: var(--accent); }
 .connection-endpoints { font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .connection-endpoints span { display: block; color: var(--text-dim); }
 .connection-status { font-size: 11px; color: var(--text-dim); }

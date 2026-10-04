@@ -22,6 +22,7 @@
     "test:audio": "node scripts/audio-browser-test.cjs",
     "test:signals": "node scripts/signals-browser-test.cjs",
     "test:monitor": "node scripts/monitor-browser-test.cjs",
+    "test:insertion": "node scripts/connection-insertion-browser-test.cjs",
     "test:mixer": "node scripts/mixer-browser-test.cjs",
     "test:factory": "node scripts/factory-browser-test.cjs",
     "test:sequencing": "node scripts/sequencing-browser-test.cjs",

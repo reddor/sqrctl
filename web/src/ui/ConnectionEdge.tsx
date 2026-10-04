@@ -10,6 +10,10 @@ export function ConnectionEdge(props: EdgeProps) {
   return <g className={`connection-wire${intensity ? ' active' : ''}`} data-active={!!intensity}>
     <BaseEdge id={props.id} path={path} interactionWidth={24} markerEnd={props.markerEnd}
       style={{ stroke: props.selected ? 'var(--accent)' : intensity ? color : 'var(--text-dim)', strokeWidth: props.selected ? 3 : 1.5 + intensity * 1.5, opacity: props.selected ? 1 : .35 + intensity * .65 }} />
+    <g data-connection-center={props.id} className={`connection-drop-target${props.data?.insertionTarget ? ' highlighted' : ''}`}>
+      <title>Drop a node or preset here to insert it into this connection</title>
+      <circle cx={x} cy={y} r={14} pointerEvents="all" />
+    </g>
     <circle cx={x} cy={y} r={props.selected ? 4 : 3} fill={intensity ? color : 'var(--bg-panel)'} stroke={intensity ? color : 'var(--text-dim)'} strokeWidth={1.5} pointerEvents="none" />
   </g>;
 }

@@ -258,6 +258,7 @@ npm test            # unit tests: client correlation + editor model
 npm run test:ws     # WebSocket path: WsTransport -> bridge -> native engine
 npm run test:browser  # local engine path: real AudioWorklet in Chromium
 npm run test:menu     # menu, local files and configurable external services
+npm run test:insertion # drag nodes/presets into wires, smart ports and undo/redo
 ```
 
 - **Unit** — request/response correlation, event routing, document/patch model,
@@ -269,6 +270,12 @@ npm run test:menu     # menu, local files and configurable external services
 
 ## Usage
 
+- **Insert into a connection**: drag a node or preset onto the round center of a
+  wire. The center highlights while hovering. The new card is placed there and
+  wired between the original endpoints, preferring matching port IDs and then
+  the first compatible signal or MIDI input/output. If either direction has no
+  compatible port, the patch stays unchanged. Creation and rewiring undo/redo
+  together as one edit.
 - **Presets**: select a group/instrument and choose **Save as preset…** in its
   properties or context menu. Review its interface, enter a title, description and
   tags, and save to **My presets**. The **Presets** palette tab supports search,

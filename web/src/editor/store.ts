@@ -23,8 +23,8 @@ import { contentKey, documentOperations, EditHistory } from './history';
 import { initialNodeData } from './factories';
 import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
-import { replacePresetOperations, starterInstrument } from './presets';
-import { connectionError } from './connections';
+import { insertPresetOnConnectionOperations, replacePresetOperations, starterInstrument } from './presets';
+import { connectionError, insertOnConnectionOperations } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
@@ -77,7 +77,7 @@ interface EditorState {
   presetToSave: string | null;
   requestPresetSave(id: string | null): void;
   capturePreset(nodeId: string): Promise<PresetCapture>;
-  insertPreset(preset: Preset, position: [number, number], parent?: string): Promise<void>;
+  insertPreset(preset: Preset, position: [number, number], parent?: string, edgeId?: string): Promise<void>;
   replacePreset(preset: Preset, nodeId: string): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
@@ -125,7 +125,7 @@ interface EditorState {
   refreshStatus(): Promise<void>;
 
   // edits — each sends a transaction and waits for the engine's canonical state
-  createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi'): Promise<void>;
+  createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi', edgeId?: string): Promise<void>;
   deleteNode(id: string): Promise<void>;
   deleteSelection(ids: string[], edgeIds?: string[]): Promise<void>;
   groupSelection(ids: string[]): Promise<void>;
@@ -430,8 +430,17 @@ export const useEditor = create<EditorState>((set, get) => {
       if (target !== client) throw new Error('The engine connection changed.');
       return result;
     },
-    async insertPreset(preset, position, parent = get().currentGroup) {
+    async insertPreset(preset, position, parent = get().currentGroup, edgeId) {
       const selection = selectionVersion;
+      if (edgeId) {
+        let insertion: ReturnType<typeof insertPresetOnConnectionOperations> | undefined;
+        const ok = await sendTransaction(() => {
+          insertion = insertPresetOnConnectionOperations(get().document!, preset, position, parent, edgeId, get().types, get().presetsSupported);
+          return insertion.operations;
+        }, `Insert ${preset.title} into wire`);
+        if (ok && insertion && selection === selectionVersion && get().currentGroup === parent) get().select(insertion.rootId);
+        return;
+      }
       await enqueue(async (target) => {
         const before = get().document!;
         const reason = presetError(preset, before, parent, get().types, get().presetsSupported);
@@ -737,16 +746,17 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
-    async createNode(type, position, parent = get().currentGroup, portKind = 'signal') {
+    async createNode(type, position, parent = get().currentGroup, portKind = 'signal', edgeId) {
       const id = freshId();
       const selection = selectionVersion;
       if (await sendTransaction(() => {
         const data = initialNodeData(type, get().document!, parent, portKind);
-        return [{ op: 'node.create', id, type, parent,
+        const creation: Operation[] = [{ op: 'node.create', id, type, parent,
           ...(data ? { data } : {}),
           metadata: { [EDITOR_METADATA_KEY]: { position } },
         }];
-      }, `Add ${type}`) && selectionVersion === selection) get().select(parent === get().currentGroup ? id : parent);
+        return edgeId ? insertOnConnectionOperations(get().document!, get().types, creation, id, edgeId) : creation;
+      }, edgeId ? `Insert ${type} into wire` : `Add ${type}`) && selectionVersion === selection) get().select(parent === get().currentGroup ? id : parent);
     },
 
     async deleteNode(id) {

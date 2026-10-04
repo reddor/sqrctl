@@ -6,6 +6,19 @@ import { layoutDocument } from './layout';
 import { editorMetadata } from './parameters';
 import { descriptorFor, isGroupType } from './ports';
 import { presetError, readPreset, type Preset } from '../presets/model';
+import { insertOnConnectionOperations } from './connections';
+
+export function insertPresetOnConnectionOperations(doc: EngineDocument, value: Preset, position: [number, number], parent: string, edgeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
+  const preset = readPreset(value);
+  const reason = presetError(preset, doc, parent, types, supported);
+  if (reason) throw new Error(reason);
+  const nodes = preset.graph.nodes.map(n => ({ ...n, incarnation: '', ...(n.id === preset.graph.root ? {
+    name: preset.title, metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(n), position: [0, 0] }, 'org.sqrctl.preset': { id: preset.id, revision: preset.revision } },
+  } : {}) }));
+  const insertion = pasteOperations(doc, { nodes, connections: preset.graph.connections, roots: [preset.graph.root] }, position, parent);
+  const rootId = insertion.ids[0];
+  return { rootId, operations: insertOnConnectionOperations(doc, types, insertion.operations, rootId, edgeId) };
+}
 
 export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
   const preset = readPreset(value), target = doc.nodes.find(n => n.id === nodeId);

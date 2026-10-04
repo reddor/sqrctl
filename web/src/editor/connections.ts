@@ -1,5 +1,7 @@
 import { descriptorFor } from './ports';
-import type { EngineDocument, NodeTypeDescriptor } from './types';
+import { layoutDocument } from './layout';
+import { editorMetadata } from './parameters';
+import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor, type Operation, type PortDescriptor } from './types';
 
 export function connectionError(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, from: string, output: string, to: string, input: string, ignoreId?: string): string | null {
   const source = doc.nodes.find((n) => n.id === from), target = doc.nodes.find((n) => n.id === to);
@@ -11,4 +13,42 @@ export function connectionError(doc: EngineDocument, types: Map<string, NodeType
   if (out.kind !== into.kind) return 'Signal ports connect to signal ports; MIDI ports connect to MIDI ports.';
   if (doc.connections.some((e) => e.id !== ignoreId && e.from === from && e.output === output && e.to === to && e.input === input)) return 'These ports are already connected.';
   return null;
+}
+
+// Plan the entire insertion before sending anything: an unsuitable node must
+// leave the original wire and document intact. Group ports need all new children.
+export function insertOnConnectionOperations(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, creation: Operation[], nodeId: string, edgeId: string): Operation[] {
+  const edge = doc.connections.find(e => e.id === edgeId);
+  if (!edge) throw new Error('The connection no longer exists.');
+  const created: EngineNode[] = creation.flatMap(op => op.op === 'node.create' && op.id ? [{
+    id: op.id, type: op.type, parent: op.parent ?? 'root', incarnation: '', name: op.name ?? '',
+    data: op.data ?? {}, parameters: op.parameters ?? {}, metadata: op.metadata ?? {},
+  }] : []);
+  const projected = { ...doc, nodes: [...doc.nodes, ...created] };
+  const node = created.find(n => n.id === nodeId);
+  const source = doc.nodes.find(n => n.id === edge.from), target = doc.nodes.find(n => n.id === edge.to);
+  if (!node || !source || !target) throw new Error('One of the nodes no longer exists.');
+  const kind = descriptorFor(doc, source, types)?.outputs.find(p => p.id === edge.output)?.kind;
+  const ports = descriptorFor(projected, node, types);
+  // Prefer the port being replaced in the same direction, then the ID at the
+  // opposite endpoint, before falling back to descriptor order.
+  const pick = (ports: PortDescriptor[], preferred: string[]) => {
+    const suitable = ports.filter(p => p.kind === kind);
+    return preferred.map(id => suitable.find(p => p.id === id)).find(Boolean) ?? suitable[0];
+  };
+  const input = pick(ports?.inputs ?? [], [edge.input, edge.output]);
+  const output = pick(ports?.outputs ?? [], [edge.output, edge.input]);
+  if (!input || !output) throw new Error('Insertion requires a compatible input and output. The connection was left unchanged.');
+  const reason = connectionError(projected, types, edge.from, edge.output, nodeId, input.id)
+    ?? connectionError(projected, types, nodeId, output.id, edge.to, edge.input, edgeId);
+  if (reason) throw new Error(reason);
+  if (projected.nodes.length > 512 || doc.connections.length + creation.filter(op => op.op === 'connect').length + 1 > 2048) throw new Error('This patch has insufficient graph capacity.');
+  const incoming = { from: edge.from, output: edge.output, to: nodeId, input: input.id };
+  const outgoing = { from: nodeId, output: output.id, to: edge.to, input: edge.input };
+  // Center the new card on the drop point, including its now-connected input.
+  const rect = layoutDocument({ ...projected, connections: [...doc.connections.filter(e => e.id !== edgeId), { id: '', ...incoming }, { id: edgeId, ...outgoing }] }, types).get(nodeId)!;
+  const position = editorMetadata(node).position!;
+  return [...creation.map(op => op.op === 'node.create' && op.id === nodeId ? {
+    ...op, metadata: { ...op.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(node), position: [position[0] - rect.width / 2, position[1] - rect.height / 2] } },
+  } : op), { op: 'disconnect', id: edgeId }, { op: 'connect', ...incoming }, { op: 'connect', id: edgeId, ...outgoing }];
 }
