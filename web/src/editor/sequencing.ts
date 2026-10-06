@@ -35,7 +35,8 @@ export function recordingOperations(document: EngineDocument, take: RecordedTake
   }
   return [{ op: 'node.data', id: node.id, data }];
 }
-export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string; grabBeat?: number }
+export interface ClipSelection { nodeId: string; clipId: string }
+export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string; grabBeat?: number; clips?: ClipSelection[] }
 export const PATTERN_MIME = 'application/x-sqrctl-pattern';
 export const musicalId = () => crypto.randomUUID();
 export const isSequencingNode = (node: EngineNode) => node.type === 'sequencer' || node.type === 'automation';
@@ -130,10 +131,11 @@ export function trimClip(clip: ArrangementClip, edge: 'start' | 'end', cursorBea
   const offset = (clip.offset ?? 0) + beat - clip.beat;
   return { ...clip, beat, length: end - beat, offset: clip.loop === false ? Math.max(0, offset) : ((offset % patternLength) + patternLength) % patternLength };
 }
-function sources(doc: EngineDocument, drag: PatternDrag, targetId: string) {
+function sources(doc: EngineDocument, drag: PatternDrag, targetId: string, cloneBanks = true) {
   const source = doc.nodes.find(n => n.id === drag.nodeId), target = doc.nodes.find(n => n.id === targetId);
   if (!source || !target || !isSequencingNode(source) || source.type !== target.type) throw new Error('Drop onto a lane of the same type.');
-  const from = structuredClone(bankFor(source)), to = source.id === target.id ? from : structuredClone(bankFor(target));
+  const read = (node: EngineNode) => cloneBanks ? structuredClone(bankFor(node)) : bankFor(node);
+  const from = read(source), to = source.id === target.id ? from : read(target);
   const pattern = from.patterns.find(p => p.id === drag.patternId);
   if (!pattern) throw new Error('The dragged pattern no longer exists.');
   if (source.type === 'automation' && pattern.points?.[0]?.values.length !== (to.patterns[0]?.points?.[0]?.values.length ?? to.idle?.length ?? 1)) throw new Error('Automation lanes must have matching channel widths.');
@@ -166,4 +168,58 @@ export function placeClipOperations(doc: EngineDocument, drag: PatternDrag, targ
   const clip: ArrangementClip = { ...(original ?? { length: pattern.length, offset: 0, loop: pattern.loop ?? true }), id: original && !copy && !to.clips.some(c => c.id === original.id) ? original.id : musicalId(), pattern: id, beat: Math.max(0, beat) };
   to.clips.push(clip); to.clips.sort((a, b) => a.beat - b.beat);
   return source.id === target.id ? [put(target, to)] : [put(source, from), put(target, to)];
+}
+
+// Validate the final banks together: adjacent selected clips may move through
+// each other's old positions, but a collision rejects the entire gesture.
+export function placeClipSelection(doc: EngineDocument, selection: ClipSelection[], anchor: ClipSelection, targetId: string, beat: number, copy = false) {
+  const lanes = doc.nodes.filter(isSequencingNode).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const entries = selection.filter((item, i) => selection.findIndex(s => s.nodeId === item.nodeId && s.clipId === item.clipId) === i).map(item => {
+    const node = lanes.find(n => n.id === item.nodeId), clip = node && bankFor(node).clips.find(c => c.id === item.clipId);
+    if (!node || !clip) throw new Error('A selected clip no longer exists.');
+    return { node, clip };
+  });
+  const origin = entries.find(e => e.node.id === anchor.nodeId && e.clip.id === anchor.clipId);
+  const targetIndex = lanes.findIndex(n => n.id === targetId);
+  if (!origin || targetIndex < 0) throw new Error('Select an arrangement clip first.');
+  const laneDelta = targetIndex - lanes.indexOf(origin.node);
+  const delta = Math.max(beat - origin.clip.beat, -Math.min(...entries.map(e => e.clip.beat)));
+  const banks = new Map<string, PatternBank>();
+  const bank = (node: EngineNode) => {
+    if (!banks.has(node.id)) banks.set(node.id, structuredClone(bankFor(node)));
+    return banks.get(node.id)!;
+  };
+  if (!copy) for (const { node, clip } of entries) bank(node).clips = bank(node).clips.filter(c => c.id !== clip.id);
+  const placed = entries.map(({ node, clip }) => {
+    const target = lanes[lanes.indexOf(node) + laneDelta];
+    if (!target) throw new Error('Keep the selected clips within the available lanes.');
+    const { pattern } = sources(doc, { nodeId: node.id, patternId: clip.pattern }, target.id, false);
+    const to = bank(target), patternId = node.id === target.id ? pattern.id : importPattern(to, pattern);
+    const next = { ...clip, id: copy || to.clips.some(c => c.id === clip.id) ? musicalId() : clip.id, pattern: patternId, beat: clip.beat + delta };
+    validateClip(next, to.clips, pattern.length);
+    to.clips.push(next);
+    return { nodeId: target.id, clip: next };
+  });
+  const operations: Operation[] = [...banks].map(([id, data]) => ({ op: 'node.data', id, data: { ...data, clips: data.clips.sort((a, b) => a.beat - b.beat) } }));
+  return { operations, selection: placed.map(({ nodeId, clip }) => ({ nodeId, clipId: clip.id })), placed };
+}
+
+export function deleteClipSelection(doc: EngineDocument, selection: ClipSelection[]): Operation[] {
+  return doc.nodes.filter(n => selection.some(s => s.nodeId === n.id)).map(node => {
+    const bank = bankFor(node);
+    return put(node, { ...bank, clips: bank.clips.filter(c => !selection.some(s => s.nodeId === node.id && s.clipId === c.id)) });
+  });
+}
+
+export function editPatternOperations(node: EngineNode, pattern: MusicalPattern): Operation[] {
+  const bank = bankFor(node);
+  if (!bank.patterns.some(p => p.id === pattern.id)) throw new Error('This pattern no longer exists.');
+  const next = { ...bank, patterns: bank.patterns.map(p => p.id === pattern.id ? pattern : p) };
+  if (node.type === 'automation') {
+    const width = pattern.points![0].values.length;
+    const resize = (values: number[]) => Array.from({ length: width }, (_, i) => values[i % values.length]);
+    next.idle = resize(bank.idle ?? [0]);
+    next.patterns = next.patterns.map(p => ({ ...p, points: p.points!.map(point => ({ ...point, values: resize(point.values) })) }));
+  }
+  return [put(node, next)];
 }

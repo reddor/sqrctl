@@ -212,6 +212,8 @@ const fixture = { operations: [
     await page.screenshot({ path: path.join(artifacts, 'master-midi.png') });
     await require('./live-overhaul-checks.cjs')(page, artifacts);
     checks.push('full-area Live grid, growing scenes, final-pattern deletion, all-channel stop, compatible preset replacement and undo/redo');
+    await require('./arrangement-workspace-checks.cjs')(page, artifacts);
+    checks.push('multi-clip selection, marquee, group move/copy/delete and undo; wheel zoom and full-track fit; inline automation and separate Live editor');
     assert.deepEqual(errors, []); await healthy();
     console.log(JSON.stringify({ checks, screenshots: artifacts }, null, 2));
   } catch (error) {

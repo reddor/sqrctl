@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
-import { bankFor, deletePatternOperations, dropSlotOperations, isSequencingNode, liveSceneRows, musicalId, newPattern, PATTERN_MIME, placeClipOperations, sceneActions, updateClipOperations, type ArrangementClip, type PatternDrag } from '../editor/sequencing';
+import { bankFor, deleteClipSelection, deletePatternOperations, dropSlotOperations, isSequencingNode, liveSceneRows, musicalId, newPattern, PATTERN_MIME, placeClipOperations, placeClipSelection, sceneActions, updateClipOperations, type ArrangementClip, type ClipSelection, type PatternDrag } from '../editor/sequencing';
+import { timelineZoom } from '../editor/timeline';
 import type { EngineNode, Operation } from '../editor/types';
-import { ArrangementTimeline } from './ArrangementTimeline';
+import { ArrangementTimeline, type ClipAction } from './ArrangementTimeline';
 import './sequencing.css';
 
 const LIVE_CHANNEL_WIDTH = 120;
@@ -28,6 +29,7 @@ export function SequencingWorkspace() {
   const stage = useRef<HTMLDivElement>(null);
   const [visibleRows, setVisibleRows] = useState(8);
   const [stageWidth, setStageWidth] = useState(0);
+  const [timelineWidth, setTimelineWidth] = useState(0);
   const [dropTarget, setDropTarget] = useState<{ nodeId: string; row: number } | null>(null);
   useEffect(() => {
     const element = stage.current;
@@ -40,11 +42,14 @@ export function SequencingWorkspace() {
     return () => resize.disconnect();
   }, [!!document, view, !!document?.nodes.some(isSequencingNode)]);
   const [selection, setSelection] = useState<PatternDrag | null>(null);
-  const [clipSelection, setClipSelection] = useState<{ nodeId: string; clipId: string } | null>(null);
+  const [clipSelections, setClipSelections] = useState<ClipSelection[]>([]);
+  const setClipSelection = (selection: ClipSelection | null) => setClipSelections(selection ? [selection] : []);
   if (!document) return <main className="sequencing-workspace"><p className="sequence-empty">Connect to an engine to sequence patterns.</p></main>;
   const lanes = document.nodes.filter(isSequencingNode).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   const selectedNode = lanes.find(n => n.id === selection?.nodeId);
   const selectedPattern = selectedNode && bankFor(selectedNode).patterns.find(p => p.id === selection?.patternId);
+  const selectedClips = clipSelections.filter(s => lanes.some(n => n.id === s.nodeId && bankFor(n).clips.some(c => c.id === s.clipId)));
+  const clipSelection = selectedClips.length === 1 ? selectedClips[0] : null;
   const clipNode = lanes.find(n => n.id === clipSelection?.nodeId);
   const selectedClip = clipNode && bankFor(clipNode).clips.find(c => c.id === clipSelection?.clipId);
   const recording = !!status?.sequencing?.take && ['pending', 'recording', 'finishing'].includes(status.sequencing.take.state);
@@ -52,10 +57,21 @@ export function SequencingWorkspace() {
   const spareColumns = Array.from({ length: Math.max(1, Math.ceil((stageWidth - 144) / LIVE_CHANNEL_WIDTH) - lanes.length) }, (_, i) => i);
   const beat = status?.beat ?? 0;
   const beats = Math.max(32, Math.ceil((Math.max(beat, ...lanes.flatMap(n => bankFor(n).clips.map(c => c.beat + c.length))) + 8) / 4) * 4);
-  const zoom = Math.min(preferredZoom, 8_000_000 / beats);
+  const zoom = timelineZoom(preferredZoom, beats, timelineWidth);
+  const fitZoom = Math.max(1, timelineWidth - 150) / beats;
+  const minZoom = fitZoom / 16, maxZoom = timelineZoom(Infinity, beats, timelineWidth);
   const edit = (operations: Operation[], label: string) => { void useEditor.getState().sequenceEdit(operations, label); };
   const put = (node: EngineNode, data: Record<string, unknown>, label: string) => edit([{ op: 'node.data', id: node.id, data }], label);
   const report = (fn: () => void) => { try { fn(); } catch (error) { useEditor.getState().reportError(error); } };
+  const editClipSelection = (action: ClipAction, targets: ClipSelection[], delta = 0) => {
+    if (!connected || recording || busy || !targets.length) return;
+    report(() => {
+      const anchor = targets[0], clips = targets.map(s => bankFor(lanes.find(n => n.id === s.nodeId)!).clips.find(c => c.id === s.clipId)!);
+      const distance = action === 'duplicate' ? Math.max(...clips.map(c => c.beat + c.length)) - Math.min(...clips.map(c => c.beat)) : delta;
+      const result = action === 'delete' ? { operations: deleteClipSelection(document, targets), selection: [] } : placeClipSelection(document, targets, anchor, anchor.nodeId, clips[0].beat + distance, action === 'duplicate');
+      void useEditor.getState().sequenceEdit(result.operations, `${action === 'delete' ? 'Delete' : action === 'duplicate' ? 'Duplicate' : 'Nudge'} arrangement clips`).then(ok => { if (ok) setClipSelections(result.selection); });
+    });
+  };
   const addPattern = async (node: EngineNode, slot?: number) => {
     const data = structuredClone(bankFor(node)), pattern = newPattern(node.type, data.patterns.length + 1, data.patterns[0]?.points?.[0]?.values.length ?? data.idle?.length ?? 1);
     if (data.patterns.length >= 64) { useEditor.getState().reportError('This lane already has 64 patterns. Delete a pattern first.'); return; }
@@ -96,7 +112,7 @@ export function SequencingWorkspace() {
       <strong className="sequence-title">{view === 'live' ? 'Live' : 'Arrange'}</strong>
       <span className="sequence-position">{Math.floor(beat / 4) + 1}.{Math.floor(beat % 4) + 1} · 4/4</span>
       <label>Launch<select aria-label="Launch quantization" value={quantization} onChange={e => setQuantization(Number(e.target.value))}>{[[0, 'Now'], [1, '1 beat'], [4, '1 bar'], [8, '2 bars']].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
-      {view === 'arrange' && <><label>Snap<select aria-label="Arrangement snap" value={snap} onChange={e => setSnap(Number(e.target.value))}><option value={0}>Off</option><option value={.25}>¼ beat</option><option value={1}>1 beat</option><option value={4}>1 bar</option></select></label><label>Zoom<input aria-label="Timeline zoom" type="range" min={8} max={48} value={preferredZoom} onChange={e => setZoom(Number(e.target.value))} /></label></>}
+      {view === 'arrange' && <><label>Snap<select aria-label="Arrangement snap" value={snap} onChange={e => setSnap(Number(e.target.value))}><option value={0}>Off</option><option value={.25}>¼ beat</option><option value={1}>1 beat</option><option value={4}>1 bar</option></select></label><label>Zoom<input aria-label="Timeline zoom" aria-valuetext={`${Number(zoom.toPrecision(3))} pixels per beat`} type="range" min={Math.log2(minZoom)} max={Math.log2(maxZoom)} step="any" value={Math.log2(zoom)} onChange={e => setZoom(2 ** Number(e.target.value))} /></label><button onClick={() => setZoom(fitZoom)}>Fit track</button></>}
       <button disabled={!connected || recording} onClick={() => void useEditor.getState().addStarterInstrument()}>Add instrument</button>
       <button disabled={!connected || recording} onClick={() => void useEditor.getState().createNode('automation', [100, 100], 'root')}>Add automation</button>
       <div className="sequence-global-actions">
@@ -140,12 +156,18 @@ export function SequencingWorkspace() {
         </div></td>)}{spareColumns.map(i => <td key={`spare-${i}`} className="live-spare" />)}</tr></tfoot>
       </table></div> : <div className="arrange-layout">
         <aside className="arrange-library" aria-label="Pattern library">{lanes.map(node => <section key={node.id}><h3>{node.name || node.type}</h3>{bankFor(node).patterns.map(pattern => <button key={pattern.id} aria-pressed={selection?.nodeId === node.id && selection.patternId === pattern.id} draggable={connected && !recording} onDragStart={e => startDrag(e, { nodeId: node.id, patternId: pattern.id })} onClick={() => { setSelection({ nodeId: node.id, patternId: pattern.id }); setClipSelection(null); }} onDoubleClick={() => useEditor.getState().openPattern(node.id, pattern.id)}>{pattern.name}</button>)}</section>)}</aside>
-        <ArrangementTimeline document={document} lanes={lanes} beat={beat} beats={beats} zoom={zoom} snap={snap} recording={recording} quantization={quantization} selected={clipSelection} select={(clip, pattern) => { setClipSelection(clip); if (pattern) setSelection(pattern); }} dragRef={dragRef} reveal={reveal} />
+        <ArrangementTimeline document={document} lanes={lanes} beat={beat} beats={beats} zoom={zoom} setZoom={setZoom} setWidth={setTimelineWidth} snap={snap} recording={recording} quantization={quantization} selected={selectedClips} select={(clips, pattern) => { setClipSelections(clips); if (pattern) setSelection(pattern); }} editSelection={editClipSelection} dragRef={dragRef} reveal={reveal} />
       </div>}
     </div>}
     {view === 'live' && <p className="sequence-hint">Drag into an empty row to build a scene · Ctrl/⌘-drag to copy · Double-click to edit or create · × deletes a pattern · ● records MIDI</p>}
     <fieldset className="sequence-selection" disabled={!connected || recording || busy}>
-      {view === 'arrange' && selectedClip && clipNode ? <>
+      {view === 'arrange' && selectedClips.length > 1 ? <>
+        <strong role="status">{selectedClips.length} clips selected</strong>
+        <button onClick={() => editClipSelection('duplicate', selectedClips)}>Duplicate selection</button>
+        <button onClick={() => editClipSelection('delete', selectedClips)}>Delete selection</button>
+        <button onClick={() => setClipSelections([])}>Clear selection</button>
+        <span className="muted">Drag or use arrow keys to move the selection together.</span>
+      </> : view === 'arrange' && selectedClip && clipNode ? <>
         <strong>{bankFor(clipNode).patterns.find(p => p.id === selectedClip.pattern)?.name}</strong>
         <NumberEdit label="Start beat" value={selectedClip.beat} change={beat => changeClip({ beat })} />
         <NumberEdit label="Clip length" value={selectedClip.length} min={.015625} change={length => changeClip({ length })} />
