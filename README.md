@@ -75,6 +75,12 @@ open `http://127.0.0.1:8080/`; omit `--live` for a control-only server, or add
 `scripts/build.ps1 -Target native -Web -Test`. See the
 [server guide](hosts/server/README.md) for build options, audio devices and tests.
 
+The native server also offers an opt-in [MCP endpoint](hosts/server/README.md#mcp-access).
+Run `sqrctl_webserver --mcp` and connect a Streamable HTTP client to
+`http://127.0.0.1:8080/mcp` to inspect/edit the shared patch and work with presets;
+add `--live` for native playback control. MCP is loopback-only and needs no editor
+assets or additional runtime dependencies.
+
 Build `build/wasm/sqrctl.mjs` and `sqrctl.wasm` before building the web target
 (the Windows `-Web` script does this automatically). Production editor bundles
 include these files. A server without `--live` owns the shared patch while each

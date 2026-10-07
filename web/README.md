@@ -215,12 +215,22 @@ Remote hosting can also set `window.SQRCTL_CONFIG` or serve
 Setting `localEngine: false` explicitly uses the same-origin `/sqrctl` endpoint
 when no URL is supplied; `localEngine: true` selects local WASM.
 
-The leftmost **SQRCTL** menu contains New project, Open file, Download project,
-and About. Runtime configuration can hide file/engine actions and enable hosted
-snapshot/cloud-copy endpoints and site links. See the
+The leftmost **SQRCTL** menu contains New project, Open file, Song info, Download project,
+and About. Runtime configuration can hide file/engine actions or About and enable
+hosted snapshot/cloud-copy endpoints, source export and site links. Source export
+uploads the current arrangement to a configured converter and downloads a ZIP
+of standalone C++ sources, with duration and sample-rate controls. See the
 [hosting integration contract](../docs/web-hosting.md) and
 [example configuration](sqrctl.config.example.json). Hosted storage, accounts,
 and share URL routing belong to the separate `sqrctl.de` application.
+
+**Song info…** edits the song title, artist and description. These details use
+the project's `data.title`, `data.artist` and `data.description` fields, support
+undo/redo, and persist in local recovery and downloaded files. Other project
+metadata is preserved. **Share snapshot…** also lets you edit the title before
+creating a link; that title is saved to the current project before upload.
+Cancelling an unsubmitted dialog discards its draft. Existing shared snapshots
+remain unchanged by later edits.
 
 ## Install and use offline
 

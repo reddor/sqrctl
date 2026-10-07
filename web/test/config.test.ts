@@ -80,6 +80,11 @@ describe('engine mode configuration', () => {
     expect((await resolveConfig()).wsUrl).toBe('wss://engine.example/custom');
   });
 
+  it('lets a host hide About and offer source export with a resolved service URL', async () => {
+    setup().mockResolvedValue({ ok: true, json: async () => ({ menu: { about: false }, services: { sourceExport: '/api/v1/source-export' } }) });
+    expect(await resolveConfig()).toEqual({ menu: { about: false }, services: { sourceExport: 'https://studio.example/api/v1/source-export' } });
+  });
+
   it('ignores malformed settings and executable URLs', async () => {
     setup().mockResolvedValue({ ok: true, json: async () => ({ localEngine: 'false', menu: { openFile: 'false', download: false }, services: { snapshots: 'javascript:alert(1)' }, links: { home: 'data:text/html,hello', account: 'https://user:secret@example.com' } }) });
     expect(await resolveConfig()).toEqual({ menu: { download: false } });

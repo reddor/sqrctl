@@ -10,6 +10,7 @@ class HTTPServerClient;
 
 struct HTTPServerSettings {
     std::string webroot;
+    bool mcp = false;
 };
 
 class HTTPServerClient : public WebServerSocket {
@@ -21,10 +22,13 @@ class HTTPServerClient : public WebServerSocket {
     std::ifstream* filestream;
     enum {
         GetRequest,
+        GetBody,
+        Closing,
         WebSocket,
     } state = GetRequest;
     uint8_t readBuffer[WRITEBUFFERSIZE];
     int readPos = 0;
+    size_t bodyRemaining = 0;
     typedef struct {
         bool fin;
         bool RSV1;
@@ -56,6 +60,10 @@ class HTTPServerClient : public WebServerSocket {
   protected:
     HTTPRequest header;
     HTTPResponse response;
+    std::string requestBody;
+    const HTTPServerSettings& serverSettings() const {
+        return *settings;
+    }
 
     void sendContent(const std::string& mimetype, const std::string& data,
                      const std::string& result = "200 OK", bool _flush = true);

@@ -36,8 +36,10 @@ over the corresponding served fields and do not select an engine.
 | `menu.openFile` | `true`; opens a local JSON file after replacement confirmation |
 | `menu.download` | `true`; downloads the current project as JSON |
 | `menu.connect` | Enabled in WebSocket mode, hidden in local mode; explicitly set `true` to allow choosing a server from local mode |
+| `menu.about` | `true`; set `false` to hide About SQRCTL |
 | `services.snapshots` | POST URL; enables **Share snapshot…** when present |
 | `services.projects` | POST URL; enables **Save a cloud copy…** when present |
+| `services.sourceExport` | POST URL; enables **Source export…** when present |
 | `links.home` | **SQRCTL home** link |
 | `links.documentation` | **Documentation** link |
 | `links.source` | **Source code** link |
@@ -59,6 +61,11 @@ New/open and uploads are unavailable while a pattern editor is open or a take is
 armed, recording, finishing, or awaiting insertion/discard. Downloads are also
 disabled in those states to avoid implying the unfinished take/draft is included.
 Other unapplied property/settings drafts are not part of the saved document.
+**Song info…** edits `document.data.title` and `artist` (up to 200 characters
+each), and `description` (up to 4000 characters). Fields are optional, surrounding
+whitespace is trimmed on save, and description line breaks are retained. These
+are normal undoable document edits that preserve unrelated metadata. Concurrent
+changes to an edited field require reloading the draft before applying it.
 Saved snapshot files replace the document. Existing construction files with an
 `operations` array instead apply that batch to the current document; the import
 confirmation describes that distinction.
@@ -93,6 +100,14 @@ Accept: application/json
   }
 }
 ```
+
+The snapshot confirmation dialog includes an editable song title, initialized
+from the current project. **Create link** applies that title as an undoable edit
+before uploading the resulting document. If uploading fails, the local title
+remains saved and the same dialog can retry. Cancelling before submission changes
+nothing. A title changed in another editor while the dialog was open must be
+reloaded first; it is never silently overwritten. Existing snapshot links retain
+their original metadata.
 
 The document above illustrates the shape; the client sends the complete current
 engine snapshot, including mandatory nodes, editor metadata and project data.
@@ -137,6 +152,29 @@ Version 1 supports self-contained synthesis documents. Engine sample assets
 are currently stored outside the JSON snapshot, so the client rejects projects
 containing `sample` nodes before uploading. A portable asset bundle/upload
 contract must be added before those projects can be hosted without data loss.
+
+## Source export API, version 1
+
+`services.sourceExport` receives a JSON POST with `{v: 1, document, seconds,
+sampleRate}`. `document` is the complete current engine snapshot. The export
+dialog accepts durations from 0.1 to 600 seconds, including tails, and sample
+rates of 44100, 48000 or 96000 Hz. Upload begins only when the user selects
+**Download source ZIP**. The project and its saved/dirty state remain unchanged.
+
+Return `200` with `Content-Type: application/zip` and an archive containing the
+standalone song player and build support. The editor assigns a sanitized
+`<project-title>-source.zip` filename. Failed responses may return a JSON
+`{error: {message: "..."}}` diagnostic; proxy errors fall back to an HTTP-status
+message. Requests use same-origin credentials, reject redirects, time out after
+130 seconds and abort when the user cancels or closes the dialog. The hosting
+service should cancel conversion on disconnect and enforce its own document,
+duration, concurrency, time and resource limits. API responses must not be cached.
+
+The sqrctl.de implementation uses the core's existing `sqrctl_export` CLI;
+the editor has no server executable paths or knowledge of that deployment.
+The fixed-tempo converter starts at arrangement time zero and rejects live
+inputs, sample assets and changing tempo. It does not export the current
+playhead or unsaved live-launch performance.
 
 ## Share URLs and project loading
 

@@ -38,12 +38,14 @@ std::filesystem::path executablePath(const char* argument) {
 #endif
     return std::filesystem::absolute(argument);
 }
-std::string defaultWebroot(const char* executable) {
+std::string defaultWebroot(const char* executable, bool optional = false) {
     auto directory = executablePath(executable).parent_path();
     for (const auto& path : {directory / "web", directory.parent_path() / "web",
                              directory / "../share/sqrctl/web", std::filesystem::path("web/dist")})
         if (std::filesystem::is_regular_file(path / "index.html"))
             return std::filesystem::canonical(path).string();
+    if (optional)
+        return {};
     throw std::runtime_error(
         "Editor not found. Build with -DSQRCTL_BUILD_WEB=ON or pass --webroot <directory>");
 }
@@ -53,7 +55,7 @@ int main(int argc, char** argv) {
     try {
         int port = 8080;
         std::string bindAddress = "127.0.0.1", webroot;
-        bool live = false, capture = false, devices = false;
+        bool live = false, capture = false, devices = false, mcp = false;
         std::vector<int> outputs, inputs;
         uint32_t sampleRate = 48000;
         double runSeconds = 0;
@@ -80,6 +82,8 @@ int main(int argc, char** argv) {
                 webroot = value();
             else if (argument == "--live")
                 live = true;
+            else if (argument == "--mcp")
+                mcp = true;
             else if (argument == "--capture")
                 capture = true;
             else if (argument == "--audio-out")
@@ -98,7 +102,8 @@ int main(int argc, char** argv) {
             else if (argument == "--help" || argument == "-h") {
                 std::cout << "sqrctl_webserver [--bind IPv4] [--port 8080] [--webroot DIR]\n"
                              "  [--live] [--capture] [--audio-in N] [--audio-out N]\n"
-                             "  [--sample-rate 48000] [--devices] [--run-seconds N]\n"
+                             "  [--sample-rate 48000] [--devices] [--run-seconds N] [--mcp]\n"
+                             "--mcp enables a loopback-only Streamable HTTP endpoint at /mcp.\n"
                              "Audio indices may be repeated; -1 selects the system default.\n"
                              "The default listen address is 127.0.0.1; use --bind 0.0.0.0 for LAN access.\n";
                 return 0;
@@ -118,10 +123,10 @@ int main(int argc, char** argv) {
         if (capture && inputs.empty())
             inputs.push_back(-1);
         if (webroot.empty())
-            webroot = defaultWebroot(argv[0]);
-        if (!std::filesystem::is_directory(webroot))
+            webroot = defaultWebroot(argv[0], mcp);
+        if (!webroot.empty() && !std::filesystem::is_directory(webroot))
             throw std::runtime_error("Webroot is not a directory: " + webroot);
-        HTTPServerSettings settings{std::filesystem::canonical(webroot).string()};
+        HTTPServerSettings settings{webroot.empty() ? "" : std::filesystem::canonical(webroot).string(), mcp};
         EventLoop loop;
         SqrctlBridge bridge(live || capture, float(sampleRate));
         if (!bridge.ready())
@@ -143,7 +148,7 @@ int main(int argc, char** argv) {
 #endif
         std::cout << "SQRCTL listening on http://" << bindAddress << ':' << listener.port() << " ("
                   << (live || capture ? "live audio" : "control only") << ", webroot: " << settings.webroot
-                  << ")" << std::endl;
+                  << (mcp ? ", MCP: /mcp (loopback only)" : "") << ")" << std::endl;
         const auto start = std::chrono::steady_clock::now();
         while (running) {
             loop.poll();

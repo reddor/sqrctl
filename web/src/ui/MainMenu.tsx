@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { SqrctlConfig } from '../core/config';
 import { createHostedDocument, type SavedDocument } from '../core/documentService';
+import { createSourceExport } from '../core/sourceExport';
 import { downloadDocument, emptyDocument } from '../editor/documents';
 import { useEditor } from '../editor/store';
+import { readSongInfo, songInfoFields, type SongInfo } from '../editor/songInfo';
 import packageInfo from '../../package.json';
 import './mainMenu.css';
 
@@ -14,13 +16,18 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
   const recording = useEditor(s => s.recordArmed || s.sequenceBusy || ['pending', 'recording', 'finishing'].includes(s.engineStatus?.sequencing?.take?.state ?? '') || (s.engineStatus?.sequencing?.take?.state === 'ready' && s.engineStatus.sequencing.take.id !== s.committedTake));
   const [open, setOpen] = useState(false), [about, setAbout] = useState(false);
   const [hosted, setHosted] = useState<'snapshots' | 'projects' | null>(null);
+  const [songInfo, setSongInfo] = useState(false);
+  const [shareTitle, setShareTitle] = useState(''), [shareBaseTitle, setShareBaseTitle] = useState('');
   const [pending, setPending] = useState(false), [result, setResult] = useState<SavedDocument | null>(null);
   const [error, setError] = useState(''), [copied, setCopied] = useState(false);
+  const [sourceExport, setSourceExport] = useState(false), [seconds, setSeconds] = useState('32'), [sampleRate, setSampleRate] = useState(48000);
+  const exportController = useRef<AbortController | null>(null);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
   const lastItem = useRef(false);
   const blocked = !connected || recording || editing || pending;
   const canConnect = config.menu?.connect ?? remote;
+  useEffect(() => () => exportController.current?.abort(), []);
   const close = (focus = true) => { setOpen(false); if (focus) trigger.current?.focus(); };
   const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
 
@@ -69,17 +76,53 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
     if (document) { downloadDocument(document); useEditor.getState().markSaved(); }
   };
   const showHosted = (kind: 'snapshots' | 'projects') => {
+    const title = readSongInfo(useEditor.getState().document?.data ?? {}).title;
+    setShareTitle(title); setShareBaseTitle(title);
     close(); setResult(null); setError(''); setCopied(false); setHosted(kind);
   };
   const saveHosted = async () => {
-    const document = useEditor.getState().document, endpoint = hosted && config.services?.[hosted];
+    let document = useEditor.getState().document;
+    const endpoint = hosted && config.services?.[hosted];
     if (!document || !endpoint || pending || blocked) return;
     setPending(true); setError('');
-    try { setResult(await createHostedDocument(endpoint, document)); }
+    try {
+      if (hosted === 'snapshots') {
+        if (!await useEditor.getState().setSongInfo({ title: shareTitle }, { title: shareBaseTitle }))
+          throw new Error(useEditor.getState().lastError ?? 'Could not save the song title.');
+        document = useEditor.getState().document;
+        if (!document || readSongInfo(document.data).title !== shareTitle.trim())
+          throw new Error('Song info changed elsewhere. Reload it before sharing.');
+        // Keep retries valid if the upload fails after the local edit succeeded.
+        setShareTitle(shareTitle.trim()); setShareBaseTitle(shareTitle.trim());
+      }
+      setResult(await createHostedDocument(endpoint, document));
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setPending(false); }
   };
   const links = config.links;
+  const closeExport = () => { exportController.current?.abort(); exportController.current = null; setPending(false); setSourceExport(false); };
+  const exportSource = async () => {
+    const document = useEditor.getState().document, endpoint = config.services?.sourceExport;
+    if (!document || !endpoint || blocked || exportController.current) return;
+    const controller = new AbortController(); exportController.current = controller;
+    setPending(true); setError('');
+    const timeout = setTimeout(() => controller.abort(new Error('Source export timed out. Try a shorter duration.')), 130000);
+    try {
+      const blob = await createSourceExport(endpoint, document, Number(seconds), sampleRate, controller.signal);
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob), link = window.document.createElement('a');
+      const title = typeof document.data.title === 'string' ? document.data.title : 'song';
+      link.href = url; link.download = `${title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'song'}-source.zip`;
+      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setSourceExport(false);
+    } catch (cause) {
+      if (exportController.current === controller) setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      clearTimeout(timeout);
+      if (exportController.current === controller) { exportController.current = null; setPending(false); }
+    }
+  };
   const link = (label: string, href: string | undefined) => href && <a role="menuitem" tabIndex={-1} href={href} target="_blank" rel="noopener noreferrer" onClick={() => close()}>{label}<span aria-hidden="true">↗</span></a>;
 
   return <div className="main-menu" ref={root} onBlur={event => {
@@ -108,7 +151,9 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
       <div role="group" aria-label="Project">
         {config.menu?.newProject !== false && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={newProject}>{remote ? 'Clear shared project…' : 'New project…'}</button>}
         {config.menu?.openFile !== false && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={openFile}>{remote ? 'Load into shared engine…' : 'Open file…'}</button>}
+        <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setSongInfo(true); }}>Song info…</button>
         {config.menu?.download !== false && <button role="menuitem" tabIndex={-1} disabled={!hasDocument || editing || recording} onClick={download}>Download project…</button>}
+        {config.services?.sourceExport && <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setError(''); setSourceExport(true); }}>Source export…</button>}
       </div>
       {(config.services?.snapshots || config.services?.projects || links?.projects || links?.collaboration || links?.account) && <div role="group" aria-label="Online services">
         {config.services?.snapshots && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={() => showHosted('snapshots')}>Share snapshot…</button>}
@@ -123,12 +168,29 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
         {link('Documentation', links?.documentation)}
         {link('Native downloads', links?.downloads)}
         {link('Source code', links?.source)}
-        <button role="menuitem" tabIndex={-1} onClick={() => { close(); setAbout(true); }}>About SQRCTL</button>
+        {config.menu?.about !== false && <button role="menuitem" tabIndex={-1} onClick={() => { close(); setAbout(true); }}>About SQRCTL</button>}
       </div>
     </div>}
     {about && <MenuDialog title="About SQRCTL" returnFocus={trigger.current} onClose={() => setAbout(false)}>
       <p>Web editor {packageInfo.version}. (c) Simon Ley 2012-2026</p>
       <div className="actions"><button onClick={() => setAbout(false)}>Close</button></div>
+    </MenuDialog>}
+    {songInfo && <SongInfoDialog blocked={blocked} remote={remote} returnFocus={trigger.current} onClose={() => setSongInfo(false)} />}
+    {sourceExport && <MenuDialog title="Source export" returnFocus={trigger.current} onClose={closeExport}>
+      <p>Download a ZIP with a standalone C++ song player, build files, a WAV rendering example, and this project.</p>
+      <p>Exports start at the beginning of the arrangement. Set the duration to include repetitions and any effect tails. Live inputs, sample assets, and changing tempo are not supported.</p>
+      <p className="muted">This sends the current project to {new URL(config.services!.sourceExport!, location.href).host} for conversion.</p>
+      <form onSubmit={event => { event.preventDefault(); void exportSource(); }}>
+        <fieldset className="source-export-options" disabled={pending}>
+          <label>Duration (seconds)<input type="number" min="0.1" max="600" step="any" required value={seconds} onChange={event => setSeconds(event.target.value)} /></label>
+          <label>Sample rate<select value={sampleRate} onChange={event => setSampleRate(Number(event.target.value))}>
+            <option value={44100}>44,100 Hz</option><option value={48000}>48,000 Hz</option><option value={96000}>96,000 Hz</option>
+          </select></label>
+        </fieldset>
+        {pending && <p role="status">Converting the arrangement…</p>}
+        {error && <p role="alert" className="prop-error">{error}</p>}
+        <div className="actions"><button type="button" onClick={closeExport}>Cancel</button><button type="submit" className="primary" disabled={blocked}>{pending ? 'Exporting…' : 'Download source ZIP'}</button></div>
+      </form>
     </MenuDialog>}
     {hosted && <MenuDialog title={hosted === 'snapshots' ? 'Share snapshot' : 'Save a cloud copy'} returnFocus={trigger.current} onClose={() => { if (!pending) setHosted(null); }}>
       {result ? <>
@@ -138,14 +200,51 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
           void navigator.clipboard?.writeText(result.url).then(() => { setCopied(true); setError(''); }, () => setError('Select the link above and copy it manually.'));
           if (!navigator.clipboard) setError('Select the link above and copy it manually.');
         }}>{copied ? 'Copied' : 'Copy link'}</button><button onClick={() => setHosted(null)}>Done</button></div>
-      </> : <>
+      </> : <form onSubmit={event => { event.preventDefault(); void saveHosted(); }}>
         <p>{hosted === 'snapshots' ? 'Upload a snapshot of this project and create a link. Anyone with the link can open that snapshot.' : 'Upload this project as a new cloud copy. Existing cloud projects will not be overwritten.'}</p>
+        {hosted === 'snapshots' && <>
+          <label className="song-title-field">Song title<input maxLength={200} placeholder="Untitled project" value={shareTitle} disabled={pending} onChange={event => setShareTitle(event.target.value)} /></label>
+          <p className="muted">Creating the link also saves this title in {remote ? 'the shared' : 'the current'} project.</p>
+          {error && <button type="button" disabled={blocked} onClick={() => {
+            const title = readSongInfo(useEditor.getState().document?.data ?? {}).title;
+            setShareTitle(title); setShareBaseTitle(title); setError('');
+          }}>Reload song title</button>}
+        </>}
         <p className="muted">This sends the current project to {new URL(config.services![hosted]!).host}. Later edits stay here until you save another copy.</p>
-        <div className="actions"><button disabled={pending} onClick={() => setHosted(null)}>Cancel</button><button className="primary" disabled={blocked} onClick={() => void saveHosted()}>{pending ? 'Saving…' : hosted === 'snapshots' ? 'Create link' : 'Save copy'}</button></div>
-      </>}
+        <div className="actions"><button type="button" disabled={pending} onClick={() => setHosted(null)}>Cancel</button><button type="submit" className="primary" disabled={blocked}>{pending ? 'Saving…' : hosted === 'snapshots' ? 'Create link' : 'Save copy'}</button></div>
+      </form>}
       {error && <p role="alert" className="prop-error">{error}</p>}
     </MenuDialog>}
   </div>;
+}
+
+function SongInfoDialog({ onClose, returnFocus, blocked, remote }: { onClose: () => void; returnFocus: HTMLElement | null; blocked: boolean; remote: boolean }) {
+  const [base, setBase] = useState(() => readSongInfo(useEditor.getState().document?.data ?? {}));
+  const [draft, setDraft] = useState(base), [pending, setPending] = useState(false), [error, setError] = useState('');
+  const changes: Partial<SongInfo> = {};
+  for (const { key } of songInfoFields) if (draft[key] !== base[key]) changes[key] = draft[key];
+  const save = async () => {
+    if (pending || blocked) return;
+    setPending(true); setError('');
+    try {
+      if (await useEditor.getState().setSongInfo(changes, base)) onClose();
+      else setError(useEditor.getState().lastError ?? 'Could not save song info.');
+    } finally { setPending(false); }
+  };
+  return <MenuDialog title="Song info" returnFocus={returnFocus} onClose={() => { if (!pending) onClose(); }}>
+    <p>These details are saved with {remote ? 'the shared' : 'your'} project and included in shared snapshots and downloads.</p>
+    <form onSubmit={event => { event.preventDefault(); void save(); }}>
+      <fieldset className="song-info-fields" disabled={pending || blocked}>
+        {songInfoFields.map(({ key, label, maxLength }) => <label key={key}>{label}{key === 'description'
+          ? <textarea rows={4} maxLength={maxLength} value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })} />
+          : <input maxLength={maxLength} placeholder={key === 'title' ? 'Untitled project' : 'Optional'} value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })} />}</label>)}
+      </fieldset>
+      {error && <><p role="alert" className="prop-error">{error}</p><button type="button" disabled={pending || blocked} onClick={() => {
+        const current = readSongInfo(useEditor.getState().document?.data ?? {}); setBase(current); setDraft(current); setError('');
+      }}>Reload song info</button></>}
+      <div className="actions"><button type="button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className="primary" disabled={pending || blocked || !Object.keys(changes).length}>{pending ? 'Saving…' : 'Save song info'}</button></div>
+    </form>
+  </MenuDialog>;
 }
 
 function MenuDialog({ title, onClose, children, returnFocus }: { title: string; onClose: () => void; children: ReactNode; returnFocus: HTMLElement | null }) {

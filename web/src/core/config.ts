@@ -10,10 +10,12 @@ export interface SqrctlConfig {
     openFile?: boolean;
     download?: boolean;
     connect?: boolean;
+    about?: boolean;
   };
   services?: {
     snapshots?: string;
     projects?: string;
+    sourceExport?: string;
   };
   links?: {
     home?: string;
@@ -57,11 +59,11 @@ function readConfig(value: unknown): SqrctlConfig {
     cfg.document = { url, recoveryKey: document.recoveryKey };
   }
   const menu = object(raw.menu);
-  for (const key of ['newProject', 'openFile', 'download', 'connect'] as const) {
+  for (const key of ['newProject', 'openFile', 'download', 'connect', 'about'] as const) {
     if (typeof menu[key] === 'boolean') (cfg.menu ??= {})[key] = menu[key];
   }
   const services = object(raw.services);
-  for (const key of ['snapshots', 'projects'] as const) {
+  for (const key of ['snapshots', 'projects', 'sourceExport'] as const) {
     const url = webUrl(services[key]);
     if (url) (cfg.services ??= {})[key] = url;
   }

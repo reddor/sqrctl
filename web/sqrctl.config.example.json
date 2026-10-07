@@ -4,11 +4,13 @@
     "newProject": true,
     "openFile": true,
     "download": true,
-    "connect": false
+    "connect": false,
+    "about": false
   },
   "services": {
     "snapshots": "/api/v1/snapshots",
-    "projects": "/api/v1/projects"
+    "projects": "/api/v1/projects",
+    "sourceExport": "/api/v1/source-export"
   },
   "links": {
     "home": "/",

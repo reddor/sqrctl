@@ -95,7 +95,7 @@ if(SQRCTL_BUILD_SERVER AND NOT EMSCRIPTEN)
   endif()
   add_executable(sqrctl_webserver
     hosts/server/main.cpp hosts/server/httpserver.cpp hosts/server/eventloop.cpp
-    hosts/server/mainconfig.cpp hosts/server/serveraudio.cpp)
+    hosts/server/mainconfig.cpp hosts/server/serveraudio.cpp hosts/server/mcp.cpp)
   target_include_directories(sqrctl_webserver PRIVATE hosts/server)
   target_link_libraries(sqrctl_webserver PRIVATE sqrctl_native_midi Threads::Threads ${CMAKE_DL_LIBS})
   if(WIN32)
@@ -147,6 +147,9 @@ if(SQRCTL_BUILD_TESTS)
       add_test(NAME webserver COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/webserver.py
         $<TARGET_FILE:sqrctl_webserver>)
       set_tests_properties(webserver PROPERTIES TIMEOUT 60)
+      add_test(NAME mcp COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/mcp.py
+        $<TARGET_FILE:sqrctl_webserver>)
+      set_tests_properties(mcp PROPERTIES TIMEOUT 60)
     endif()
   endif()
 endif()

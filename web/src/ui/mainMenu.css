@@ -16,3 +16,11 @@
 .menu-dialog a { color: #98c7ff; }
 .document-link { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; color: var(--text-dim); }
 .document-link input { width: 100%; }
+.source-export-options { display: flex; flex-wrap: wrap; gap: 16px; border: 0; padding: 0; margin: 18px 0; }
+.source-export-options label { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 140px; }
+.source-export-options input, .source-export-options select { width: 100%; }
+.song-info-fields { display: flex; flex-direction: column; gap: 16px; border: 0; padding: 0; margin: 18px 0; min-width: 0; }
+.song-info-fields label, .song-title-field { display: flex; flex-direction: column; gap: 8px; }
+.song-info-fields input, .song-info-fields textarea, .song-title-field input { width: 100%; }
+.song-info-fields textarea { resize: vertical; min-height: 80px; font: inherit; line-height: 1.5; color: var(--text); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.song-info-fields textarea:focus { outline: none; border-color: var(--accent); }

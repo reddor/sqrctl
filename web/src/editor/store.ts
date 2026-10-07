@@ -30,6 +30,7 @@ import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
 import { mixerChannels, setMixerSendOperations } from './mixer';
 import { bankFor, recordingOperations, type RecordingTarget, type LaneAction, type RecordedTake } from './sequencing';
+import { songInfoOperations, type SongInfo } from './songInfo';
 
 export type TransportKind = 'local' | 'ws';
 
@@ -141,6 +142,7 @@ interface EditorState {
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>, expectedData?: string): Promise<boolean>;
+  setSongInfo(changes: Partial<SongInfo>, expected?: Partial<SongInfo>): Promise<boolean>;
   setMixerTarget(id: string, target: string): Promise<void>;
   setMixerSend(source: string, target: string, amount: number, tap?: 'out' | 'pre'): Promise<void>;
   reorderMixer(id: string, direction: number): Promise<void>;
@@ -847,6 +849,9 @@ export const useEditor = create<EditorState>((set, get) => {
         if (expectedData !== undefined && JSON.stringify(current?.data) !== expectedData) throw new Error('Settings changed elsewhere. Reload before applying this draft.');
         return [{ op: 'node.data', id, data }];
       }, 'Edit node settings');
+    },
+    async setSongInfo(changes, expected) {
+      return sendTransaction(() => songInfoOperations(get().document!.data, changes, expected), 'Edit song info');
     },
     async setMixerTarget(id, target) {
       await sendTransaction(() => {

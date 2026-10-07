@@ -80,6 +80,7 @@ the Vite workflow described in `web/README.md`.
 - `--bind IPv4`: listen address, default `127.0.0.1`. Use `--bind 0.0.0.0` for LAN access.
 - `--port N`: HTTP and WebSocket port, default 8080; 0 chooses an available port.
 - `--webroot DIR`: directory containing `index.html` and its assets.
+- `--mcp`: enable the loopback-only MCP endpoint at `/mcp`; editor assets are optional in this mode.
 - `--live`: render and play audio on the server. Without audio flags the server
   is control-only; connecting over WebSocket does not stream audio to the browser.
 - `--devices`: enumerate miniaudio playback/capture devices without starting a server.
@@ -97,6 +98,100 @@ preset capture/validation/insertion and the browser's personal preset library.
 The optional **server filesystem preset library** remains in the Node bridge
 (`web/scripts/ws-bridge.cjs --preset-dir DIR`); this build change does not port
 that storage provider into the C++ host.
+
+## MCP access
+
+MCP is included in `sqrctl_webserver` and disabled until `--mcp` is passed:
+
+```sh
+./build/native/sqrctl_webserver --mcp
+# Add --live for native playback, and --webroot DIR to select editor assets.
+```
+
+Connect a client supporting **Streamable HTTP** to `http://127.0.0.1:8080/mcp`.
+For clients using the common `mcpServers` JSON configuration shape:
+
+```json
+{
+  "mcpServers": {
+    "sqrctl": { "url": "http://127.0.0.1:8080/mcp" }
+  }
+}
+```
+
+The native host is the integration point because it already owns the shared
+engine and serializes control operations. MCP tools submit through that same
+engine, use its atomic validation/compilation, reconcile native MIDI bindings,
+and publish edits to subscribed WebSocket editors. No additional process,
+package installation, or audio-thread JSON handling is needed. The CLI, WASM,
+render library and Node development bridge do not include this endpoint.
+If editor assets are absent, `--mcp` still starts the server; static paths return
+404 while MCP and WebSocket control remain available.
+
+| Tools | Purpose |
+| --- | --- |
+| `sqrctl_hello`, `sqrctl_types` | Capabilities, audio availability, limits, node types and ports |
+| `sqrctl_snapshot`, `sqrctl_status`, `sqrctl_plan` | Shared patch, playback state and compilation diagnostics |
+| `sqrctl_transaction` | Atomic graph, parameter, sequencing data and metadata edits |
+| `sqrctl_document_load` | Replace the shared patch with a supplied snapshot |
+| `sqrctl_transport` | Native play, stop, panic and seek |
+| `sqrctl_preset_capture`, `sqrctl_preset_validate`, `sqrctl_preset_instantiate` | Capture, inspect and insert inline preset packages |
+
+Start with `sqrctl_types` and `sqrctl_snapshot`. Tool discovery includes argument
+schemas, descriptions and read-only/destructive annotations. Edits affect the
+same patch as the editor. Pass the snapshot's decimal-string `revision` as
+`expectedRevision` to transactions, document replacement and preset insertion;
+stale revisions fail without changing the patch. After an uncertain network
+failure, re-read the snapshot before retrying a mutation. Tool results contain
+JSON text and equivalent `structuredContent`, both wrapped in `{ "result": ... }`.
+Engine validation failures return `isError: true` with the engine error code and
+message; protocol errors use JSON-RPC errors.
+
+For example, after initialization, set the tempo with:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "sqrctl_transaction",
+    "arguments": {
+      "operations": [
+        { "op": "parameter.set", "nodeId": "master", "portId": "bpm", "values": [137] }
+      ]
+    }
+  }
+}
+```
+
+Playback requires `hello.audio.live` (`--live` or `--capture`). A control-only
+server shares edits with browser WASM followers, whose playback stays local;
+MCP transport commands cannot start those browsers. MCP does not expose shell
+commands, filesystem reads/writes, hardware device ownership, live MIDI notes,
+subscriptions, resources, prompts or audio streaming.
+
+The endpoint uses the JSON-response form of the official
+[Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports),
+with `initialize`, `notifications/initialized`, `ping`, `tools/list` and
+`tools/call`. Protocol versions `2025-11-25` and `2025-06-18` are
+supported; initialization negotiates a supported version. It is stateless:
+there is no `MCP-Session-Id`, persistent engine session, resumability or SSE
+stream. Notifications receive HTTP 202 with an empty body; GET and DELETE
+receive 405. Send JSON POST bodies with `Content-Type: application/json`,
+`Accept: application/json, text/event-stream`, `Content-Length`, and the
+negotiated `MCP-Protocol-Version`. Requests are limited to 1 MiB and 64 levels of
+JSON nesting, including inline documents/presets. Chunked request bodies and
+`Expect: 100-continue` are unsupported. Older protocols with JSON-RPC batching
+and the legacy HTTP+SSE transport are not implemented.
+
+MCP accepts only IPv4 loopback peers, even with `--bind 0.0.0.0`. Host must be
+`localhost` or `127.0.0.1` with the actual listening port. If Origin is present,
+it must be the HTTP origin of one of those addresses at that port; invalid
+origins receive 403. There is no remote authentication or permissive CORS.
+Local processes can control the patch when enabled. Do not forward `/mcp`
+through a public reverse proxy; remote MCP would require an authenticated
+deployment design. The existing editor routes retain their LAN behavior.
 
 ## Native MIDI
 
@@ -151,6 +246,10 @@ and [epoll](https://man7.org/linux/man-pages/man7/epoll.7.html).
 `ctest` runs `tests/webserver.py` against the compiled executable: HTTP files,
 HEAD/empty files, path containment, large transfers, WebSocket framing,
 cross-client edits, MIDI release on disconnect, reconnect and shutdown.
+`tests/mcp.py` additionally checks MCP negotiation and errors, tool schemas,
+cross-transport edits, rollback/revision conflicts, presets, large fragmented
+POSTs and pipelining, framing limits, and Host/Origin validation. Both suites
+run under CTest when the server and tests are enabled, including in native CI.
 
 For a production-editor browser check after building with `SQRCTL_BUILD_WEB=ON`:
 
