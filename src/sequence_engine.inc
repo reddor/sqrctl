@@ -69,7 +69,9 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             throw Error("recording", "A recording is already active");
         if (action == "stop" && !capturing)
             return {{"state", state}};
-        capacity(1);
+        const bool launch_pattern = action == "start" && params.contains("patternId");
+        const bool stop_lane = action == "start" && params.value("stopLane", false);
+        capacity(launch_pattern || stop_lane ? 4 : 1);
         Event event;
         event.kind = EventKind::record;
         event.value = action == "start" ? 1 : 0;
@@ -88,6 +90,27 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
                     !found->second.data.contains("patterns"))
                     throw Error("invalid_record", "MIDI recording needs a sequencer pattern bank");
                 event.source = stable_key(node_id + ":" + std::to_string(found->second.incarnation));
+            }
+            if (launch_pattern || stop_lane) {
+                if (node_id.empty()) throw Error("invalid_record", "Choose a MIDI recording lane");
+                Event lane;
+                lane.kind = EventKind::clip;
+                lane.source = event.source;
+                lane.frame = event.frame;
+                lane.barrier = event.barrier;
+                lane.origin = ++performance_counter_;
+                lane.data = stop_lane ? 2 : 1;
+                if (launch_pattern) {
+                    const std::string id = params.at("patternId");
+                    const auto& patterns = document_.nodes.at(node_id).data.at("patterns");
+                    if (std::none_of(patterns.begin(), patterns.end(), [&](const auto& p) { return p.at("id") == id; }))
+                        throw Error("not_found", "Recording pattern no longer exists");
+                    lane.key = stable_key(id);
+                }
+                runtime_event(lane);
+                lane.kind = EventKind::clip_commit;
+                lane.value = 0;
+                runtime_event(lane);
             }
             take_ = {{"id", "take-" + epoch_ + "-" + std::to_string(++performance_counter_)},
                      {"state", "pending"},
@@ -202,6 +225,14 @@ void Engine::performance_output(const PerformanceEvent& event) {
                     finish(index);
                 take_released_[channel].clear();
             }
+        } else if (status == 0xb0 && (pitch == 120 || pitch == 123)) {
+            for (auto& [held_key, held] : take_notes_)
+                if (held_key / 128 == channel) {
+                    for (auto index : held) finish(index);
+                    held.clear();
+                }
+            for (auto index : take_released_[channel]) finish(index);
+            take_released_[channel].clear();
         }
         return;
     }

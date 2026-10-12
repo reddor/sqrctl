@@ -25,6 +25,27 @@
       "incarnation": "0"
     },
     {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "Master",
+      "parameters": {
+        "bpm": [
+          100
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1500,
+            160
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
       "id": "pattern",
       "type": "sequencer",
       "parent": "root",
@@ -53,7 +74,7 @@
           ]
         }
       },
-      "incarnation": "1"
+      "incarnation": "2"
     },
     {
       "id": "pluck",
@@ -72,7 +93,7 @@
           ]
         }
       },
-      "incarnation": "2"
+      "incarnation": "3"
     },
     {
       "id": "voice",
@@ -89,7 +110,7 @@
           ]
         }
       },
-      "incarnation": "3"
+      "incarnation": "4"
     },
     {
       "id": "osc",
@@ -110,7 +131,7 @@
           ]
         }
       },
-      "incarnation": "4"
+      "incarnation": "5"
     },
     {
       "id": "env",
@@ -140,7 +161,7 @@
           ]
         }
       },
-      "incarnation": "5"
+      "incarnation": "6"
     },
     {
       "id": "level",
@@ -157,7 +178,7 @@
           ]
         }
       },
-      "incarnation": "6"
+      "incarnation": "7"
     },
     {
       "id": "voice-out",
@@ -176,7 +197,7 @@
           ]
         }
       },
-      "incarnation": "7"
+      "incarnation": "8"
     },
     {
       "id": "echo",
@@ -195,22 +216,25 @@
             "seconds": {
               "min": 0.01,
               "max": 2,
-              "step": 0.01
+              "step": "any",
+              "scale": "logarithmic"
             },
             "repeats": {
               "min": 0,
               "max": 0.95,
-              "step": 0.01
+              "step": 0.01,
+              "scale": "linear"
             },
             "wet": {
               "min": 0,
               "max": 1,
-              "step": 0.01
+              "step": "any",
+              "scale": "power"
             }
           }
         }
       },
-      "incarnation": "8"
+      "incarnation": "9"
     },
     {
       "id": "input",
@@ -219,7 +243,8 @@
       "name": "Dry signal",
       "parameters": {},
       "data": {
-        "port": "in"
+        "port": "in",
+        "kind": "signal"
       },
       "metadata": {
         "org.example.editor": {
@@ -230,7 +255,7 @@
           "portOrder": 0
         }
       },
-      "incarnation": "9"
+      "incarnation": "10"
     },
     {
       "id": "time",
@@ -244,7 +269,8 @@
         ]
       },
       "data": {
-        "port": "seconds"
+        "port": "seconds",
+        "kind": "signal"
       },
       "metadata": {
         "org.example.editor": {
@@ -252,10 +278,18 @@
             0,
             -150
           ],
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 2,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          },
           "portOrder": 1
         }
       },
-      "incarnation": "10"
+      "incarnation": "11"
     },
     {
       "id": "repeats",
@@ -268,7 +302,8 @@
         ]
       },
       "data": {
-        "port": "repeats"
+        "port": "repeats",
+        "kind": "signal"
       },
       "metadata": {
         "org.example.editor": {
@@ -276,10 +311,18 @@
             1260,
             400
           ],
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.95,
+              "step": 0.01,
+              "scale": "linear"
+            }
+          },
           "portOrder": 2
         }
       },
-      "incarnation": "11"
+      "incarnation": "12"
     },
     {
       "id": "wet",
@@ -292,7 +335,8 @@
         ]
       },
       "data": {
-        "port": "wet"
+        "port": "wet",
+        "kind": "signal"
       },
       "metadata": {
         "org.example.editor": {
@@ -300,10 +344,18 @@
             420,
             -150
           ],
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "power"
+            }
+          },
           "portOrder": 3
         }
       },
-      "incarnation": "12"
+      "incarnation": "13"
     },
     {
       "id": "sum",
@@ -320,7 +372,7 @@
           ]
         }
       },
-      "incarnation": "13"
+      "incarnation": "14"
     },
     {
       "id": "delay",
@@ -341,7 +393,7 @@
           ]
         }
       },
-      "incarnation": "14"
+      "incarnation": "15"
     },
     {
       "id": "wet-gain",
@@ -358,7 +410,7 @@
           ]
         }
       },
-      "incarnation": "15"
+      "incarnation": "16"
     },
     {
       "id": "return-gain",
@@ -375,7 +427,7 @@
           ]
         }
       },
-      "incarnation": "16"
+      "incarnation": "17"
     },
     {
       "id": "memory",
@@ -394,7 +446,7 @@
           ]
         }
       },
-      "incarnation": "17"
+      "incarnation": "18"
     },
     {
       "id": "output",
@@ -403,7 +455,8 @@
       "name": "Dry + echoes",
       "parameters": {},
       "data": {
-        "port": "out"
+        "port": "out",
+        "kind": "signal"
       },
       "metadata": {
         "org.example.editor": {
@@ -413,7 +466,7 @@
           ]
         }
       },
-      "incarnation": "18"
+      "incarnation": "19"
     },
     {
       "id": "echo-motion",
@@ -453,7 +506,7 @@
           ]
         }
       },
-      "incarnation": "19"
+      "incarnation": "20"
     },
     {
       "id": "audio-out",
@@ -470,21 +523,7 @@
           ]
         }
       },
-      "incarnation": "20"
-    },
-    {
-      "id": "master",
-      "type": "master",
-      "parent": "root",
-      "incarnation": "21",
-      "parameters": {
-        "bpm": [
-          100
-        ]
-      },
-      "data": {},
-      "metadata": {},
-      "name": "Master"
+      "incarnation": "21"
     }
   ],
   "connections": [

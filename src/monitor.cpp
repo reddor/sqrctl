@@ -55,7 +55,7 @@ MonitorResult Monitor::read(const std::string& session, const std::vector<std::s
         const auto& p = found->second;
         if (keys.size() < monitor_edges && keys.insert(p.key).second)
             next.keys[next.count++] = p.key;
-        if (waveform && !p.channels.empty() && scopes.size() < monitor_scopes && scopes.insert(p.key).second)
+        if (waveform && (p.midi || !p.channels.empty()) && scopes.size() < monitor_scopes && scopes.insert(p.key).second)
             next.scopes[scopes.size() - 1] = p.key;
     };
     // Reserve scopes first, then activity. Multiple browser sessions share capture.
@@ -91,10 +91,10 @@ MonitorResult Monitor::read(const std::string& session, const std::vector<std::s
         result.edges.push_back(std::move(edge));
     }
     if (auto found = catalog_.find(scope); found != catalog_.end()) {
-        result.limited |= !scopes.contains(found->second.key) && !found->second.channels.empty();
+        result.limited |= !scopes.contains(found->second.key) && (found->second.midi || !found->second.channels.empty());
         for (const auto& s : latest_.scopes)
             if (s.key == found->second.key)
-                result.scope = s;
+                result.scope = &s;
     }
     return result;
 }
@@ -102,7 +102,8 @@ void Monitor::bind(const PlanSpec& plan) noexcept {
     bound_ = &plan;
     count_ = 0;
     elapsed_ = 0;
-    stride_ = std::max(1u, uint32_t(std::ceil(plan.sample_rate / 12000)));
+    ++generation_;
+    capture_samples_ = std::min(uint32_t(monitor_samples), uint32_t(std::ceil(plan.sample_rate * .15)));
     for (uint32_t i = 0; i < config_.count; ++i)
         for (const auto& probe : plan.probes)
             if (probe.key == config_.keys[i]) {
@@ -114,11 +115,17 @@ void Monitor::bind(const PlanSpec& plan) noexcept {
                 break;
             }
     for (size_t i = 0; i < monitor_scopes; ++i) {
-        scopes_[i] = {};
+        // Ring contents are overwritten before count exposes them. Avoid a large
+        // aggregate temporary and unnecessary clearing on the audio callback.
+        scopes_[i].voice = scopes_[i].total = 0;
+        scopes_[i].cursor = scopes_[i].count = scopes_[i].channels = 0;
+        scopes_[i].midi = false;
         scopes_[i].key = config_.scopes[i];
         for (const auto& p : plan.probes)
-            if (p.key == scopes_[i].key)
+            if (p.key == scopes_[i].key) {
                 scopes_[i].channels = std::min(2u, uint32_t(p.channels.size()));
+                scopes_[i].midi = p.midi;
+            }
     }
 }
 void Monitor::begin(const PlanSpec& plan, uint64_t frame) noexcept {
@@ -177,7 +184,7 @@ void Monitor::capture(int32_t instrument, const std::vector<float*>& buffers, ui
             }
     }
 }
-void Monitor::midi(const Event& event) noexcept {
+void Monitor::midi(const Event& event, uint64_t frame) noexcept {
     if (!running_)
         return;
     for (uint32_t i = 0; i < count_; ++i) {
@@ -209,28 +216,37 @@ void Monitor::midi(const Event& event) noexcept {
                 if (accepted) {
                     ++meter.reading.events;
                     meter.reading.message = (event.data & ~0x7f00u) | (uint32_t(note) << 8);
+                    for (auto& s : scopes_)
+                        if (s.key == meter.probe->key && s.midi) {
+                            s.events[s.total++ % monitor_midi_events] = {frame, event.source, event.origin, meter.reading.message};
+                        }
                 }
             }
+    }
+}
+void Monitor::silence(uint64_t source, uint64_t origin, uint64_t frame) noexcept {
+    if (!running_) return;
+    for (uint32_t i = 0; i < count_; ++i) {
+        const auto& p = *meters_[i].probe;
+        if (!p.midi || (source && std::none_of(p.routes.begin(), p.routes.end(),
+                [&](const auto& route) { return route.source == source; }))) continue;
+        for (auto& s : scopes_)
+            if (s.key == p.key && s.midi)
+                s.events[s.total++ % monitor_midi_events] = {frame, source, origin, 0};
     }
 }
 void Monitor::end(const PlanSpec& plan, uint32_t frames, uint64_t frame) noexcept {
     if (!running_)
         return;
     for (auto& s : scopes_)
-        if (s.key) {
+        if (s.key && !s.midi) {
             for (uint32_t j = 0; j < frames; ++j) {
-                for (uint32_t c = 0; c < s.channels; ++c)
-                    s.sum[c] += s.block[c][j];
-                if (++s.decimated == stride_) {
-                    for (uint32_t c = 0; c < s.channels; ++c) {
-                        const float value = s.sum[c] / stride_;
-                        s.ring[c][s.cursor] = std::isfinite(value) ? value : 0;
-                        s.sum[c] = 0;
-                    }
-                    s.decimated = 0;
-                    s.cursor = (s.cursor + 1) % monitor_samples;
-                    s.count = std::min(uint32_t(monitor_samples), s.count + 1);
+                for (uint32_t c = 0; c < s.channels; ++c) {
+                    const float value = s.block[c][j];
+                    s.ring[c][s.cursor] = std::isfinite(value) ? value : 0;
                 }
+                s.cursor = (s.cursor + 1) % capture_samples_;
+                s.count = std::min(capture_samples_, s.count + 1);
             }
         }
     elapsed_ += frames;
@@ -259,10 +275,16 @@ void Monitor::end(const PlanSpec& plan, uint32_t frames, uint64_t frame) noexcep
         out.key = s.key;
         out.count = s.count;
         out.channels = s.channels;
-        out.sample_rate = plan.sample_rate / stride_;
+        out.sample_rate = plan.sample_rate;
+        out.midi = s.midi;
+        out.generation = generation_;
+        out.total = s.total;
+        out.event_count = uint32_t(std::min(s.total, uint64_t(monitor_midi_events)));
+        for (uint32_t j = 0; j < out.event_count; ++j)
+            out.events[j] = s.events[(s.total - out.event_count + j) % monitor_midi_events];
         for (uint32_t c = 0; c < s.channels; ++c)
             for (uint32_t j = 0; j < s.count; ++j)
-                out.samples[c][j] = s.ring[c][(s.cursor + monitor_samples - s.count + j) % monitor_samples];
+                out.samples[c][j] = s.ring[c][(s.cursor + capture_samples_ - s.count + j) % capture_samples_];
     }
     frames_.push(publication_);
     elapsed_ = 0;

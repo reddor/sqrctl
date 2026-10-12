@@ -1,6 +1,7 @@
 #include "httpserver.h"
 #include "mainconfig.h"
 #include "tinysha1.h"
+#include <charconv>
 #include <climits>
 #include <filesystem>
 
@@ -265,7 +266,7 @@ void HTTPServerClient::processRequest() {
     }
 
     if ((header.method != "GET") && (header.method != "HEAD") && (header.method != "POST") &&
-        (header.method != "OPTIONS")) {
+        (header.method != "OPTIONS") && (header.method != "DELETE")) {
         sendStatusCode(405);
         return;
     }
@@ -284,8 +285,13 @@ void HTTPServerClient::processRequest() {
         return;
     }
 
-    if ((header.method == "POST") || (header.method == "OPTIONS")) {
+    if ((header.method == "POST") || (header.method == "OPTIONS") || (header.method == "DELETE")) {
         sendStatusCode(405);
+        return;
+    }
+
+    if (settings->webroot.empty()) {
+        sendStatusCode(404);
         return;
     }
 
@@ -337,8 +343,25 @@ void HTTPServerClient::processRequest() {
 }
 
 void HTTPServerClient::parseRequest() {
+    if (state == Closing) {
+        readPos = 0;
+        return;
+    }
     if (state == WebSocket) {
         parseWS();
+        return;
+    }
+    if (state == GetBody) {
+        auto count = std::min(bodyRemaining, static_cast<size_t>(readPos));
+        requestBody.append(reinterpret_cast<const char*>(readBuffer), count);
+        bodyRemaining -= count;
+        readPos -= static_cast<int>(count);
+        memmove(readBuffer, readBuffer + count, readPos);
+        if (!bodyRemaining) {
+            state = GetRequest;
+            processRequest();
+            requestBody.clear();
+        }
         return;
     }
     for (int i = 0; i + 3 < readPos; ++i) {
@@ -351,18 +374,54 @@ void HTTPServerClient::parseRequest() {
             return;
         }
         response.clear(header.version);
-        // This endpoint only serves GET/HEAD and WebSocket upgrades. Reject
-        // bodies rather than interpreting their bytes as another request.
-        if (!header.getHeader("Transfer-Encoding").empty() ||
-            (!header.getHeader("Content-Length").empty() && header.getHeader("Content-Length") != "0")) {
+        // Never accept ambiguous framing. Only MCP POSTs consume a body; all
+        // other routes retain the original body-free HTTP behavior.
+        size_t length = 0;
+        bool invalid = false;
+        std::map<std::string, unsigned> counts;
+        for (const auto& entry : header.headers) {
+            auto name = entry.name;
+            std::transform(name.begin(), name.end(), name.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (++counts[name] > 1 && (name == "content-length" || name == "transfer-encoding" ||
+                                      name == "host" || name == "origin" || name == "mcp-protocol-version" ||
+                                      name == "content-type"))
+                invalid = true;
+        }
+        auto contentLength = header.getHeader("Content-Length");
+        if (counts.contains("content-length")) {
+            auto parsed =
+                std::from_chars(contentLength.data(), contentLength.data() + contentLength.size(), length);
+            invalid |= parsed.ec != std::errc() || parsed.ptr != contentLength.data() + contentLength.size();
+        }
+        const bool mcpPost = settings->mcp && header.uri == "/mcp" && header.method == "POST";
+        if (invalid || counts.contains("transfer-encoding") || (!mcpPost && length)) {
+            state = Closing;
             header.keepAlive = false;
             sendStatusCode(400);
-            closeSocket("HTTP body unsupported");
+            return;
+        }
+        if (length > 1024 * 1024) {
+            state = Closing;
+            header.keepAlive = false;
+            sendStatusCode(413);
+            return;
+        }
+        if (!header.getHeader("Expect").empty()) {
+            state = Closing;
+            header.keepAlive = false;
+            sendStatusCode(417);
             return;
         }
         readPos -= i + 4;
         memmove(readBuffer, readBuffer + i + 4, readPos);
-        processRequest();
+        requestBody.clear();
+        bodyRemaining = length;
+        if (length) {
+            state = GetBody;
+            parseRequest();
+        } else
+            processRequest();
         return;
     }
     if (readPos >= WRITEBUFFERSIZE)

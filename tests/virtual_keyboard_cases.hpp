@@ -11,6 +11,52 @@ Json gated_instrument() {
         wire("c", "synth", "audio", "master", "audio")});
 }
 void virtual_keyboard_tests() {
+    test("master keyboards inject into MIDI inputs without taking device or onscreen note ownership", [] {
+        Engine engine;
+        edit(engine, gated_instrument());
+        const auto incarnation = std::to_string(engine.document().nodes.at("keys").incarnation);
+        auto control = [&](uint32_t data) {
+            call(engine, "midi.control", {{"nodeId", "keys"}, {"incarnation", incarnation}, {"events", {{{"data", data}}}}}, "alice");
+        };
+        const auto before = engine.document().json();
+        control(0x643c90);
+        call(engine, "midi.note", virtual_note(engine, "keys", 60, 100), "alice");
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 2);
+        call(engine, "midi.control", {{"nodeId", "keys"}, {"incarnation", incarnation}, {"release", true}}, "alice");
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 1);
+        call(engine, "midi.note", virtual_note(engine, "keys", 60, 0), "alice");
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 0);
+        CHECK(engine.document().json() == before);
+        call(engine, "device.register", {{"nodeId", "keys"}, {"deviceKey", "hardware"}, {"direction", "input"}}, "device");
+        const auto bound = engine.document().json();
+        call(engine, "midi.send", {{"nodeId", "keys"}, {"sequence", "1"}, {"events", {{{"data", 0x643c90}}}}}, "device");
+        control(0x7f40b0); control(0x643c90); control(0x003c80);
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 2);
+        engine.disconnect("alice");
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 1);
+        CHECK(engine.document().json() == bound);
+        call(engine, "midi.control", {{"nodeId", "keys"}, {"incarnation", "stale"}, {"events", {{{"data", 0x643c90}}}}}, "bob", false);
+        call(engine, "midi.control", {{"nodeId", "synth"}, {"incarnation", std::to_string(engine.document().nodes.at("synth").incarnation)}, {"events", {{{"data", 0x643c90}}}}}, "bob", false);
+    });
+    test("master keyboards keep sustain and release isolated between sessions", [] {
+        Engine engine;
+        edit(engine, gated_instrument());
+        edit(engine, Json::array({node("seq", "sequencer", Json::object(), "root", {{"length", 4}, {"notes", Json::array()}}), wire("control", "seq", "out", "synth", "midi")}));
+        const auto incarnation = std::to_string(engine.document().nodes.at("seq").incarnation);
+        auto control = [&](const std::string& session, uint32_t data) {
+            call(engine, "midi.control", {{"nodeId", "seq"}, {"incarnation", incarnation}, {"events", {{{"data", data}}}}}, session);
+        };
+        control("alice", 0x7f40b0); control("alice", 0x643c90); control("bob", 0x643c90);
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 2);
+        control("alice", 0x003c80); control("bob", 0x003c80);
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 1);
+        control("bob", 0x643c90);
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 2);
+        engine.disconnect("alice");
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 1);
+        call(engine, "midi.control", {{"nodeId", "seq"}, {"incarnation", incarnation}, {"release", true}}, "bob");
+        CHECK(render(*engine.renderer(), 32, 1)[0].back() == 0);
+    });
     test("virtual keyboards play without registration and validate notes and node incarnation", [] {
         Engine engine;
         edit(engine, gated_instrument());

@@ -20,7 +20,7 @@ const fixture = { operations: [
 ] };
 (async () => {
   let server, browser, page, log = '';
-  const checks = [], artifacts = path.resolve(webRoot, '../build/sequencing-browser');
+  const checks = [], artifacts = path.resolve(webRoot, process.env.SQRCTL_TEST_ARTIFACTS || '../build/sequencing-browser');
   try {
     await fs.mkdir(artifacts, { recursive: true });
     if (!process.env.SQRCTL_TEST_URL) {
@@ -34,6 +34,7 @@ const fixture = { operations: [
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
     page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await require('./master-midi-checks.cjs').install(page);
     await require('./seed-local-patch.cjs')(page);
     await page.goto(url); await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
@@ -43,11 +44,12 @@ const fixture = { operations: [
     await healthy();
     await require('./pattern-navigation-checks.cjs')(page);
     checks.push('workspace navigation applies drafts, closes unchanged drafts, and retains disconnected or conflicting drafts');
+    await page.evaluate(() => window.__editor.getState().select(null));
     const transport = page.getByRole('group', { name: 'Transport', exact: true });
     assert.equal(await transport.getByRole('button', { name: 'Record arrangement', exact: true }).count(), 1);
     assert.ok((await page.getByRole('button', { name: 'Mixer', exact: true }).boundingBox()).x < (await transport.boundingBox()).x);
     await page.getByRole('button', { name: 'Live', exact: true }).click();
-    assert.ok((await page.locator('.live-slot-line').first().boundingBox()).height <= 30);
+    assert.ok((await page.locator('.live-slot-line').first().boundingBox()).height >= 40);
     await page.getByRole('button', { name: 'Select Bass A on Bass', exact: true }).dblclick();
     assert.equal(await page.getByRole('main', { name: 'Live sequencer' }).isVisible(), false);
     const editor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
@@ -61,13 +63,15 @@ const fixture = { operations: [
     await editor.getByRole('button', { name: 'Undo draft', exact: true }).click();
     assert.equal(await nameField.inputValue(), 'Bass A');
     const velocity = editor.getByRole('spinbutton', { name: 'Velocity', exact: true });
-    await velocity.fill('80'); await velocity.press('Control+z'); assert.equal(await velocity.inputValue(), '92');
+    await velocity.fill('80'); await velocity.press('Control+z');
+    await page.waitForFunction(() => document.querySelector('input[aria-label="Velocity"]')?.value === '92');
+    assert.equal(await velocity.inputValue(), '92');
     await nameField.fill('Bass main');
     await page.screenshot({ path: path.join(artifacts, 'pattern-editor.png') });
     await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns[0].name === 'Bass main');
     await page.getByRole('button', { name: 'Close editor', exact: true }).click();
-    checks.push('left navigation, transport recording, compact rows, focused editor and draft undo/redo');
+    checks.push('left navigation, transport recording, accessible Live rows, focused editor and draft undo/redo');
 
     await page.locator('.live-slot-line').filter({ has: page.getByRole('button', { name: 'Select Bass B on Bass', exact: true }) }).dragTo(page.getByRole('button', { name: 'Create pattern in Bass, scene 3', exact: true }));
     await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.slots[2] === 'b');
@@ -78,6 +82,7 @@ const fixture = { operations: [
 
     await page.getByRole('combobox', { name: 'Launch quantization' }).selectOption('0');
     await page.getByRole('button', { name: 'Record arrangement', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
     await page.getByRole('button', { name: 'Launch scene 1', exact: true }).click();
     await page.waitForFunction(() => { const lanes = window.__editor.getState().engineStatus?.sequencing?.lanes; return lanes?.seq?.mode === 1 && lanes?.motion?.mode === 1; });
     const starts = await page.evaluate(() => { const lanes = window.__editor.getState().engineStatus.sequencing.lanes; return [lanes.seq.start, lanes.motion.start]; });
@@ -109,7 +114,7 @@ const fixture = { operations: [
     await page.getByRole('button', { name: 'Return to start', exact: true }).click();
     await page.getByRole('button', { name: 'Live', exact: true }).click();
     const before = (await bank('seq')).patterns.length;
-    await page.getByRole('button', { name: 'Record MIDI into Bass', exact: true }).click();
+    await page.getByRole('button', { name: 'Record MIDI in Bass, scene 3', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.take?.state === 'recording');
     await page.evaluate(() => window.__editor.getState().sendNote('keys', 65, true));
     await page.waitForTimeout(150);
@@ -202,6 +207,13 @@ const fixture = { operations: [
     assert.ok((await editor.getByRole('button', { name: 'Apply changes', exact: true }).boundingBox()).y < 700);
     await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
     await page.setViewportSize({ width: 1600, height: 1000 });
+    await require('./master-midi-checks.cjs')(page);
+    checks.push('master keyboard selection and piano focus, transformed input recording, safe destination changes, pattern overdub, armed transport, exact Live slot, unplug cleanup and undo');
+    await page.screenshot({ path: path.join(artifacts, 'master-midi.png') });
+    await require('./live-overhaul-checks.cjs')(page, artifacts);
+    checks.push('full-area Live grid, growing scenes, final-pattern deletion, all-channel stop, compatible preset replacement and undo/redo');
+    await require('./arrangement-workspace-checks.cjs')(page, artifacts);
+    checks.push('multi-clip selection, marquee, group move/copy/delete and undo; wheel zoom and full-track fit; inline automation and separate Live editor');
     assert.deepEqual(errors, []); await healthy();
     console.log(JSON.stringify({ checks, screenshots: artifacts }, null, 2));
   } catch (error) {

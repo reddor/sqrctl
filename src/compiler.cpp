@@ -220,6 +220,7 @@ class Builder {
                 InstrumentSpec inst;
                 inst.key = stable_key(id + ":" + std::to_string(n.incarnation));
                 inst.voices = n.data.value("voices", 16);
+                inst.pitch_bend_range = n.data.value("pitchBendRange", 2.0f);
                 for (const auto& p : d.inputs(n))
                     if (p.kind == "signal") {
                         auto s = input(n, p.id);
@@ -402,6 +403,31 @@ class Builder {
                         n.data.value("wave", std::string("sine")) == "saw" ? Kernel::saw : Kernel::sine;
                 else if (n.type == "noise")
                     op.kernel = Kernel::noise;
+                else if (n.type == "noise.color") {
+                    op.kernel = Kernel::colored_noise;
+                    const auto color = n.data.value("color", std::string("white"));
+                    op.arg = color == "pink" ? 1 : color == "brown" ? 2 : color == "blue" ? 3 : 0;
+                }
+                else if (n.type == "noise.dust") op.kernel = Kernel::dust;
+                else if (n.type == "envelope.percussive") op.kernel = Kernel::percussion_envelope;
+                else if (n.type == "resonator.string.stiff") { op.kernel = Kernel::stiff_string; op.arg = uint32_t(plan.sample_rate / 10) + 8; }
+                else if (n.type == "oscillator.phase") op.kernel = Kernel::phase_oscillator;
+                else if (n.type == "oscillator.wavetable") {
+                    op.kernel = Kernel::wavetable;
+                    WavetableSpec bank;
+                    if (n.data.contains("frames")) bank.frames = n.data.at("frames").get<std::vector<HarmonicFrame>>();
+                    else { bank.frames.resize(1); bank.frames[0][0] = 32767; }
+                    auto found = std::find(plan.wavetables.begin(), plan.wavetables.end(), bank);
+                    op.arg = uint32_t(found - plan.wavetables.begin());
+                    if (found == plan.wavetables.end()) {
+                        if (plan.wavetables.size() == 32) throw Error("capacity", "At most 32 distinct wavetable banks are supported");
+                        plan.wavetables.push_back(std::move(bank));
+                    }
+                }
+                else if (n.type == "adsr.curved") op.kernel = Kernel::curved_adsr;
+                else if (n.type == "oscillator.morph") op.kernel = Kernel::morph_oscillator;
+                else if (n.type == "exciter.burst") op.kernel = Kernel::burst;
+                else if (n.type == "resonator.modal") { op.kernel = Kernel::modal_resonator; op.arg = n.data.value("modes", 8u); }
                 else if (n.type == "pulse")
                     op.kernel = Kernel::pulse;
                 else if (n.type == "adsr")

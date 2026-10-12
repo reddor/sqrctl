@@ -1,3 +1,24 @@
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_wavetable)
+constexpr uint32_t wavetable_stride = 2049, wavetable_bands = 6;
+// Generate six mip levels (32,16,8,4,2,1 harmonics) with no FFT or stored PCM.
+// The same normalization across levels prevents level jumps as pitch changes.
+void generate_wavetable(float* out, const int16_t* harmonics, const float* sine) noexcept {
+    float norm = 0;
+    for (uint32_t h = 0; h < 32; ++h) norm += std::abs(float(harmonics[h]));
+    norm = std::max(norm, 1.0f);
+    for (uint32_t i = 0; i < wavetable_stride; ++i) {
+        float sum = 0;
+        uint32_t band = 5;
+        for (uint32_t h = 0; h < 32; ++h) {
+            sum += float(harmonics[h]) * sine[(i * (h + 1) * 2) & 4095];
+            if ((h & (h + 1)) == 0) out[band-- * wavetable_stride + i] = sum / norm;
+        }
+    }
+}
+float read_wavetable(const float* table, uint32_t index, float fraction) noexcept {
+    return table[index] + (table[index + 1] - table[index]) * fraction;
+}
+#endif
 float amplitude_db(float x) noexcept {
     return 20 * std::log10(std::max(std::abs(x), 1e-6f));
 }
@@ -13,6 +34,12 @@ float noise_sample(State& s) noexcept {
     s.random ^= s.random << 5;
     return float(s.random) / 2147483648.0f - 1;
 }
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_percussion_envelope) || defined(SQR_KERNEL_curved_adsr)
+float curve_progress(float progress, float curve) noexcept {
+    const float c = .95f * std::clamp(curve, -1.0f, 1.0f);
+    return progress >= 1 ? 1 : (1 - c) * progress / (1 + c - 2 * c * progress);
+}
+#endif
 float memory_sample(const State& s, uint32_t pos) noexcept {
     return s.stamps[pos] == s.epoch ? s.memory[pos] : 0;
 }
@@ -38,6 +65,14 @@ float poly_blep(float phase, float step) noexcept {
     }
     return 0;
 }
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_morph_oscillator)
+// Integral of the PolyBLEP residual, for the triangle's slope discontinuities.
+float poly_blamp(float phase, float step) noexcept {
+    if (step <= 0) return 0;
+    const float x = phase < step ? 1 - phase / step : phase > 1 - step ? 1 + (phase - 1) / step : 0;
+    return x * x * x / 3;
+}
+#endif
 void filter_coefficients(State& s, Kernel kernel, float cutoff, float q, float sr) noexcept {
     cutoff = std::clamp(cutoff, 0.0f, sr * 0.49f);
     if (kernel == Kernel::filter) {

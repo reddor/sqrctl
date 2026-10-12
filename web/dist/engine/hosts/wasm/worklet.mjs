@@ -29,6 +29,11 @@ class SqrctlProcessor extends AudioWorkletProcessor {
           this.performanceRecords = this.wasm._malloc(128 * 56);
           if (!this.performanceRecords) throw new Error('Sequencing output memory capacity exceeded');
           this.performanceView = new Uint8Array(this.wasm.HEAPU8.buffer, this.performanceRecords, 128 * 56);
+          // Structured clone copies a typed array's entire backing buffer. Never
+          // post a WASM heap view: a single note would copy all 128 MiB on the
+          // audio thread. Reuse small standalone buffers for outbound messages.
+          this.performanceMessage = new Uint8Array(this.performanceView.length);
+          this.midiMessage = new Uint32Array(this.midiView.length);
           this.output = this.wasm._malloc(this.channels * this.maxFrames * 4);
           this.input = this.wasm._malloc(this.inputChannels * this.maxFrames * 4);
           if (!this.renderer || !this.output || !this.input) throw new Error('Render memory capacity exceeded');
@@ -100,7 +105,8 @@ class SqrctlProcessor extends AudioWorkletProcessor {
       const overflow = this.wasm._sqr_render_performance_overflow(this.renderer);
       if (count || overflow) {
         this.performancePending = true;
-        this.port.postMessage({ type: 'performance', records: this.performanceView, count, overflow });
+        this.performanceMessage.set(this.performanceView);
+        this.port.postMessage({ type: 'performance', records: this.performanceMessage, count, overflow });
       }
     }
     if (!this.midiPending) {
@@ -114,7 +120,8 @@ class SqrctlProcessor extends AudioWorkletProcessor {
       }
       if (midiCount || midiPanic) {
         this.midiPending = true;
-        this.port.postMessage({ type: 'midi-output', records: this.midiView, count: midiCount, panic: midiPanic });
+        this.midiMessage.set(this.midiView);
+        this.port.postMessage({ type: 'midi-output', records: this.midiMessage, count: midiCount, panic: midiPanic });
       }
     }
     let peak = 0;

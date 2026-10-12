@@ -18,6 +18,10 @@ bool group(const Node& n) {
 bool hardware(const std::string& t) {
     return t == "master" || t == "mixer.sum" || t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output";
 }
+bool outside_instrument(const std::string& t) {
+    return t == "instrument" || t == "mixer.channel" || t == "mixer.sendto" ||
+           t == "midi.note" || t == "midi.arpeggiator";
+}
 struct Definition {
     Document graph;
     std::string root;
@@ -76,7 +80,7 @@ Definition definition(const Json& preset) {
         }
         in_voice |= id != result.root && result.graph.nodes.at(result.root).type == "instrument";
         result.voice |= n.type == "note" && !in_voice;
-        result.instruments |= n.type == "instrument" || n.type == "mixer.channel" || n.type == "mixer.sendto";
+        result.instruments |= outside_instrument(n.type);
     }
     require(!(result.voice && result.instruments),
             "Preset mixes an external voice context with nested instruments");
@@ -202,7 +206,7 @@ Json capture_preset(const Document& document, const Json& options) {
             parent = document.nodes.at(parent).parent;
         }
         voice |= n.type == "note" && !in_voice;
-        instruments |= n.type == "instrument" || n.type == "mixer.channel" || n.type == "mixer.sendto";
+        instruments |= outside_instrument(n.type);
         types[n.type] = node_type_version(n.type);
         nodes.push_back({{"id", local},
                          {"type", n.type},
@@ -247,7 +251,7 @@ PresetInsertion insert_preset(const Document& document, const Json& preset, cons
     for (auto p = parent; !p.empty(); p = document.nodes.at(p).parent)
         in_voice |= document.nodes.at(p).type == "instrument";
     require(!def.voice || in_voice, "This preset requires an instrument");
-    require(!def.instruments || !in_voice, "Instruments cannot be nested");
+    require(!def.instruments || !in_voice, "Instruments, mixer nodes and MIDI generators must stay outside instruments");
     PresetInsertion result{document, Json::object()};
     Json ids = Json::object();
     auto allocate = [&]() {

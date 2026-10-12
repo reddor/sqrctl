@@ -104,6 +104,9 @@ label {
 .app > .mixer-panel { grid-row: 2; }
 .app > .body { grid-row: 3; }
 .app > .statusbar { grid-row: 4; }
+.react-flow__node.preset-drop-valid { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 10px; }
+.react-flow__node.preset-drop-invalid { outline: 2px dashed var(--danger); outline-offset: 5px; border-radius: 10px; }
+.canvas-hint.preset-drop-hint { color: var(--text); background: var(--bg-elevated); border: 1px solid var(--accent); padding: 9px 14px; border-radius: 6px; }
 
 /* ---- Layout ---- */
 .body {
@@ -272,6 +275,7 @@ label {
 .node-keyboard { height: 164px; padding: 10px 12px; border-top: 1px solid var(--border); user-select: none; }
 .keyboard-controls, .octave-controls, .keyboard-hint { display: flex; align-items: center; justify-content: space-between; }
 .keyboard-controls { height: 26px; margin-bottom: 8px; font-size: 11px; color: var(--text-dim); }
+.keyboard-midi-target { color: var(--accent); }
 .octave-controls { gap: 8px; }
 .octave-controls span { min-width: 54px; text-align: center; }
 .octave-controls button { width: 26px; height: 26px; padding: 0; font-size: 16px; }
@@ -590,17 +594,35 @@ label {
 .curve-grid { stroke: var(--border); fill: none; }
 .curve-line { fill: none; stroke-width: 2; }
 .connection-wire path, .connection-wire circle { transition: stroke .12s, fill .12s, opacity .12s; }
+.connection-drop-target circle { fill: transparent; stroke: transparent; stroke-width: 2; }
+.connection-drop-target.highlighted circle { fill: var(--bg-panel); stroke: var(--accent); }
 .connection-endpoints { font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .connection-endpoints span { display: block; color: var(--text-dim); }
 .connection-status { font-size: 11px; color: var(--text-dim); }
 .connection-status.active { color: var(--signal); }
 .connection-scope { width: 100%; display: block; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-input); margin: 14px 0; }
-.connection-scope text { fill: var(--text-dim); font: 18px system-ui; }
+.connection-scope text { fill: var(--text-dim); font: 16px system-ui; }
+.connection-scope .scope-empty { font-size: 20px; paint-order: stroke; stroke: var(--bg-input); stroke-width: 5px; }
+.scope-mode { display: flex; gap: 4px; margin-top: 14px; }
+.scope-mode button { flex: 1; font-size: 11px; }
+.scope-mode button[aria-pressed="true"] { color: var(--signal); border-color: var(--signal); background: var(--bg-input); }
+.scope-clipped { width: 16px; height: 16px; flex: 0 0 16px; color: var(--warn); opacity: 0; pointer-events: none; }
+.scope-clipped[data-clipped="true"] { opacity: 1; pointer-events: auto; }
+.waterfall-black-lane { fill: #000; fill-opacity: .2; }
+.waterfall-white-lane { fill: var(--text); fill-opacity: .025; }
+.waterfall-white-key { fill: var(--text-dim); }
+.waterfall-black-key { fill: var(--border); }
+.waterfall-note { stroke: var(--bg-input); stroke-width: .4; }
 .scope-zero { stroke: var(--text-dim); opacity: .5; }
 .scope-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11px; }
 .scope-controls label { display: flex; align-items: center; gap: 5px; }
 .scope-controls select { width: auto; }
 .scope-controls button { font-size: 11px; }
+.connection-waveform { cursor: ns-resize; }
+.connection-waveform .scope-amplitude-label { font-size: 13px; }
+.scope-zoom { display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+.scope-zoom span { flex: 1; color: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.scope-zoom button { padding: 3px 8px; font-size: 11px; }
 .scope-caption { display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin: 14px 0; color: var(--text-dim); }
 .scope-caption strong { color: var(--signal); font-weight: 500; }
 .scope-values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--bg-input); padding: 12px; border-radius: 8px; }
@@ -679,3 +701,12 @@ label {
 .pattern-footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 750px) { .pattern-heading, .pattern-content, .pattern-footer { padding: 12px; } .pattern-summary { text-align: left; } .pattern-footer { flex-wrap: wrap; } }
 @media (max-width: 1100px) { .pattern-summary { display: none; } .workspace-content > .body { grid-template-columns: 170px minmax(0, 1fr) 320px; } }
+.wavetable-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.wave-frame-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.wave-preview { display: block; width: 100%; height: 100px; background: #121922; border-radius: 6px; }
+.wave-preview polyline { fill: none; stroke: #56c08a; stroke-width: 1.5; }
+.wave-preview .wave-zero { stroke: #38414f; }
+.harmonic-bars { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); height: 90px; margin-top: 10px; background: linear-gradient(transparent 49%, #38414f 50%, transparent 51%); }
+.harmonic-bars input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 100%; height: 90px; min-width: 0; margin: 0; padding: 0; accent-color: #56c08a; }
+.wave-harmonic-value { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 8px 0; }
+.wave-harmonic-value input { width: 74px; }

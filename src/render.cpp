@@ -51,7 +51,8 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.current = op.value;
         s.random = uint32_t(op.key ^ (op.key >> 32)) | 1;
         const size_t count = (op.kernel == Kernel::delay || op.kernel == Kernel::fixed_delay ||
-                             op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb) ? op.arg
+                             op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::reverb) ? op.arg
+                             : op.kernel == Kernel::modal_resonator ? op.arg * 5
                              : op.kernel == Kernel::feedback_read ? feedback_quantum
                                                                   : 0;
         memory += count * 3;
@@ -61,13 +62,13 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.stamps.resize(count);
     }
 }
-void validate_program(const Program& p, size_t instruments, size_t samples, uint64_t& ops, float sr) {
+void validate_program(const Program& p, size_t instruments, size_t samples, size_t wavetables, uint64_t& ops, float sr) {
     ops += p.ops.size();
     if (p.ops.size() > max_operations || ops > 65536 || p.outputs.size() > max_channels)
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::mixer_send) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::stiff_string) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
@@ -76,14 +77,16 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
                 throw std::runtime_error("Invalid instruction dependency");
         if (op.kernel == Kernel::delay && (op.arg < 2 || op.arg > 384001))
             throw std::runtime_error("Invalid delay capacity");
-        if ((op.kernel == Kernel::fixed_delay || op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb) && (op.arg < 2 || op.arg > 384001))
+        if ((op.kernel == Kernel::fixed_delay || op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::reverb) && (op.arg < 2 || op.arg > 384001))
             throw std::runtime_error("Invalid effect capacity");
         if (op.kernel == Kernel::limiter_gain && op.arg > 3840)
             throw std::runtime_error("Invalid limiter lookahead");
         if ((op.kernel == Kernel::follower || op.kernel == Kernel::saturator) && op.arg > 1)
             throw std::runtime_error("Invalid effect mode");
-        if (op.kernel == Kernel::lfo && op.arg > 3)
+        if ((op.kernel == Kernel::lfo || op.kernel == Kernel::colored_noise) && op.arg > 3)
             throw std::runtime_error("Invalid LFO mode");
+        if (op.kernel == Kernel::modal_resonator && (op.arg < 1 || op.arg > 16))
+            throw std::runtime_error("Invalid modal mode count");
         if (op.kernel == Kernel::mixer_pan && op.arg > 3)
             throw std::runtime_error("Invalid mixer pan layout");
         if (op.kernel == Kernel::reverb && (op.arg != uint32_t(sr * .2f) + 16 || op.value < 0 || op.value >= 32))
@@ -92,6 +95,8 @@ void validate_program(const Program& p, size_t instruments, size_t samples, uint
             throw std::runtime_error("Invalid instrument reference");
         if (op.kernel == Kernel::sample && op.arg >= samples)
             throw std::runtime_error("Invalid sample reference");
+        if (op.kernel == Kernel::wavetable && op.arg >= wavetables)
+            throw std::runtime_error("Invalid wavetable reference");
         if (op.kernel == Kernel::svf && op.arg > 3)
             throw std::runtime_error("Invalid filter mode");
         if ((op.kernel == Kernel::external || op.kernel == Kernel::audio_input) && op.arg >= 32)
@@ -122,18 +127,35 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         throw std::runtime_error("Invalid master BPM reference");
     if (!std::isfinite(spec.sample_rate) || spec.sample_rate < 8000 || spec.sample_rate > 192000 ||
         spec.instruments.size() > 32 || spec.routes.size() > 512 || spec.sequences.size() > 64 ||
-        spec.samples.size() > 128)
+        spec.samples.size() > 128 || spec.wavetables.size() > 32)
         throw std::runtime_error("Invalid plan limits");
     uint64_t operations = 0;
     size_t memory = 0;
-    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), operations, spec.sample_rate);
+    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate);
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
             throw std::runtime_error("Invalid instrument capacity");
-        validate_program(instrument.program, 0, spec.samples.size(), operations, spec.sample_rate);
+        if (!std::isfinite(instrument.pitch_bend_range) || instrument.pitch_bend_range < 0 ||
+            instrument.pitch_bend_range > 96)
+            throw std::runtime_error("Invalid instrument pitch bend range");
+        validate_program(instrument.program, 0, spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate);
         operations += uint64_t(instrument.program.ops.size()) * (instrument.voices - 1);
         if (operations > 65536)
             throw std::runtime_error("Voice state capacity exceeded");
+    }
+    for (const auto& bank : spec.wavetables) {
+        if (bank.frames.empty() || bank.frames.size() > 8)
+            throw std::runtime_error("Invalid wavetable frame count");
+        WavetableRuntime runtime;
+        runtime.frames = uint32_t(bank.frames.size());
+        runtime.samples.resize(bank.frames.size() * wavetable_stride * wavetable_bands);
+        for (size_t frame = 0; frame < bank.frames.size(); ++frame) {
+            for (auto harmonic : bank.frames[frame])
+                if (harmonic == -32768) throw std::runtime_error("Invalid wavetable harmonic");
+            generate_wavetable(runtime.samples.data() + frame * wavetable_stride * wavetable_bands,
+                               bank.frames[frame].data(), sine_table.data());
+        }
+        wavetable_banks.push_back(std::move(runtime));
     }
     auto collect_parameters = [&](Program& program) {
         program.calls.clear();
@@ -225,13 +247,15 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
             bind_buffers(def.program, inst.shared_values, inst.shared_buffers, analysis.uniform);
         }
         for (uint32_t op = 0; op < def.program.ops.size(); ++op)
-            if (def.program.ops[op].kernel == Kernel::envelope || def.program.ops[op].kernel == Kernel::adsr)
+            if (def.program.ops[op].kernel == Kernel::envelope || def.program.ops[op].kernel == Kernel::adsr ||
+                def.program.ops[op].kernel == Kernel::curved_adsr || def.program.ops[op].kernel == Kernel::percussion_envelope)
                 inst.envelopes.push_back(op);
         for (const auto& op : def.program.ops)
-            inst.has_tails |= op.kernel == Kernel::string_resonator || op.kernel == Kernel::delay || op.kernel == Kernel::reverb;
+            inst.has_tails |= op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::percussion_envelope || op.kernel == Kernel::delay || op.kernel == Kernel::reverb || op.kernel == Kernel::modal_resonator || op.kernel == Kernel::burst;
         inst.voices.resize(def.voices);
         for (uint32_t v = 0; v < def.voices; ++v) {
             auto& voice = inst.voices[v];
+            voice.bend_range = def.pitch_bend_range;
             init_states(def.program, voice.states, memory);
             voice.values.resize(def.program.calls.size() * render_quantum);
             bind_buffers(def.program, voice.values, voice.buffers, {}, inst.shared_buffers);
@@ -426,7 +450,7 @@ void Renderer::submit(std::unique_ptr<PreparedPlan> plan) {
 bool Renderer::enqueue(const Event& event) noexcept {
     if (!std::isfinite(event.value) || !incoming_.push(event)) {
         ++dropped_;
-        if (event.kind == EventKind::midi)
+        if (event.kind == EventKind::midi || event.kind == EventKind::control_midi)
             panic();
         return false;
     }
@@ -449,8 +473,10 @@ void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
                 const auto output = active_->spec.midi_processors[size_t(route.processor)].source;
                 if (!affected_source(output)) affected[affected_count++] = output;
             }
+    if (!source) monitor_->silence(0, 0, render_frame_);
+    else for (size_t i = 0; i < affected_count; ++i) monitor_->silence(affected[i], origin, render_frame_);
     const auto pending_end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_, [&](const Event& event) {
-        return event.kind == EventKind::midi && affected_source(event.source) && (!source || event.origin == origin) &&
+        return (event.kind == EventKind::midi || event.kind == EventKind::control_midi) && affected_source(event.source) && (!source || event.origin == origin) &&
             std::any_of(active_->spec.midi_processors.begin(), active_->spec.midi_processors.end(),
                 [&](const auto& processor) { return event.source == processor.source; });
     });
@@ -494,7 +520,7 @@ void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
                 v.active = false;
             }
         for (auto& c : inst.controllers)
-            if (!source || (!origin && affected_source(c.source)))
+            if (!source || (c.origin == origin && affected_source(c.source)))
                 c = {};
     }
     // Virtual disconnects send their held note-offs through the control engine.
@@ -578,48 +604,77 @@ void Renderer::activate() noexcept {
                         x.steps[j].high != y.steps[j].high)
                         same_routes = false;
             }
+        if (!same_routes) {
+            all_notes_off();
+            reset_players(true, true);
+        }
+        // Live selection belongs to the lane, independently of its MIDI routes
+        // and compiled note cursors. Keep it through edits to surviving nodes.
+        const auto migrate_player = [&](uint64_t source, ClipPlayer player, const auto& patterns) {
+            bool changed = !same_routes;
+            const auto exists = [&](uint64_t key) {
+                return std::any_of(patterns.begin(), patterns.end(), [&](const auto& p) { return p.key == key; });
+            };
+            if (player.mode == 1 && !exists(player.pattern)) {
+                changed = true;
+                player.mode = 2;
+                player.pattern = 0;
+            }
+            if (player.pending && player.pending_mode == 1 && !exists(player.pending_pattern)) {
+                changed = true;
+                player.pending_mode = 2;
+                player.pending_pattern = 0;
+            }
+            if (!changed) return player;
+            performance(PerformanceKind::applied, source, &player);
+            if (player.pending && std::isfinite(player.pending_beat)) {
+                ClipPlayer queued;
+                queued.mode = player.pending_mode;
+                queued.pattern = player.pending_pattern;
+                queued.start = player.pending_beat;
+                queued.loop = player.pending_loop;
+                performance(PerformanceKind::queued, source, &queued);
+            }
+            return player;
+        };
+        for (size_t old = 0; old < active_->spec.sequences.size(); ++old) {
+            const auto& source = active_->spec.sequences[old];
+            auto& state = active_->sequences[old];
+            const auto found = std::find_if(next->spec.sequences.begin(), next->spec.sequences.end(),
+                                            [&](const auto& s) { return s.source == source.source; });
+            if (found == next->spec.sequences.end()) {
+                if (same_routes) release_sequence(source.source, state);
+                continue;
+            }
+            auto& fresh = next->sequences[size_t(found - next->spec.sequences.begin())];
+            const auto same_pattern = [&](uint64_t key) {
+                const auto a = std::find_if(source.patterns.begin(), source.patterns.end(), [&](const auto& p) { return p.key == key; });
+                const auto b = std::find_if(found->patterns.begin(), found->patterns.end(), [&](const auto& p) { return p.key == key; });
+                return a != source.patterns.end() && b != found->patterns.end() && *a == *b;
+            };
+            // Keep held notes and timing when only slots, other patterns or the
+            // overridden arrangement changed. Edited notes get fresh cursors.
+            if (same_routes && (*found == source || state.player.mode == 2 ||
+                                (state.player.mode == 1 && same_pattern(state.player.pattern))))
+                fresh = state;
+            else if (same_routes)
+                release_sequence(source.source, state);
+            fresh.player = migrate_player(source.source, state.player, found->patterns);
+        }
+        for (size_t old = 0; old < active_->spec.automation.size(); ++old) {
+            const auto& source = active_->spec.automation[old];
+            const auto found = std::find_if(next->spec.automation.begin(), next->spec.automation.end(),
+                                            [&](const auto& a) { return a.key == source.key; });
+            if (found != next->spec.automation.end())
+                next->automation[size_t(found - next->spec.automation.begin())].player =
+                    migrate_player(source.key, active_->automation[old].player, found->patterns);
+        }
         if (same_routes) {
+            // Copy downstream state after releasing any changed sequence notes.
             for (size_t i = 0; i < next->midi_processors.size(); ++i) {
                 const auto parameter = next->midi_processors[i].parameter;
                 next->midi_processors[i] = active_->midi_processors[i];
                 next->midi_processors[i].parameter = parameter;
-            }
-            // Saving a take or editing another pattern must not interrupt a
-            // Live pattern whose compiled content and pending launch are intact.
-            const auto live_unchanged = [](const auto& before, const auto& after, const ClipPlayer& player) {
-                const auto same_pattern = [&](uint64_t key) {
-                    const auto a = std::find_if(before.patterns.begin(), before.patterns.end(), [&](const auto& p) { return p.key == key; });
-                    const auto b = std::find_if(after.patterns.begin(), after.patterns.end(), [&](const auto& p) { return p.key == key; });
-                    return a != before.patterns.end() && b != after.patterns.end() && *a == *b;
-                };
-                return player.mode && (player.mode == 2 || same_pattern(player.pattern)) &&
-                    (!player.pending || player.pending_mode != 1 || same_pattern(player.pending_pattern));
-            };
-            for (size_t old = 0; old < active_->spec.sequences.size(); ++old) {
-                const auto& source = active_->spec.sequences[old];
-                auto found = std::find_if(next->spec.sequences.begin(), next->spec.sequences.end(),
-                                          [&](const auto& s) { return s.source == source.source; });
-                if (found != next->spec.sequences.end() &&
-                    (*found == source || live_unchanged(source, *found, active_->sequences[old].player)))
-                    next->sequences[size_t(found - next->spec.sequences.begin())] = active_->sequences[old];
-                else {
-                    release_sequence(source.source, active_->sequences[old]);
-                    ClipPlayer reset;
-                    performance(PerformanceKind::applied, source.source, &reset);
-                }
-            }
-            for (size_t old = 0; old < active_->spec.automation.size(); ++old) {
-                const auto& source = active_->spec.automation[old];
-                auto found = std::find_if(next->spec.automation.begin(), next->spec.automation.end(),
-                                          [&](const auto& a) { return a.key == source.key; });
-                if (found != next->spec.automation.end() && source.targets == found->targets &&
-                    (*found == source || live_unchanged(source, *found, active_->automation[old].player)))
-                    next->automation[size_t(found - next->spec.automation.begin())].player =
-                        active_->automation[old].player;
-                else {
-                    ClipPlayer reset;
-                    performance(PerformanceKind::applied, source.key, &reset);
-                }
             }
             for (size_t i = 0; i < next->instruments.size(); ++i)
                 for (size_t j = 0; j < active_->instruments.size(); ++j)
@@ -645,9 +700,6 @@ void Renderer::activate() noexcept {
                             dest.tail_level = src.tail_level;
                         }
                     }
-        } else {
-            all_notes_off();
-            reset_players(true);
         }
     }
     if (tempo_revision_ <= next->spec.revision) {
@@ -681,7 +733,7 @@ void Renderer::midi(const Event& input) noexcept {
         return;
     }
     ++midi_depth_;
-    monitor_->midi(input);
+    monitor_->midi(input, render_frame_);
     for (const auto& route : active_->spec.routes)
         if (route.source == input.source) {
             Event e = input;
@@ -724,8 +776,9 @@ void Renderer::midi(const Event& input) noexcept {
                 continue;
             }
             if (route.endpoint && external_output_) {
-                e.source = route.endpoint;
-                if (!outgoing_.push(e)) {
+                auto output = e;
+                output.source = route.endpoint;
+                if (!outgoing_.push(output)) {
                     ++dropped_;
                     output_panic_.store(true, std::memory_order_release);
                     panic();
@@ -734,18 +787,17 @@ void Renderer::midi(const Event& input) noexcept {
             if (route.instrument < 0)
                 continue;
             auto& inst = active_->instruments[size_t(route.instrument)];
-            InstrumentRuntime::Controller virtual_control;
-            InstrumentRuntime::Controller* control = input.origin ? &virtual_control : nullptr;
-            if (!input.origin)
-                for (auto& c : inst.controllers)
-                    if (c.source == e.source && c.channel == channel) {
-                        control = &c;
-                        break;
-                    }
+            InstrumentRuntime::Controller* control = nullptr;
+            for (auto& c : inst.controllers)
+                if (c.source == e.source && c.origin == e.origin && c.channel == channel) {
+                    control = &c;
+                    break;
+                }
             if (!control)
                 for (auto& c : inst.controllers)
                     if (!c.source) {
                         c.source = e.source;
+                        c.origin = e.origin;
                         c.channel = uint8_t(channel);
                         control = &c;
                         break;
@@ -777,7 +829,7 @@ void Renderer::midi(const Event& input) noexcept {
                 for (size_t i = 0; i < program.ops.size(); ++i) {
                     if (program.ops[i].kernel != Kernel::parameter)
                         voice->states[i].current = 0;
-                    if (program.ops[i].kernel == Kernel::noise || program.ops[i].kernel == Kernel::string_resonator || program.ops[i].kernel == Kernel::random_smooth) {
+                    if (program.ops[i].kernel == Kernel::noise || program.ops[i].kernel == Kernel::string_resonator || program.ops[i].kernel == Kernel::random_smooth || program.ops[i].kernel == Kernel::burst || program.ops[i].kernel == Kernel::colored_noise || program.ops[i].kernel == Kernel::dust || program.ops[i].kernel == Kernel::stiff_string) {
                         // Silent release padding depends on block boundaries. Seed each
                         // new note independently so that padding cannot alter its sound.
                         const uint64_t seed = program.ops[i].key ^ (note_age * 0x9e3779b97f4a7c15ull);
@@ -825,7 +877,7 @@ void Renderer::midi(const Event& input) noexcept {
                             v.active = false;
                     }
             } else if (status == 0xe0) {
-                control->bend = (float(d1 + (d2 << 7)) - 8192) / 8192 * 2;
+                control->bend = (float(d1 + (d2 << 7)) - 8192) / 8192;
                 for (auto& v : inst.voices)
                     if (v.source == e.source && v.origin == e.origin && v.channel == channel)
                         v.bend = control->bend;
@@ -835,6 +887,16 @@ void Renderer::midi(const Event& input) noexcept {
 }
 void Renderer::dispatch(const Event& e) noexcept {
     switch (e.kind) {
+    case EventKind::control_midi: {
+        if (recording_ && playing_ && record_source_ == e.source) {
+            PerformanceEvent note{PerformanceKind::note, 0, e.source, 0, render_frame_, beat_, 0, true, e.data};
+            if (!performance_->push(note)) performance_overflow_.store(true, std::memory_order_release);
+        }
+        auto note = e;
+        note.kind = EventKind::midi;
+        midi(note);
+        break;
+    }
     case EventKind::midi:
         midi(e);
         break;
@@ -863,7 +925,7 @@ void Renderer::dispatch(const Event& e) noexcept {
                                       [&](const Event& pending) {
                                           // A new owner may already have queued notes after the release.
                                           return pending.source == e.source && pending.origin == e.origin &&
-                                                 pending.kind == EventKind::midi && pending.order < e.order;
+                                                 (pending.kind == EventKind::midi || pending.kind == EventKind::control_midi) && pending.order < e.order;
                                       });
             scheduled_count_ = uint32_t(end - scheduled_.begin());
             std::make_heap(scheduled_.begin(), scheduled_.begin() + scheduled_count_, later);
@@ -873,7 +935,7 @@ void Renderer::dispatch(const Event& e) noexcept {
         playing_ = true;
         break;
     case EventKind::stop:
-        reset_players();
+        reset_players(false, true);
         playing_ = false;
         all_notes_off();
         scheduled_count_ = 0;
@@ -1069,6 +1131,7 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
                            uint32_t frames, const float* const* external) noexcept {
     const float sr = active_->spec.sample_rate;
     const auto* sine_table = active_->sine_table.data();
+    const auto& wavetable_banks = active_->wavetable_banks;
     const std::array<float, render_quantum> zero{};
     for (const auto i : calls) {
         const auto& op = p.ops[i];

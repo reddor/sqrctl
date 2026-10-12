@@ -1,0 +1,2592 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.amber-suitcase",
+  "revision": "2",
+  "title": "Amber suitcase",
+  "description": "The complete ready-to-play Amber electric piano: 24-voice touch-sensitive tine synthesis into a shared Suitcase studio rack. MIDI in, stereo audio out. Soft chords bloom warmly; strong notes add bark and bell. Includes preamp, cabinet, compression, stereo tremolo, chorus and room. Open the group to customize the dry piano and processing separately.",
+  "tags": [
+    "instrument",
+    "keys",
+    "electric-piano",
+    "stereo"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "multiply": 1,
+      "gain": 1,
+      "add": 1,
+      "adsr": 1,
+      "group.input": 1,
+      "oscillator": 1,
+      "noise": 1,
+      "filter.svf": 1,
+      "group.output": 1,
+      "saturator": 1,
+      "dc.block": 1,
+      "compressor": 1,
+      "lfo": 1,
+      "crossfade": 1,
+      "delay": 1,
+      "reverb": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "Amber suitcase",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "bark": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "power"
+              },
+              "bell": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              },
+              "decay": {
+                "min": 0.6,
+                "max": 12,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0.035,
+                "max": 1.5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "mechanics": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              },
+              "drive": {
+                "min": 0,
+                "max": 18,
+                "step": 0.1,
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 900,
+                "max": 12000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "rate": {
+                "min": 0.2,
+                "max": 10,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "tremolo": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              },
+              "chorus": {
+                "min": 0,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              },
+              "roomTime": {
+                "min": 0.25,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "room": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "Amber tines",
+        "parameters": {},
+        "data": {
+          "voices": 24,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "decay": {
+                "min": 0.6,
+                "max": 12,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0.035,
+                "max": 1.5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "bark": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "power"
+              },
+              "bell": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              },
+              "mechanics": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 1200,
+                "max": 14000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "level": {
+                "min": 0,
+                "max": 1.5,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-note",
+        "type": "note",
+        "parent": "piano-unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-velocity-squared",
+        "type": "multiply",
+        "parent": "piano-unit",
+        "name": "velocity-squared",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-touch-linear",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "touch-linear",
+        "parameters": {
+          "gain": [
+            0.6
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-touch-hard",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "touch-hard",
+        "parameters": {
+          "gain": [
+            0.4
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-touch",
+        "type": "add",
+        "parent": "piano-unit",
+        "name": "touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-body-env",
+        "type": "adsr",
+        "parent": "piano-unit",
+        "name": "body-env",
+        "parameters": {
+          "attack": [
+            0.003
+          ],
+          "decay": [
+            5.2
+          ],
+          "sustain": [
+            0
+          ],
+          "release": [
+            0.19
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-control-decay",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Tone-bar decay · seconds",
+        "parameters": {
+          "default": [
+            5.2
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0.6,
+                "max": 12,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-control-release",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Damper release · seconds",
+        "parameters": {
+          "default": [
+            0.19
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.035,
+                "max": 1.5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-body-curve",
+        "type": "multiply",
+        "parent": "piano-unit",
+        "name": "body-curve",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-bark-env",
+        "type": "adsr",
+        "parent": "piano-unit",
+        "name": "bark-env",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.72
+          ],
+          "sustain": [
+            0
+          ],
+          "release": [
+            0.1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-bark-touch",
+        "type": "multiply",
+        "parent": "piano-unit",
+        "name": "bark-touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-bark-depth",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "bark-depth",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-control-bark",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Bark · touch-sensitive FM",
+        "parameters": {
+          "default": [
+            1.55
+          ]
+        },
+        "data": {
+          "port": "bark",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-warmth",
+        "type": "add",
+        "parent": "piano-unit",
+        "name": "warmth",
+        "parameters": {
+          "b": [
+            0.12
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-fm-hz",
+        "type": "multiply",
+        "parent": "piano-unit",
+        "name": "fm-hz",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tone-mod-pitch",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "tone-mod-pitch",
+        "parameters": {
+          "gain": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tone-mod",
+        "type": "oscillator",
+        "parent": "piano-unit",
+        "name": "tone-mod",
+        "parameters": {
+          "amplitude": [
+            1
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "piano-tone-bar-pitch",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "tone-bar-pitch",
+        "parameters": {
+          "gain": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tone-bar",
+        "type": "oscillator",
+        "parent": "piano-unit",
+        "name": "tone-bar",
+        "parameters": {
+          "amplitude": [
+            0.14
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "piano-fundamental-pitch",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "fundamental-pitch",
+        "parameters": {
+          "gain": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-fundamental",
+        "type": "oscillator",
+        "parent": "piano-unit",
+        "name": "fundamental",
+        "parameters": {
+          "amplitude": [
+            0.035
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "piano-body-amp",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "body-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tine-pitch",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "tine-pitch",
+        "parameters": {
+          "gain": [
+            7.013
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tine",
+        "type": "oscillator",
+        "parent": "piano-unit",
+        "name": "tine",
+        "parameters": {
+          "amplitude": [
+            0.032
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "piano-tine-env",
+        "type": "adsr",
+        "parent": "piano-unit",
+        "name": "tine-env",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            1.2
+          ],
+          "sustain": [
+            0
+          ],
+          "release": [
+            0.12
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tine-curve",
+        "type": "multiply",
+        "parent": "piano-unit",
+        "name": "tine-curve",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tine-touch",
+        "type": "multiply",
+        "parent": "piano-unit",
+        "name": "tine-touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-tine-amp",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "tine-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-bell-level",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "bell-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-control-bell",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Tine bell",
+        "parameters": {
+          "default": [
+            0.8
+          ]
+        },
+        "data": {
+          "port": "bell",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-mechanical-noise",
+        "type": "noise",
+        "parent": "piano-unit",
+        "name": "mechanical-noise",
+        "parameters": {
+          "amplitude": [
+            0.035
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-felt",
+        "type": "filter.svf",
+        "parent": "piano-unit",
+        "name": "felt",
+        "parameters": {
+          "cutoff": [
+            1100
+          ],
+          "q": [
+            0.65
+          ]
+        },
+        "data": {
+          "mode": "bandpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "piano-hammer-env",
+        "type": "adsr",
+        "parent": "piano-unit",
+        "name": "hammer-env",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.022
+          ],
+          "sustain": [
+            0
+          ],
+          "release": [
+            0.01
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-key-invert",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "key-invert",
+        "parameters": {
+          "gain": [
+            -1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-key-up",
+        "type": "add",
+        "parent": "piano-unit",
+        "name": "key-up",
+        "parameters": {
+          "b": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-damper-env",
+        "type": "adsr",
+        "parent": "piano-unit",
+        "name": "damper-env",
+        "parameters": {
+          "attack": [
+            0.002
+          ],
+          "decay": [
+            0.038
+          ],
+          "sustain": [
+            0
+          ],
+          "release": [
+            0.01
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-damper-level",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "damper-level",
+        "parameters": {
+          "gain": [
+            0.22
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-mechanics-amp",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "mechanics-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-mechanics-level",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "mechanics-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-control-mechanics",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Hammer / damper",
+        "parameters": {
+          "default": [
+            0.35
+          ]
+        },
+        "data": {
+          "port": "mechanics",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-pickup",
+        "type": "filter.svf",
+        "parent": "piano-unit",
+        "name": "pickup",
+        "parameters": {
+          "q": [
+            0.62
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "piano-control-tone",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Pickup tone · Hz",
+        "parameters": {
+          "default": [
+            6200
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 1200,
+                "max": 14000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-velocity-amp",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "velocity-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-output-level",
+        "type": "gain",
+        "parent": "piano-unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "piano-control-level",
+        "type": "group.input",
+        "parent": "piano-unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            0.85
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1.5,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "piano-output-audio",
+        "type": "group.output",
+        "parent": "piano-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7
+          }
+        }
+      },
+      {
+        "id": "fx-unit",
+        "type": "group",
+        "parent": "unit",
+        "name": "Suitcase studio",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "drive": {
+                "min": 0,
+                "max": 18,
+                "step": 0.1,
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 900,
+                "max": 12000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "rate": {
+                "min": 0.2,
+                "max": 10,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "tremolo": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              },
+              "chorus": {
+                "min": 0,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              },
+              "roomTime": {
+                "min": 0.25,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "room": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-input-in",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Audio input",
+        "parameters": {},
+        "data": {
+          "port": "in",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "fx-rumble",
+        "type": "filter.svf",
+        "parent": "fx-unit",
+        "name": "rumble",
+        "parameters": {
+          "cutoff": [
+            48
+          ],
+          "q": [
+            0.6
+          ]
+        },
+        "data": {
+          "mode": "highpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "fx-preamp",
+        "type": "saturator",
+        "parent": "fx-unit",
+        "name": "preamp",
+        "parameters": {
+          "bias": [
+            0.045
+          ],
+          "mix": [
+            0.8
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-drive",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Preamp drive · dB",
+        "parameters": {
+          "default": [
+            6
+          ]
+        },
+        "data": {
+          "port": "drive",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 18,
+                "step": 0.1,
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-drive-trim",
+        "type": "gain",
+        "parent": "fx-unit",
+        "name": "drive-trim",
+        "parameters": {
+          "gain": [
+            -0.7
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-dc",
+        "type": "dc.block",
+        "parent": "fx-unit",
+        "name": "dc",
+        "parameters": {
+          "cutoff": [
+            18
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-cabinet",
+        "type": "filter.svf",
+        "parent": "fx-unit",
+        "name": "cabinet",
+        "parameters": {
+          "q": [
+            0.58
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-tone",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Cabinet tone · Hz",
+        "parameters": {
+          "default": [
+            5200
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 900,
+                "max": 12000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-glue",
+        "type": "compressor",
+        "parent": "fx-unit",
+        "name": "glue",
+        "parameters": {
+          "threshold": [
+            -20
+          ],
+          "ratio": [
+            1.7
+          ],
+          "knee": [
+            9
+          ],
+          "attack": [
+            0.024
+          ],
+          "release": [
+            0.18
+          ],
+          "makeup": [
+            1.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-trem-lfo",
+        "type": "lfo",
+        "parent": "fx-unit",
+        "name": "trem-lfo",
+        "parameters": {
+          "depth": [
+            0.5,
+            -0.5
+          ],
+          "offset": [
+            0.5,
+            0.5
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-rate",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Tremolo rate · Hz",
+        "parameters": {
+          "default": [
+            4.4
+          ]
+        },
+        "data": {
+          "port": "rate",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0.2,
+                "max": 10,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-trem-amp",
+        "type": "gain",
+        "parent": "fx-unit",
+        "name": "trem-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-trem-mix",
+        "type": "crossfade",
+        "parent": "fx-unit",
+        "name": "trem-mix",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-tremolo",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Suitcase stereo tremolo",
+        "parameters": {
+          "default": [
+            0.32
+          ]
+        },
+        "data": {
+          "port": "tremolo",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-chorus-lfo",
+        "type": "lfo",
+        "parent": "fx-unit",
+        "name": "chorus-lfo",
+        "parameters": {
+          "frequency": [
+            0.27,
+            0.331
+          ],
+          "depth": [
+            0.0012,
+            0.0016
+          ],
+          "offset": [
+            0.014,
+            0.019
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-chorus-delay",
+        "type": "delay",
+        "parent": "fx-unit",
+        "name": "chorus-delay",
+        "parameters": {
+          "feedback": [
+            0.045
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-chorus-mix",
+        "type": "crossfade",
+        "parent": "fx-unit",
+        "name": "chorus-mix",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-chorus",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Stereo chorus",
+        "parameters": {
+          "default": [
+            0.2
+          ]
+        },
+        "data": {
+          "port": "chorus",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-room-hp",
+        "type": "filter.svf",
+        "parent": "fx-unit",
+        "name": "room-hp",
+        "parameters": {
+          "cutoff": [
+            260
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "highpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "fx-room",
+        "type": "reverb",
+        "parent": "fx-unit",
+        "name": "room",
+        "parameters": {
+          "damping": [
+            0.68
+          ],
+          "mix": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-roomTime",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Room decay · seconds",
+        "parameters": {
+          "default": [
+            1.4
+          ]
+        },
+        "data": {
+          "port": "roomTime",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0.25,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-room-mix",
+        "type": "crossfade",
+        "parent": "fx-unit",
+        "name": "room-mix",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-room",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Room amount",
+        "parameters": {
+          "default": [
+            0.17
+          ]
+        },
+        "data": {
+          "port": "room",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-output-level",
+        "type": "gain",
+        "parent": "fx-unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fx-control-level",
+        "type": "group.input",
+        "parent": "fx-unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            1
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 8,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fx-output-out",
+        "type": "group.output",
+        "parent": "fx-unit",
+        "name": "out output",
+        "parameters": {},
+        "data": {
+          "port": "out",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 9
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard / sustain",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "control-bark",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Bark · touch-sensitive FM",
+        "parameters": {
+          "default": [
+            1.55
+          ]
+        },
+        "data": {
+          "port": "bark",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-bell",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tine bell",
+        "parameters": {
+          "default": [
+            0.8
+          ]
+        },
+        "data": {
+          "port": "bell",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-decay",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tone-bar decay · seconds",
+        "parameters": {
+          "default": [
+            5.2
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0.6,
+                "max": 12,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-release",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Damper release · seconds",
+        "parameters": {
+          "default": [
+            0.19
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0.035,
+                "max": 1.5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-mechanics",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Hammer / damper",
+        "parameters": {
+          "default": [
+            0.35
+          ]
+        },
+        "data": {
+          "port": "mechanics",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-drive",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Preamp drive · dB",
+        "parameters": {
+          "default": [
+            6
+          ]
+        },
+        "data": {
+          "port": "drive",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 18,
+                "step": 0.1,
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-tone",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Cabinet tone · Hz",
+        "parameters": {
+          "default": [
+            5200
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7,
+            "sliders": {
+              "default": {
+                "min": 900,
+                "max": 12000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-rate",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tremolo rate · Hz",
+        "parameters": {
+          "default": [
+            4.4
+          ]
+        },
+        "data": {
+          "port": "rate",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 8,
+            "sliders": {
+              "default": {
+                "min": 0.2,
+                "max": 10,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-tremolo",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Suitcase stereo tremolo",
+        "parameters": {
+          "default": [
+            0.32
+          ]
+        },
+        "data": {
+          "port": "tremolo",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 9,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-chorus",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Stereo chorus",
+        "parameters": {
+          "default": [
+            0.2
+          ]
+        },
+        "data": {
+          "port": "chorus",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 10,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-roomTime",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Room decay · seconds",
+        "parameters": {
+          "default": [
+            1.4
+          ]
+        },
+        "data": {
+          "port": "roomTime",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 11,
+            "sliders": {
+              "default": {
+                "min": 0.25,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-room",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Room amount",
+        "parameters": {
+          "default": [
+            0.17
+          ]
+        },
+        "data": {
+          "port": "room",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 12,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            1
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 13,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 14
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "piano-note",
+        "output": "velocity",
+        "to": "piano-velocity-squared",
+        "input": "a"
+      },
+      {
+        "id": "wire-2",
+        "from": "piano-note",
+        "output": "velocity",
+        "to": "piano-velocity-squared",
+        "input": "b"
+      },
+      {
+        "id": "wire-3",
+        "from": "piano-note",
+        "output": "velocity",
+        "to": "piano-touch-linear",
+        "input": "in"
+      },
+      {
+        "id": "wire-4",
+        "from": "piano-velocity-squared",
+        "output": "out",
+        "to": "piano-touch-hard",
+        "input": "in"
+      },
+      {
+        "id": "wire-5",
+        "from": "piano-touch-linear",
+        "output": "out",
+        "to": "piano-touch",
+        "input": "a"
+      },
+      {
+        "id": "wire-6",
+        "from": "piano-touch-hard",
+        "output": "out",
+        "to": "piano-touch",
+        "input": "b"
+      },
+      {
+        "id": "wire-7",
+        "from": "piano-note",
+        "output": "gate",
+        "to": "piano-body-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-8",
+        "from": "piano-control-decay",
+        "output": "out",
+        "to": "piano-body-env",
+        "input": "decay"
+      },
+      {
+        "id": "wire-9",
+        "from": "piano-control-release",
+        "output": "out",
+        "to": "piano-body-env",
+        "input": "release"
+      },
+      {
+        "id": "wire-10",
+        "from": "piano-body-env",
+        "output": "out",
+        "to": "piano-body-curve",
+        "input": "a"
+      },
+      {
+        "id": "wire-11",
+        "from": "piano-body-env",
+        "output": "out",
+        "to": "piano-body-curve",
+        "input": "b"
+      },
+      {
+        "id": "wire-12",
+        "from": "piano-note",
+        "output": "gate",
+        "to": "piano-bark-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-13",
+        "from": "piano-bark-env",
+        "output": "out",
+        "to": "piano-bark-touch",
+        "input": "a"
+      },
+      {
+        "id": "wire-14",
+        "from": "piano-velocity-squared",
+        "output": "out",
+        "to": "piano-bark-touch",
+        "input": "b"
+      },
+      {
+        "id": "wire-15",
+        "from": "piano-bark-touch",
+        "output": "out",
+        "to": "piano-bark-depth",
+        "input": "in"
+      },
+      {
+        "id": "wire-16",
+        "from": "piano-control-bark",
+        "output": "out",
+        "to": "piano-bark-depth",
+        "input": "gain"
+      },
+      {
+        "id": "wire-17",
+        "from": "piano-bark-depth",
+        "output": "out",
+        "to": "piano-warmth",
+        "input": "a"
+      },
+      {
+        "id": "wire-18",
+        "from": "piano-warmth",
+        "output": "out",
+        "to": "piano-fm-hz",
+        "input": "a"
+      },
+      {
+        "id": "wire-19",
+        "from": "piano-note",
+        "output": "pitch",
+        "to": "piano-fm-hz",
+        "input": "b"
+      },
+      {
+        "id": "wire-20",
+        "from": "piano-note",
+        "output": "pitch",
+        "to": "piano-tone-mod-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-21",
+        "from": "piano-tone-mod-pitch",
+        "output": "out",
+        "to": "piano-tone-mod",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-22",
+        "from": "piano-fm-hz",
+        "output": "out",
+        "to": "piano-tone-mod",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-23",
+        "from": "piano-note",
+        "output": "pitch",
+        "to": "piano-tone-bar-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "piano-tone-bar-pitch",
+        "output": "out",
+        "to": "piano-tone-bar",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-25",
+        "from": "piano-tone-mod",
+        "output": "out",
+        "to": "piano-tone-bar",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-26",
+        "from": "piano-note",
+        "output": "pitch",
+        "to": "piano-fundamental-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "piano-fundamental-pitch",
+        "output": "out",
+        "to": "piano-fundamental",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-28",
+        "from": "piano-tone-bar",
+        "output": "out",
+        "to": "piano-body-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-29",
+        "from": "piano-fundamental",
+        "output": "out",
+        "to": "piano-body-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-30",
+        "from": "piano-body-curve",
+        "output": "out",
+        "to": "piano-body-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-31",
+        "from": "piano-note",
+        "output": "pitch",
+        "to": "piano-tine-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-32",
+        "from": "piano-tine-pitch",
+        "output": "out",
+        "to": "piano-tine",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-33",
+        "from": "piano-note",
+        "output": "gate",
+        "to": "piano-tine-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-34",
+        "from": "piano-tine-env",
+        "output": "out",
+        "to": "piano-tine-curve",
+        "input": "a"
+      },
+      {
+        "id": "wire-35",
+        "from": "piano-tine-env",
+        "output": "out",
+        "to": "piano-tine-curve",
+        "input": "b"
+      },
+      {
+        "id": "wire-36",
+        "from": "piano-tine-curve",
+        "output": "out",
+        "to": "piano-tine-touch",
+        "input": "a"
+      },
+      {
+        "id": "wire-37",
+        "from": "piano-velocity-squared",
+        "output": "out",
+        "to": "piano-tine-touch",
+        "input": "b"
+      },
+      {
+        "id": "wire-38",
+        "from": "piano-tine",
+        "output": "out",
+        "to": "piano-tine-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-39",
+        "from": "piano-tine-touch",
+        "output": "out",
+        "to": "piano-tine-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-40",
+        "from": "piano-tine-amp",
+        "output": "out",
+        "to": "piano-bell-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-41",
+        "from": "piano-control-bell",
+        "output": "out",
+        "to": "piano-bell-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-42",
+        "from": "piano-mechanical-noise",
+        "output": "out",
+        "to": "piano-felt",
+        "input": "in"
+      },
+      {
+        "id": "wire-43",
+        "from": "piano-note",
+        "output": "gate",
+        "to": "piano-hammer-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-44",
+        "from": "piano-note",
+        "output": "gate",
+        "to": "piano-key-invert",
+        "input": "in"
+      },
+      {
+        "id": "wire-45",
+        "from": "piano-key-invert",
+        "output": "out",
+        "to": "piano-key-up",
+        "input": "a"
+      },
+      {
+        "id": "wire-46",
+        "from": "piano-key-up",
+        "output": "out",
+        "to": "piano-damper-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-47",
+        "from": "piano-damper-env",
+        "output": "out",
+        "to": "piano-damper-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-48",
+        "from": "piano-felt",
+        "output": "out",
+        "to": "piano-mechanics-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-49",
+        "from": "piano-hammer-env",
+        "output": "out",
+        "to": "piano-mechanics-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-50",
+        "from": "piano-damper-level",
+        "output": "out",
+        "to": "piano-mechanics-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-51",
+        "from": "piano-mechanics-amp",
+        "output": "out",
+        "to": "piano-mechanics-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-52",
+        "from": "piano-control-mechanics",
+        "output": "out",
+        "to": "piano-mechanics-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-53",
+        "from": "piano-body-amp",
+        "output": "out",
+        "to": "piano-pickup",
+        "input": "in"
+      },
+      {
+        "id": "wire-54",
+        "from": "piano-bell-level",
+        "output": "out",
+        "to": "piano-pickup",
+        "input": "in"
+      },
+      {
+        "id": "wire-55",
+        "from": "piano-mechanics-level",
+        "output": "out",
+        "to": "piano-pickup",
+        "input": "in"
+      },
+      {
+        "id": "wire-56",
+        "from": "piano-control-tone",
+        "output": "out",
+        "to": "piano-pickup",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-57",
+        "from": "piano-pickup",
+        "output": "out",
+        "to": "piano-velocity-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-58",
+        "from": "piano-touch",
+        "output": "out",
+        "to": "piano-velocity-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-59",
+        "from": "piano-velocity-amp",
+        "output": "out",
+        "to": "piano-output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-60",
+        "from": "piano-control-level",
+        "output": "out",
+        "to": "piano-output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-61",
+        "from": "piano-output-level",
+        "output": "out",
+        "to": "piano-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-62",
+        "from": "fx-input-in",
+        "output": "out",
+        "to": "fx-rumble",
+        "input": "in"
+      },
+      {
+        "id": "wire-63",
+        "from": "fx-rumble",
+        "output": "out",
+        "to": "fx-preamp",
+        "input": "in"
+      },
+      {
+        "id": "wire-64",
+        "from": "fx-control-drive",
+        "output": "out",
+        "to": "fx-preamp",
+        "input": "drive"
+      },
+      {
+        "id": "wire-65",
+        "from": "fx-control-drive",
+        "output": "out",
+        "to": "fx-drive-trim",
+        "input": "in"
+      },
+      {
+        "id": "wire-66",
+        "from": "fx-drive-trim",
+        "output": "out",
+        "to": "fx-preamp",
+        "input": "trim"
+      },
+      {
+        "id": "wire-67",
+        "from": "fx-preamp",
+        "output": "out",
+        "to": "fx-dc",
+        "input": "in"
+      },
+      {
+        "id": "wire-68",
+        "from": "fx-dc",
+        "output": "out",
+        "to": "fx-cabinet",
+        "input": "in"
+      },
+      {
+        "id": "wire-69",
+        "from": "fx-control-tone",
+        "output": "out",
+        "to": "fx-cabinet",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-70",
+        "from": "fx-cabinet",
+        "output": "out",
+        "to": "fx-glue",
+        "input": "in"
+      },
+      {
+        "id": "wire-71",
+        "from": "fx-control-rate",
+        "output": "out",
+        "to": "fx-trem-lfo",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-72",
+        "from": "fx-glue",
+        "output": "out",
+        "to": "fx-trem-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-73",
+        "from": "fx-trem-lfo",
+        "output": "out",
+        "to": "fx-trem-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-74",
+        "from": "fx-glue",
+        "output": "out",
+        "to": "fx-trem-mix",
+        "input": "a"
+      },
+      {
+        "id": "wire-75",
+        "from": "fx-trem-amp",
+        "output": "out",
+        "to": "fx-trem-mix",
+        "input": "b"
+      },
+      {
+        "id": "wire-76",
+        "from": "fx-control-tremolo",
+        "output": "out",
+        "to": "fx-trem-mix",
+        "input": "mix"
+      },
+      {
+        "id": "wire-77",
+        "from": "fx-trem-mix",
+        "output": "out",
+        "to": "fx-chorus-delay",
+        "input": "in"
+      },
+      {
+        "id": "wire-78",
+        "from": "fx-chorus-lfo",
+        "output": "out",
+        "to": "fx-chorus-delay",
+        "input": "seconds"
+      },
+      {
+        "id": "wire-79",
+        "from": "fx-trem-mix",
+        "output": "out",
+        "to": "fx-chorus-mix",
+        "input": "a"
+      },
+      {
+        "id": "wire-80",
+        "from": "fx-chorus-delay",
+        "output": "out",
+        "to": "fx-chorus-mix",
+        "input": "b"
+      },
+      {
+        "id": "wire-81",
+        "from": "fx-control-chorus",
+        "output": "out",
+        "to": "fx-chorus-mix",
+        "input": "mix"
+      },
+      {
+        "id": "wire-82",
+        "from": "fx-chorus-mix",
+        "output": "out",
+        "to": "fx-room-hp",
+        "input": "in"
+      },
+      {
+        "id": "wire-83",
+        "from": "fx-room-hp",
+        "output": "out",
+        "to": "fx-room",
+        "input": "in"
+      },
+      {
+        "id": "wire-84",
+        "from": "fx-control-roomTime",
+        "output": "out",
+        "to": "fx-room",
+        "input": "decay"
+      },
+      {
+        "id": "wire-85",
+        "from": "fx-chorus-mix",
+        "output": "out",
+        "to": "fx-room-mix",
+        "input": "a"
+      },
+      {
+        "id": "wire-86",
+        "from": "fx-room",
+        "output": "out",
+        "to": "fx-room-mix",
+        "input": "b"
+      },
+      {
+        "id": "wire-87",
+        "from": "fx-control-room",
+        "output": "out",
+        "to": "fx-room-mix",
+        "input": "mix"
+      },
+      {
+        "id": "wire-88",
+        "from": "fx-room-mix",
+        "output": "out",
+        "to": "fx-output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-89",
+        "from": "fx-control-level",
+        "output": "out",
+        "to": "fx-output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-90",
+        "from": "fx-output-level",
+        "output": "out",
+        "to": "fx-output-out",
+        "input": "in"
+      },
+      {
+        "id": "wire-91",
+        "from": "input-midi",
+        "output": "out",
+        "to": "piano-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-92",
+        "from": "piano-unit",
+        "output": "audio",
+        "to": "fx-unit",
+        "input": "in"
+      },
+      {
+        "id": "wire-93",
+        "from": "control-bark",
+        "output": "out",
+        "to": "piano-unit",
+        "input": "bark"
+      },
+      {
+        "id": "wire-94",
+        "from": "control-bell",
+        "output": "out",
+        "to": "piano-unit",
+        "input": "bell"
+      },
+      {
+        "id": "wire-95",
+        "from": "control-decay",
+        "output": "out",
+        "to": "piano-unit",
+        "input": "decay"
+      },
+      {
+        "id": "wire-96",
+        "from": "control-release",
+        "output": "out",
+        "to": "piano-unit",
+        "input": "release"
+      },
+      {
+        "id": "wire-97",
+        "from": "control-mechanics",
+        "output": "out",
+        "to": "piano-unit",
+        "input": "mechanics"
+      },
+      {
+        "id": "wire-98",
+        "from": "control-drive",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "drive"
+      },
+      {
+        "id": "wire-99",
+        "from": "control-tone",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "tone"
+      },
+      {
+        "id": "wire-100",
+        "from": "control-rate",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "rate"
+      },
+      {
+        "id": "wire-101",
+        "from": "control-tremolo",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "tremolo"
+      },
+      {
+        "id": "wire-102",
+        "from": "control-chorus",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "chorus"
+      },
+      {
+        "id": "wire-103",
+        "from": "control-roomTime",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "roomTime"
+      },
+      {
+        "id": "wire-104",
+        "from": "control-room",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "room"
+      },
+      {
+        "id": "wire-105",
+        "from": "control-level",
+        "output": "out",
+        "to": "fx-unit",
+        "input": "level"
+      },
+      {
+        "id": "wire-106",
+        "from": "fx-unit",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

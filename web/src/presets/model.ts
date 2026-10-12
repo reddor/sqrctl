@@ -15,7 +15,9 @@ export interface PresetRepository {
 export function presetCategory(preset: Preset): string {
   const tags = new Set(preset.tags.map(tag => tag.toLowerCase()));
   if (tags.has('percussion') || tags.has('drums')) return 'Percussion';
-  if (preset.graph.nodes.find(node => node.id === preset.graph.root)?.type === 'instrument') return 'Instruments';
+  if (preset.graph.nodes.find(node => node.id === preset.graph.root)?.type === 'instrument' ||
+      (tags.has('instrument') && preset.graph.nodes.some(node => node.type === 'instrument'))) return 'Instruments';
+  if (tags.has('midi')) return 'MIDI';
   for (const [tag, name] of [['utility', 'Utilities'], ['dynamics', 'Dynamics'], ['mastering', 'Dynamics'], ['distortion', 'Distortion'], ['modulation', 'Modulation'], ['reverb', 'Reverb'], ['delay', 'Delay']] as const) {
     if (tags.has(tag)) return name;
   }
@@ -64,7 +66,7 @@ export function presetError(p: Preset, doc: EngineDocument | null, parent: strin
   const seen = new Set<string>();
   while (node && !seen.has(node.id)) { seen.add(node.id); voice ||= node.type === 'instrument'; node = doc?.nodes.find((n) => n.id === node!.parent); }
   if (p.requirements.context === 'instrument' && !voice) return 'Requires an instrument.';
-  if (p.requirements.context === 'outside-instrument' && voice) return 'Instruments cannot be nested; mixer nodes must stay outside instruments.';
+  if (p.requirements.context === 'outside-instrument' && voice) return 'Instruments cannot be nested; mixer nodes and MIDI generators must stay outside instruments.';
   if (doc && (doc.nodes.length + p.graph.nodes.length > 512 || doc.connections.length + p.graph.connections.length > 2048)) return 'This patch has insufficient graph capacity.';
   return null;
 }

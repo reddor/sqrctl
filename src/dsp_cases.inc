@@ -93,6 +93,195 @@ each([&](uint32_t j) {
 });
 break;
 #endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_wavetable)
+case Kernel::wavetable:
+each([&](uint32_t j) {
+    const auto& bank = wavetable_banks[op.arg];
+    const float increment = std::clamp(in[0][j], -sr * .49f, sr * .49f) / sr;
+    const float rate = std::abs(increment);
+    uint32_t band = 0;
+    while (band < 5 && rate * float(32u >> band) > .45f) ++band;
+    // Fade the brighter level out before its highest harmonic reaches Nyquist.
+    const float blend = band < 5 ? std::clamp(rate * float(32u >> band) / .225f - 1, 0.0f, 1.0f) : 0;
+    const float position = std::clamp(in[2][j], 0.0f, 1.0f) * float(bank.frames - 1);
+    const auto first = uint32_t(position), second = std::min(first + 1, bank.frames - 1);
+    const double phase = s.phase * 2048;
+    const auto index = uint32_t(phase);
+    const float fraction = float(phase - index);
+    auto read = [&](uint32_t frame) {
+        const auto* table = bank.samples.data() + (frame * wavetable_bands + band) * wavetable_stride;
+        const float a = read_wavetable(table, index, fraction);
+        const float b = read_wavetable(table + (band < 5 ? wavetable_stride : 0), index, fraction);
+        return a + blend * (b - a);
+    };
+    const float a = read(first), value = a + (position - first) * (read(second) - a);
+    s.phase += increment;
+    s.phase -= std::floor(s.phase);
+    return value * in[1][j];
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_phase_oscillator)
+case Kernel::phase_oscillator:
+each([&](uint32_t j) {
+    // Phase and feedback are in cycles. Feedback uses the preceding two raw
+    // samples, independently of output amplitude and graph feedback quantum.
+    double phase = s.phase + double(in[2][j]) + std::clamp(in[3][j], -1.0f, 1.0f) * .5f * (s.current + s.aux);
+    phase -= std::floor(phase);
+    const double position = phase * 4096;
+    const auto index = uint32_t(position);
+    const float fraction = float(position - index);
+    const float value = sine_table[index] + (sine_table[index + 1] - sine_table[index]) * fraction;
+    s.aux = s.current;
+    s.current = value;
+    s.phase += std::clamp(in[0][j], -sr * .49f, sr * .49f) / sr;
+    s.phase -= std::floor(s.phase);
+    return value * in[1][j];
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_morph_oscillator)
+case Kernel::morph_oscillator:
+each([&](uint32_t j) {
+    const float increment = std::clamp(in[0][j], -sr * .49f, sr * .49f) / sr;
+    const float p = float(s.phase), dt = std::abs(increment);
+    float half = p - .5f;
+    if (half < 0) half += 1;
+    const float triangle = 1 - 4 * std::abs(p - .5f) + 4 * dt * (poly_blamp(p, dt) - poly_blamp(half, dt));
+    const float saw = 2 * p - 1 - poly_blep(p, dt);
+    const float width = std::clamp(in[3][j], .01f, .99f);
+    float edge = p - width;
+    if (edge < 0) edge += 1;
+    const float pulse = (p < width ? 1.0f : -1.0f) + poly_blep(p, dt) - poly_blep(edge, dt);
+    const float shape = 2 * std::clamp(in[2][j], 0.0f, 1.0f);
+    const float value = shape <= 1 ? triangle + shape * (saw - triangle) : saw + (shape - 1) * (pulse - saw);
+    s.phase += increment;
+    s.phase -= std::floor(s.phase);
+    return value * in[1][j];
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_burst)
+case Kernel::burst:
+each([&](uint32_t j) {
+    if (in[0][j] > 0 && s.current <= 0) {
+        s.cursor = uint32_t(std::max(1.0f, std::round(std::clamp(in[1][j], 0.0f, .1f) * sr)));
+        s.cache[0] = float(s.cursor);
+        s.aux = 0;
+    }
+    s.current = in[0][j];
+    if (!s.cursor) return 0.0f;
+    const float brightness = std::clamp(in[2][j], 0.0f, 1.0f);
+    if (!s.cache[7] || brightness != s.cache[2] || sr != s.cache[3]) {
+        s.cache[1] = 1 - std::exp(-float(2 * pi) * (200 / sr + .45f * brightness * brightness));
+        s.cache[2] = brightness; s.cache[3] = sr; s.cache[7] = 1;
+    }
+    s.aux += s.cache[1] * (noise_sample(s) - s.aux);
+    const float envelope = float(s.cursor--) / s.cache[0];
+    return s.aux * envelope * envelope * in[3][j];
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_modal_resonator)
+case Kernel::modal_resonator:
+each([&](uint32_t j) {
+    const float frequency = std::clamp(in[1][j], 20.0f, sr * .45f);
+    const float decay = std::clamp(in[2][j], .01f, 30.0f);
+    const float structure = std::clamp(in[3][j], 0.0f, 1.0f);
+    const float brightness = std::clamp(in[4][j], 0.0f, 1.0f);
+    const float damping = std::clamp(in[5][j], 0.0f, 1.0f);
+    if (!s.cache[7] || frequency != s.cache[0] || decay != s.cache[1] || structure != s.cache[2] ||
+        brightness != s.cache[3] || damping != s.cache[4] || sr != s.cache[5]) {
+        float gain = 1.0f / float(op.arg);
+        for (uint32_t k = 0; k < op.arg; ++k) {
+            auto* mode = &s.memory[5 * k];
+            if (!s.cache[7]) mode[0] = mode[1] = 0;
+            const float n = float(k + 1), ratio = n * std::sqrt((1 + structure * n * n) / (1 + structure));
+            const float f = frequency * ratio;
+            const float angle = float(2 * pi) * std::min(f / sr, .49f);
+            const float radius = std::exp(-6.907755f * (1 + damping * (ratio - 1)) / (decay * sr));
+            mode[2] = radius * std::cos(angle);
+            mode[3] = radius * std::sin(angle);
+            // Fade modes before Nyquist rather than folding them into the bass.
+            mode[4] = gain * std::clamp((.49f * sr - f) / (.04f * sr), 0.0f, 1.0f);
+            gain *= .25f + .75f * brightness;
+        }
+        s.cache[0] = frequency; s.cache[1] = decay; s.cache[2] = structure;
+        s.cache[3] = brightness; s.cache[4] = damping; s.cache[5] = sr; s.cache[7] = 1;
+    }
+    float result = 0;
+    for (uint32_t k = 0; k < op.arg; ++k) {
+        auto* mode = &s.memory[5 * k];
+        const float x = mode[2] * mode[0] - mode[3] * mode[1] + in[0][j] * mode[4];
+        const float y = mode[3] * mode[0] + mode[2] * mode[1];
+        mode[0] = mode[4] > 0 && std::abs(x) > 1e-20f ? x : 0;
+        mode[1] = mode[4] > 0 && std::abs(y) > 1e-20f ? y : 0;
+        result += mode[1];
+    }
+    return result;
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_colored_noise)
+case Kernel::colored_noise:
+each([&](uint32_t j) {
+    const float white = noise_sample(s);
+    float value = white;
+    if (op.arg == 1 || op.arg == 3) {
+        // Eight Voss octave rows plus fresh white noise fill the top octave.
+        if (!s.phase) { for (uint32_t k = 0; k < 8; ++k) s.cache[k] = noise_sample(s); s.phase = 1; }
+        uint32_t bits = ++s.cursor, row = 0;
+        while (!(bits & 1) && row < 8) { ++row; bits >>= 1; }
+        if (row < 8) s.cache[row] = noise_sample(s);
+        for (uint32_t k = 0; k < 8; ++k) value += s.cache[k];
+        value /= 9;
+    }
+    if (op.arg == 2) {
+        const float a = 1 / (1 + sr / float(40 * pi));
+        s.current += a * (white - s.current);
+        value = std::clamp(s.current * std::sqrt((2 - a) / a) / 3, -1.0f, 1.0f);
+    } else if (op.arg == 3) {
+        // Differencing pink (rather than white) gives an approximate +3 dB/octave slope.
+        const float pink = value; value = (pink - s.current) * .5f; s.current = pink;
+    }
+    return value * in[0][j];
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_dust)
+case Kernel::dust:
+each([&](uint32_t j) {
+    const float probability = std::clamp(in[0][j] / sr, 0.0f, 1.0f);
+    const float draw = (noise_sample(s) + 1) * .5f;
+    return probability > 0 && draw < probability ? (2 * draw / probability - 1) * in[1][j] : 0;
+});
+break;
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_percussion_envelope)
+case Kernel::percussion_envelope:
+each([&](uint32_t j) {
+    const bool trigger = in[0][j] > 0;
+    if (trigger && s.cache[0] <= 0) {
+        s.cursor = 1; s.phase = 0; s.aux = s.current;
+        // Latch the hit: short triggers and later edits cannot truncate it.
+        s.cache[1] = std::round(std::clamp(in[1][j], 0.0f, 10.0f) * sr);
+        s.cache[2] = std::round(std::clamp(in[2][j], 0.0f, 30.0f) * sr);
+        s.cache[3] = in[3][j]; s.cache[4] = in[4][j];
+    }
+    s.cache[0] = trigger ? 1.f : 0.f;
+    for (unsigned transition = 0; transition < 2 && s.cursor; ++transition) {
+        const float duration = s.cache[s.cursor];
+        const float progress = duration == 0 ? 1.f : float(std::min(++s.phase / duration, 1.0));
+        const float target = s.cursor == 1 ? 1.f : 0.f;
+        s.current = s.aux + (target - s.aux) * curve_progress(progress, s.cache[s.cursor + 2]);
+        if (progress < 1) break;
+        s.cursor = s.cursor == 1 ? 2 : 0; s.phase = 0; s.aux = s.current;
+        if (duration > 0) break;
+    }
+    return s.current;
+});
+break;
+#endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_noise)
 case Kernel::noise:
 each([&](uint32_t j) {
@@ -346,8 +535,13 @@ each([&](uint32_t j) {
 });
 break;
 #endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_string_resonator) || defined(SQR_KERNEL_stiff_string)
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_string_resonator)
 case Kernel::string_resonator:
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_stiff_string)
+case Kernel::stiff_string:
+#endif
 each([&](uint32_t j) {
     if (!s.cache[7]) {
         s.cache[0] = s.cache[1] = 0;
@@ -356,10 +550,17 @@ each([&](uint32_t j) {
     const float frequency = std::clamp(in[1][j], 20.0f, sr * .2f), period = sr / frequency;
     const float b = .5f * (1 - std::clamp(in[4][j], 0.0f, 1.0f));
     const float w = float(2 * pi) / period;
-    const float correction = std::atan2(b * std::sin(w), 1 - b + b * std::cos(w)) / w;
+    float correction = std::atan2(b * std::sin(w), 1 - b + b * std::cos(w)) / w;
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_stiff_string)
+    const float dispersion = op.kernel == Kernel::stiff_string ? -.85f * std::clamp(in[6][j], 0.0f, 1.0f) : 0;
+    if (op.kernel == Kernel::stiff_string)
+        correction += std::atan2((1 - dispersion * dispersion) * std::sin(w),
+                                (1 + dispersion * dispersion) * std::cos(w) + 2 * dispersion) / w;
+#endif
+    const float loop_delay = std::clamp(period - correction, 1.0f, float(s.memory.size() - 1));
     const float delayed =
-        fractional_read(s, std::clamp(period - correction, 1.0f, float(s.memory.size() - 1)));
-    const float filtered = (1 - b) * delayed + b * s.current;
+        fractional_read(s, loop_delay);
+    float filtered = (1 - b) * delayed + b * s.current;
     s.current = delayed;
     if (in[2][j] > 0 && s.cache[0] <= 0)
         s.cache[1] = std::ceil(period);
@@ -370,10 +571,28 @@ each([&](uint32_t j) {
         --s.cache[1];
     }
     const float feedback = std::exp(-6.907755f / (frequency * std::clamp(in[3][j], .01f, 30.0f)));
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_stiff_string)
+    float output = delayed;
+    if (op.kernel == Kernel::stiff_string) {
+        // A single allpass gives compact dispersion, with fundamental
+        // phase-delay compensation above. It is a timbre model, not a piano fit.
+        const float dispersed = dispersion * filtered + s.aux;
+        s.aux = filtered - dispersion * dispersed;
+        filtered = dispersed;
+        output = .5f * (delayed - fractional_read(s, loop_delay + period * std::clamp(in[7][j], .02f, .5f)));
+    }
+#endif
     s.memory[s.cursor] = excitation + filtered * feedback;
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_stiff_string)
+    if (op.kernel == Kernel::stiff_string) s.memory[s.cursor] = std::clamp(s.memory[s.cursor], -4.0f, 4.0f);
+#endif
     s.stamps[s.cursor] = s.epoch;
     s.cursor = (s.cursor + 1) % uint32_t(s.memory.size());
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_stiff_string)
+    return output;
+#else
     return delayed;
+#endif
 });
 break;
 #endif
@@ -453,8 +672,13 @@ case Kernel::svf: {
     break;
 }
 #endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_adsr) || defined(SQR_KERNEL_curved_adsr)
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_adsr)
 case Kernel::adsr:
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_curved_adsr)
+case Kernel::curved_adsr:
+#endif
 each([&](uint32_t j) {
     const bool gate = in[0][j] > 0;
     if (gate != (s.cache[6] > 0)) {
@@ -477,7 +701,14 @@ each([&](uint32_t j) {
         const uint32_t port = s.cursor == 1 ? 1 : s.cursor == 2 ? 2 : 4;
         const double duration = std::round(std::clamp(in[port][j], 0.0f, 10.0f) * sr);
         const float progress = duration == 0 ? 1.0f : float(std::min(++s.phase / duration, 1.0));
-        s.current = s.aux + (target - s.aux) * progress;
+        float shaped = progress;
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_curved_adsr)
+        if (op.kernel == Kernel::curved_adsr && progress < 1) {
+            const auto curve_port = s.cursor == 1 ? 5 : s.cursor == 2 ? 6 : 7;
+            shaped = curve_progress(progress, in[curve_port][j]);
+        }
+#endif
+        s.current = s.aux + (target - s.aux) * shaped;
         if (progress < 1)
             break;
         s.cursor = s.cursor == 4 ? 0 : s.cursor + 1;
@@ -492,7 +723,7 @@ break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_note_pitch)
 case Kernel::note_pitch:
-std::fill_n(out, frames, voice ? 440 * std::exp2((float(voice->note) - 69 + voice->bend) / 12) : 0);
+std::fill_n(out, frames, voice ? 440 * std::exp2((float(voice->note) - 69 + voice->bend * voice->bend_range) / 12) : 0);
 break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_note_gate)

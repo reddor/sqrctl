@@ -1,6 +1,6 @@
 import { EDITOR_METADATA_KEY, type EditorMetadata, type EngineNode, type PortDescriptor, type SliderRange } from './types';
 
-export function editorMetadata(node: EngineNode): EditorMetadata {
+export function editorMetadata(node: Pick<EngineNode, 'metadata'>): EditorMetadata {
   const value = node.metadata?.[EDITOR_METADATA_KEY];
   return value && typeof value === 'object' && !Array.isArray(value) ? value as EditorMetadata : {};
 }
@@ -88,11 +88,22 @@ export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange
   if (node.type === 'lfo' || node.type === 'random.smooth') {
     if (port.id === 'frequency') return { min: 0, max: 20, step: 'any' };
   }
+  if (node.type === 'oscillator.phase') {
+    if (port.id === 'phase') return { min: -2, max: 2, step: 'any' };
+    if (port.id === 'feedback') return { min: -1, max: 1, step: 'any' };
+  }
+  if (node.type === 'oscillator.wavetable' && port.id === 'position') return { min: 0, max: 1, step: 'any' };
+  if (['adsr.curved', 'envelope.percussive'].includes(node.type) && port.id.endsWith('Curve')) return { min: -1, max: 1, step: 'any' };
+  if (node.type === 'noise.dust' && port.id === 'density') return { min: 0, max: 10000, step: 'any', scale: 'logarithmic' };
+  if (node.type === 'resonator.string.stiff' && port.id === 'pickup') return { min: .02, max: .5, step: 'any' };
+  if (port.id === 'stiffness') return { min: 0, max: 1, step: 'any' };
+  if (node.type === 'exciter.burst' && port.id === 'duration') return { min: 0, max: .1, step: 'any', scale: 'logarithmic' };
+  if (node.type === 'resonator.modal' && port.id === 'decay') return { min: .01, max: 30, step: 'any', scale: 'logarithmic' };
   if (['threshold', 'ceiling'].includes(port.id)) return { min: -60, max: 0, step: .1 };
   if (['drive', 'makeup', 'trim'].includes(port.id)) return { min: -24, max: 36, step: .1 };
   if (port.id === 'ratio') return { min: 1, max: 20, step: .1 };
   if (port.id === 'knee') return { min: 0, max: 24, step: .1 };
-  if (['mix', 'brightness', 'damping', 'pluck'].includes(port.id)) return { min: 0, max: 1, step: 'any' };
+  if (['mix', 'brightness', 'damping', 'pluck', 'shape', 'structure'].includes(port.id)) return { min: 0, max: 1, step: 'any' };
   if (port.id === 'seconds' && node.type === 'delay') return { min: 0, max: 2, step: 'any' };
   if (['rise', 'fall'].includes(port.id)) return { min: 0, max: 2, step: 'any' };
   if (['frequency', 'cutoff'].includes(port.id)) return { min: 0, max: 20000, step: 'any', scale: 'logarithmic' };

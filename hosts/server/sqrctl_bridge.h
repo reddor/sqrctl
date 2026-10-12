@@ -8,6 +8,7 @@
 // outbox after any submit (this is what makes multiple editors converge on one
 // document — the engine itself does the relay/replication).
 #include "httpserver.h"
+#include "mcp.h"
 #include "native_midi.hpp"
 #include "sqrctl/c_api.h"
 #include <map>
@@ -29,6 +30,8 @@ class SqrctlClient : public HTTPServerClient {
     // Upgrade a WebSocket handshake request (called from processRequest before
     // it would try to serve a static file). Returning true means handled.
     virtual bool urlHandler() override {
+        if (header.uri == "/mcp")
+            return mcpRequest();
         if (header.uri == "/sqrctl.config.json") {
             response.addHeader("Cache-Control", "no-store");
             sendContent("application/json", R"({"wsUrl":"/sqrctl","localEngine":false})");
@@ -52,6 +55,7 @@ class SqrctlClient : public HTTPServerClient {
     // so pollAll() doesn't dereference a freed client. Defined below
     // SqrctlBridge so the type is complete.
     virtual void onSocketClosed() override;
+    bool mcpRequest();
 };
 
 // One engine, shared by all clients. Maps each client to a session and drains
@@ -66,7 +70,7 @@ class SqrctlBridge {
     std::unique_ptr<sqrctl::NativeMidi> midi;
     std::vector<std::pair<std::string, sqrctl::Json>> deferred;
     sqrctl::Json request(const std::string& session, const std::string& method, const sqrctl::Json& params) {
-        const auto id = "native-midi-" + std::to_string(++request_counter);
+        const auto id = "server-" + std::to_string(++request_counter);
         auto message = sqrctl::Json{
             {"v", 1}, {"kind", "request"}, {"requestId", id}, {"method", method}, {"params", params}};
         sqr_submit(engine, session.c_str(), message.dump().c_str());
@@ -80,7 +84,7 @@ class SqrctlBridge {
             if (session != "@native-midi")
                 deferred.emplace_back(session, std::move(response));
         }
-        throw sqrctl::Error("device_error", "Native MIDI engine request failed");
+        throw sqrctl::Error("engine_error", "Server engine request failed");
     }
     void emit(const std::string& session, const sqrctl::Json& message) {
         if (midi)
@@ -124,6 +128,35 @@ class SqrctlBridge {
     // The shared engine handle; the audio device renders its output via the C API.
     void* engineHandle() const {
         return engine;
+    }
+
+    sqrctl::Json mcpCall(const std::string& method, const sqrctl::Json& params) {
+        // Stateless HTTP calls never retain subscriptions, device ownership,
+        // held notes or request-replay caches after the response.
+        const auto session = "@mcp-" + std::to_string(counter++);
+        auto cleanup = [&] {
+            sqr_disconnect_session(engine, session.c_str());
+            if (midi && midi->active())
+                midi->reconcile(request("@native-midi", "snapshot", sqrctl::Json::object()));
+            pollAll();
+        };
+        sqrctl::Json result;
+        try {
+            if (method == "transport" && !live)
+                throw sqrctl::Error("unavailable",
+                                    "Start the server with --live or --capture for native playback control");
+            // document.load has no revision precondition in the engine API.
+            // Check on the same control thread, with no intervening requests.
+            if (method == "document.load" && params.contains("expectedRevision") &&
+                request(session, "hello", sqrctl::Json::object()).at("revision") != params.at("expectedRevision"))
+                throw sqrctl::Error("conflict", "Document revision changed");
+            result = request(session, method, params);
+        } catch (...) {
+            cleanup();
+            throw;
+        }
+        cleanup();
+        return result;
     }
 
     void registerClient(SqrctlClient* c) {
@@ -227,6 +260,71 @@ class SqrctlBridge {
         }
     }
 };
+
+bool SqrctlClient::mcpRequest() {
+    response.addHeader("Cache-Control", "no-store");
+    if (!serverSettings().mcp) {
+        sendStatusCode(404);
+        return true;
+    }
+    // MCP is a local control interface, even when the editor is LAN-accessible.
+    // Validate actual peer, Host and Origin independently; never trust a
+    // forwarded header or compare Origin only against an attacker-supplied Host.
+    sockaddr_in peer{}, local{};
+    SocketLength peerSize = sizeof(peer), localSize = sizeof(local);
+    if (getpeername(getFd(), reinterpret_cast<sockaddr*>(&peer), &peerSize) != 0 ||
+        getsockname(getFd(), reinterpret_cast<sockaddr*>(&local), &localSize) != 0 ||
+        peer.sin_family != AF_INET || (ntohl(peer.sin_addr.s_addr) >> 24) != 127) {
+        sendStatusCode(403);
+        return true;
+    }
+    const auto port = ntohs(local.sin_port);
+    const auto suffix = port == 80 ? std::string() : ":" + std::to_string(port);
+    const auto host = header.getHeader("Host");
+    const auto origin = header.getHeader("Origin");
+    const bool validHost = host == "127.0.0.1" + suffix || host == "localhost" + suffix ||
+        (port == 80 && (host == "127.0.0.1:80" || host == "localhost:80"));
+    const bool validOrigin = origin == "http://127.0.0.1" + suffix || origin == "http://localhost" + suffix ||
+        (port == 80 && (origin == "http://127.0.0.1:80" || origin == "http://localhost:80"));
+    auto hasHeader = [&](const char* wanted) {
+        return std::any_of(header.headers.begin(), header.headers.end(), [&](const auto& entry) {
+            auto name = entry.name;
+            std::transform(name.begin(), name.end(), name.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return name == wanted;
+        });
+    };
+    if (!validHost || (hasHeader("origin") && !validOrigin)) {
+        sendStatusCode(403);
+        return true;
+    }
+    const auto version = header.getHeader("MCP-Protocol-Version");
+    if (hasHeader("mcp-protocol-version") && !sqrctl::mcp::supportedVersion(version)) {
+        sendStatusCode(400);
+        return true;
+    }
+    if (header.method != "POST") {
+        response.addHeader("Allow", "POST");
+        sendStatusCode(405); // No standalone SSE stream or session deletion.
+        return true;
+    }
+    auto contentType = header.getHeader("Content-Type");
+    contentType = contentType.substr(0, contentType.find(';'));
+    while (!contentType.empty() && contentType.back() == ' ')
+        contentType.pop_back();
+    std::transform(contentType.begin(), contentType.end(), contentType.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (contentType != "application/json") {
+        sendStatusCode(415);
+        return true;
+    }
+    const auto result = sqrctl::mcp::dispatch(requestBody, [this](const auto& method, const auto& params) {
+        return bridge->mcpCall(method, params);
+    });
+    sendContent(result.status == 202 ? "" : "application/json", result.body.is_null() ? "" : result.body.dump(),
+                result.status == 202 ? "202 Accepted" : result.status == 400 ? "400 Bad Request" : "200 OK");
+    return true;
+}
 
 // Defined after SqrctlBridge so the (incomplete-at-declaration) type is
 // complete here.

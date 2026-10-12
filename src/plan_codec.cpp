@@ -6,6 +6,7 @@ namespace sqrctl {
 namespace {
 struct Writer {
     std::vector<uint8_t> bytes;
+    void u16(uint16_t v) { bytes.push_back(uint8_t(v)); bytes.push_back(uint8_t(v >> 8)); }
     void u32(uint32_t v) {
         for (int i = 0; i < 4; ++i)
             bytes.push_back(uint8_t(v >> (i * 8)));
@@ -38,6 +39,11 @@ struct Writer {
 struct Reader {
     std::span<const uint8_t> bytes;
     size_t pos{};
+    uint16_t u16() {
+        if (bytes.size() - pos < 2) throw std::runtime_error("Truncated render plan");
+        const auto low = bytes[pos++];
+        return uint16_t(low | uint16_t(bytes[pos++]) << 8);
+    }
     uint32_t u32() {
         if (bytes.size() - pos < 4)
             throw std::runtime_error("Truncated render plan");
@@ -86,7 +92,7 @@ struct Reader {
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     Writer w;
     w.u32(0x53515250);
-    w.u32(10);
+    w.u32(14);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -97,6 +103,7 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     for (const auto& i : p.instruments) {
         w.u64(i.key);
         w.u32(i.voices);
+        w.f32(i.pitch_bend_range);
         w.program(i.program);
         w.u32(uint32_t(i.inputs.size()));
         for (auto input : i.inputs)
@@ -215,6 +222,12 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
         w.u32(uint32_t(processor.intervals.size()));
         for (auto interval : processor.intervals) w.u32(uint32_t(interval));
     }
+    w.u32(uint32_t(p.wavetables.size()));
+    for (const auto& bank : p.wavetables) {
+        w.u32(uint32_t(bank.frames.size()));
+        for (const auto& frame : bank.frames)
+            for (auto harmonic : frame) w.u16(uint16_t(harmonic));
+    }
     return std::move(w.bytes);
 }
 PlanSpec decode_plan(std::span<const uint8_t> bytes) {
@@ -222,7 +235,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
     const auto magic = r.u32(), version = r.u32();
-    if (magic != 0x53515250 || (version != 9 && version != 10))
+    if (magic != 0x53515250 || version < 9 || version > 14)
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -236,6 +249,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         InstrumentSpec i;
         i.key = r.u64();
         i.voices = r.count(max_voices);
+        if (version >= 11) i.pitch_bend_range = r.f32();
         i.program = r.program();
         auto n = r.count(max_channels);
         for (uint32_t k = 0; k < n; ++k)
@@ -383,6 +397,19 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
             const auto intervals = r.count(16);
             for (uint32_t k = 0; k < intervals; ++k) processor.intervals.push_back(int32_t(r.u32()));
             p.midi_processors.push_back(std::move(processor));
+        }
+    }
+    if (version >= 13) {
+        count = r.count(32);
+        for (uint32_t i = 0; i < count; ++i) {
+            WavetableSpec bank;
+            bank.frames.resize(r.count(8));
+            for (auto& frame : bank.frames)
+                for (auto& harmonic : frame) {
+                    const auto v = r.u16();
+                    harmonic = int16_t(v < 32768 ? int(v) : int(v) - 65536);
+                }
+            p.wavetables.push_back(std::move(bank));
         }
     }
     if (r.pos != bytes.size())

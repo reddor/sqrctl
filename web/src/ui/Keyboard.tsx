@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useEditor } from '../editor/store';
+import { controlMidiNode, useEditor } from '../editor/store';
 import type { EngineNode } from '../editor/types';
 
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C'];
@@ -9,6 +9,7 @@ const whitePositions = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7];
 export function Keyboard({ node }: { node: EngineNode }) {
   const connected = useEditor((s) => s.connected);
   const muted = useEditor((s) => s.localAudio && !s.audible);
+  const midiTarget = useEditor((s) => controlMidiNode(s)?.id === node.id);
   const [octave, setOctave] = useState(4);
   const [pressed, setPressed] = useState<number[]>([]);
   const held = useRef(new Map<string, number>());
@@ -49,7 +50,7 @@ export function Keyboard({ node }: { node: EngineNode }) {
 
   return <div className="node-keyboard nodrag nopan" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
     <div className="keyboard-controls">
-      <span>Play notes</span>
+      <span className={midiTarget ? 'keyboard-midi-target' : undefined}>{midiTarget ? 'Master MIDI target' : 'Play notes'}</span>
       <div className="octave-controls">
         <button aria-label="Octave down" disabled={octave <= -1} onClick={() => changeOctave(octave - 1)}>−</button>
         <span aria-live="polite">Octave {octave}</span>
@@ -57,6 +58,7 @@ export function Keyboard({ node }: { node: EngineNode }) {
       </div>
     </div>
     <div ref={piano} className="piano" tabIndex={connected ? 0 : -1} aria-label="Virtual keyboard"
+      onFocusCapture={() => useEditor.getState().selectMidiTarget(node.id)}
       onKeyDown={(e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const index = keys.indexOf(e.key.toLowerCase());

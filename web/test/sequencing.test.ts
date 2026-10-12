@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bankFor, clipDropBeat, clipDropPreview, dropSlotOperations, initialBank, placeClipOperations, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
+import { bankFor, clipDropBeat, clipDropPreview, deletePatternOperations, dropSlotOperations, initialBank, liveSceneRows, placeClipOperations, sceneActions, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
 import type { EngineDocument, EngineNode } from '../src/editor/types';
 import { starterInstrument } from '../src/editor/presets';
 import { layoutDocument } from '../src/editor/layout';
@@ -17,6 +17,33 @@ const data = (operations: ReturnType<typeof dropSlotOperations>, index = 0) => {
   return operation.data as PatternBank;
 };
 describe('sequencing drag and drop', () => {
+  it('deletes the final pattern and all linked uses without losing automation idle width', () => {
+    const { auto } = fixture();
+    const bank = bankFor(auto), id = bank.patterns[0].id;
+    bank.idle = [.2, .7]; bank.slots = [id, null, id]; bank.clips = [{ id: 'clip', pattern: id, beat: 0, length: 4 }]; auto.data = bank;
+    const deleted = data(deletePatternOperations(auto, id));
+    expect(deleted).toMatchObject({ patterns: [], slots: [null, null, null], clips: [], idle: [.2, .7] });
+    expect(bankFor(auto).patterns).toHaveLength(1);
+  });
+  it('keeps spare scene rows after drops, fills the viewport and caps at 128', () => {
+    const { a, doc, patternId } = fixture();
+    expect(liveSceneRows(doc.nodes)).toBe(8);
+    a.data = data(dropSlotOperations(doc, { nodeId: a.id, patternId, slot: 0 }, a.id, 7));
+    expect(liveSceneRows(doc.nodes)).toBe(10);
+    expect(liveSceneRows(doc.nodes, 20)).toBe(20);
+    a.data = data(dropSlotOperations(doc, { nodeId: a.id, patternId, slot: 7 }, a.id, 127));
+    expect(liveSceneRows(doc.nodes)).toBe(128);
+    a.data = data(deletePatternOperations(a, patternId));
+    expect(liveSceneRows(doc.nodes)).toBe(8);
+  });
+  it('accepts a drop into an empty automation bank of the same width', () => {
+    const { auto, doc } = fixture();
+    const empty = { ...lane('empty', 'automation'), data: { patterns: [], slots: [], clips: [], idle: [0] } }; doc.nodes.push(empty);
+    const copied = data(dropSlotOperations(doc, { nodeId: auto.id, patternId: bankFor(auto).patterns[0].id }, empty.id, 0), 1);
+    expect(copied.patterns).toHaveLength(1);
+    empty.data.idle = [0, 0];
+    expect(() => dropSlotOperations(doc, { nodeId: auto.id, patternId: bankFor(auto).patterns[0].id }, empty.id, 0)).toThrow(/width/);
+  });
   it('places a playable starter keyboard below existing cards and routes it through the sequencer once', () => {
     const { doc } = fixture();
     const existing = layoutDocument(doc);
@@ -28,14 +55,51 @@ describe('sequencing drag and drop', () => {
     for (const n of doc.nodes) expect(operations.some(op => op.op === 'node.metadata.set' && op.id === n.id)).toBe(true);
     expect(operations.filter(op => op.op === 'connect' && op.from === ids.keys)).toEqual([{ op: 'connect', from: ids.keys, output: 'out', to: ids.sequence, input: 'in' }]);
   });
-  it('moves by swapping occupied slots and Ctrl-copies linked uses without mutating the source', () => {
+  it('moves by swapping occupied slots and Ctrl-copies independent patterns', () => {
     const { a, doc, patternId } = fixture();
     const moved = data(dropSlotOperations(doc, { nodeId: 'a', patternId, slot: 0 }, 'a', 1));
     expect(moved.slots).toEqual(['second', patternId]);
     expect(bankFor(a).slots).toEqual([patternId, 'second']);
     const copied = data(dropSlotOperations(doc, { nodeId: 'a', patternId, slot: 0 }, 'a', 3, true));
-    expect(copied.slots).toEqual([patternId, 'second', null, patternId]);
-    expect(copied.patterns).toHaveLength(2);
+    const duplicate = copied.patterns[2];
+    expect(duplicate.id).not.toBe(patternId);
+    expect(copied.slots).toEqual([patternId, 'second', null, duplicate.id]);
+    expect(duplicate.notes).toEqual(bankFor(a).patterns[0].notes);
+    duplicate.notes![0].note = 90;
+    expect(copied.patterns[0].notes![0].note).toBe(60);
+    a.data = copied;
+    expect(data(deletePatternOperations(a, duplicate.id)).slots).toEqual([patternId, 'second', null, null]);
+    expect(data(deletePatternOperations(a, patternId)).patterns).toContainEqual(duplicate);
+  });
+  it('Ctrl-copies fresh note and automation patterns across lanes even when identical content exists', () => {
+    for (const type of ['sequencer', 'automation']) {
+      const a = lane('a', type), b = lane('b', type), doc = { ...fixture().doc, nodes: [a, b] };
+      const original = bankFor(a).patterns[0];
+      const copied = data(dropSlotOperations(doc, { nodeId: a.id, patternId: original.id, slot: 0 }, b.id, 1, true), 1);
+      expect(copied.patterns).toHaveLength(2);
+      expect(copied.slots[1]).not.toBe(original.id);
+      expect(copied.slots[1]).not.toBe(copied.slots[0]);
+      expect(copied.patterns[1]).toEqual({ ...original, id: copied.slots[1], name: `${original.name} copy` });
+      expect(bankFor(a).slots).toEqual([original.id]);
+      expect(bankFor(b).patterns).toHaveLength(1);
+    }
+  });
+  it('rejects Live duplication at the pattern limit without changing the bank', () => {
+    const { a, doc, patternId } = fixture();
+    while (bankFor(a).patterns.length < 64) bankFor(a).patterns.push({ ...bankFor(a).patterns[0], id: `p-${bankFor(a).patterns.length}` });
+    const before = structuredClone(a.data);
+    expect(() => dropSlotOperations(doc, { nodeId: a.id, patternId, slot: 0 }, a.id, 2, true)).toThrow(/64 patterns/);
+    expect(a.data).toEqual(before);
+  });
+  it('launches populated scene slots and stops every empty lane, including wholly empty scenes', () => {
+    const { a, b, auto } = fixture();
+    expect(sceneActions([a, b, auto], 1)).toEqual([
+      { nodeId: a.id, patternId: 'second', loop: true },
+      { nodeId: b.id, action: 'stop' }, { nodeId: auto.id, action: 'stop' },
+    ]);
+    bankFor(auto).patterns[0].loop = false;
+    expect(sceneActions([auto], 0)[0].loop).toBe(false);
+    expect(sceneActions([a, b, auto], 7)).toEqual([a, b, auto].map(n => ({ nodeId: n.id, action: 'stop' })));
   });
   it('copies content independently across lanes while preserving source arrangement references', () => {
     const { doc, patternId } = fixture();

@@ -2,7 +2,7 @@
   "format": "sqrctl.preset",
   "version": 1,
   "id": "sqrctl.feedback-delay",
-  "revision": "1",
+  "revision": "2",
   "title": "Feedback delay",
   "description": "Stereo echoes with an explicit feedback loop. Connect in and out. Seconds sets left/right echo times, repeats sets the return gain (keep below 1), and wet sets the echo level. Double-click to follow the numbered nodes: delay → repeat gain → 32-sample feedback → dry + return. Internal delay feedback is zero.",
   "tags": [
@@ -44,17 +44,20 @@
               "seconds": {
                 "min": 0.01,
                 "max": 2,
-                "step": 0.01
+                "step": "any",
+                "scale": "logarithmic"
               },
               "repeats": {
                 "min": 0,
                 "max": 0.95,
-                "step": 0.01
+                "step": 0.01,
+                "scale": "linear"
               },
               "wet": {
                 "min": 0,
                 "max": 1,
-                "step": 0.01
+                "step": "any",
+                "scale": "power"
               }
             }
           }
@@ -67,7 +70,8 @@
         "name": "Dry signal",
         "parameters": {},
         "data": {
-          "port": "in"
+          "port": "in",
+          "kind": "signal"
         },
         "metadata": {
           "org.example.editor": {
@@ -91,7 +95,8 @@
           ]
         },
         "data": {
-          "port": "seconds"
+          "port": "seconds",
+          "kind": "signal"
         },
         "metadata": {
           "org.example.editor": {
@@ -99,6 +104,14 @@
               0,
               -150
             ],
+            "sliders": {
+              "default": {
+                "min": 0.01,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            },
             "portOrder": 1
           }
         }
@@ -114,7 +127,8 @@
           ]
         },
         "data": {
-          "port": "repeats"
+          "port": "repeats",
+          "kind": "signal"
         },
         "metadata": {
           "org.example.editor": {
@@ -122,6 +136,14 @@
               1260,
               400
             ],
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.95,
+                "step": 0.01,
+                "scale": "linear"
+              }
+            },
             "portOrder": 2
           }
         }
@@ -137,7 +159,8 @@
           ]
         },
         "data": {
-          "port": "wet"
+          "port": "wet",
+          "kind": "signal"
         },
         "metadata": {
           "org.example.editor": {
@@ -145,6 +168,14 @@
               420,
               -150
             ],
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "power"
+              }
+            },
             "portOrder": 3
           }
         }
@@ -242,7 +273,8 @@
         "name": "Dry + echoes",
         "parameters": {},
         "data": {
-          "port": "out"
+          "port": "out",
+          "kind": "signal"
         },
         "metadata": {
           "org.example.editor": {

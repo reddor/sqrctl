@@ -97,6 +97,26 @@ draft open and shows the reason. The **Nodes** and **Presets** libraries use
 collapsible categories; searching presets reveals matching rows across groups.
 Select a preset for its description, ports and library actions, or double-click,
 drag it onto the canvas, or use **+** to insert it.
+Drop a preset onto an existing node to replace its contents: instruments accept
+instrument presets, and groups accept group presets. The replacement stays at
+the same position. External wires survive only when the port ID, direction and
+signal/MIDI type match; other wires are removed. Undo restores the original
+subtree and all its connections.
+
+Live fills the workspace with scrollable scene rows and sticky lane controls.
+Channels stay 120 pixels wide; a faint grid continues across unused space, with
+**Add channel** beside the last lane to create another instrument and sequencer.
+Drop a pattern into an empty row to build a scene; more empty rows appear after
+the last occupied scene. Ctrl/Cmd-drag creates an independent duplicate. Scene
+launches stop lanes with empty slots at the same boundary as populated slots;
+an entirely empty scene stops all lanes. Use **×**, **Delete pattern**, or
+Delete/Backspace on the selected pattern to delete it and all its Live slots and
+arrangement clips, including the last pattern in a lane. **Clear slot** removes
+only that placement. Undo restores either edit. **Stop all channels** stops all
+note and automation lanes at the selected launch boundary while keeping the
+transport running; **Return all to arrangement** resumes arrangement playback.
+Transport Stop preserves Live selections and queued launches for resuming.
+Pattern and routing edits also preserve Live state on surviving lanes.
 
 In the piano roll, the mouse wheel or trackpad scrolls the notes and piano keys
 vertically through the full MIDI pitch range. **Shift-scroll** pans through
@@ -195,6 +215,23 @@ Remote hosting can also set `window.SQRCTL_CONFIG` or serve
 Setting `localEngine: false` explicitly uses the same-origin `/sqrctl` endpoint
 when no URL is supplied; `localEngine: true` selects local WASM.
 
+The leftmost **SQRCTL** menu contains New project, Open file, Song info, Download project,
+and About. Runtime configuration can hide file/engine actions or About and enable
+hosted snapshot/cloud-copy endpoints, source export and site links. Source export
+uploads the current arrangement to a configured converter and downloads a ZIP
+of standalone C++ sources, with duration and sample-rate controls. See the
+[hosting integration contract](../docs/web-hosting.md) and
+[example configuration](sqrctl.config.example.json). Hosted storage, accounts,
+and share URL routing belong to the separate `sqrctl.de` application.
+
+**Song info…** edits the song title, artist and description. These details use
+the project's `data.title`, `data.artist` and `data.description` fields, support
+undo/redo, and persist in local recovery and downloaded files. Other project
+metadata is preserved. **Share snapshot…** also lets you edit the title before
+creating a link; that title is saved to the current project before upload.
+Cancelling an unsubmitted dialog discards its draft. Existing shared snapshots
+remain unchanged by later edits.
+
 ## Install and use offline
 
 Run `npm run build` after building WASM, and serve the complete `web/dist/`
@@ -219,7 +256,7 @@ loads that patch before editing is enabled, using existing recovery copies too.
 When no local patch has been saved, the bundled
 [`Afterimage` track](../examples/afterimage.json) loads as the starting patch and
 is autosaved. Existing patches (including empty ones) always take precedence.
-Clearing site data removes it; **Save patch** downloads a portable JSON copy.
+Clearing site data removes it; **SQRCTL → Download project…** downloads a JSON copy.
 Run `npm run test:pwa` for production installation, offline playback, automatic
 restoration, storage failure and update lifecycle coverage. App icons can be
 regenerated from `public/icons/icon.svg` with `node scripts/generate-icons.cjs`.
@@ -230,6 +267,8 @@ regenerated from `public/icons/icon.svg` with `node scripts/generate-icons.cjs`.
 npm test            # unit tests: client correlation + editor model
 npm run test:ws     # WebSocket path: WsTransport -> bridge -> native engine
 npm run test:browser  # local engine path: real AudioWorklet in Chromium
+npm run test:menu     # menu, local files and configurable external services
+npm run test:insertion # drag nodes/presets into wires, smart ports and undo/redo
 ```
 
 - **Unit** — request/response correlation, event routing, document/patch model,
@@ -241,6 +280,12 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
 
 ## Usage
 
+- **Insert into a connection**: drag a node or preset onto the round center of a
+  wire. The center highlights while hovering. The new card is placed there and
+  wired between the original endpoints, preferring matching port IDs and then
+  the first compatible signal or MIDI input/output. If either direction has no
+  compatible port, the patch stays unchanged. Creation and rewiring undo/redo
+  together as one edit.
 - **Presets**: select a group/instrument and choose **Save as preset…** in its
   properties or context menu. Review its interface, enter a title, description and
   tags, and save to **My presets**. The **Presets** palette tab supports search,
@@ -281,7 +326,7 @@ npm run test:browser  # local engine path: real AudioWorklet in Chromium
   uses the engine's current patch and does not read/write browser recovery copies
   or show recovery messages. The toolbar's amber dot indicates changes since the
   last export; unavailable browser storage is reported in local mode.
-  Save patch still downloads an explicit JSON file. Pending raw JSON/settings
+  **SQRCTL → Download project…** downloads an explicit JSON file. Pending raw JSON/settings
   drafts must be applied before they become part of the patch or recovery copy.
 - **Starter instrument**: the palette button creates a wired eight-voice synth,
   keyboard input, melody sequencer and audio output connection in one edit.
@@ -382,8 +427,12 @@ For feedback, load `examples/feedback-delay.json` with **Load patch…**, then P
 
 ## Connection monitoring
 
-Wires now light up from actual signal levels or MIDI traffic. Select a single connection to see a scope or its latest MIDI message in Properties. The scope supports stereo, peak/RMS/current value, Freeze, and a **Stabilize** option that estimates frequency and aligns periodic waves. DC values remain visible; noisy or irregular signals use a free-running window. Inside instruments, the scope shows the newest sounding voice and the activity meter covers all voices.
+Wires light up from actual signal levels or MIDI traffic. Select a connection to inspect it in Properties. **Waveform** starts at ±1 amplitude. Scroll up over the waveform to magnify quiet signals, or down to reveal louder signals; **+ / −** also adjust the range. The axis labels and amplitude readout follow the zoom. An amber icon beside the amplitude indicates display clipping; its tooltip shows the range, and its reserved space keeps the layout steady. **Reset** or a double-click restores ±1. Zoom affects only the display, preserving the original peak/RMS/current value and audio. The **5 / 20 / 50 / 100 ms** window stays fixed with **Stabilize** enabled: periodic waves align to a rising crossing, so different pitches show different numbers of cycles. Noisy or irregular signals run freely. **Freeze** holds the capture and allows zooming and switching views.
 
-Monitoring works with the local WASM renderer and native servers running with live audio. It does not modify patches or undo history, and captures only a small waveform window rather than streaming full audio. Captures show the first two channels, at up to 12 kHz; estimated pitch is most useful around 35–2500 Hz. Monitoring is limited to 256 visible connections and four scopes across active sessions, and pauses when the page is hidden.
+**Spectrum** shows independent stereo FFT traces on a logarithmic frequency axis from 20 Hz to 20 kHz (or Nyquist at lower sample rates), with a fixed −96 to 0 dBFS scale. A Hann window reduces spectral leakage and its gain is compensated: a full-scale, bin-centered sine reads 0 dBFS. Bin spacing is shown below the plot; FFT size uses the largest power of two available in the capture. Analysis uses unclipped samples.
 
-Run `npm run test:monitor` for real AudioWorklet activity/scope checks. Pass a native server executable to `node scripts/monitor-browser-test.cjs /path/to/sqrctl_webserver` to test the production build in `build/midi/web` with live audio and concurrent browser scopes; the fixture mutes its output.
+MIDI connections show a **waterfall**: pitch runs left to right and notes scroll upward from the current-time line. Choose 4, 8 or 16 seconds and automatic or full MIDI pitch range. Length shows note duration including sustain, brightness shows velocity, and color identifies the channel. Hover a note for details, or Freeze to inspect a passage. The timestamped event journal preserves chords and short notes between polls; capture starts when the connection is selected. Overflowed history is marked, and stop/panic clears held notes. The latest MIDI message remains below the waterfall.
+
+Monitoring works with the local WASM renderer and native servers running with live audio. It does not modify patches or undo history. Audio captures retain 150 ms at the engine's original sample rate, up to 192 kHz, for the first two channels; estimated pitch is most useful around 35–2500 Hz. Inside instruments, the scope shows the newest sounding voice and the activity meter covers all voices. Monitoring is limited to 256 visible connections and four audio/MIDI captures across active sessions, and pauses when the page is hidden. Each MIDI capture retains 512 events, and the waterfall keeps at most 4096 notes.
+
+Run `npm run test:monitor` for real AudioWorklet activity, scope, spectrum and waterfall checks. Pass a native server executable to `node scripts/monitor-browser-test.cjs /path/to/sqrctl_webserver` to test the production build in `web/dist` with live audio and concurrent browser scopes; the fixture mutes its output. Rebuild the native/WASM engine and web bundle together for the expanded capture protocol.

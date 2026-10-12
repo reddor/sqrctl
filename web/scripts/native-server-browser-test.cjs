@@ -134,7 +134,7 @@ const { chromium } = require('playwright');
     assert.deepEqual(errors, []);
     await first.evaluate(() => window.__editor.getState().flushRecovery());
     assert.equal(await first.evaluate(() => localStorage.getItem('sqrctl.recovery.v1:local')), 'local patch must stay untouched');
-    await first.screenshot({ path: path.join(root, 'build/native-server-browser.png') });
+    await first.screenshot({ path: path.join(process.env.SQRCTL_SCREENSHOT_DIR || path.join(root, 'build'), 'native-server-browser.png') });
     console.log('Native server browser: production assets, 64 loaded-patch connection cycles with undo/redo, two editors, MIDI reload, preset insertion, concurrent pattern drafts, and local MIDI recording replicated as a shared pattern passed.');
   } finally {
     if (browser) await browser.close();

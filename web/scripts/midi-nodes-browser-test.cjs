@@ -42,6 +42,12 @@ const { chromium } = require('playwright');
 
     const example = await fs.readFile(path.join(root, 'examples/midi-playground.json'), 'utf8');
     assert(await page.evaluate(async (json) => window.__editor.getState().loadDocument(json), example));
+    await page.evaluate(() => window.__editor.getState().select('synth'));
+    const bendRange = page.getByLabel('Pitch bend range (± semitones)', { exact: true });
+    assert.equal(await bendRange.inputValue(), '2');
+    await bendRange.fill('12.5');
+    await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'synth').data.pitchBendRange === 12.5);
     await page.evaluate(async () => {
       const s = window.__editor.getState(); await s.enableBrowserMidi();
       const state = window.__editor.getState();
@@ -69,9 +75,11 @@ const { chromium } = require('playwright');
     });
     const saved = await page.evaluate(() => window.__editor.getState().saveDocument());
     assert(await page.evaluate(async (json) => window.__editor.getState().loadDocument(json), saved));
+    await page.evaluate(() => { const s = window.__editor.getState(); s.navigateToGroup('root'); s.select('synth'); });
+    assert.equal(await bendRange.inputValue(), '12.5');
     assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     assert.deepEqual(errors, []);
-    console.log('MIDI group controls, chord editing, generated arpeggios, save/load and stopped automation passed in browser WASM.');
+    console.log('MIDI group controls, instrument pitch bend range, chord editing, generated arpeggios, save/load and stopped automation passed in browser WASM.');
   } catch (error) {
     if (page) await page.screenshot({ path: path.join(root, 'build/midi-nodes-failure.png') }).catch(() => {});
     throw error;

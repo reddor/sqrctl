@@ -834,7 +834,7 @@ public:
 
 	bool isValid()
 	{
-		return ((method == "CONNECT") || (method == "GET") || (method == "POST") || (method == "HEAD") || (method == "OPTIONS")) && ((version == "HTTP/1.0") || (version == "HTTP/1.1"));
+		return ((method == "CONNECT") || (method == "GET") || (method == "POST") || (method == "HEAD") || (method == "OPTIONS") || (method == "DELETE")) && ((version == "HTTP/1.0") || (version == "HTTP/1.1"));
 	}
 
 	std::string getCookie(std::string name)

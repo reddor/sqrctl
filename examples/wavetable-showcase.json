@@ -1,0 +1,4020 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "88",
+  "data": {
+    "title": "Wavetable showcase",
+    "description": "Press Play: four dry voices in sequence — Spectral drift, Drawbar glass, Vowel current and Prism pluck. Each takes eight beats. Open an instrument to explore the harmonic frames and curved envelopes."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          112
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "spectral-drift.unit",
+      "type": "instrument",
+      "name": "Spectral drift",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "position": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "motion": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "rate": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "attack": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            0
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "4"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.999,
+          1.001
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "5"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.osc",
+      "type": "oscillator.wavetable",
+      "name": "Harmonic bank",
+      "parameters": {
+        "amplitude": [
+          0.2
+        ]
+      },
+      "data": {
+        "frames": [
+          [
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            16384,
+            0,
+            9830,
+            0,
+            0,
+            0,
+            4915,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            0,
+            10922,
+            0,
+            6553,
+            0,
+            4681,
+            0,
+            3641,
+            0,
+            2979,
+            0,
+            2521,
+            0,
+            2184,
+            0,
+            1927,
+            0,
+            1725,
+            0,
+            1560,
+            0,
+            1425,
+            0,
+            1311,
+            0,
+            1214,
+            0,
+            1130,
+            0,
+            1057,
+            0
+          ],
+          [
+            32767,
+            16384,
+            10922,
+            8192,
+            6553,
+            5461,
+            4681,
+            4096,
+            3641,
+            3277,
+            2979,
+            2731,
+            2521,
+            2341,
+            2184,
+            2048,
+            1927,
+            1820,
+            1725,
+            1638,
+            1560,
+            1489,
+            1425,
+            1365,
+            1311,
+            1260,
+            1214,
+            1170,
+            1130,
+            1092,
+            1057,
+            1024
+          ],
+          [
+            32767,
+            -23170,
+            18918,
+            -16383,
+            14654,
+            -13377,
+            12385,
+            -11585,
+            10922,
+            -10362,
+            9880,
+            -9459,
+            9088,
+            -8757,
+            8460,
+            -8192,
+            7947,
+            -7723,
+            7517,
+            -7327,
+            7150,
+            -6986,
+            6832,
+            -6689,
+            6553,
+            -6426,
+            6306,
+            -6192,
+            6085,
+            -5982,
+            5885,
+            -5792
+          ],
+          [
+            5000,
+            4364,
+            10847,
+            24557,
+            32767,
+            24162,
+            9969,
+            2866,
+            2435,
+            6343,
+            12822,
+            16304,
+            12755,
+            6192,
+            1995,
+            590,
+            311,
+            267,
+            251,
+            239,
+            227,
+            217,
+            207,
+            199,
+            191,
+            184,
+            177,
+            170,
+            165,
+            159,
+            154,
+            149
+          ],
+          [
+            8040,
+            18386,
+            32767,
+            17183,
+            4556,
+            5441,
+            10578,
+            16445,
+            19080,
+            16292,
+            10259,
+            4870,
+            1894,
+            775,
+            467,
+            391,
+            361,
+            341,
+            323,
+            307,
+            292,
+            279,
+            267,
+            256,
+            245,
+            236,
+            227,
+            219,
+            211,
+            204,
+            198,
+            192
+          ],
+          [
+            32767,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "metadata": {},
+      "incarnation": "6"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.motion",
+      "type": "lfo",
+      "name": "motion",
+      "parameters": {
+        "frequency": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "7"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-position",
+      "type": "group.input",
+      "name": "Frame position",
+      "parameters": {
+        "default": [
+          0.42
+        ]
+      },
+      "data": {
+        "port": "position",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "8"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-motion",
+      "type": "group.input",
+      "name": "Frame motion",
+      "parameters": {
+        "default": [
+          0.32
+        ]
+      },
+      "data": {
+        "port": "motion",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "9"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-rate",
+      "type": "group.input",
+      "name": "Motion · Hz",
+      "parameters": {
+        "default": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "port": "rate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "10"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.env",
+      "type": "adsr.curved",
+      "name": "Curved amplitude",
+      "parameters": {
+        "attack": [
+          0.35
+        ],
+        "decay": [
+          0.7
+        ],
+        "sustain": [
+          0.8
+        ],
+        "release": [
+          1.2
+        ],
+        "attackCurve": [
+          -0.35
+        ],
+        "decayCurve": [
+          -0.3
+        ],
+        "releaseCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "11"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.35
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "12"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "13"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          1.2
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "14"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "15"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.3
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "16"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "17"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "18"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "19"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "20"
+    },
+    {
+      "parent": "spectral-drift.unit",
+      "id": "spectral-drift.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 9
+        }
+      },
+      "incarnation": "21"
+    },
+    {
+      "parent": "root",
+      "id": "spectral-drift-sequence",
+      "type": "sequencer",
+      "name": "1 · spectral-drift",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "spectral-drift",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 1,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 2,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 3,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 4,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 5,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      },
+      "incarnation": "22"
+    },
+    {
+      "parent": "root",
+      "id": "spectral-drift-channel",
+      "type": "mixer.channel",
+      "name": "spectral-drift",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            0
+          ]
+        }
+      },
+      "incarnation": "23"
+    },
+    {
+      "parent": "root",
+      "id": "drawbar-glass.unit",
+      "type": "instrument",
+      "name": "Drawbar glass",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "position": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "motion": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "rate": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "attack": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            650
+          ]
+        }
+      },
+      "incarnation": "24"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "25"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.999,
+          1.001
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "26"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.osc",
+      "type": "oscillator.wavetable",
+      "name": "Harmonic bank",
+      "parameters": {
+        "amplitude": [
+          0.2
+        ]
+      },
+      "data": {
+        "frames": [
+          [
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            16384,
+            0,
+            9830,
+            0,
+            0,
+            0,
+            4915,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            0,
+            10922,
+            0,
+            6553,
+            0,
+            4681,
+            0,
+            3641,
+            0,
+            2979,
+            0,
+            2521,
+            0,
+            2184,
+            0,
+            1927,
+            0,
+            1725,
+            0,
+            1560,
+            0,
+            1425,
+            0,
+            1311,
+            0,
+            1214,
+            0,
+            1130,
+            0,
+            1057,
+            0
+          ],
+          [
+            32767,
+            16384,
+            10922,
+            8192,
+            6553,
+            5461,
+            4681,
+            4096,
+            3641,
+            3277,
+            2979,
+            2731,
+            2521,
+            2341,
+            2184,
+            2048,
+            1927,
+            1820,
+            1725,
+            1638,
+            1560,
+            1489,
+            1425,
+            1365,
+            1311,
+            1260,
+            1214,
+            1170,
+            1130,
+            1092,
+            1057,
+            1024
+          ],
+          [
+            32767,
+            -23170,
+            18918,
+            -16383,
+            14654,
+            -13377,
+            12385,
+            -11585,
+            10922,
+            -10362,
+            9880,
+            -9459,
+            9088,
+            -8757,
+            8460,
+            -8192,
+            7947,
+            -7723,
+            7517,
+            -7327,
+            7150,
+            -6986,
+            6832,
+            -6689,
+            6553,
+            -6426,
+            6306,
+            -6192,
+            6085,
+            -5982,
+            5885,
+            -5792
+          ],
+          [
+            5000,
+            4364,
+            10847,
+            24557,
+            32767,
+            24162,
+            9969,
+            2866,
+            2435,
+            6343,
+            12822,
+            16304,
+            12755,
+            6192,
+            1995,
+            590,
+            311,
+            267,
+            251,
+            239,
+            227,
+            217,
+            207,
+            199,
+            191,
+            184,
+            177,
+            170,
+            165,
+            159,
+            154,
+            149
+          ],
+          [
+            8040,
+            18386,
+            32767,
+            17183,
+            4556,
+            5441,
+            10578,
+            16445,
+            19080,
+            16292,
+            10259,
+            4870,
+            1894,
+            775,
+            467,
+            391,
+            361,
+            341,
+            323,
+            307,
+            292,
+            279,
+            267,
+            256,
+            245,
+            236,
+            227,
+            219,
+            211,
+            204,
+            198,
+            192
+          ],
+          [
+            32767,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "metadata": {},
+      "incarnation": "27"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.motion",
+      "type": "lfo",
+      "name": "motion",
+      "parameters": {
+        "frequency": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-position",
+      "type": "group.input",
+      "name": "Frame position",
+      "parameters": {
+        "default": [
+          0.14285714285714285
+        ]
+      },
+      "data": {
+        "port": "position",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "29"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-motion",
+      "type": "group.input",
+      "name": "Frame motion",
+      "parameters": {
+        "default": [
+          0.02
+        ]
+      },
+      "data": {
+        "port": "motion",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "30"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-rate",
+      "type": "group.input",
+      "name": "Motion · Hz",
+      "parameters": {
+        "default": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "port": "rate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "31"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.env",
+      "type": "adsr.curved",
+      "name": "Curved amplitude",
+      "parameters": {
+        "attack": [
+          0.005
+        ],
+        "decay": [
+          0.5
+        ],
+        "sustain": [
+          0.6
+        ],
+        "release": [
+          0.35
+        ],
+        "attackCurve": [
+          -0.35
+        ],
+        "decayCurve": [
+          -0.5
+        ],
+        "releaseCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "32"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.005
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "33"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.5
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "34"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.35
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "35"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.6
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "36"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.5
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "37"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "38"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "39"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "40"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "41"
+    },
+    {
+      "parent": "drawbar-glass.unit",
+      "id": "drawbar-glass.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 9
+        }
+      },
+      "incarnation": "42"
+    },
+    {
+      "parent": "root",
+      "id": "drawbar-glass-sequence",
+      "type": "sequencer",
+      "name": "2 · drawbar-glass",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "drawbar-glass",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 8,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 9,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 10,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 11,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 12,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 13,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            650
+          ]
+        }
+      },
+      "incarnation": "43"
+    },
+    {
+      "parent": "root",
+      "id": "drawbar-glass-channel",
+      "type": "mixer.channel",
+      "name": "drawbar-glass",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            650
+          ]
+        }
+      },
+      "incarnation": "44"
+    },
+    {
+      "parent": "root",
+      "id": "vowel-current.unit",
+      "type": "instrument",
+      "name": "Vowel current",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "position": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "motion": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "rate": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "attack": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            1300
+          ]
+        }
+      },
+      "incarnation": "45"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "46"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.999,
+          1.001
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "47"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.osc",
+      "type": "oscillator.wavetable",
+      "name": "Harmonic bank",
+      "parameters": {
+        "amplitude": [
+          0.2
+        ]
+      },
+      "data": {
+        "frames": [
+          [
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            16384,
+            0,
+            9830,
+            0,
+            0,
+            0,
+            4915,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            0,
+            10922,
+            0,
+            6553,
+            0,
+            4681,
+            0,
+            3641,
+            0,
+            2979,
+            0,
+            2521,
+            0,
+            2184,
+            0,
+            1927,
+            0,
+            1725,
+            0,
+            1560,
+            0,
+            1425,
+            0,
+            1311,
+            0,
+            1214,
+            0,
+            1130,
+            0,
+            1057,
+            0
+          ],
+          [
+            32767,
+            16384,
+            10922,
+            8192,
+            6553,
+            5461,
+            4681,
+            4096,
+            3641,
+            3277,
+            2979,
+            2731,
+            2521,
+            2341,
+            2184,
+            2048,
+            1927,
+            1820,
+            1725,
+            1638,
+            1560,
+            1489,
+            1425,
+            1365,
+            1311,
+            1260,
+            1214,
+            1170,
+            1130,
+            1092,
+            1057,
+            1024
+          ],
+          [
+            32767,
+            -23170,
+            18918,
+            -16383,
+            14654,
+            -13377,
+            12385,
+            -11585,
+            10922,
+            -10362,
+            9880,
+            -9459,
+            9088,
+            -8757,
+            8460,
+            -8192,
+            7947,
+            -7723,
+            7517,
+            -7327,
+            7150,
+            -6986,
+            6832,
+            -6689,
+            6553,
+            -6426,
+            6306,
+            -6192,
+            6085,
+            -5982,
+            5885,
+            -5792
+          ],
+          [
+            5000,
+            4364,
+            10847,
+            24557,
+            32767,
+            24162,
+            9969,
+            2866,
+            2435,
+            6343,
+            12822,
+            16304,
+            12755,
+            6192,
+            1995,
+            590,
+            311,
+            267,
+            251,
+            239,
+            227,
+            217,
+            207,
+            199,
+            191,
+            184,
+            177,
+            170,
+            165,
+            159,
+            154,
+            149
+          ],
+          [
+            8040,
+            18386,
+            32767,
+            17183,
+            4556,
+            5441,
+            10578,
+            16445,
+            19080,
+            16292,
+            10259,
+            4870,
+            1894,
+            775,
+            467,
+            391,
+            361,
+            341,
+            323,
+            307,
+            292,
+            279,
+            267,
+            256,
+            245,
+            236,
+            227,
+            219,
+            211,
+            204,
+            198,
+            192
+          ],
+          [
+            32767,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "metadata": {},
+      "incarnation": "48"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.motion",
+      "type": "lfo",
+      "name": "motion",
+      "parameters": {
+        "frequency": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "49"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-position",
+      "type": "group.input",
+      "name": "Frame position",
+      "parameters": {
+        "default": [
+          0.7857142857142857
+        ]
+      },
+      "data": {
+        "port": "position",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "50"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-motion",
+      "type": "group.input",
+      "name": "Frame motion",
+      "parameters": {
+        "default": [
+          0.08
+        ]
+      },
+      "data": {
+        "port": "motion",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "51"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-rate",
+      "type": "group.input",
+      "name": "Motion · Hz",
+      "parameters": {
+        "default": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "port": "rate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "52"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.env",
+      "type": "adsr.curved",
+      "name": "Curved amplitude",
+      "parameters": {
+        "attack": [
+          0.06
+        ],
+        "decay": [
+          0.45
+        ],
+        "sustain": [
+          0.7
+        ],
+        "release": [
+          0.7
+        ],
+        "attackCurve": [
+          -0.35
+        ],
+        "decayCurve": [
+          -0.6
+        ],
+        "releaseCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "53"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.06
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "54"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.45
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "55"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "56"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.7
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "57"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.6
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "58"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "59"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "60"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "61"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "62"
+    },
+    {
+      "parent": "vowel-current.unit",
+      "id": "vowel-current.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 9
+        }
+      },
+      "incarnation": "63"
+    },
+    {
+      "parent": "root",
+      "id": "vowel-current-sequence",
+      "type": "sequencer",
+      "name": "3 · vowel-current",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "vowel-current",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 16,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 17,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 18,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 19,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 20,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 21,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1300
+          ]
+        }
+      },
+      "incarnation": "64"
+    },
+    {
+      "parent": "root",
+      "id": "vowel-current-channel",
+      "type": "mixer.channel",
+      "name": "vowel-current",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            1300
+          ]
+        }
+      },
+      "incarnation": "65"
+    },
+    {
+      "parent": "root",
+      "id": "prism-pluck.unit",
+      "type": "instrument",
+      "name": "Prism pluck",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "position": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "motion": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            },
+            "rate": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "attack": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "curve": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            450,
+            1950
+          ]
+        }
+      },
+      "incarnation": "66"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "67"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.tuning",
+      "type": "multiply",
+      "name": "tuning",
+      "parameters": {
+        "b": [
+          0.999,
+          1.001
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "68"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.osc",
+      "type": "oscillator.wavetable",
+      "name": "Harmonic bank",
+      "parameters": {
+        "amplitude": [
+          0.2
+        ]
+      },
+      "data": {
+        "frames": [
+          [
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            16384,
+            0,
+            9830,
+            0,
+            0,
+            0,
+            4915,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            32767,
+            0,
+            10922,
+            0,
+            6553,
+            0,
+            4681,
+            0,
+            3641,
+            0,
+            2979,
+            0,
+            2521,
+            0,
+            2184,
+            0,
+            1927,
+            0,
+            1725,
+            0,
+            1560,
+            0,
+            1425,
+            0,
+            1311,
+            0,
+            1214,
+            0,
+            1130,
+            0,
+            1057,
+            0
+          ],
+          [
+            32767,
+            16384,
+            10922,
+            8192,
+            6553,
+            5461,
+            4681,
+            4096,
+            3641,
+            3277,
+            2979,
+            2731,
+            2521,
+            2341,
+            2184,
+            2048,
+            1927,
+            1820,
+            1725,
+            1638,
+            1560,
+            1489,
+            1425,
+            1365,
+            1311,
+            1260,
+            1214,
+            1170,
+            1130,
+            1092,
+            1057,
+            1024
+          ],
+          [
+            32767,
+            -23170,
+            18918,
+            -16383,
+            14654,
+            -13377,
+            12385,
+            -11585,
+            10922,
+            -10362,
+            9880,
+            -9459,
+            9088,
+            -8757,
+            8460,
+            -8192,
+            7947,
+            -7723,
+            7517,
+            -7327,
+            7150,
+            -6986,
+            6832,
+            -6689,
+            6553,
+            -6426,
+            6306,
+            -6192,
+            6085,
+            -5982,
+            5885,
+            -5792
+          ],
+          [
+            5000,
+            4364,
+            10847,
+            24557,
+            32767,
+            24162,
+            9969,
+            2866,
+            2435,
+            6343,
+            12822,
+            16304,
+            12755,
+            6192,
+            1995,
+            590,
+            311,
+            267,
+            251,
+            239,
+            227,
+            217,
+            207,
+            199,
+            191,
+            184,
+            177,
+            170,
+            165,
+            159,
+            154,
+            149
+          ],
+          [
+            8040,
+            18386,
+            32767,
+            17183,
+            4556,
+            5441,
+            10578,
+            16445,
+            19080,
+            16292,
+            10259,
+            4870,
+            1894,
+            775,
+            467,
+            391,
+            361,
+            341,
+            323,
+            307,
+            292,
+            279,
+            267,
+            256,
+            245,
+            236,
+            227,
+            219,
+            211,
+            204,
+            198,
+            192
+          ],
+          [
+            32767,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "metadata": {},
+      "incarnation": "69"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.motion",
+      "type": "lfo",
+      "name": "motion",
+      "parameters": {
+        "frequency": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "70"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-position",
+      "type": "group.input",
+      "name": "Frame position",
+      "parameters": {
+        "default": [
+          0.97
+        ]
+      },
+      "data": {
+        "port": "position",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "71"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-motion",
+      "type": "group.input",
+      "name": "Frame motion",
+      "parameters": {
+        "default": [
+          0.02
+        ]
+      },
+      "data": {
+        "port": "motion",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.5,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "72"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-rate",
+      "type": "group.input",
+      "name": "Motion · Hz",
+      "parameters": {
+        "default": [
+          0.17,
+          0.23
+        ]
+      },
+      "data": {
+        "port": "rate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "73"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.env",
+      "type": "adsr.curved",
+      "name": "Curved amplitude",
+      "parameters": {
+        "attack": [
+          0.002
+        ],
+        "decay": [
+          0.8
+        ],
+        "sustain": [
+          0.03
+        ],
+        "release": [
+          0.3
+        ],
+        "attackCurve": [
+          -0.35
+        ],
+        "decayCurve": [
+          -0.8
+        ],
+        "releaseCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "74"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.002
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "75"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "76"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.3
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "77"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.03
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "78"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-curve",
+      "type": "group.input",
+      "name": "Decay curve",
+      "parameters": {
+        "default": [
+          -0.8
+        ]
+      },
+      "data": {
+        "port": "curve",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7,
+          "sliders": {
+            "default": {
+              "min": -1,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "79"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "80"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "81"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "82"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 8,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "83"
+    },
+    {
+      "parent": "prism-pluck.unit",
+      "id": "prism-pluck.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 9
+        }
+      },
+      "incarnation": "84"
+    },
+    {
+      "parent": "root",
+      "id": "prism-pluck-sequence",
+      "type": "sequencer",
+      "name": "4 · prism-pluck",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "prism-pluck",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 24,
+                "duration": 0.6,
+                "note": 48,
+                "velocity": 80
+              },
+              {
+                "beat": 25,
+                "duration": 0.6,
+                "note": 55,
+                "velocity": 90
+              },
+              {
+                "beat": 26,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              },
+              {
+                "beat": 27,
+                "duration": 0.6,
+                "note": 64,
+                "velocity": 80
+              },
+              {
+                "beat": 28,
+                "duration": 0.6,
+                "note": 67,
+                "velocity": 90
+              },
+              {
+                "beat": 29,
+                "duration": 0.6,
+                "note": 60,
+                "velocity": 100
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1950
+          ]
+        }
+      },
+      "incarnation": "85"
+    },
+    {
+      "parent": "root",
+      "id": "prism-pluck-channel",
+      "type": "mixer.channel",
+      "name": "prism-pluck",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1100,
+            1950
+          ]
+        }
+      },
+      "incarnation": "86"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "spectral-drift.wire-1",
+      "from": "spectral-drift.note",
+      "output": "pitch",
+      "to": "spectral-drift.tuning",
+      "input": "a"
+    },
+    {
+      "id": "spectral-drift.wire-2",
+      "from": "spectral-drift.tuning",
+      "output": "out",
+      "to": "spectral-drift.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "spectral-drift.wire-3",
+      "from": "spectral-drift.control-position",
+      "output": "out",
+      "to": "spectral-drift.motion",
+      "input": "offset"
+    },
+    {
+      "id": "spectral-drift.wire-4",
+      "from": "spectral-drift.control-motion",
+      "output": "out",
+      "to": "spectral-drift.motion",
+      "input": "depth"
+    },
+    {
+      "id": "spectral-drift.wire-5",
+      "from": "spectral-drift.control-rate",
+      "output": "out",
+      "to": "spectral-drift.motion",
+      "input": "frequency"
+    },
+    {
+      "id": "spectral-drift.wire-6",
+      "from": "spectral-drift.motion",
+      "output": "out",
+      "to": "spectral-drift.osc",
+      "input": "position"
+    },
+    {
+      "id": "spectral-drift.wire-7",
+      "from": "spectral-drift.note",
+      "output": "gate",
+      "to": "spectral-drift.env",
+      "input": "gate"
+    },
+    {
+      "id": "spectral-drift.wire-8",
+      "from": "spectral-drift.control-attack",
+      "output": "out",
+      "to": "spectral-drift.env",
+      "input": "attack"
+    },
+    {
+      "id": "spectral-drift.wire-9",
+      "from": "spectral-drift.control-decay",
+      "output": "out",
+      "to": "spectral-drift.env",
+      "input": "decay"
+    },
+    {
+      "id": "spectral-drift.wire-10",
+      "from": "spectral-drift.control-release",
+      "output": "out",
+      "to": "spectral-drift.env",
+      "input": "release"
+    },
+    {
+      "id": "spectral-drift.wire-11",
+      "from": "spectral-drift.control-sustain",
+      "output": "out",
+      "to": "spectral-drift.env",
+      "input": "sustain"
+    },
+    {
+      "id": "spectral-drift.wire-12",
+      "from": "spectral-drift.control-curve",
+      "output": "out",
+      "to": "spectral-drift.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "spectral-drift.wire-13",
+      "from": "spectral-drift.osc",
+      "output": "out",
+      "to": "spectral-drift.amp",
+      "input": "in"
+    },
+    {
+      "id": "spectral-drift.wire-14",
+      "from": "spectral-drift.env",
+      "output": "out",
+      "to": "spectral-drift.amp",
+      "input": "gain"
+    },
+    {
+      "id": "spectral-drift.wire-15",
+      "from": "spectral-drift.amp",
+      "output": "out",
+      "to": "spectral-drift.velocity",
+      "input": "in"
+    },
+    {
+      "id": "spectral-drift.wire-16",
+      "from": "spectral-drift.note",
+      "output": "velocity",
+      "to": "spectral-drift.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "spectral-drift.wire-17",
+      "from": "spectral-drift.velocity",
+      "output": "out",
+      "to": "spectral-drift.level",
+      "input": "in"
+    },
+    {
+      "id": "spectral-drift.wire-18",
+      "from": "spectral-drift.control-level",
+      "output": "out",
+      "to": "spectral-drift.level",
+      "input": "gain"
+    },
+    {
+      "id": "spectral-drift.wire-19",
+      "from": "spectral-drift.level",
+      "output": "out",
+      "to": "spectral-drift.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-42",
+      "from": "spectral-drift-sequence",
+      "to": "spectral-drift.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-43",
+      "from": "spectral-drift.unit",
+      "to": "spectral-drift-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "drawbar-glass.wire-1",
+      "from": "drawbar-glass.note",
+      "output": "pitch",
+      "to": "drawbar-glass.tuning",
+      "input": "a"
+    },
+    {
+      "id": "drawbar-glass.wire-2",
+      "from": "drawbar-glass.tuning",
+      "output": "out",
+      "to": "drawbar-glass.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "drawbar-glass.wire-3",
+      "from": "drawbar-glass.control-position",
+      "output": "out",
+      "to": "drawbar-glass.motion",
+      "input": "offset"
+    },
+    {
+      "id": "drawbar-glass.wire-4",
+      "from": "drawbar-glass.control-motion",
+      "output": "out",
+      "to": "drawbar-glass.motion",
+      "input": "depth"
+    },
+    {
+      "id": "drawbar-glass.wire-5",
+      "from": "drawbar-glass.control-rate",
+      "output": "out",
+      "to": "drawbar-glass.motion",
+      "input": "frequency"
+    },
+    {
+      "id": "drawbar-glass.wire-6",
+      "from": "drawbar-glass.motion",
+      "output": "out",
+      "to": "drawbar-glass.osc",
+      "input": "position"
+    },
+    {
+      "id": "drawbar-glass.wire-7",
+      "from": "drawbar-glass.note",
+      "output": "gate",
+      "to": "drawbar-glass.env",
+      "input": "gate"
+    },
+    {
+      "id": "drawbar-glass.wire-8",
+      "from": "drawbar-glass.control-attack",
+      "output": "out",
+      "to": "drawbar-glass.env",
+      "input": "attack"
+    },
+    {
+      "id": "drawbar-glass.wire-9",
+      "from": "drawbar-glass.control-decay",
+      "output": "out",
+      "to": "drawbar-glass.env",
+      "input": "decay"
+    },
+    {
+      "id": "drawbar-glass.wire-10",
+      "from": "drawbar-glass.control-release",
+      "output": "out",
+      "to": "drawbar-glass.env",
+      "input": "release"
+    },
+    {
+      "id": "drawbar-glass.wire-11",
+      "from": "drawbar-glass.control-sustain",
+      "output": "out",
+      "to": "drawbar-glass.env",
+      "input": "sustain"
+    },
+    {
+      "id": "drawbar-glass.wire-12",
+      "from": "drawbar-glass.control-curve",
+      "output": "out",
+      "to": "drawbar-glass.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "drawbar-glass.wire-13",
+      "from": "drawbar-glass.osc",
+      "output": "out",
+      "to": "drawbar-glass.amp",
+      "input": "in"
+    },
+    {
+      "id": "drawbar-glass.wire-14",
+      "from": "drawbar-glass.env",
+      "output": "out",
+      "to": "drawbar-glass.amp",
+      "input": "gain"
+    },
+    {
+      "id": "drawbar-glass.wire-15",
+      "from": "drawbar-glass.amp",
+      "output": "out",
+      "to": "drawbar-glass.velocity",
+      "input": "in"
+    },
+    {
+      "id": "drawbar-glass.wire-16",
+      "from": "drawbar-glass.note",
+      "output": "velocity",
+      "to": "drawbar-glass.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "drawbar-glass.wire-17",
+      "from": "drawbar-glass.velocity",
+      "output": "out",
+      "to": "drawbar-glass.level",
+      "input": "in"
+    },
+    {
+      "id": "drawbar-glass.wire-18",
+      "from": "drawbar-glass.control-level",
+      "output": "out",
+      "to": "drawbar-glass.level",
+      "input": "gain"
+    },
+    {
+      "id": "drawbar-glass.wire-19",
+      "from": "drawbar-glass.level",
+      "output": "out",
+      "to": "drawbar-glass.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-84",
+      "from": "drawbar-glass-sequence",
+      "to": "drawbar-glass.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-85",
+      "from": "drawbar-glass.unit",
+      "to": "drawbar-glass-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "vowel-current.wire-1",
+      "from": "vowel-current.note",
+      "output": "pitch",
+      "to": "vowel-current.tuning",
+      "input": "a"
+    },
+    {
+      "id": "vowel-current.wire-2",
+      "from": "vowel-current.tuning",
+      "output": "out",
+      "to": "vowel-current.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "vowel-current.wire-3",
+      "from": "vowel-current.control-position",
+      "output": "out",
+      "to": "vowel-current.motion",
+      "input": "offset"
+    },
+    {
+      "id": "vowel-current.wire-4",
+      "from": "vowel-current.control-motion",
+      "output": "out",
+      "to": "vowel-current.motion",
+      "input": "depth"
+    },
+    {
+      "id": "vowel-current.wire-5",
+      "from": "vowel-current.control-rate",
+      "output": "out",
+      "to": "vowel-current.motion",
+      "input": "frequency"
+    },
+    {
+      "id": "vowel-current.wire-6",
+      "from": "vowel-current.motion",
+      "output": "out",
+      "to": "vowel-current.osc",
+      "input": "position"
+    },
+    {
+      "id": "vowel-current.wire-7",
+      "from": "vowel-current.note",
+      "output": "gate",
+      "to": "vowel-current.env",
+      "input": "gate"
+    },
+    {
+      "id": "vowel-current.wire-8",
+      "from": "vowel-current.control-attack",
+      "output": "out",
+      "to": "vowel-current.env",
+      "input": "attack"
+    },
+    {
+      "id": "vowel-current.wire-9",
+      "from": "vowel-current.control-decay",
+      "output": "out",
+      "to": "vowel-current.env",
+      "input": "decay"
+    },
+    {
+      "id": "vowel-current.wire-10",
+      "from": "vowel-current.control-release",
+      "output": "out",
+      "to": "vowel-current.env",
+      "input": "release"
+    },
+    {
+      "id": "vowel-current.wire-11",
+      "from": "vowel-current.control-sustain",
+      "output": "out",
+      "to": "vowel-current.env",
+      "input": "sustain"
+    },
+    {
+      "id": "vowel-current.wire-12",
+      "from": "vowel-current.control-curve",
+      "output": "out",
+      "to": "vowel-current.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "vowel-current.wire-13",
+      "from": "vowel-current.osc",
+      "output": "out",
+      "to": "vowel-current.amp",
+      "input": "in"
+    },
+    {
+      "id": "vowel-current.wire-14",
+      "from": "vowel-current.env",
+      "output": "out",
+      "to": "vowel-current.amp",
+      "input": "gain"
+    },
+    {
+      "id": "vowel-current.wire-15",
+      "from": "vowel-current.amp",
+      "output": "out",
+      "to": "vowel-current.velocity",
+      "input": "in"
+    },
+    {
+      "id": "vowel-current.wire-16",
+      "from": "vowel-current.note",
+      "output": "velocity",
+      "to": "vowel-current.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "vowel-current.wire-17",
+      "from": "vowel-current.velocity",
+      "output": "out",
+      "to": "vowel-current.level",
+      "input": "in"
+    },
+    {
+      "id": "vowel-current.wire-18",
+      "from": "vowel-current.control-level",
+      "output": "out",
+      "to": "vowel-current.level",
+      "input": "gain"
+    },
+    {
+      "id": "vowel-current.wire-19",
+      "from": "vowel-current.level",
+      "output": "out",
+      "to": "vowel-current.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-126",
+      "from": "vowel-current-sequence",
+      "to": "vowel-current.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-127",
+      "from": "vowel-current.unit",
+      "to": "vowel-current-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "prism-pluck.wire-1",
+      "from": "prism-pluck.note",
+      "output": "pitch",
+      "to": "prism-pluck.tuning",
+      "input": "a"
+    },
+    {
+      "id": "prism-pluck.wire-2",
+      "from": "prism-pluck.tuning",
+      "output": "out",
+      "to": "prism-pluck.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "prism-pluck.wire-3",
+      "from": "prism-pluck.control-position",
+      "output": "out",
+      "to": "prism-pluck.motion",
+      "input": "offset"
+    },
+    {
+      "id": "prism-pluck.wire-4",
+      "from": "prism-pluck.control-motion",
+      "output": "out",
+      "to": "prism-pluck.motion",
+      "input": "depth"
+    },
+    {
+      "id": "prism-pluck.wire-5",
+      "from": "prism-pluck.control-rate",
+      "output": "out",
+      "to": "prism-pluck.motion",
+      "input": "frequency"
+    },
+    {
+      "id": "prism-pluck.wire-6",
+      "from": "prism-pluck.motion",
+      "output": "out",
+      "to": "prism-pluck.osc",
+      "input": "position"
+    },
+    {
+      "id": "prism-pluck.wire-7",
+      "from": "prism-pluck.note",
+      "output": "gate",
+      "to": "prism-pluck.env",
+      "input": "gate"
+    },
+    {
+      "id": "prism-pluck.wire-8",
+      "from": "prism-pluck.control-attack",
+      "output": "out",
+      "to": "prism-pluck.env",
+      "input": "attack"
+    },
+    {
+      "id": "prism-pluck.wire-9",
+      "from": "prism-pluck.control-decay",
+      "output": "out",
+      "to": "prism-pluck.env",
+      "input": "decay"
+    },
+    {
+      "id": "prism-pluck.wire-10",
+      "from": "prism-pluck.control-release",
+      "output": "out",
+      "to": "prism-pluck.env",
+      "input": "release"
+    },
+    {
+      "id": "prism-pluck.wire-11",
+      "from": "prism-pluck.control-sustain",
+      "output": "out",
+      "to": "prism-pluck.env",
+      "input": "sustain"
+    },
+    {
+      "id": "prism-pluck.wire-12",
+      "from": "prism-pluck.control-curve",
+      "output": "out",
+      "to": "prism-pluck.env",
+      "input": "decayCurve"
+    },
+    {
+      "id": "prism-pluck.wire-13",
+      "from": "prism-pluck.osc",
+      "output": "out",
+      "to": "prism-pluck.amp",
+      "input": "in"
+    },
+    {
+      "id": "prism-pluck.wire-14",
+      "from": "prism-pluck.env",
+      "output": "out",
+      "to": "prism-pluck.amp",
+      "input": "gain"
+    },
+    {
+      "id": "prism-pluck.wire-15",
+      "from": "prism-pluck.amp",
+      "output": "out",
+      "to": "prism-pluck.velocity",
+      "input": "in"
+    },
+    {
+      "id": "prism-pluck.wire-16",
+      "from": "prism-pluck.note",
+      "output": "velocity",
+      "to": "prism-pluck.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "prism-pluck.wire-17",
+      "from": "prism-pluck.velocity",
+      "output": "out",
+      "to": "prism-pluck.level",
+      "input": "in"
+    },
+    {
+      "id": "prism-pluck.wire-18",
+      "from": "prism-pluck.control-level",
+      "output": "out",
+      "to": "prism-pluck.level",
+      "input": "gain"
+    },
+    {
+      "id": "prism-pluck.wire-19",
+      "from": "prism-pluck.level",
+      "output": "out",
+      "to": "prism-pluck.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-168",
+      "from": "prism-pluck-sequence",
+      "to": "prism-pluck.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-169",
+      "from": "prism-pluck.unit",
+      "to": "prism-pluck-channel",
+      "input": "in",
+      "output": "audio"
+    }
+  ]
+}

@@ -1,13 +1,36 @@
 # Audio toolkit and factory presets
 
-The built-in preset browser includes nineteen new, portable factory groups in addition to the original starter synth, level utility and feedback-delay example. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable.
+The built-in preset browser includes 51 portable factory presets: basic building blocks, playable instruments, effects and six MIDI processors. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The refreshed library retains existing preset IDs and uses revision 2; patches already containing earlier copies keep their saved sound.
 
-Load `examples/factory-showcase.json` and press Play for a sixteen-beat arrangement of bass, stereo pad, plucked strings and percussion through echo, hall and output processing. The echo time changes at beats 7 and 11 to demonstrate the rubberband response. The arrangement stops after one pass; effect tails continue.
+Load [factory-showcase.json](../examples/factory-showcase.json) and press Play for a sixteen-beat arrangement of bass, stereo pad, plucked strings and percussion through echo, hall and output processing at 112 BPM. The echo time changes at beats 7 and 11 to demonstrate the rubberband response. Notes end after one pass; effect tails continue. Pattern banks also make the parts available in Live. Audio goes through a mixer channel and Mixer Sum to Master.
 
 ## Nodes
 
+Open [generator-showcase.json](../examples/generator-showcase.json) and press Play
+to hear Phase metal, Morph reed, Wooden modes and Struck alloy in four consecutive
+eight-beat sections. They play dry so the source differences remain clear. All
+four presets are also available independently in the instrument library.
+
+The new presets pass default and eight-voice renders plus every exposed control
+at both endpoints. Native and browser WASM also pass spectral/tuning, burst
+timing, state migration and voice-stealing checks. In the existing coherent
+4,558.59375 Hz/48 kHz spectral fixture, the corrected triangle has 0.01732 times
+the folded energy of the naive triangle; this is a fixture result, not a
+universal alias-rejection specification. See [tiny-export measurements](tiny-export.md#generator-expansion-2026-10-02)
+for actual payload sizes.
+
 | Node | Behavior and units |
 | --- | --- |
+| `noise.color` | White, pink, brown or blue noise selected in node settings; amplitude is linear. Pink uses eight held octave rows plus white noise; blue differences that pink signal. Their approximate slopes cover a limited band, not the entire audible spectrum at every sample rate. Brown is a leaky integrator with a roughly 20 Hz corner. All are bounded to ±1 before amplitude; colors have different RMS levels. Seeds are deterministic and reset per note. |
+| `noise.dust` | Bipolar one-sample random impulses. Density is expected events per second (0…sample rate); at most one event per sample. Nonzero amplitudes are uniform in −amplitude…+amplitude. Useful for shakers, rattles and resonator excitation. |
+| `envelope.percussive` | Rising-edge trigger, attack 0…10 s, decay 0…30 s, and independent attackCurve/decayCurve −1…1. The complete hit is latched on the trigger, so note-off and subsequent parameter changes leave it running. Retriggers start from the current value. Held triggers do not repeat. Zero-time stages advance immediately; zero attack and zero decay produce silence. |
+| `resonator.string.stiff` | Extends the string loop with first-order allpass dispersion and a pickup comb. The first six inputs retain the original string's units; stiffness 0…1 stretches upper partials, with fundamental phase-delay compensation. Pickup 0.02…0.5 moves from bridge toward center and cancels different harmonics. Loop writes are bounded to ±4 to contain extreme excitation/modulation. A distinct operator preserves existing string patches. |
+| `oscillator.wavetable` | Procedural harmonic oscillator. Frequency in Hz (±0.49 × sample rate), amplitude, and audio-rate position 0…1 across 1…8 frames. Each frame has 32 signed 16-bit sine-harmonic amplitudes. Six pitch-filtered levels (32/16/8/4/2/1 harmonics) crossfade before the highest partial reaches 0.45 × sample rate; phase and frame interpolation are linear. Tables are generated once per distinct bank and shared by all voices. Fast frequency or position modulation can still alias; no oversampling. |
+| `adsr.curved` | Gate, attack/decay/release in seconds (0…10), sustain 0…1, and independent attackCurve/decayCurve/releaseCurve −1…1. Negative curves move quickly initially; positive curves start slowly. Zero matches linear ADSR exactly. Stages reach their endpoints in the specified duration; zero durations advance immediately and retriggers start at the current level. |
+| `oscillator.phase` | Sine oscillator with audio-rate phase input in **cycles** (0.25 = quarter turn) and bipolar local feedback, −1…1 cycles. Frequency is Hz, limited to ±0.49 × sample rate. Feedback averages the preceding two raw sine samples and is independent of output amplitude. Zero phase/feedback reproduces the existing sine oscillator. Strong PM/feedback can alias; there is no oversampling. |
+| `oscillator.morph` | Audio-rate triangle → saw → pulse: shape 0, 0.5, 1 respectively, with linear interpolation between endpoints. Pulse width is 0.01…0.99. PolyBLAMP corrects triangle corners; PolyBLEP corrects saw/pulse edges. Frequency is Hz, limited to ±0.49 × sample rate. Fast FM, shape or width modulation can still alias. |
+| `exciter.burst` | Positive gate edge starts a deterministic filtered-noise burst with a squared falling envelope. Duration is latched at the trigger, 0…0.1 seconds; zero produces one sample. Falling gate does not choke it; another rising edge retriggers it. Brightness 0…1 changes the lowpass, amplitude sets output level. Per-voice noise resets deterministically on note start. |
+| `resonator.modal` | Externally excited bank of 1…16 damped modes (node setting, default 8). Frequency is the fundamental in Hz, 20…0.45 × sample rate. Structure 0…1 stretches harmonic ratios as `n * sqrt((1 + structure*n*n)/(1 + structure))`. Decay is fundamental RT60, 0.01…30 seconds; damping shortens upper-mode tails. Brightness weights the excitation of upper modes. Modes fade between 0.45 and 0.49 × sample rate and are suppressed above that. No sample assets; five state/coefficient floats per mode plus the renderer's storage bookkeeping. |
 | `envelope.follow` | Peak or RMS level, with attack/release in seconds. RMS smooths squared samples and takes the square root. Time controls are one-pole time constants (63.2% of a step after one time constant). Channels are independent. |
 | `slew` | Smooth any signal with separate rise/fall time constants in seconds. Zero is immediate. |
 | `amplitude.toDb`, `db.toAmplitude` | Linear amplitude ↔ dB; logarithmic silence floors at -120 dB. Conversion to amplitude bounds its input to -120…+60 dB. |
@@ -28,18 +51,81 @@ Load `examples/factory-showcase.json` and press Play for a sixteen-beat arrangem
 
 The linked compressor and limiter have one shared set of mono control signals; audio and sidechain inputs may be multichannel. Use separate nodes for independent channel dynamics. Other ordinary signal inputs retain cyclic channel expansion and stereo parameter editing.
 
+## Percussion, noise and richer strings
+
+Open [percussion-strings-showcase.json](../examples/percussion-strings-showcase.json)
+for six dry eight-beat sections: Punch kick, Brush snare, Dust shaker, Dispersive
+wire, Double course and Rosin wash. Percussion uses brief triggers; the one-shot
+envelopes finish each hit. The original drum presets keep their gate-sensitive
+behavior. Rosin wash uses noise excitation for a sustained string texture; it
+is not a physical bow-friction model.
+
+Noise color is editable in **Settings**. Connect dust to a resonator's excitation
+input, or use a percussive envelope to control amplitude and pitch independently.
+The one-shot captures both times and curves on each positive trigger edge. A
+later positive edge retriggers from its current level, even during decay.
+
+Stiff strings use one compact dispersion section, following the
+[allpass phase-delay approach](https://www.dsprelated.com/freebooks/pasp/Dispersive_1D_Wave_Equation.html).
+This is a musical approximation rather than a fitted piano-string model. Loop
+filtering and interpolation also affect high partials and decay. Pickup filtering
+can make some settings much quieter; it does not normalize loudness. Dispersive
+wire exposes these controls directly, while Double course pairs two detuned
+strings with distinct stereo pickups. At 48 kHz the richer string uses 4,808
+history samples per channel and voice: 19,232 bytes of float history plus the
+same amount of reset-stamp storage, with no embedded sample data. Place long
+shared effects outside instruments as usual.
+
+## Editing harmonic banks
+
+Open [wavetable-showcase.json](../examples/wavetable-showcase.json) for four dry,
+eight-beat sections: Spectral drift, Drawbar glass, Vowel current and Prism pluck.
+Open an instrument and select **Harmonic bank** to edit its frames. The waveform
+preview shows the selected frame at full harmonic bandwidth; playback filters
+higher partials according to pitch. Position 0 selects the first frame, 1 the
+last, and intermediate values blend adjacent frames. One frame ignores position.
+
+Use the 32 signed sliders, the selected harmonic's numeric amplitude, or Sine,
+Saw, Odd and Organ recipes. Duplicate/remove frames to build a bank, then
+**Apply wavetable** to publish the draft as one undoable edit. Reload discards a
+draft; edits arriving from another client cannot silently overwrite it. Frame
+data travels with saved documents and portable presets, without external assets.
+An absent bank defaults to one sine frame; an all-zero frame is silent.
+
+Each frame is normalized by the sum of its absolute harmonic amplitudes, shared
+across all pitch levels. This bounds the waveform to ±1 before the amplitude
+input; reducing every harmonic equally does not reduce loudness. Use amplitude
+or an output gain for level changes. Negative coefficients invert harmonic phase.
+
+A full bank contains 512 coefficient bytes, plus a one-byte frame count in the
+tiny export. Its generated tables occupy 393,408 bytes (about 384 KiB), shared
+across nodes, stereo channels and voices with identical descriptions. There are
+at most 32 distinct banks per plan, about 12 MiB of generated table storage at
+maximum capacity. Preparation happens before rendering; the audio callback does
+not allocate. See [measured player sizes](tiny-export.md#wavetables-and-curved-envelopes-2026-10-02).
+
 ## Presets
 
 | Family | Presets |
 | --- | --- |
-| Synths | Round bass, Wide pad, Bright lead, Glass bell, Plucked string |
-| Percussion | Deep kick, Noise snare, Crisp hi-hat |
-| Delay/modulation | Rubber echo, Stereo echo, Stereo ensemble, Rubber flanger |
+| Basics | Starter synth, Level control, Resonant lowpass, Soft tremolo |
+| Synths | Round bass, Wide pad, Bright lead, Glass bell, Velvet keys, PWM strings, Plucked string |
+| Electric piano | Amber tines (dry voice), Suitcase studio (shared effects), Amber suitcase (complete instrument) |
+| New generators | Phase metal, Morph reed, Wooden modes, Struck alloy |
+| Wavetables | Spectral drift, Drawbar glass, Vowel current, Prism pluck |
+| Percussion | Deep kick, Noise snare, Crisp hi-hat, Punch kick, Brush snare, Dust shaker |
+| Richer strings | Dispersive wire, Double course, Rosin wash |
+| Delay/modulation | Feedback delay, Rubber echo, Stereo echo, Stereo ensemble, Rubber flanger, Silk phaser, Touch wah |
 | Reverb | Small room, Soft hall |
 | Distortion | Warm drive, Sine fold |
 | Dynamics/mastering | Bus compressor, Output limiter, Gentle master |
+| MIDI | Major seventh chord, Two octave arpeggio, Octave layer, Keyboard split, Mod wheel to cutoff, Signal to MIDI |
 
-Instrument presets expose MIDI in and audio out, use eight voices, and respond to note velocity. Percussion triggers on any note. Public controls include useful ranges and defaults; double-click a group to inspect or change its construction. Effect presets expose audio in/out and their main controls. Stereo echo uses two independently editable time values.
+Synths expose MIDI in and audio out, use eight voices, and respond to note velocity and ±2-semitone pitch bend. Bass and lead combine two oscillators with a velocity-sensitive filter envelope; Wide pad layers detuned stereo saws, PWM strings modulates stereo pulse widths, and the FM voices use pitch-scaled, decaying modulation. Percussion triggers on any note, with two kick voices and four snare/hat voices to control overlapping hits; pitch bend is disabled. Hold drum notes through their decay for a full hit, or shorten the gate to choke them.
+
+Every exposed numeric control has an explicit minimum, maximum, step and slider scale, both on the container and its internal group-input default. Frequency, rate and most timing controls use logarithmic scales; linear amplitude uses power scales; mixes, bipolar values and dB controls use linear scales. These are editor ranges, not clamps on wired modulation. Descriptions specify units. Double-click a group to inspect its construction, change oscillator/filter modes or edit MIDI settings. Stereo echo times and ensemble/PWM rates have independently editable left/right values; modulation delay ranges keep their read heads positive at maximum depth.
+
+MIDI presets appear in their own **MIDI** category. Connect their MIDI ports to a keyboard/sequencer and instrument. The arpeggiator and signal generator require Play and must stay outside instrument voices. MIDI group ports have no numeric defaults or device bindings. See [the MIDI guide](midi.md) for three complete playable examples, including controller mapping and keyboard splitting.
 
 Gentle master combines input gain, DC removal, soft-knee compression, subtle saturation and a sample-peak limiter. Its default ceiling is -1 dBFS. It performs no loudness normalization and makes no true-peak guarantee.
 
@@ -49,15 +135,16 @@ The limiter has the declared lookahead latency. The antiderivative shapers avera
 
 Generic feedback still adds 32 samples. The string node runs its short feedback loop internally, so tuning is not constrained by that graph quantum. It is not an arbitrary sample-by-sample feedback subgraph facility.
 
-Instrument voices containing a string, delay or reverb can survive note-off and envelope completion. Retirement waits at least two seconds and then for the output tail to fall below -120 dB, with a sixty-second upper bound; voice stealing remains bounded by the instrument voice count. Place shared long reverb/delay effects outside the instrument to avoid multiplying their memory/CPU by the voice count. Existing state migration preserves these DSP histories across unrelated edits.
+Instrument voices containing either string, a percussive envelope, modal resonator, burst, delay or reverb can survive note-off and envelope completion. Retirement waits at least two seconds and then for the output tail to fall below -120 dB, with a sixty-second upper bound; voice stealing remains bounded by the instrument voice count. Place shared long reverb/delay effects outside the instrument to avoid multiplying their memory/CPU by the voice count. Existing state migration preserves these DSP histories across unrelated edits.
 
-Antiderivative shaping reduces aliasing; it is not alias-free processing and does not supply graph-wide oversampling. The new reverb is a compact algorithmic room/hall building block. True-peak limiting, general latency compensation, oversampled graph regions, EQ/shelf nodes, wavetable/granular synthesis and more elaborate reverb algorithms remain follow-up work.
+Antiderivative shaping reduces aliasing; it is not alias-free processing and does not supply graph-wide oversampling. The new reverb is a compact algorithmic room/hall building block. True-peak limiting, general latency compensation, oversampled graph regions, EQ/shelf nodes, granular synthesis and more elaborate reverb algorithms remain follow-up work.
 
 ## Regeneration and checks
 
-- `node scripts/generate-presets.mjs` regenerates the library and showcase.
-- `node scripts/test-factory-presets.mjs` renders all nineteen factory graphs; set `SQRCTL_NATIVE` to choose the native CLI. WAV previews and level measurements go to `build/preset-renders`.
-- `npm --prefix web run test:factory` tests insertion, undo and public controls using WASM. Pass a native server executable after `--` to test WebSocket mode.
-- Native/WASM behavior tests cover fractional timing, pitch bending, callback splitting, dynamics calibration, linked limiting, RMS, DC rejection, anti-aliasing, reverb decay, string tuning and state migration. Render callbacks use preallocated storage throughout.
+- `node scripts/generate-presets.mjs` regenerates the library, factory/generator/wavetable/percussion-and-string showcases, feedback-delay demo and three MIDI examples. Definitions live in `scripts/presets/`; generated JSON is committed.
+- `node scripts/test-factory-presets.mjs --ranges` validates all 51 packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), checks stereo instruments and renders every exposed audio control at both endpoints. It also renders all four showcases, feedback-delay and three MIDI examples. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale; endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
+- [Amber Hour](../examples/amber-hour.md) demonstrates the electric-piano collection in a complete 64-bar song. `node scripts/generate-amber-hour.mjs --render` writes its patch, portable suitcase preset and a metered 48 kHz stereo WAV; `node web/scripts/song-browser-test.cjs amber-hour` checks every section in WASM and verifies pattern/clip save-load.
+- `npm --prefix web run test:factory` tests insertion, undo, slider metadata and example playback/save/load using WASM. Pass a native server executable after `--` to test WebSocket mode; `SQRCTL_WEBROOT` overrides the default `build/native/web` bundle.
+- Native/WASM behavior tests cover harmonic synthesis, pitch filtering, frame interpolation, curved envelope timing, fractional timing, pitch bending, callback splitting, dynamics calibration, linked limiting, RMS, DC rejection, anti-aliasing, reverb decay, string tuning and state migration. Render callbacks use preallocated storage throughout.
 
-Render-plan ABI is 5. Rebuild the worker, worklet and native renderer together; document and JSON protocol formats remain version 1.
+Render-plan ABI is 14 (readers also accept 9–13). Rebuild the worker, worklet and native renderer together; document and JSON protocol formats remain version 1.

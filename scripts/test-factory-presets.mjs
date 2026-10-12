@@ -1,30 +1,101 @@
-// Render every factory graph through the native CLI, including voices and tails.
+// Validate and render every factory preset, including MIDI processors and examples.
 import fs from 'node:fs';
 import path from 'node:path';
+import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const executable = process.env.SQRCTL_NATIVE || path.join(root,'build/midi/sqrctl.exe');
-const presets = JSON.parse(fs.readFileSync(path.join(root,'web/src/presets/library.json')));
-const destination = path.join(root,'build/preset-renders'); fs.mkdirSync(destination,{recursive:true});
-const summary = [];
-for (const p of presets) {
-  const instrument = p.graph.nodes[0].type === 'instrument';
-  const ops = p.graph.nodes.map(n=>({op:'node.create',...n,parent:n.parent || 'root'}));
-  ops.push(...p.graph.connections.map(e=>({op:'connect',...e})));
-  ops.push({op:'node.create',id:'test-source',type:instrument?'sequencer':'oscillator',parameters:instrument?{}:{frequency:[220,330],amplitude:[.3,.15]},data:instrument?{length:4,loop:false,notes:[{beat:0,duration:.15,note:60,velocity:100},{beat:1,duration:.2,note:67,velocity:85},{beat:2,duration:.3,note:64,velocity:90}]}:{}});
-  ops.push({op:'connect',id:'test-in',from:'test-source',output:'out',to:p.graph.root,input:instrument?'midi':'in'});
-  ops.push({op:'node.create',id:'test-output',type:'audio.output'});
-  ops.push({op:'connect',id:'test-out',from:p.graph.root,output:instrument?'audio':'out',to:'test-output',input:'in'});
-  const slug = p.id.replace('sqrctl.',''), patch = path.join(destination,`${slug}.json`), wav = path.join(destination,`${slug}.wav`);
-  fs.writeFileSync(patch,JSON.stringify({operations:ops}));
-  const result = spawnSync(executable,['--patch',patch,'--render',wav,'--seconds','3'],{encoding:'utf8',windowsHide:true});
-  if (result.status !== 0) throw new Error(`${p.title}: ${result.stderr}`);
-  const bytes = fs.readFileSync(wav); let peak=0,sum=0;
-  for(let i=44;i<bytes.length;i+=4) {const x=bytes.readFloatLE(i); if(!Number.isFinite(x))throw new Error(`${p.title}: nonfinite audio`); peak=Math.max(peak,Math.abs(x));sum+=x*x;}
-  const rms=Math.sqrt(sum/((bytes.length-44)/4));
-  if(peak<1e-5 || peak>4 || rms<1e-6)throw new Error(`${p.title}: unexpected levels ${peak}/${rms}`);
-  summary.push({title:p.title,peak,rms});
+const executable = process.env.SQRCTL_NATIVE || path.join(root, 'build/native', process.platform === 'win32' ? 'sqrctl.exe' : 'sqrctl');
+const presets = [...JSON.parse(fs.readFileSync(path.join(root, 'web/src/presets/library.json'))),
+  JSON.parse(fs.readFileSync(path.join(root, 'web/src/presets/feedback-delay.json')))];
+const destination = path.join(root, 'build/preset-renders');
+fs.mkdirSync(destination, { recursive: true });
+const key = 'org.example.editor', summary = [];
+const validations = spawnSync(executable, [], { input: presets.map((preset, i) => JSON.stringify({ v: 1, kind: 'request', requestId: String(i), method: 'preset.validate', params: { preset } })).join('\n') + '\n', encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+assert.equal(validations.status, 0, validations.stderr || validations.error?.message);
+const responses = validations.stdout.trim().split(/\r?\n/).map(line => JSON.parse(line)).filter(r => r.kind === 'response');
+assert.equal(responses.length, presets.length);
+for (const response of responses) assert.equal(response.ok, true, JSON.stringify(response));
+function insert(p, prefix = '') {
+  return [...p.graph.nodes.map(n => ({ op: 'node.create', ...structuredClone(n), id: prefix + n.id, parent: n.parent ? prefix + n.parent : 'root' })),
+    ...p.graph.connections.map(e => ({ op: 'connect', ...e, id: prefix + e.id, from: prefix + e.from, to: prefix + e.to }))];
 }
-fs.writeFileSync(path.join(destination,'levels.json'),JSON.stringify(summary,null,2)+'\n');
-console.log(`Rendered ${summary.length} factory presets: all finite, audible and bounded. WAV previews: ${destination}`);
+const starter = presets.find(p => p.id === 'sqrctl.starter-synth');
+function fixture(p, stress = false) {
+  const ops = insert(p), rootNode = p.graph.nodes.find(n => n.id === p.graph.root);
+  const instrument = rootNode.type === 'instrument' || p.tags.includes('instrument'), midi = p.tags.includes('midi');
+  const add = (id, type, parameters = {}, data = {}) => ops.push({ op: 'node.create', id, type, parameters, data });
+  let edge = 0;
+  const wire = (from, to, input = 'in', output = 'out') => ops.push({ op: 'connect', id: `test-wire-${edge++}`, from, to, input, output });
+  add('test-output', 'audio.output');
+  if (!midi && !instrument) {
+    add('test-source', 'oscillator', { frequency: [220, 331], amplitude: [.3, .15] }); wire('test-source', rootNode.id); wire(rootNode.id, 'test-output');
+    return ops;
+  }
+  const notes = stress ? [36, 43, 48, 55, 60, 64, 67, 72].map(note => ({ beat: 0, duration: 2.5, note, velocity: 127 }))
+    : [{ beat: 0, duration: 1.5, note: 48, velocity: 100 }, { beat: 2, duration: .8, note: 67, velocity: 75 }, { beat: 3, duration: 1, note: 60, velocity: 95 }];
+  add('test-source', 'sequencer', {}, { length: 4, loop: false, notes });
+  if (instrument) { wire('test-source', rootNode.id, 'midi'); wire(rootNode.id, 'test-output', 'in', 'audio'); return ops; }
+  const inputs = p.graph.nodes.filter(n => n.type === 'group.input' && n.data.kind === 'midi');
+  for (const n of inputs) wire('test-source', rootNode.id, n.data.port);
+  if (p.id === 'sqrctl.midi-gate-sequence') {
+    add('test-gates', 'automation', {}, { length: 4, loop: false, interpolation: 'hold', points: [{ beat: 0, values: [1] }, { beat: 1, values: [0] }, { beat: 2, values: [1] }, { beat: 3, values: [0] }] });
+    wire('test-gates', rootNode.id, 'gate');
+  }
+  for (const n of p.graph.nodes.filter(n => n.type === 'group.output' && n.data.kind === 'midi')) {
+    const prefix = `test-${n.id}-`;
+    ops.push(...insert(starter, prefix)); wire(rootNode.id, prefix + starter.graph.root, 'midi', n.data.port);
+    if (p.id === 'sqrctl.midi-cc-cutoff') {
+      add('test-filter', 'filter.svf'); wire(prefix + starter.graph.root, 'test-filter', 'in', 'audio'); wire(rootNode.id, 'test-filter', 'cutoff', 'cutoff'); wire('test-filter', 'test-output');
+    } else wire(prefix + starter.graph.root, 'test-output', 'in', 'audio');
+  }
+  return ops;
+}
+function render(slug, operations, seconds = 4, audible = true, maxPeak = 1) {
+  const patch = path.join(destination, `${slug}.json`), wav = path.join(destination, `${slug}.wav`);
+  fs.writeFileSync(patch, JSON.stringify(Array.isArray(operations) ? { operations } : operations));
+  const result = spawnSync(executable, ['--patch', patch, '--render', wav, '--seconds', String(seconds)], { encoding: 'utf8', windowsHide: true });
+  assert.equal(result.status, 0, `${slug}: ${result.stderr || result.error?.message}`);
+  const bytes = fs.readFileSync(wav);
+  let data, channels;
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const kind = bytes.toString('ascii', offset, offset + 4), size = bytes.readUInt32LE(offset + 4);
+    if (kind === 'fmt ') { assert.equal(bytes.readUInt16LE(offset + 8), 3); channels = bytes.readUInt16LE(offset + 10); assert.equal(bytes.readUInt16LE(offset + 22), 32); }
+    if (kind === 'data') data = bytes.subarray(offset + 8, offset + 8 + size);
+    offset += 8 + size + (size % 2);
+  }
+  assert(data?.length && channels, `${slug}: missing WAV audio`);
+  let peak = 0, sum = 0, difference = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const x = data.readFloatLE(i); assert(Number.isFinite(x), `${slug}: nonfinite audio`);
+    peak = Math.max(peak, Math.abs(x)); sum += x * x;
+    if (channels === 2 && i % 8 === 0) difference += Math.abs(x - data.readFloatLE(i + 4));
+  }
+  const rms = Math.sqrt(sum / (data.length / 4));
+  assert(peak <= maxPeak, `${slug}: excessive peak ${peak}`);
+  if (audible) assert(peak > 1e-5 && rms > 1e-6, `${slug}: silent ${peak}/${rms}`);
+  return { title: slug, peak, rms, stereoDifference: difference };
+}
+for (const p of presets) {
+  const slug = p.id.replace('sqrctl.', ''), ops = fixture(p);
+  const measured = render(slug, ops);
+  if (['wide-pad', 'pwm-strings', 'morph-reed'].includes(slug)) assert(measured.stereoDifference > 1, `${slug}: collapsed stereo image`);
+  summary.push(measured);
+  if (p.graph.nodes.some(n => n.type === 'instrument')) summary.push(render(`${slug}-eight-voices`, fixture(p, true)));
+  // Exercise every public control at both endpoints, preserving stereo width.
+  if (process.argv.includes('--ranges') && !p.tags.includes('midi')) {
+    for (const [portId, bounds] of Object.entries(p.graph.nodes[0].metadata[key]?.sliders || {})) {
+      const input = p.graph.nodes.find(n => n.type === 'group.input' && n.data.port === portId);
+      for (const end of ['min', 'max']) {
+        const operations = [...ops, { op: 'parameter.set', nodeId: p.graph.root, portId, values: input.parameters.default.map(() => bounds[end]) }];
+        summary.push(render(`${slug}-${portId}-${end}`, operations, 3, false, 4));
+      }
+    }
+  }
+}
+for (const name of ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes', 'feedback-delay']) {
+  const patch = JSON.parse(fs.readFileSync(path.join(root, `examples/${name}.json`)));
+  summary.push(render(`example-${name}`, patch, name === 'percussion-strings-showcase' ? 30 : name.endsWith('showcase') ? 20 : 12));
+}
+fs.writeFileSync(path.join(destination, 'levels.json'), JSON.stringify(summary, null, 2) + '\n');
+console.log(`Validated ${presets.length} presets; ${summary.length} renders are finite and bounded. WAV previews: ${destination}`);

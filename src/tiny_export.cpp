@@ -33,8 +33,8 @@ constexpr const char* names[] = {"constant",      "parameter",
                                  "allpass",       "reverb",
                                  "mixer_pan",     "mixer_level",
                                  "mixer_gate",    "mixer_solo",
-                                 "mixer_send"};
-static_assert(std::size(names) == size_t(Kernel::mixer_send) + 1 && std::size(names) < 64);
+                                 "mixer_send", "phase_oscillator", "morph_oscillator", "burst", "modal_resonator", "wavetable", "curved_adsr", "colored_noise", "dust", "percussion_envelope", "stiff_string"};
+static_assert(std::size(names) == size_t(Kernel::stiff_string) + 1 && std::size(names) < 64);
 void require(bool value, const char* message) {
     if (!value)
         throw std::runtime_error(message);
@@ -65,10 +65,62 @@ struct Bytes {
 struct Note {
     uint32_t frame, sequence, order, instrument, key, data;
 };
+struct Control {
+    uint32_t frame, target;
+    float value;
+};
+// MIDI processors may be driven by any root signal, including audio feedback.
+// Evaluate the finite arrangement with the real renderer, then retain only its
+// routed notes and changes to the converter buffers consumed by DSP.
+void bake_midi(const PlanSpec& input, uint32_t frames, const std::map<uint64_t, uint32_t>& targets,
+               std::vector<Note>& notes, std::vector<Control>& controls) {
+    auto capture = input;
+    capture.probes.clear();
+    for (size_t i = 0; i < capture.routes.size(); ++i) {
+        auto& route = capture.routes[i];
+        route.endpoint = route.instrument >= 0 && !route.capture && route.processor < 0 ? i + 1 : 0;
+    }
+    auto prepared = std::make_unique<PreparedPlan>(std::move(capture), false);
+    const auto* state = prepared.get(); // Offline, read only between process() calls.
+    auto renderer = std::make_unique<Renderer>(true, 1);
+    renderer->submit(std::move(prepared));
+    Event play;
+    play.kind = EventKind::play;
+    require(renderer->enqueue(play), "Cannot start MIDI export");
+    std::map<std::tuple<uint64_t, uint64_t, uint64_t, uint32_t>, uint32_t> keys;
+    std::map<uint32_t, float> previous;
+    for (uint32_t frame = 0; frame < frames; ++frame) {
+        renderer->process(nullptr, 0, nullptr, 0, 1);
+        require(!renderer->dropped_events(), "Tiny MIDI export exceeds the core's event or held-note/controller capacity");
+        Event event;
+        while (renderer->poll_midi(event)) {
+            const auto& route = input.routes[size_t(event.source - 1)];
+            const auto identity = std::tuple(route.source, event.origin, event.key, event.data & 0x7f0f);
+            const auto [key, inserted] = keys.try_emplace(identity, uint32_t(keys.size() + 1));
+            (void)inserted;
+            notes.push_back({frame, 0, 0, uint32_t(route.instrument), key->second, event.data});
+        }
+        for (const auto& processor : state->midi_processors) {
+            if (processor.parameter == UINT32_MAX) continue;
+            const auto& parameter = state->parameters[processor.parameter];
+            const auto target = targets.find(parameter.key);
+            if (target == targets.end()) continue;
+            const float value = parameter.values[0];
+            if (!previous.contains(target->second) ||
+                std::bit_cast<uint32_t>(previous.at(target->second)) != std::bit_cast<uint32_t>(value)) {
+                controls.push_back({frame, target->second, value});
+                previous[target->second] = value;
+            }
+        }
+        require(notes.size() + controls.size() <= 1000000,
+                "Tiny export exceeds one million MIDI note/control events; shorten the horizon");
+    }
+}
 uint32_t memory_size(const Op& op) {
     return op.kernel == Kernel::delay || op.kernel == Kernel::fixed_delay ||
-                   op.kernel == Kernel::string_resonator || op.kernel == Kernel::reverb
+                   op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::reverb
                ? op.arg
+           : op.kernel == Kernel::modal_resonator ? op.arg * 5
            : op.kernel == Kernel::feedback_read ? feedback_quantum
                                                 : 0;
 }
@@ -99,7 +151,6 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     require(!input.root.outputs.empty() && input.root.outputs.size() <= 2,
             "Tiny export requires mono or stereo output");
     require(input.samples.empty(), "Tiny export does not yet package sample assets");
-    require(input.midi_processors.empty(), "Tiny export does not yet support MIDI generator/processor nodes");
     PlanSpec plan = input;
     plan.probes.clear();
     std::vector<Program*> programs{&plan.root};
@@ -121,8 +172,13 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
             require(!targets.contains(key), "Duplicate automation output in tiny export");
             targets[key] = target_count++;
         }
+    for (const auto& processor : plan.midi_processors)
+        if (processor.kind == MidiProcessorKind::control && parameter_keys.contains(processor.target) &&
+            !targets.contains(processor.target))
+            targets[processor.target] = target_count++;
     uint8_t arities[std::size(names)]{};
     std::set<Kernel> kernels;
+    std::vector<WavetableSpec> wave_banks;
     TinyExport result;
     result.frames = frames;
     uint64_t index_count = 0, voice_count = 0;
@@ -137,6 +193,12 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         result.operations += uint32_t(p.ops.size());
         result.state_instances += p.ops.size() * voices;
         for (auto& op : p.ops) {
+            if (op.kernel == Kernel::wavetable) {
+                const auto& bank = input.wavetables[op.arg];
+                const auto found = std::find(wave_banks.begin(), wave_banks.end(), bank);
+                op.arg = uint32_t(found - wave_banks.begin());
+                if (found == wave_banks.end()) wave_banks.push_back(bank);
+            }
             require(op.kernel != Kernel::audio_input, "Tiny export cannot depend on live audio input");
             require(op.kernel != Kernel::sample, "Tiny export does not yet package sample assets");
             if (op.kernel == Kernel::parameter) {
@@ -179,16 +241,27 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     std::set<uint64_t> sources;
     for (const auto& sequence : plan.sequences)
         sources.insert(sequence.source);
+    for (const auto& processor : plan.midi_processors)
+        sources.insert(processor.source);
     for (const auto& route : plan.routes)
-        require(route.instrument < 0 || sources.contains(route.source),
+        require((route.instrument < 0 && route.processor < 0) || sources.contains(route.source),
                 "Tiny export cannot depend on live MIDI input; connect a sequencer instead");
     const double scale = 60.0 * plan.sample_rate / tempo;
     const double end_beat = frames / scale;
     std::vector<Note> notes;
+    std::vector<Control> controls;
+    for (const auto& sequence : plan.sequences)
+        if (!sequence.events.empty()) {
+            const double cycles = sequence.loop ? std::floor(end_beat / sequence.length) + 1 : 1;
+            require(cycles <= 1000000 / sequence.events.size(),
+                    "Tiny export exceeds one million expanded sequence events; shorten the horizon");
+        }
+    if (!plan.midi_processors.empty())
+        bake_midi(input, frames, targets, notes, controls);
     std::map<std::tuple<uint64_t, uint64_t, uint32_t>, uint32_t> keys;
     std::vector<std::set<std::pair<uint64_t, uint32_t>>> controllers(plan.instruments.size());
     uint32_t next_key = 0;
-    for (uint32_t seq = 0; seq < plan.sequences.size(); ++seq) {
+    for (uint32_t seq = 0; plan.midi_processors.empty() && seq < plan.sequences.size(); ++seq) {
         const auto& sequence = plan.sequences[seq];
         if (sequence.events.empty())
             continue;
@@ -270,14 +343,24 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     Bytes data;
     std::map<uint32_t, uint32_t> constant_indices;
     std::vector<float> constants;
-    auto constant = [&](float value) {
+    auto constant_index = [&](float value) {
         auto bits = std::bit_cast<uint32_t>(value);
         if (!constant_indices.contains(bits)) {
             constant_indices[bits] = uint32_t(constants.size());
             constants.push_back(value);
         }
-        data.integer(constant_indices.at(bits));
+        return constant_indices.at(bits);
     };
+    auto constant = [&](float value) { data.integer(constant_index(value)); };
+    Bytes control_events;
+    previous = 0;
+    for (const auto& control : controls) {
+        control_events.integer(control.frame - previous);
+        previous = control.frame;
+        control_events.integer(control.target);
+        control_events.integer(constant_index(control.value));
+    }
+    result.control_events = uint32_t(controls.size());
     for (size_t n = 0; n < programs.size(); ++n) {
         const auto& p = *programs[n];
         data.integer(uint32_t(p.ops.size()));
@@ -291,7 +374,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
             if (op.arg)
                 data.integer(op.arg);
             if (op.kernel == Kernel::noise || op.kernel == Kernel::string_resonator ||
-                op.kernel == Kernel::random_smooth)
+                op.kernel == Kernel::random_smooth || op.kernel == Kernel::burst || op.kernel == Kernel::colored_noise || op.kernel == Kernel::dust || op.kernel == Kernel::stiff_string)
                 data.integer(uint32_t(op.key ^ (op.key >> 32)));
         }
         data.integer(uint32_t(p.outputs.size()));
@@ -353,8 +436,22 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         }
     }
     require(curve_count <= 65535 && target_count <= 65535, "Tiny export exceeds curve/parameter capacity");
-    result.data_bytes = uint32_t(data.data.size() + events.data.size() + constants.size() * sizeof(float) +
-                                 std::size(arities));
+    // Trailing entries for unused kernel families need not ship with a song.
+    const size_t arity_count = kernels.empty() ? 1 : size_t(*kernels.rbegin()) + 1;
+    Bytes wave_data;
+    for (const auto& bank : wave_banks) {
+        wave_data.byte(uint8_t(bank.frames.size()));
+        result.wavetable_description_bytes += uint32_t(bank.frames.size()) * 64;
+        result.wavetable_table_bytes += uint32_t(bank.frames.size()) * 2049 * 6 * sizeof(float);
+        for (const auto& frame : bank.frames)
+            for (auto harmonic : frame) {
+                const auto bits = uint16_t(harmonic);
+                wave_data.byte(uint8_t(bits)); wave_data.byte(uint8_t(bits >> 8));
+            }
+    }
+    result.wavetable_banks = uint32_t(wave_banks.size());
+    result.data_bytes = uint32_t(wave_data.data.size() + data.data.size() + events.data.size() + control_events.data.size() + constants.size() * sizeof(float) +
+                                 arity_count);
     std::ostringstream definitions;
     definitions << "#define SQRCTL_TINY 1\n";
     for (auto kernel : kernels)
@@ -368,8 +465,11 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     define("FRAMES", frames);
     define("PROGRAMS", programs.size());
     define("EVENTS", notes.size());
+    define("CONTROL_EVENTS", controls.size());
     define("LANE_COUNT", plan.automation.size());
     define("CURVE_COUNT", curve_count);
+    define("WAVETABLES", wave_banks.size());
+    define("WAVE_SAMPLES", result.wavetable_table_bytes / sizeof(float));
     storage("OPS", result.operations);
     storage("INDICES", index_count);
     storage("STATES", result.state_instances);
@@ -385,8 +485,8 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     storage("TARGETS", target_count);
     std::ostringstream tables;
     tables << "const uint8_t arities[] = {";
-    for (auto a : arities)
-        tables << unsigned(a) << ',';
+    for (size_t k = 0; k < arity_count; ++k)
+        tables << unsigned(arities[k]) << ',';
     tables << "};\n";
     tables << "const float constants[] = {";
     if (constants.empty())
@@ -396,6 +496,8 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     tables << "};\n";
     bytes_source(tables, "song_data", data.data);
     bytes_source(tables, "song_events", events.data);
+    if (!wave_banks.empty()) bytes_source(tables, "wave_data", wave_data.data);
+    if (!controls.empty()) bytes_source(tables, "song_controls", control_events.data);
     result.source = tiny_sources::runtime;
     std::string support = tiny_sources::support, cases = tiny_sources::cases,
                 enumeration = tiny_sources::kernels;

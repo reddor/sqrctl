@@ -43,7 +43,7 @@ if(SQRCTL_BUILD_TESTS)
   target_link_libraries(sqrctl_tiny_validation PRIVATE sqrctl_tiny_export)
   add_test(NAME tiny_validation COMMAND sqrctl_tiny_validation)
   set(fixtures_dir "${CMAKE_CURRENT_BINARY_DIR}/tiny-fixtures")
-  add_custom_command(OUTPUT "${fixtures_dir}/bank.json" "${fixtures_dir}/voices.json" "${fixtures_dir}/effects.json"
+  add_custom_command(OUTPUT "${fixtures_dir}/bank.json" "${fixtures_dir}/voices.json" "${fixtures_dir}/effects.json" "${fixtures_dir}/midi.json" "${fixtures_dir}/generators.json" "${fixtures_dir}/wavetables.json" "${fixtures_dir}/percussion-strings.json"
     COMMAND $<TARGET_FILE:sqrctl_tiny_validation> "${fixtures_dir}"
     DEPENDS sqrctl_tiny_validation VERBATIM)
   function(sqrctl_tiny_test fixture patch seconds rate)
@@ -73,7 +73,7 @@ if(SQRCTL_BUILD_TESTS)
     foreach(fixture basic track feedback-delay factory-showcase)
       sqrctl_tiny_test(${fixture} "${PROJECT_SOURCE_DIR}/examples/${fixture}.json" 32 48000)
     endforeach()
-    foreach(fixture bank voices effects)
+    foreach(fixture bank voices effects midi generators wavetables percussion-strings)
       sqrctl_tiny_test(${fixture} "${fixtures_dir}/${fixture}.json" 4 44100)
     endforeach()
   endif()

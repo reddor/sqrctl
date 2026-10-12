@@ -4,7 +4,7 @@ import { SqrctlClient } from '../core/client';
 import { MidiDevices, type MidiDevice } from '../core/midi';
 import { LocalEngineTransport } from '../core/localEngine';
 import { ServerEngineTransport } from '../core/serverEngine';
-import { guessWsUrl } from '../core/config';
+import { guessWsUrl, type InitialDocument } from '../core/config';
 import type { Transport, ConnectionStatus } from '../core/transport';
 import { DocumentModel } from './model';
 import {
@@ -23,19 +23,21 @@ import { contentKey, documentOperations, EditHistory } from './history';
 import { initialNodeData } from './factories';
 import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
-import { starterInstrument } from './presets';
-import { connectionError } from './connections';
+import { insertPresetOnConnectionOperations, replacePresetOperations, starterInstrument } from './presets';
+import { connectionError, insertOnConnectionOperations } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
 import { mixerChannels, setMixerSendOperations } from './mixer';
-import { bankFor, type LaneAction, type RecordedTake } from './sequencing';
+import { bankFor, recordingOperations, type RecordingTarget, type LaneAction, type RecordedTake } from './sequencing';
+import { songInfoOperations, type SongInfo } from './songInfo';
 
 export type TransportKind = 'local' | 'ws';
 
 interface ConnectOptions {
   wsUrl?: string;
   audioContext?: AudioContext;
+  document?: InitialDocument;
 }
 
 interface EditorState {
@@ -50,7 +52,12 @@ interface EditorState {
   committedTake: string | null;
   launchPatterns(actions: LaneAction[], quantization?: number): Promise<void>;
   recordPerformance(nodeId?: string): Promise<void>;
-  finishRecording(): Promise<void>;
+  recordArmed: boolean;
+  recordingTarget: RecordingTarget | null;
+  toggleRecord(): Promise<void>;
+  recordSlot(nodeId: string, slot: number): Promise<void>;
+  finishRecording(launch?: boolean): Promise<void>;
+  discardRecording(): void;
   sequenceEdit(operations: Operation[], label: string): Promise<boolean>;
   closePattern(): void;
   midiDevices: MidiDevice[];
@@ -58,6 +65,11 @@ interface EditorState {
   nativeMidiAvailable: boolean;
   nativeMidiReason: string;
   midiOwnedNodes: string[];
+  masterMidiId: string | null;
+  midiTarget: string | null;
+  setMasterMidi(id: string | null): Promise<void>;
+  selectMidiTarget(id: string | null): void;
+  sendControlMidi(data: number | null): Promise<void>;
   enableBrowserMidi(): Promise<void>;
   refreshMidiDevices(): Promise<void>;
   bindMidi(nodeId: string, device: MidiDevice, takeOver?: boolean): Promise<boolean>;
@@ -66,7 +78,8 @@ interface EditorState {
   presetToSave: string | null;
   requestPresetSave(id: string | null): void;
   capturePreset(nodeId: string): Promise<PresetCapture>;
-  insertPreset(preset: Preset, position: [number, number], parent?: string): Promise<void>;
+  insertPreset(preset: Preset, position: [number, number], parent?: string, edgeId?: string): Promise<void>;
+  replacePreset(preset: Preset, nodeId: string): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
   wsUrl: string | null;
@@ -113,7 +126,7 @@ interface EditorState {
   refreshStatus(): Promise<void>;
 
   // edits — each sends a transaction and waits for the engine's canonical state
-  createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi'): Promise<void>;
+  createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi', edgeId?: string): Promise<void>;
   deleteNode(id: string): Promise<void>;
   deleteSelection(ids: string[], edgeIds?: string[]): Promise<void>;
   groupSelection(ids: string[]): Promise<void>;
@@ -129,6 +142,7 @@ interface EditorState {
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
   setNodeData(id: string, data: Record<string, unknown>, expectedData?: string): Promise<boolean>;
+  setSongInfo(changes: Partial<SongInfo>, expected?: Partial<SongInfo>): Promise<boolean>;
   setMixerTarget(id: string, target: string): Promise<void>;
   setMixerSend(source: string, target: string, amount: number, tap?: 'out' | 'pre'): Promise<void>;
   reorderMixer(id: string, direction: number): Promise<void>;
@@ -155,6 +169,16 @@ interface EditorState {
   saveDocument(): string;
 }
 
+export function controlMidiNode(state: EditorState) {
+  const selected = state.document?.nodes.find(n => n.id === state.midiTarget);
+  // An explicit input/piano target uses its wires, including capture routes.
+  if (selected?.type === 'midi.input') return selected;
+  const pinned = state.recordingTarget && (state.recordArmed || state.sequenceBusy || ['pending', 'recording', 'finishing'].includes(state.engineStatus?.sequencing?.take?.state ?? ''));
+  return pinned
+    ? state.document?.nodes.find(n => n.id === state.recordingTarget!.nodeId && n.incarnation === state.recordingTarget!.incarnation && n.type === 'sequencer')
+    : selected?.type === 'sequencer' ? selected : undefined;
+}
+
 export const useEditor = create<EditorState>((set, get) => {
   let transport: Transport | null = null;
   let client: SqrctlClient | null = null;
@@ -179,6 +203,10 @@ export const useEditor = create<EditorState>((set, get) => {
   let recoveryReadFailed = false;
   let midi: MidiDevices | undefined;
   let midiQueue = Promise.resolve();
+  let controlQueue = Promise.resolve();
+  let controlPending = 0;
+  let controlVersion = 0;
+  let controlDestination: { client: SqrctlClient; id: string; incarnation: string } | undefined;
   let selectionVersion = 0;
   let subscriptionId: string | undefined;
   let subscriptionSequence = 0n;
@@ -188,6 +216,13 @@ export const useEditor = create<EditorState>((set, get) => {
 
   let errorGeneration = 0;
   const reportError = (error: unknown) => { ++errorGeneration; set({ lastError: error instanceof Error ? error.message : String(error) }); };
+  const canRecord = () => {
+    const take = get().engineStatus?.sequencing?.take;
+    if (take?.state === 'ready' && take.id !== get().committedTake) {
+      reportError('Insert or discard the retained take before starting another recording.'); return false;
+    }
+    return true;
+  };
   // Serialize writes. Metadata builders read the latest document when their
   // turn arrives, so moving a node cannot overwrite a just-edited slider range.
   const enqueue = (action: (target: SqrctlClient) => Promise<void>): Promise<boolean> => {
@@ -292,9 +327,16 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const publishDocument = () => {
     const document = structuredCloneSafe(model.document);
+    const midiTarget = get().document?.nodes.find(n => n.id === get().midiTarget);
     const currentGroup = survivingGroup(document, get().document, get().currentGroup);
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
     set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    // A sticky destination survives navigation and edits, but never a replacement
+    // node with the same ID (including document loads and undoing a deletion).
+    if (midiTarget && !document?.nodes.some(n => n.id === midiTarget.id && n.incarnation === midiTarget.incarnation && n.type === midiTarget.type)) {
+      set({ midiTarget: null });
+      void get().sendControlMidi(null);
+    }
     if (document) midi?.reconcile(document);
     if (document) {
       const key = contentKey(document);
@@ -307,6 +349,48 @@ export const useEditor = create<EditorState>((set, get) => {
   };
 
   return {
+    masterMidiId: null, midiTarget: null,
+    async setMasterMidi(id) {
+      try { await midi?.setMaster(id); await transport?.audio?.start({ audible: get().audible }); set({ lastError: null }); }
+      catch (error) { reportError(error); }
+    },
+    selectMidiTarget(id) {
+      if (id !== null && !get().document?.nodes.some(n => n.id === id && ['sequencer', 'midi.input'].includes(n.type))) return;
+      if (id === get().midiTarget) return;
+      const previous = controlMidiNode(get());
+      set({ midiTarget: id });
+      const next = controlMidiNode(get());
+      if (previous?.id !== next?.id || previous?.incarnation !== next?.incarnation) void get().sendControlMidi(null);
+    },
+    async sendControlMidi(data) {
+      if (data === null) controlVersion++;
+      const version = controlVersion;
+      const target = client;
+      const node = controlMidiNode(get());
+      if (controlPending >= 1024 && data !== null) {
+        reportError(new Error('Master MIDI overflow. Reconnect the keyboard to continue.'));
+        if (midi?.masterId) void midi.setMaster(null).catch(reportError); return;
+      }
+      controlPending++;
+      const task = controlQueue.then(async () => {
+        if (!target || target !== client || (data !== null && version !== controlVersion)) return;
+        if (controlDestination && (data === null || controlDestination.id !== node?.id || controlDestination.incarnation !== node?.incarnation)) {
+          const previous = controlDestination; controlDestination = undefined;
+          if (previous.client === target && get().document?.nodes.some(n => n.id === previous.id && n.incarnation === previous.incarnation))
+            await target.request('midi.control', { nodeId: previous.id, incarnation: previous.incarnation, release: true });
+        }
+        if (data === null || !node || !get().connected || !get().document?.nodes.some(n => n.id === node.id && n.incarnation === node.incarnation)) return;
+        controlDestination = { client: target, id: node.id, incarnation: node.incarnation };
+        await target.request('midi.control', { nodeId: node.id, incarnation: node.incarnation, events: [{ data }] });
+      });
+      controlQueue = task.catch(async error => {
+        reportError(error);
+        controlVersion++;
+        if (midi?.masterId) void midi.setMaster(null).catch(reportError);
+        if (target === client && target?.status === 'connected') await target.request('transport', { action: 'panic' }).catch(() => {});
+      }).finally(() => { controlPending--; });
+      await controlQueue;
+    },
     midiDevices: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '', midiOwnedNodes: [],
     async enableBrowserMidi() {
       try { await midi?.enable(); set({ lastError: null }); } catch (error) { reportError(error); }
@@ -348,8 +432,17 @@ export const useEditor = create<EditorState>((set, get) => {
       if (target !== client) throw new Error('The engine connection changed.');
       return result;
     },
-    async insertPreset(preset, position, parent = get().currentGroup) {
+    async insertPreset(preset, position, parent = get().currentGroup, edgeId) {
       const selection = selectionVersion;
+      if (edgeId) {
+        let insertion: ReturnType<typeof insertPresetOnConnectionOperations> | undefined;
+        const ok = await sendTransaction(() => {
+          insertion = insertPresetOnConnectionOperations(get().document!, preset, position, parent, edgeId, get().types, get().presetsSupported);
+          return insertion.operations;
+        }, `Insert ${preset.title} into wire`);
+        if (ok && insertion && selection === selectionVersion && get().currentGroup === parent) get().select(insertion.rootId);
+        return;
+      }
       await enqueue(async (target) => {
         const before = get().document!;
         const reason = presetError(preset, before, parent, get().types, get().presetsSupported);
@@ -361,6 +454,15 @@ export const useEditor = create<EditorState>((set, get) => {
         historyKey = contentKey(after); historyState();
         if (selection === selectionVersion && get().currentGroup === parent) get().select(result.rootId);
       });
+    },
+    async replacePreset(preset, nodeId) {
+      const selection = selectionVersion;
+      let replacement: ReturnType<typeof replacePresetOperations> | undefined;
+      const ok = await sendTransaction(() => {
+        replacement = replacePresetOperations(get().document!, preset, nodeId, get().types, get().presetsSupported);
+        return replacement.operations;
+      }, `Replace with ${preset.title}`);
+      if (ok && replacement && selection === selectionVersion && get().currentGroup === replacement.parent) get().select(replacement.rootId);
     },
     connected: false,
     transportKind: null,
@@ -382,9 +484,19 @@ export const useEditor = create<EditorState>((set, get) => {
     workspace: 'patch',
     setWorkspace(workspace) { set({ workspace }); },
     sequenceBusy: false,
+    recordArmed: false,
+    recordingTarget: null,
     committedTake: null,
     sequenceEdit(operations, label) { return sendTransaction(operations, label); },
-    openPattern(id, patternId) { const node = get().document?.nodes.find((n) => n.id === id); if (node && ['automation', 'sequencer'].includes(node.type)) { get().select(id); set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0]?.id ?? null : null) }); } },
+    openPattern(id, patternId) {
+      const node = get().document?.nodes.find(n => n.id === id);
+      if (!node || !['automation', 'sequencer'].includes(node.type)) return;
+      get().select(id);
+      if (node.type === 'sequencer') get().selectMidiTarget(id);
+      const bank = bankFor(node);
+      if (!bank.patterns.length) { set({ workspace: 'live', patternNode: null, patternId: null }); return; }
+      set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bank.patterns[0].id : null) });
+    },
     async launchPatterns(actions, quantization = 4) {
       try {
         if (!client) return;
@@ -392,22 +504,54 @@ export const useEditor = create<EditorState>((set, get) => {
         const convert = actions.flatMap(a => { const node = nodes.find(n => n.id === a.nodeId); return node && !Array.isArray(node.data.patterns) ? [{ op: 'node.data' as const, id: node.id, data: bankFor(node) }] : []; });
         if (convert.length && !await sendTransaction(convert, 'Create pattern bank')) return;
         await transport?.audio?.start({ audible: get().audible });
+        if (get().recordArmed) await get().recordPerformance(get().recordingTarget?.nodeId);
         await client.request('sequencer.launch', { actions, quantization });
         await get().refreshStatus();
       } catch (error) { reportError(error); }
     },
+    async toggleRecord() {
+      if (get().sequenceBusy) return;
+      if (['pending', 'recording', 'finishing'].includes(get().engineStatus?.sequencing?.take?.state ?? '')) { await get().finishRecording(); return; }
+      if (get().recordArmed) { set({ recordArmed: false, recordingTarget: null }); await get().sendControlMidi(null); return; }
+      if (!canRecord()) return;
+      const state = get(), id = state.patternNode ?? (state.workspace === 'patch' ? state.selected : null);
+      const node = state.document?.nodes.find(n => n.id === id && n.type === 'sequencer');
+      const patternId = node ? state.patternNode === node.id ? state.patternId ?? bankFor(node).patterns[0]?.id : bankFor(node).patterns[0]?.id : undefined;
+      set({ recordArmed: true, recordingTarget: node ? { nodeId: node.id, incarnation: node.incarnation, patternId } : null });
+      await get().sendControlMidi(null);
+      if (get().playing) await get().recordPerformance(node?.id);
+    },
+    async recordSlot(nodeId, slot) {
+      if (get().sequenceBusy || ['pending', 'recording', 'finishing'].includes(get().engineStatus?.sequencing?.take?.state ?? '')) return;
+      if (!canRecord()) return;
+      const node = get().document?.nodes.find(n => n.id === nodeId && n.type === 'sequencer');
+      if (!node || bankFor(node).slots[slot] || slot < 0 || slot >= 128 || bankFor(node).patterns.length >= 64) { reportError('Choose an empty slot in a lane with room for a new pattern.'); return; }
+      get().selectMidiTarget(nodeId);
+      set({ recordArmed: true, recordingTarget: { nodeId, incarnation: node.incarnation, slot } });
+      await get().recordPerformance(nodeId);
+    },
     async recordPerformance(nodeId) {
       if (get().sequenceBusy || !client) return;
+      if (!canRecord()) return;
       set({ sequenceBusy: true });
       try {
+        const destination = get().recordingTarget;
+        if (destination && !get().document?.nodes.some(n => n.id === destination.nodeId && n.incarnation === destination.incarnation))
+          throw new Error('The recording destination changed. Disarm recording and select a sequencer again.');
         if (nodeId) { const node = get().document?.nodes.find(n => n.id === nodeId); if (node && !Array.isArray(node.data.patterns) && !await sendTransaction([{ op: 'node.data', id: node.id, data: bankFor(node) }], 'Create pattern bank')) return; }
         await transport?.audio?.start({ audible: get().audible });
-        await client.request('sequencer.record', { action: 'start', ...(nodeId ? { nodeId } : {}) });
+        await get().sendControlMidi(null);
+        await client.request('sequencer.record', { action: 'start', ...(nodeId ? { nodeId, ...(destination?.patternId ? { patternId: destination.patternId } : { stopLane: true }) } : {}) });
+        set({ recordArmed: false });
         await get().refreshStatus();
       } catch (error) { reportError(error); }
       finally { set({ sequenceBusy: false }); }
     },
-    async finishRecording() {
+    discardRecording() {
+      const take = get().engineStatus?.sequencing?.take;
+      if (take?.state === 'ready') { set({ committedTake: take.id, recordingTarget: null, recordArmed: false, lastError: null }); void get().sendControlMidi(null); }
+    },
+    async finishRecording(launch = true) {
       if (get().sequenceBusy || !client) return;
       const target = client;
       set({ sequenceBusy: true });
@@ -423,8 +567,14 @@ export const useEditor = create<EditorState>((set, get) => {
         if (take.id && take.state !== 'ready') throw new Error('The renderer has not finished the take. Resume audio and finish recording again.');
         if (take.id && take.id !== get().committedTake) {
           if (take.incomplete) throw new Error('Recording was interrupted or exceeded capacity. The take is retained in the engine; it has not replaced the arrangement.');
-          if (take.operations?.length && !await sendTransaction(take.operations, 'Record performance')) return;
+          const destination = get().recordingTarget;
+          const operations = recordingOperations(get().document!, take, destination);
+          if (operations.length && !await sendTransaction(operations, destination?.patternId ? 'Record into pattern' : destination ? 'Record Live pattern' : 'Record performance')) return;
           set({ committedTake: take.id });
+          if (launch && operations.length && destination && !destination.patternId && get().playing)
+            await target.request('sequencer.launch', { actions: [{ nodeId: destination.nodeId, patternId: take.id, loop: true }], quantization: 0 });
+          set({ recordArmed: false, recordingTarget: null });
+          await get().sendControlMidi(null);
         }
         await get().refreshStatus();
       } catch (error) { reportError(error); }
@@ -488,12 +638,12 @@ export const useEditor = create<EditorState>((set, get) => {
       get().flushRecovery();
       set({ connected: false, audioActivated: false });
       midi?.close(); midi = undefined;
-      set({ midiDevices: [], midiOwnedNodes: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '' });
+      set({ midiDevices: [], midiOwnedNodes: [], masterMidiId: null, midiTarget: null, recordArmed: false, recordingTarget: null, committedTake: null, browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '' });
       if (transport) await transport.close();
       if (statusTimer) clearInterval(statusTimer);
       clearTimeout(recoveryTimer);
       connectionOptions = opts;
-      endpoint = kind === 'local' ? 'local' : guessWsUrl(opts.wsUrl);
+      endpoint = kind === 'local' ? (opts.document ? `local:${opts.document.recoveryKey}` : 'local') : guessWsUrl(opts.wsUrl);
       clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
       subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
       recoveryReadFailed = false;
@@ -508,7 +658,7 @@ export const useEditor = create<EditorState>((set, get) => {
       transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
       client = new SqrctlClient(transport, 'client');
-      midi = new MidiDevices(client, () => set({ browserMidiEnabled: midi?.enabled ?? false, midiOwnedNodes: midi?.ownedNodes ?? [], midiDevices: [...(midi?.devices ?? []), ...get().midiDevices.filter((d) => d.provider === 'native')] }), reportError);
+      midi = new MidiDevices(client, () => set({ masterMidiId: midi?.masterId ?? null, browserMidiEnabled: midi?.enabled ?? false, midiOwnedNodes: midi?.ownedNodes ?? [], midiDevices: [...(midi?.devices ?? []), ...get().midiDevices.filter((d) => d.provider === 'native')] }), reportError, data => { void get().sendControlMidi(data); });
 
       try {
         await client.connect();
@@ -536,11 +686,10 @@ export const useEditor = create<EditorState>((set, get) => {
           } catch (error) {
             set({ recoveryError: `Cannot load the saved patch: ${error instanceof Error ? error.message : String(error)}` });
           }
-        } else if (kind === 'local' && !recoveryReadFailed) {
-          // Bundle the first-run track (and precache it for offline launches).
-          // Even an intentionally empty saved patch takes precedence over it.
-          const { default: afterimage } = await import('../../../examples/afterimage.json');
-          await client.loadDocument(afterimage);
+        } else if (kind === 'local' && !recoveryReadFailed && opts.document) {
+          const response = await fetch(opts.document.url, { cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(15000) });
+          if (!response.ok) throw new Error('This project could not be loaded. Your local project has been kept.');
+          await client.loadDocument(await response.json());
         }
         // Subscribe to the whole document; the engine sends a snapshot first.
         await client.subscribe({ kind: 'document', id: 'root' }, { recursive: true });
@@ -599,16 +748,17 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
-    async createNode(type, position, parent = get().currentGroup, portKind = 'signal') {
+    async createNode(type, position, parent = get().currentGroup, portKind = 'signal', edgeId) {
       const id = freshId();
       const selection = selectionVersion;
       if (await sendTransaction(() => {
         const data = initialNodeData(type, get().document!, parent, portKind);
-        return [{ op: 'node.create', id, type, parent,
+        const creation: Operation[] = [{ op: 'node.create', id, type, parent,
           ...(data ? { data } : {}),
           metadata: { [EDITOR_METADATA_KEY]: { position } },
         }];
-      }, `Add ${type}`) && selectionVersion === selection) get().select(parent === get().currentGroup ? id : parent);
+        return edgeId ? insertOnConnectionOperations(get().document!, get().types, creation, id, edgeId) : creation;
+      }, edgeId ? `Insert ${type} into wire` : `Add ${type}`) && selectionVersion === selection) get().select(parent === get().currentGroup ? id : parent);
     },
 
     async deleteNode(id) {
@@ -700,6 +850,9 @@ export const useEditor = create<EditorState>((set, get) => {
         return [{ op: 'node.data', id, data }];
       }, 'Edit node settings');
     },
+    async setSongInfo(changes, expected) {
+      return sendTransaction(() => songInfoOperations(get().document!.data, changes, expected), 'Edit song info');
+    },
     async setMixerTarget(id, target) {
       await sendTransaction(() => {
         const node = get().document!.nodes.find((n) => n.id === id)!;
@@ -769,6 +922,10 @@ export const useEditor = create<EditorState>((set, get) => {
     selectMany(ids) {
       const unique = [...new Set(ids)].filter((id) => id !== 'root' && get().document?.nodes.some((n) => n.id === id && n.parent === get().currentGroup));
       if (unique.length === get().selectedIds.length && unique.every((id, i) => get().selectedIds[i] === id)) return;
+      // Editing other nodes or deselecting must not interrupt the keyboard.
+      // Ignore repeated canvas selection notifications after focusing a piano.
+      const selected = get().document?.nodes.find(n => n.id === unique.at(-1));
+      if (selected && ['sequencer', 'midi.input'].includes(selected.type)) get().selectMidiTarget(selected.id);
       selectionVersion++;
       set({ selectedIds: unique, selected: unique.at(-1) ?? null });
     },
@@ -779,16 +936,22 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ currentGroup: id, selectedIds: [], selected: null });
     },
     async play() {
+      if (get().recordArmed) { await get().recordPerformance(get().recordingTarget?.nodeId); return; }
       try { if (client && get().connected) { await transport?.audio?.start({ audible: get().audible }); await client.transport_('play'); set({ playing: true }); await get().refreshStatus(); } } catch (error) { reportError(error); }
     },
     async stop() {
+      if (get().sequenceBusy) return;
+      set({ sequenceBusy: true });
       try {
         const take = get().engineStatus?.sequencing?.take;
         if (client) await client.transport_('stop');
         set({ playing: false });
-        if (take && ['pending', 'recording', 'finishing'].includes(take.state)) await get().finishRecording();
+        if (get().recordArmed) set({ recordArmed: false, recordingTarget: null });
+        set({ sequenceBusy: false });
+        if (take && ['pending', 'recording', 'finishing'].includes(take.state)) await get().finishRecording(false);
         await get().refreshStatus();
       } catch (error) { reportError(error); }
+      finally { set({ sequenceBusy: false }); }
     },
     async panic() {
       try { if (client) await client.transport_('panic'); } catch (error) { reportError(error); }

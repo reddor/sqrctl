@@ -1,0 +1,1346 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "48",
+  "data": {
+    "title": "MIDI chord and arpeggio",
+    "description": "Press Play for an automated chord progression. Live keys also feed the same chain: chord → arpeggiator → Velvet keys → echo. Optional MIDI output can be bound to a device. Stop releases generated notes."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          112
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "chord.unit",
+      "type": "group",
+      "name": "Major seventh chord",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            420,
+            80
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "chord.unit",
+      "id": "chord.chord",
+      "type": "midi.chord",
+      "name": "chord",
+      "parameters": {},
+      "data": {
+        "intervals": [
+          0,
+          4,
+          7,
+          11
+        ]
+      },
+      "metadata": {},
+      "incarnation": "4"
+    },
+    {
+      "parent": "chord.unit",
+      "id": "chord.input-in",
+      "type": "group.input",
+      "name": "Root notes",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "5"
+    },
+    {
+      "parent": "chord.unit",
+      "id": "chord.output-out",
+      "type": "group.output",
+      "name": "out output",
+      "parameters": {},
+      "data": {
+        "port": "out",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1
+        }
+      },
+      "incarnation": "6"
+    },
+    {
+      "parent": "root",
+      "id": "arp.unit",
+      "type": "group",
+      "name": "Two octave arpeggio",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "rate": {
+              "min": 0.015625,
+              "max": 4,
+              "step": 0.015625,
+              "scale": "logarithmic"
+            },
+            "gate": {
+              "min": 0.01,
+              "max": 1,
+              "step": 0.01,
+              "scale": "linear"
+            }
+          },
+          "position": [
+            820,
+            80
+          ]
+        }
+      },
+      "incarnation": "7"
+    },
+    {
+      "parent": "arp.unit",
+      "id": "arp.arp",
+      "type": "midi.arpeggiator",
+      "name": "arp",
+      "parameters": {},
+      "data": {
+        "direction": "updown",
+        "octaves": 2
+      },
+      "metadata": {},
+      "incarnation": "8"
+    },
+    {
+      "parent": "arp.unit",
+      "id": "arp.input-in",
+      "type": "group.input",
+      "name": "Held notes",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "9"
+    },
+    {
+      "parent": "arp.unit",
+      "id": "arp.control-rate",
+      "type": "group.input",
+      "name": "rate",
+      "parameters": {
+        "default": [
+          0.25
+        ]
+      },
+      "data": {
+        "port": "rate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.015625,
+              "max": 4,
+              "step": 0.015625,
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "10"
+    },
+    {
+      "parent": "arp.unit",
+      "id": "arp.control-gate",
+      "type": "group.input",
+      "name": "gate",
+      "parameters": {
+        "default": [
+          0.65
+        ]
+      },
+      "data": {
+        "port": "gate",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.01,
+              "max": 1,
+              "step": 0.01,
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "11"
+    },
+    {
+      "parent": "arp.unit",
+      "id": "arp.output-out",
+      "type": "group.output",
+      "name": "out output",
+      "parameters": {},
+      "data": {
+        "port": "out",
+        "kind": "midi"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3
+        }
+      },
+      "incarnation": "12"
+    },
+    {
+      "parent": "root",
+      "id": "synth.unit",
+      "type": "instrument",
+      "name": "Velvet keys",
+      "parameters": {},
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "index": {
+              "min": 0,
+              "max": 6,
+              "step": "any",
+              "scale": "power"
+            },
+            "attack": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sustain": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "cutoff": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            1220,
+            80
+          ]
+        }
+      },
+      "incarnation": "13"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "14"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.osc",
+      "type": "oscillator",
+      "name": "sine oscillator",
+      "parameters": {
+        "amplitude": [
+          0.17
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "15"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.modulator",
+      "type": "oscillator",
+      "name": "sine oscillator",
+      "parameters": {
+        "amplitude": [
+          1
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "16"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.modulator-tuning",
+      "type": "multiply",
+      "name": "modulator-tuning",
+      "parameters": {
+        "b": [
+          2
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "17"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.index",
+      "type": "multiply",
+      "name": "index",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "18"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-index",
+      "type": "group.input",
+      "name": "index",
+      "parameters": {
+        "default": [
+          0.9
+        ]
+      },
+      "data": {
+        "port": "index",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 6,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "19"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.fm-env",
+      "type": "adsr",
+      "name": "fm-env",
+      "parameters": {
+        "attack": [
+          0.001
+        ],
+        "decay": [
+          0.35
+        ],
+        "sustain": [
+          0
+        ],
+        "release": [
+          0.3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "20"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.fm-depth",
+      "type": "multiply",
+      "name": "fm-depth",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "21"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.touch",
+      "type": "gain",
+      "name": "touch",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "22"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.env",
+      "type": "adsr",
+      "name": "Amplitude ADSR",
+      "parameters": {
+        "attack": [
+          0.002
+        ],
+        "decay": [
+          1.4
+        ],
+        "sustain": [
+          0.12
+        ],
+        "release": [
+          0.45
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "23"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-attack",
+      "type": "group.input",
+      "name": "attack",
+      "parameters": {
+        "default": [
+          0.002
+        ]
+      },
+      "data": {
+        "port": "attack",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "24"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-decay",
+      "type": "group.input",
+      "name": "decay",
+      "parameters": {
+        "default": [
+          1.4
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 5,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "25"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-release",
+      "type": "group.input",
+      "name": "release",
+      "parameters": {
+        "default": [
+          0.45
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "26"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-sustain",
+      "type": "group.input",
+      "name": "sustain",
+      "parameters": {
+        "default": [
+          0.12
+        ]
+      },
+      "data": {
+        "port": "sustain",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "27"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.filter",
+      "type": "filter.svf",
+      "name": "filter",
+      "parameters": {},
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-cutoff",
+      "type": "group.input",
+      "name": "cutoff",
+      "parameters": {
+        "default": [
+          4200
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "29"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "30"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "31"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "32"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.75
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "33"
+    },
+    {
+      "parent": "synth.unit",
+      "id": "synth.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7
+        }
+      },
+      "incarnation": "34"
+    },
+    {
+      "parent": "root",
+      "id": "echo.unit",
+      "type": "group",
+      "name": "Stereo echo",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "time": {
+              "min": 0.001,
+              "max": 2,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "feedback": {
+              "min": -0.9,
+              "max": 0.9,
+              "step": "any",
+              "scale": "linear"
+            },
+            "mix": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          },
+          "position": [
+            1620,
+            80
+          ]
+        }
+      },
+      "incarnation": "35"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.delay",
+      "type": "delay",
+      "name": "delay",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "36"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.input-in",
+      "type": "group.input",
+      "name": "Audio input",
+      "parameters": {},
+      "data": {
+        "port": "in",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0
+        }
+      },
+      "incarnation": "37"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.control-time",
+      "type": "group.input",
+      "name": "time",
+      "parameters": {
+        "default": [
+          0.28,
+          0.42
+        ]
+      },
+      "data": {
+        "port": "time",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.001,
+              "max": 2,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "38"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.control-feedback",
+      "type": "group.input",
+      "name": "feedback",
+      "parameters": {
+        "default": [
+          0.4
+        ]
+      },
+      "data": {
+        "port": "feedback",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": -0.9,
+              "max": 0.9,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "39"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.mix",
+      "type": "crossfade",
+      "name": "mix",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "40"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.control-mix",
+      "type": "group.input",
+      "name": "mix",
+      "parameters": {
+        "default": [
+          0.3
+        ]
+      },
+      "data": {
+        "port": "mix",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "41"
+    },
+    {
+      "parent": "echo.unit",
+      "id": "echo.output-out",
+      "type": "group.output",
+      "name": "out output",
+      "parameters": {},
+      "data": {
+        "port": "out",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4
+        }
+      },
+      "incarnation": "42"
+    },
+    {
+      "parent": "root",
+      "id": "keys",
+      "type": "midi.input",
+      "name": "Live keys",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            80
+          ]
+        }
+      },
+      "incarnation": "43"
+    },
+    {
+      "parent": "root",
+      "id": "roots",
+      "type": "sequencer",
+      "name": "Chord roots",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "Chord roots",
+            "length": 16,
+            "loop": true,
+            "notes": [
+              {
+                "note": 48,
+                "beat": 0,
+                "duration": 3.8,
+                "velocity": 86
+              },
+              {
+                "note": 53,
+                "beat": 4,
+                "duration": 3.8,
+                "velocity": 86
+              },
+              {
+                "note": 45,
+                "beat": 8,
+                "duration": 3.8,
+                "velocity": 86
+              },
+              {
+                "note": 55,
+                "beat": 12,
+                "duration": 3.8,
+                "velocity": 86
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 16,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            20,
+            400
+          ]
+        }
+      },
+      "incarnation": "44"
+    },
+    {
+      "parent": "root",
+      "id": "channel",
+      "type": "mixer.channel",
+      "name": "Demo mix",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2100,
+            100
+          ]
+        }
+      },
+      "incarnation": "45"
+    },
+    {
+      "parent": "root",
+      "id": "midi-out",
+      "type": "midi.output",
+      "name": "Optional MIDI device",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1220,
+            750
+          ]
+        }
+      },
+      "incarnation": "46"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "chord.wire-1",
+      "from": "chord.input-in",
+      "output": "out",
+      "to": "chord.chord",
+      "input": "in"
+    },
+    {
+      "id": "chord.wire-2",
+      "from": "chord.chord",
+      "output": "out",
+      "to": "chord.output-out",
+      "input": "in"
+    },
+    {
+      "id": "arp.wire-1",
+      "from": "arp.input-in",
+      "output": "out",
+      "to": "arp.arp",
+      "input": "in"
+    },
+    {
+      "id": "arp.wire-2",
+      "from": "arp.control-rate",
+      "output": "out",
+      "to": "arp.arp",
+      "input": "rate"
+    },
+    {
+      "id": "arp.wire-3",
+      "from": "arp.control-gate",
+      "output": "out",
+      "to": "arp.arp",
+      "input": "gate"
+    },
+    {
+      "id": "arp.wire-4",
+      "from": "arp.arp",
+      "output": "out",
+      "to": "arp.output-out",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-1",
+      "from": "synth.note",
+      "output": "pitch",
+      "to": "synth.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "synth.wire-2",
+      "from": "synth.note",
+      "output": "pitch",
+      "to": "synth.modulator-tuning",
+      "input": "a"
+    },
+    {
+      "id": "synth.wire-3",
+      "from": "synth.modulator-tuning",
+      "output": "out",
+      "to": "synth.modulator",
+      "input": "frequency"
+    },
+    {
+      "id": "synth.wire-4",
+      "from": "synth.note",
+      "output": "pitch",
+      "to": "synth.index",
+      "input": "a"
+    },
+    {
+      "id": "synth.wire-5",
+      "from": "synth.control-index",
+      "output": "out",
+      "to": "synth.index",
+      "input": "b"
+    },
+    {
+      "id": "synth.wire-6",
+      "from": "synth.note",
+      "output": "gate",
+      "to": "synth.fm-env",
+      "input": "gate"
+    },
+    {
+      "id": "synth.wire-7",
+      "from": "synth.index",
+      "output": "out",
+      "to": "synth.fm-depth",
+      "input": "a"
+    },
+    {
+      "id": "synth.wire-8",
+      "from": "synth.fm-env",
+      "output": "out",
+      "to": "synth.fm-depth",
+      "input": "b"
+    },
+    {
+      "id": "synth.wire-9",
+      "from": "synth.fm-depth",
+      "output": "out",
+      "to": "synth.touch",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-10",
+      "from": "synth.note",
+      "output": "velocity",
+      "to": "synth.touch",
+      "input": "gain"
+    },
+    {
+      "id": "synth.wire-11",
+      "from": "synth.touch",
+      "output": "out",
+      "to": "synth.modulator",
+      "input": "amplitude"
+    },
+    {
+      "id": "synth.wire-12",
+      "from": "synth.modulator",
+      "output": "out",
+      "to": "synth.osc",
+      "input": "frequency"
+    },
+    {
+      "id": "synth.wire-13",
+      "from": "synth.note",
+      "output": "gate",
+      "to": "synth.env",
+      "input": "gate"
+    },
+    {
+      "id": "synth.wire-14",
+      "from": "synth.control-attack",
+      "output": "out",
+      "to": "synth.env",
+      "input": "attack"
+    },
+    {
+      "id": "synth.wire-15",
+      "from": "synth.control-decay",
+      "output": "out",
+      "to": "synth.env",
+      "input": "decay"
+    },
+    {
+      "id": "synth.wire-16",
+      "from": "synth.control-release",
+      "output": "out",
+      "to": "synth.env",
+      "input": "release"
+    },
+    {
+      "id": "synth.wire-17",
+      "from": "synth.control-sustain",
+      "output": "out",
+      "to": "synth.env",
+      "input": "sustain"
+    },
+    {
+      "id": "synth.wire-18",
+      "from": "synth.osc",
+      "output": "out",
+      "to": "synth.filter",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-19",
+      "from": "synth.control-cutoff",
+      "output": "out",
+      "to": "synth.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "synth.wire-20",
+      "from": "synth.filter",
+      "output": "out",
+      "to": "synth.amp",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-21",
+      "from": "synth.env",
+      "output": "out",
+      "to": "synth.amp",
+      "input": "gain"
+    },
+    {
+      "id": "synth.wire-22",
+      "from": "synth.amp",
+      "output": "out",
+      "to": "synth.velocity",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-23",
+      "from": "synth.note",
+      "output": "velocity",
+      "to": "synth.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "synth.wire-24",
+      "from": "synth.velocity",
+      "output": "out",
+      "to": "synth.level",
+      "input": "in"
+    },
+    {
+      "id": "synth.wire-25",
+      "from": "synth.control-level",
+      "output": "out",
+      "to": "synth.level",
+      "input": "gain"
+    },
+    {
+      "id": "synth.wire-26",
+      "from": "synth.level",
+      "output": "out",
+      "to": "synth.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "echo.wire-1",
+      "from": "echo.input-in",
+      "output": "out",
+      "to": "echo.delay",
+      "input": "in"
+    },
+    {
+      "id": "echo.wire-2",
+      "from": "echo.control-time",
+      "output": "out",
+      "to": "echo.delay",
+      "input": "seconds"
+    },
+    {
+      "id": "echo.wire-3",
+      "from": "echo.control-feedback",
+      "output": "out",
+      "to": "echo.delay",
+      "input": "feedback"
+    },
+    {
+      "id": "echo.wire-4",
+      "from": "echo.input-in",
+      "output": "out",
+      "to": "echo.mix",
+      "input": "a"
+    },
+    {
+      "id": "echo.wire-5",
+      "from": "echo.delay",
+      "output": "out",
+      "to": "echo.mix",
+      "input": "b"
+    },
+    {
+      "id": "echo.wire-6",
+      "from": "echo.control-mix",
+      "output": "out",
+      "to": "echo.mix",
+      "input": "mix"
+    },
+    {
+      "id": "echo.wire-7",
+      "from": "echo.mix",
+      "output": "out",
+      "to": "echo.output-out",
+      "input": "in"
+    },
+    {
+      "id": "demo-83",
+      "from": "keys",
+      "to": "roots",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-84",
+      "from": "roots",
+      "to": "chord.unit",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-85",
+      "from": "chord.unit",
+      "to": "arp.unit",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-86",
+      "from": "arp.unit",
+      "to": "synth.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-87",
+      "from": "synth.unit",
+      "to": "echo.unit",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "demo-89",
+      "from": "echo.unit",
+      "to": "channel",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-91",
+      "from": "arp.unit",
+      "to": "midi-out",
+      "input": "in",
+      "output": "out"
+    }
+  ]
+}

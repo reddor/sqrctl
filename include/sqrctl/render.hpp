@@ -43,7 +43,9 @@ enum class Kernel : uint32_t {
     follower, slew, to_db, from_db, dynamics_curve, max_abs,
     limiter_gain, fixed_delay, saturator, dc_block, string_resonator,
     lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
-    mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send
+    mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send,
+    phase_oscillator, morph_oscillator, burst, modal_resonator, wavetable, curved_adsr,
+    colored_noise, dust, percussion_envelope, stiff_string
 };
 struct Op {
     Kernel kernel{};
@@ -99,6 +101,7 @@ struct InstrumentSpec {
     uint32_t voices{16};
     Program program;
     std::vector<uint32_t> inputs;
+    float pitch_bend_range{2}; // Semitones in either direction.
 };
 struct SequenceEvent {
     double beat{};
@@ -189,6 +192,15 @@ struct ProbeSpec {
     bool midi{};
     std::vector<Route> routes;
 };
+using HarmonicFrame = std::array<int16_t, 32>;
+struct WavetableSpec {
+    std::vector<HarmonicFrame> frames;
+    bool operator==(const WavetableSpec&) const = default;
+};
+struct WavetableRuntime {
+    uint32_t frames{};
+    std::vector<float> samples;
+};
 struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
@@ -201,6 +213,7 @@ struct PlanSpec {
     std::vector<MidiProcessor> midi_processors;
     std::vector<Automation> automation;
     std::vector<std::vector<float>> samples;
+    std::vector<WavetableSpec> wavetables;
     std::vector<ProbeSpec> probes;
     uint32_t implicit_adds{};
 };
@@ -215,7 +228,8 @@ enum class EventKind : uint32_t {
     source_offline,
     clip,
     record,
-    clip_commit
+    clip_commit,
+    control_midi
 };
 enum class PerformanceKind : uint32_t { queued, applied, record_start, record_end, reset, overflow, note };
 struct PerformanceEvent {
@@ -312,7 +326,8 @@ struct Voice {
     bool sustained{};
     uint8_t note{}, channel{};
     uint64_t source{}, origin{}, age{}, note_key{};
-    float velocity{}, bend{};
+    float velocity{}, bend{}; // Bend is the normalized MIDI wheel position.
+    float bend_range{2};
     uint32_t released_frames{};
     float tail_level{};
     std::vector<State> states;
@@ -331,6 +346,7 @@ struct InstrumentRuntime {
     CoefficientBank coefficients;
     struct Controller {
         uint64_t source{};
+        uint64_t origin{};
         uint8_t channel{};
         bool sustain{};
         float bend{};
@@ -361,6 +377,7 @@ struct PreparedPlan {
     bool midi_clocked{};
     CoefficientBank coefficients;
     std::array<float, 4097> sine_table{};
+    std::vector<WavetableRuntime> wavetable_banks;
     explicit PreparedPlan(PlanSpec input, bool share_work = true);
     PreparedPlan(const PreparedPlan&) = delete;
     PreparedPlan& operator=(const PreparedPlan&) = delete;
@@ -411,7 +428,7 @@ class Renderer {
     void release_sequence(uint64_t, SequenceRuntime&) noexcept;
     void performance(PerformanceKind, uint64_t source = 0, const ClipPlayer* player = nullptr) noexcept;
     void clip_players(uint32_t&) noexcept;
-    void reset_players(bool interrupted = false) noexcept;
+    void reset_players(bool interrupted = false, bool preserve_live = false) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,
                      const std::vector<float*>&, CoefficientBank&, Voice*, const float* const*, uint32_t,
                      uint32_t, uint32_t, const float* const*) noexcept;

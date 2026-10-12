@@ -8,7 +8,7 @@ import { Properties } from './ui/Properties';
 import { Toolbar } from './ui/Toolbar';
 import { StatusBar } from './ui/StatusBar';
 import { ConnectDialog } from './ui/ConnectDialog';
-import { resolveConfig } from './core/config';
+import { resolveConfig, type SqrctlConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
 import { PatternEditor, type PatternEditorHandle } from './ui/PatternEditor';
 import { AudioActivation } from './ui/AudioActivation';
@@ -18,6 +18,7 @@ import { registerPwa } from './core/pwa';
 
 export function App() {
   useLiveConnections();
+  const [config, setConfig] = useState<SqrctlConfig>({});
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [editorMixerOpen, setEditorMixerOpen] = useState(false);
@@ -37,6 +38,10 @@ export function App() {
     if (pattern && !await patternEditor.current?.applyAndClose()) return;
     useEditor.getState().setWorkspace(view);
   };
+  const toggleRecord = async () => {
+    if (pattern && !await patternEditor.current?.apply()) return;
+    await useEditor.getState().toggleRecord();
+  };
   useEffect(() => { if (!patternNode) setEditorMixerOpen(false); }, [patternNode]);
   useEffect(() => { if (patternNode && !pattern) useEditor.getState().closePattern(); }, [patternNode, pattern]);
 
@@ -45,8 +50,11 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const cfg = await resolveConfig();
+      let cfg: SqrctlConfig;
+      try { cfg = await resolveConfig(); }
+      catch (error) { if (!cancelled) useEditor.getState().reportError(error); return; }
       if (cancelled) return;
+      setConfig(cfg);
       if (cfg.localEngine === false) {
         try {
           await connect('ws', cfg.wsUrl ? { wsUrl: cfg.wsUrl } : undefined);
@@ -57,7 +65,7 @@ export function App() {
       }
       void registerPwa();
       try {
-        await connect('local');
+        await connect('local', cfg.document ? { document: cfg.document } : undefined);
       } catch (error) {
         useEditor.getState().reportError(error);
       }
@@ -79,7 +87,7 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
+        <Toolbar config={config} onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
         {localRecovery && connected && recovery && <div className="recovery-banner" role="status">
           <span>The saved patch from {new Date(recovery.savedAt).toLocaleString()} could not be loaded automatically.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
@@ -97,7 +105,7 @@ export function App() {
         <Properties />
       </div> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       </div>
-      {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
+      {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId + ':' + Array.isArray(pattern.data.patterns)} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
