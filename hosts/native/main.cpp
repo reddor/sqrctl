@@ -1,4 +1,5 @@
 #include "audio.hpp"
+#include "osc.hpp"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -16,13 +17,13 @@ void u32(std::ostream& f, uint32_t v) {
     for (int i = 0; i < 4; ++i)
         f.put(char(v >> (8 * i)));
 }
-Json ask(Engine& e, std::string method, Json params) {
+Json ask(Engine& e, std::string method, Json params, const std::string& session = "cli") {
     static unsigned id = 0;
     std::string request = "cli-" + std::to_string(++id);
-    e.submit("cli",
+    e.submit(session,
              {{"v", 1}, {"kind", "request"}, {"requestId", request}, {"method", method}, {"params", params}});
     Json result;
-    while (e.poll("cli", result))
+    while (e.poll(session, result))
         if (result.value("kind", std::string()) == "response" && result.at("requestId") == request) {
             if (!result.at("ok"))
                 throw std::runtime_error(result.at("error").dump());
@@ -75,6 +76,9 @@ void render_file(Engine& engine, const std::string& path, double seconds, uint32
 int main(int argc, char** argv) {
     try {
         std::string patch, render;
+        int osc_port = -1;
+        std::string osc_bind = "127.0.0.1";
+        bool osc_bind_set = false;
         double seconds = 1, run_seconds = 0;
         bool live = false, capture = false, dump = false, list = false, list_vst3 = false;
         uint32_t sr = 48000, channels = 2;
@@ -89,7 +93,12 @@ int main(int argc, char** argv) {
             };
             if (arg == "--patch")
                 patch = next();
-            else if (arg == "--render")
+            else if (arg == "--osc-port")
+                osc_port = osc::parse_port(next());
+            else if (arg == "--osc-bind") {
+                osc_bind = next();
+                osc_bind_set = true;
+            } else if (arg == "--render")
                 render = next();
             else if (arg == "--seconds")
                 seconds = std::stod(next());
@@ -119,15 +128,21 @@ int main(int argc, char** argv) {
             else if (arg == "--vst3-list")
                 list_vst3 = true;
             else if (arg == "--help") {
-                std::cout << "sqrctl [--patch file.json] [--render out.wav --seconds N --sample-rate 48000 "
-                             "--channels 2]\n       [--live [--capture] [--audio-in N] [--audio-out N] "
-                             "[--midi-in N] [--midi-out N] "
-                             "[--run-seconds N]] [--devices] [--vst3-list] [--dump]\nWithout --render/--dump, accept one "
-                             "JSON request per stdin line; emit JSON responses/events.\n";
+                std::cout
+                    << "sqrctl [--patch file.json] [--render out.wav --seconds N --sample-rate 48000 "
+                       "--channels 2]\n       [--live [--capture] [--audio-in N] [--audio-out N] "
+                       "[--midi-in N] [--midi-out N] "
+                       "[--run-seconds N]] [--devices] [--vst3-list] [--dump]\nWithout --render/--dump, "
+                       "accept one JSON request per stdin line; emit JSON responses/events.\n"
+                       "  [--osc-port N [--osc-bind IPv4]] enables OSC UDP control (default 127.0.0.1).\n";
                 return 0;
             } else
                 throw std::runtime_error("Unknown option: " + arg);
         }
+        if (osc_bind_set && osc_port < 0)
+            throw std::runtime_error("--osc-bind requires --osc-port");
+        if (osc_port >= 0 && (!render.empty() || dump || list || list_vst3))
+            throw std::runtime_error("OSC requires an interactive or --run-seconds host session");
         if (list) {
             std::cout << NativeHost::devices().dump(2) << '\n';
             return 0;
@@ -170,11 +185,21 @@ int main(int argc, char** argv) {
             std::cerr << "Rendered " << render << '\n';
             return 0;
         }
+        if (live) engine.attach_osc_output(osc::make_output_host());
         if (live)
             host.start_audio(capture, audio_input, audio_output);
+        std::unique_ptr<osc::Receiver> osc_receiver;
+        if (osc_port >= 0) {
+            osc_receiver = std::make_unique<osc::Receiver>(
+                osc_bind, uint16_t(osc_port), live,
+                [&](const auto& method, const auto& params) { ask(engine, method, params, "@osc"); });
+            std::cerr << "OSC listening on udp://" << osc_bind << ':' << osc_receiver->port() << std::endl;
+        }
         if (run_seconds > 0) {
             const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(run_seconds);
             while (std::chrono::steady_clock::now() < end) {
+                if (osc_receiver)
+                    osc_receiver->poll();
                 host.service();
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
@@ -202,6 +227,8 @@ int main(int argc, char** argv) {
             }
             for (const auto& line : pending)
                 engine.submit_text("cli", line);
+            if (osc_receiver)
+                osc_receiver->poll();
             host.service();
             Json response;
             while (engine.poll("cli", response))

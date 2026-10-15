@@ -183,6 +183,7 @@ struct ParameterRuntime {
     uint64_t key{}, target_revision{};
     float authored{}, current{}, target{};
     std::array<float, render_quantum> values{};
+    bool immediate{}; // Discrete external-control defaults must reach exact zero/integers.
 };
 // Observers refer to existing compiled buffers; they never add DSP operations.
 struct ProbeSpec {
@@ -223,6 +224,22 @@ struct NativePluginRuntime {
     std::array<float, 2 * render_quantum> output{};
     uint64_t rendered_frame{UINT64_MAX};
 };
+// Native control sinks observe root buffers without performing network I/O.
+struct OscOutputSpec {
+    uint64_t key{};
+    std::vector<uint32_t> values;
+    uint32_t trigger{}, interval{800};
+    bool triggered{};
+};
+struct OscOutputRuntime {
+    uint64_t next_frame{};
+    bool high{};
+};
+struct OscOutputEvent {
+    uint64_t key{}, frame{};
+    uint32_t count{};
+    std::array<float, max_channels> values{};
+};
 struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
@@ -238,6 +255,7 @@ struct PlanSpec {
     std::vector<WavetableSpec> wavetables;
     std::vector<ProbeSpec> probes;
     std::vector<NativePluginSpec> native_plugins; // Never serialized to WASM/tiny plans.
+    std::vector<OscOutputSpec> osc_outputs; // Native sinks; omitted from portable render plans.
     uint32_t implicit_adds{};
 };
 enum class EventKind : uint32_t {
@@ -402,6 +420,7 @@ struct PreparedPlan {
     std::array<float, 4097> sine_table{};
     std::vector<WavetableRuntime> wavetable_banks;
     std::vector<NativePluginRuntime> native_plugins;
+    std::vector<OscOutputRuntime> osc_outputs;
     explicit PreparedPlan(PlanSpec input, bool share_work = true);
     PreparedPlan(const PreparedPlan&) = delete;
     PreparedPlan& operator=(const PreparedPlan&) = delete;
@@ -410,6 +429,12 @@ struct PreparedPlan {
 class Monitor;
 class Renderer {
     std::unique_ptr<Monitor> monitor_;
+    struct OscQueues {
+        SpscQueue<OscOutputEvent, 1024> values, triggers;
+        std::atomic<uint64_t> dropped{};
+    };
+    std::unique_ptr<OscQueues> osc_;
+    void capture_osc(uint32_t frames) noexcept;
     std::atomic<PreparedPlan*> pending_{};
     std::atomic<PreparedPlan*> retired_{};
     PreparedPlan* active_{};
@@ -465,6 +490,9 @@ class Renderer {
     void submit(std::unique_ptr<PreparedPlan> plan); // One control producer.
     void collect();                                  // One control producer.
     Monitor& monitor() { return *monitor_; } // Control thread only.
+    void enable_osc_output(); // Host setup only, before starting process().
+    bool poll_osc_output(OscOutputEvent& event, bool triggered) noexcept;
+    uint64_t osc_output_dropped() const noexcept;
     bool enqueue(const Event&) noexcept;
     uint32_t event_capacity() const noexcept {
         return incoming_.free();

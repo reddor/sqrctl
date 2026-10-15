@@ -9,6 +9,7 @@ import { NodeSettings } from './NodeSettings';
 import { WavetableEditor } from './WavetableEditor';
 import { Vst3Properties } from './Vst3Properties';
 import { MidiProperties } from './MidiProperties';
+import { OscOutputProperties } from './OscOutputProperties';
 import { ConnectionInspector } from './ConnectionInspector';
 import { MixerRouting } from './Mixer';
 import { mixerControlIsMono, mixerName } from '../editor/mixer';
@@ -94,24 +95,29 @@ export function Properties() {
       {node.type === 'resonator.string.stiff' && <p className="muted">Stiffness stretches upper partials while compensating fundamental tuning. Pickup changes harmonic cancellations from near the bridge (0.02) toward the middle (0.5). Feed external excitation for struck or sustained textures.</p>}
       {['automation', 'sequencer'].includes(node.type) && <div className="prop-section"><button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>Open {node.type === 'automation' ? 'automation' : 'piano roll'} editor ↗</button><p className="muted">Double-click the node to edit its {node.type === 'automation' ? 'curve' : 'notes'}. Changes sync live while you edit.</p></div>}
       {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
+      {node.type === 'osc.output' && <OscOutputProperties key={`osc-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}
       {descriptor?.inputs.some((p) => p.kind === 'signal') && (
         <div className="prop-section">
           <div className="section-title">Parameters</div>
-          <p className="muted stereo-hint">Ctrl: left · Alt: right · Drag: both<br />Ctrl+Alt-click: mono (keeps left)</p>
+          {node.type !== 'osc.output' && <p className="muted stereo-hint">Ctrl: left · Alt: right · Drag: both<br />Ctrl+Alt-click: mono (keeps left)</p>}
           {descriptor.inputs
             .filter((p) => p.kind === 'signal')
             .map((port) => {
               const values = node.parameters[port.id] ?? port.default ?? [0];
               return (
                 <div key={`${node.id}/${port.id}`} className="parameter-card">
-                  <div className="section-heading"><h4>{port.label ?? port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) && !(node.type === 'vst3' && port.id !== 'in') ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
+                  <div className="section-heading"><h4>{port.label ?? port.id}</h4>{node.type === 'osc.output' && port.id === 'value' ?
+                    <select aria-label="OSC value arguments" title="Stored arguments; a connected signal supplies its own channel count" value={values.length}
+                      onChange={event => void setParameter(node.id, port.id, Array.from({ length: Number(event.target.value) }, (_, i) => values[i] ?? 0))}>
+                      {Array.from({ length: 32 }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i ? 'arguments' : 'argument'}</option>)}
+                    </select> : values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) && !(node.type === 'vst3' && port.id !== 'in') && node.type !== 'osc.output' ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}
                   {values.map((v, i) => (
                     <div className="prop-row" key={i}>
-                      <span className="label">{values.length === 2 ? i === 0 ? 'Left' : 'Right' : values.length > 1 ? `Channel ${i + 1}` : 'Value'}</span>
+                      <span className="label">{node.type === 'osc.output' && port.id === 'value' ? `Arg ${i + 1}` : values.length === 2 ? i === 0 ? 'Left' : 'Right' : values.length > 1 ? `Channel ${i + 1}` : 'Value'}</span>
                       <ParameterNumber
                         value={v} label={`${port.label ?? port.id} value${values.length > 1 ? ` channel ${i + 1}` : ''}`}
                         onCommit={(value) => {

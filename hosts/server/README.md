@@ -42,6 +42,16 @@ master BPM are shared; playback, seek, panic, MIDI performance and meters are
 local to each browser. With `--live`, the native server handles playback.
 Browser audio requires localhost or HTTPS, and starts from a user gesture.
 
+Add `--osc-port 9000` for [OSC UDP control](../../docs/osc.md) of parameters,
+tempo and native transport. The OSC listener defaults to localhost independently
+of HTTP `--bind`; `--osc-bind 0.0.0.0` explicitly permits trusted LAN controllers.
+Parameter edits are shared with connected editors. Transport requires native
+playback (`--live` or `--capture`). OSC is disabled by default and adds no web/WASM
+dependency.
+For outgoing control, add an `osc.output` node in the editor, configure its
+destination, and enable it. Sending requires `--live` or `--capture` but does not
+require `--osc-port`; that flag only enables incoming OSC control.
+
 `SQRCTL_BUILD_WEB=ON` runs `npm ci` when the package manifests change, then builds
 the editor into `<build-directory>/web`. Dependencies and npm cache are local to
 the checkout/build; subsequent builds are incremental. It does not overwrite the
@@ -81,6 +91,8 @@ the Vite workflow described in `web/README.md`.
 - `--port N`: HTTP and WebSocket port, default 8080; 0 chooses an available port.
 - `--webroot DIR`: directory containing `index.html` and its assets.
 - `--mcp`: enable the loopback-only MCP endpoint at `/mcp`; editor assets are optional in this mode.
+- `--osc-port N`: enable OSC UDP input; 0 chooses an available port. Editor assets are optional.
+- `--osc-bind IPv4`: OSC listen address, default `127.0.0.1`; requires `--osc-port`.
 - `--live`: render and play audio on the server. Without audio flags the server
   is control-only; connecting over WebSocket does not stream audio to the browser.
 - `--devices`: enumerate miniaudio playback/capture devices without starting a server.
@@ -196,8 +208,10 @@ deployment design. The existing editor routes retain their LAN behavior.
 ## VST3 plugins (Windows)
 
 Windows live servers also support [VST3 plugin nodes](../../docs/vst3.md), with
-plugin discovery and parameter controls in the browser. Build the updated web
-editor to use them. Custom native editor streaming is not included.
+plugin discovery and parameter controls in the browser. **Open plugin UI** streams
+the custom native editor at up to 30 fps with mouse and keyboard control. The
+full-resolution JPEG stream favors image quality on a LAN. Build the updated web
+editor to use it; see the VST3 guide for capture and popup-window limitations.
 
 ## Native MIDI
 

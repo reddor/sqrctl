@@ -13,6 +13,7 @@ const CATEGORIES: Record<string, Category> = {
   voice: { name: 'Voice', color: '#e0b34f' },
   io: { name: 'Audio I/O', color: '#c98bff' },
   midi: { name: 'MIDI', color: '#e0759b' },
+  osc: { name: 'OSC', color: '#a5b8ff' },
   sequence: { name: 'Sequencing', color: '#d0734f' },
   modulation: { name: 'Modulation', color: '#c5a4ec' },
   dynamics: { name: 'Dynamics', color: '#e39c67' },
@@ -20,6 +21,7 @@ const CATEGORIES: Record<string, Category> = {
 };
 
 export const categoryOf = (type: string): Category => {
+  if (type === 'osc.output') return CATEGORIES.osc;
   if (type === 'vst3') return CATEGORIES.effects;
   if (['noise.color', 'noise.dust', 'resonator.string.stiff'].includes(type)) return CATEGORIES.sources;
   if (type === 'envelope.percussive') return CATEGORIES.voice;

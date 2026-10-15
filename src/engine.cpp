@@ -29,7 +29,7 @@ std::string method(const Json& r) {
 }
 bool local_method(const std::string& m) {
     return m == "hello" || m == "types" || m == "snapshot" || m == "subscribe" || m == "unsubscribe" ||
-           m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read";
+           m == "status" || m == "plan" || m == "asset.put" || m == "monitor.read" || m == "osc.output.status";
 }
 bool local_performance(const std::string& m) {
     return m == "transport" || m == "midi.send" || m == "midi.note" || m == "midi.control" || m == "parameter.schedule" ||
@@ -135,6 +135,12 @@ Engine::Engine(EngineConfig config) : config_(config) {
 Engine::~Engine() {
     // Plugin instances must release their module/controller while the host is alive.
     renderer_.reset();
+}
+void Engine::attach_osc_output(std::unique_ptr<OscOutputHost> host) {
+    if (!renderer_ || config_.follower || !host || osc_output_)
+        throw Error("unavailable", "OSC output requires an unattached native renderer");
+    renderer_->enable_osc_output();
+    osc_output_ = std::move(host);
 }
 void Engine::prepare_plugins(PlanSpec& spec, const Document& doc) {
     if (spec.native_plugins.empty()) return;
@@ -321,9 +327,16 @@ Json Engine::execute(const std::string& session, const Json& request) {
         if (!native_plugins_) throw Error("unavailable", "VST3 requires a native Windows engine with audio rendering enabled");
         return m == "vst3.list" ? native_plugins_->list() : native_plugins_->describe(p.at("id"));
     }
+    if (m.starts_with("vst3.editor.")) {
+        if (!native_plugins_) throw Error("unavailable", "VST3 editors require a native Windows audio engine");
+        if ((take_state == "pending" || take_state == "recording" || take_state == "finishing") && m == "vst3.editor.input")
+            throw Error("recording", "Finish recording before editing plugin parameters");
+        return native_plugins_->editor(session, m.substr(12), p, document_);
+    }
     if (m == "hello")
         return {{"protocol", 1},
-                {"plugins", {{"vst3", native_plugins_ != nullptr}}},
+                {"osc", {{"output", osc_output_ != nullptr}}},
+                {"plugins", {{"vst3", native_plugins_ != nullptr}, {"vst3Editor", native_plugins_ != nullptr}}},
                 {"audio", {{"live", renderer_ != nullptr}}},
                 {"presetFormats", {1}},
                 {"role", config_.follower ? "slave" : "master"},
@@ -383,6 +396,10 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 {"synchronized", config_.follower ? synchronized_ : true}};
     if (m == "plan")
         return last_plan_;
+    if (m == "osc.output.status") {
+        if (osc_output_) return osc_output_->status(document_, *renderer_);
+        return {{"available", false}, {"reason", "OSC output requires a live native host."}};
+    }
     if (m == "monitor.read")
         return monitor_read(renderer_.get(), p, session);
     if (m == "subscribe") {
@@ -809,7 +826,8 @@ void Engine::submit(const std::string& session, const Json& request) {
     bool cache_response = true;
     try {
         const auto m = method(request);
-        cache_response = m != "monitor.read"; // Live samples must not fill the mutation replay cache.
+        // Large live images and transient input must not evict mutation replay records.
+        cache_response = m != "monitor.read" && m != "osc.output.status" && !m.starts_with("vst3.editor.");
         if (m == "session.close")
             throw Error("invalid_method", "Sessions are closed by their host");
         id = request.at("requestId");
@@ -924,10 +942,17 @@ void Engine::midi_output_panic() {
             send(owner, {{"v", 1}, {"kind", "event"}, {"event", "midi.panic"}});
 }
 void Engine::service() {
-    if (native_plugins_) native_plugins_->service();
+    if (native_plugins_) {
+        const auto operations = native_plugins_->service(document_);
+        if (!operations.empty()) try {
+            execute("@vst3-editor", {{"method", "transaction"}, {"v", 1}, {"kind", "request"},
+                {"requestId", "editor-edit"}, {"params", {{"operations", operations}}}});
+        } catch (const std::exception& error) { native_plugins_->edit_error(error.what()); }
+    }
     if (!renderer_)
         return;
     renderer_->collect();
+    if (osc_output_) osc_output_->service(document_, *renderer_);
     PerformanceEvent performance_event;
     for (uint32_t count = 0; count < max_events && renderer_->poll_performance(performance_event); ++count)
         performance_output(performance_event);
@@ -947,6 +972,7 @@ void Engine::service() {
 }
 #include "sequence_engine.inc"
 void Engine::disconnect(const std::string& session) {
+    if (native_plugins_) native_plugins_->disconnect(session);
     if (const auto found = sessions_.find(session); found != sessions_.end()) {
         const auto controls = found->second.control_targets;
         for (const auto& [id, incarnation] : controls) {

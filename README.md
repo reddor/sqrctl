@@ -97,6 +97,13 @@ With a live server, add a `vst3` node in the browser to choose an installed
 plugin, route stereo audio/MIDI and automate its parameters. The native CLI
 supports offline rendering of these patches and `--vst3-list` discovery.
 
+Both native hosts accept opt-in [OSC UDP control](docs/osc.md) for parameters,
+tempo and native transport. Add `--osc-port 9000` to enable a localhost listener,
+or explicitly use `--osc-bind 0.0.0.0` for a trusted LAN controller. Parameter
+edits also appear in connected browser editors; standalone WASM has no UDP listener.
+The `osc.output` node sends patch signals to other OSC software through a live
+native host, with continuous or triggered sending and an editor configuration panel.
+
 With an activated Emscripten SDK:
 
 ```sh
@@ -294,6 +301,7 @@ Core node types include:
 | Math and effects | `add`, `multiply`, `gain`, `clip`, `filter` (one-pole lowpass), `filter.svf` (resonant lowpass/highpass/bandpass/notch), `delay`, `feedback` |
 | Voice control | `note` (pitch/gate/velocity), `envelope` (exponential AR), `adsr` (linear stages) |
 | Channels and I/O | `channel.map`, `channel.merge`, `channel.sum`, `audio.input`, `audio.output` |
+| External control | `osc.output` (native UDP; continuous or triggered, 1–32 arguments) |
 | MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `automation` |
 
 `sequencer` has MIDI `in` and `out` ports. Connect a keyboard to `in` and an instrument to `out` for live monitoring and note recording. Its pattern bank is shared by the global **Live** and **Arrange** workspaces:

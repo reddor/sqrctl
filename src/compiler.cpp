@@ -174,6 +174,7 @@ class Builder {
                 op.kernel = n.data.value("immutable", false) ? Kernel::constant : Kernel::parameter;
                 op.value = values[c];
                 op.key = parameter_key(n, port, c);
+                if (n.type == "osc.output") op.arg = 1;
                 result.push_back(emit(op));
             }
         } else {
@@ -280,6 +281,15 @@ class Builder {
                     auto signal = input(n, "p" + std::to_string(pid));
                     if (signal.size() != 1) throw Error("invalid_plugin", "VST3 parameter inputs must be mono");
                     plugin.parameters.emplace_back(pid, signal[0]);
+                }
+                const auto editor_values = n.data.value("parameterValues", Json::object());
+                for (const auto& [key, value] : editor_values.items()) {
+                    const auto pid = uint32_t(std::stoull(key));
+                    if (std::none_of(plugin.parameters.begin(), plugin.parameters.end(),
+                                     [pid](const auto& p) { return p.first == pid; })) {
+                        Op op; op.kernel = Kernel::constant; op.value = value.get<float>();
+                        plugin.parameters.emplace_back(pid, emit(op));
+                    }
                 }
                 const auto index = uint32_t(plan.native_plugins.size());
                 plan.native_plugins.push_back(std::move(plugin));
@@ -684,6 +694,14 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
     // Building them also validates hidden routes in disconnected parts of the graph.
     for (const auto& [id, n] : d.nodes)
         if (n.type.starts_with("mixer.") || n.type == "vst3") (void)b.output(id, "out");
+    for (const auto& [id, n] : d.nodes) {
+        if (n.type != "osc.output" || !n.data.value("enabled", false)) continue;
+        if (p.osc_outputs.size() >= 64) throw Error("capacity", "At most 64 enabled OSC outputs are supported");
+        const auto trigger = b.input(n, "trigger");
+        if (trigger.size() != 1) throw Error("invalid_graph", "OSC trigger must be mono");
+        p.osc_outputs.push_back({osc_output_key(n), b.input(n, "value"), trigger[0],
+            uint32_t(std::ceil(sr / n.data.value("rate", 60.0))), n.data.value("mode", std::string("continuous")) == "trigger"});
+    }
     b.finish_feedback();
     b.probes();
     p.root = std::move(b.program);
@@ -762,6 +780,7 @@ Json describe_plan(const PlanSpec& p, bool share_work) {
             {"implicitAdds", p.implicit_adds},
             {"instruments", p.instruments.size()},
             {"nativePlugins", p.native_plugins.size()},
+            {"oscOutputs", p.osc_outputs.size()},
             {"midiRoutes", p.routes.size()},
             {"automationLanes", p.automation.size()},
             {"sharedParameters", shared},

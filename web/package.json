@@ -14,6 +14,7 @@
     "test:ws": "node scripts/remote-browser-test.cjs",
     "test:server": "node scripts/native-server-browser-test.cjs",
     "test:vst3": "node scripts/vst3-browser-test.cjs",
+    "test:osc": "node scripts/osc-browser-test.cjs",
     "test:follower": "node scripts/follower-browser-test.cjs",
     "test:browser": "node scripts/browser-test.cjs",
     "test:menu": "node scripts/main-menu-browser-test.cjs",

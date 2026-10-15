@@ -1,16 +1,91 @@
 // A real VST3 DLL exercising factory discovery, component/controller lifecycle,
 // bus negotiation, state, parameter changes, MIDI and transport across the ABI.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 #include "../hosts/vst3/support.hpp"
+#include "pluginterfaces/gui/iplugview.h"
+#include "pluginterfaces/base/keycodes.h"
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 using namespace sqrctl::vst3;
 namespace {
 DECLARE_UID(effect_id, 0x12345678, 0x12345678, 0x12345678, 0x12345670)
 DECLARE_UID(instrument_id, 0x12345678, 0x12345678, 0x12345678, 0x12345671)
 DECLARE_UID(controller_id, 0x12345678, 0x12345678, 0x12345678, 0x12345672)
+class View final : public IPlugView {
+    uint32 refs{1}; HWND window{}; WNDPROC original{}; IPlugFrame* frame{};
+    ViewRect size{0, 0, 480, 240};
+    std::function<double()> value;
+    std::function<void(double)> edit;
+    static LRESULT CALLBACK procedure(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
+        auto* self = reinterpret_cast<View*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (!self) return DefWindowProcW(hwnd, message, w, l);
+        if (message == WM_PAINT || message == WM_PRINTCLIENT) {
+            PAINTSTRUCT paint{}; HDC dc = message == WM_PAINT ? BeginPaint(hwnd, &paint) : reinterpret_cast<HDC>(w);
+            RECT area{}; GetClientRect(hwnd, &area); auto brush = CreateSolidBrush(RGB(24, 32, 48));
+            FillRect(dc, &area, brush); DeleteObject(brush);
+            area.right = LONG(self->value() * self->size.getWidth()); area.top = 80; area.bottom = 160;
+            brush = CreateSolidBrush(RGB(40, 190, 140)); FillRect(dc, &area, brush); DeleteObject(brush);
+            SetTextColor(dc, RGB(255, 255, 255)); SetBkMode(dc, TRANSPARENT);
+            const auto label = std::wstring(L"SQRCTL native VST3 fixture — Gain ") + std::to_wstring(self->value());
+            TextOutW(dc, 12, 24, label.c_str(), int(label.size()));
+            if (message == WM_PAINT) EndPaint(hwnd, &paint);
+            return 0;
+        }
+        if (message == WM_LBUTTONDOWN || (message == WM_MOUSEMOVE && (w & MK_LBUTTON))) {
+            self->edit(std::clamp(double(short(LOWORD(l))) / self->size.getWidth(), 0.0, 1.0));
+            InvalidateRect(hwnd, nullptr, FALSE); return 0;
+        }
+        if (message == WM_MOUSEWHEEL) {
+            self->edit(std::clamp(self->value() + double(short(HIWORD(w))) / 1200, 0.0, 1.0));
+            InvalidateRect(hwnd, nullptr, FALSE); return 0;
+        }
+        return CallWindowProcW(self->original, hwnd, message, w, l);
+    }
+  public:
+    View(std::function<double()> get, std::function<void(double)> set) : value(std::move(get)), edit(std::move(set)) {}
+    ~View() { if (window || frame) std::abort(); }
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override { const auto n = --refs; if (!n) delete this; return n; }
+    tresult PLUGIN_API queryInterface(const TUID id, void** object) override {
+        *object = nullptr; if (!equal(id, IPlugView_iid) && !equal(id, FUnknown_iid)) return kNoInterface;
+        *object = static_cast<IPlugView*>(this); addRef(); return kResultOk;
+    }
+    tresult PLUGIN_API isPlatformTypeSupported(FIDString type) override { return std::strcmp(type, kPlatformTypeHWND) == 0 ? kResultTrue : kResultFalse; }
+    tresult PLUGIN_API attached(void* parent, FIDString type) override {
+        if (!frame || isPlatformTypeSupported(type) != kResultTrue) return kResultFalse;
+        window = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, size.right, size.bottom,
+            static_cast<HWND>(parent), nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!window) return kResultFalse;
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+        original = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(procedure)));
+        return kResultOk;
+    }
+    tresult PLUGIN_API removed() override { DestroyWindow(window); window = nullptr; return kResultOk; }
+    tresult PLUGIN_API onWheel(float distance) override { edit(std::clamp(value() + distance * .1, 0.0, 1.0)); return kResultTrue; }
+    tresult PLUGIN_API onKeyDown(char16 key, int16 code, int16) override {
+        if (key == u'r' && frame) { ViewRect next{0, 0, 640, 320}; return frame->resizeView(this, &next); }
+        if (code != KEY_UP && code != KEY_DOWN) return kResultFalse;
+        edit(std::clamp(value() + (code == KEY_UP ? .1 : -.1), 0.0, 1.0));
+        InvalidateRect(window, nullptr, FALSE); return kResultTrue;
+    }
+    tresult PLUGIN_API onKeyUp(char16, int16, int16) override { return kResultTrue; }
+    tresult PLUGIN_API getSize(ViewRect* rect) override { *rect = size; return kResultOk; }
+    tresult PLUGIN_API onSize(ViewRect* rect) override {
+        size = *rect; if (window) SetWindowPos(window, nullptr, 0, 0, size.right, size.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
+        return kResultOk;
+    }
+    tresult PLUGIN_API onFocus(TBool) override { return kResultOk; }
+    tresult PLUGIN_API setFrame(IPlugFrame* next) override { if (frame) frame->release(); frame = next; if (frame) frame->addRef(); return kResultOk; }
+    tresult PLUGIN_API canResize() override { return kResultTrue; }
+    tresult PLUGIN_API checkSizeConstraint(ViewRect*) override { return kResultTrue; }
+};
 class Plugin final : public IComponent, public IAudioProcessor, public IEditController, public IMidiMapping, public IConnectionPoint {
     std::atomic<uint32> refs{1}; bool instrument{}, controller_only{}, initialized{}, active{}, processing{}, gate{};
     double gain{.5}; int32 block{}; float held{};
+    double controller_gain{.5}; IComponentHandler* handler{};
     IConnectionPoint* peer{};
   public:
     explicit Plugin(bool synth, bool control = false) : instrument(synth), controller_only(control) {}
@@ -51,7 +126,8 @@ class Plugin final : public IComponent, public IAudioProcessor, public IEditCont
     tresult PLUGIN_API activateBus(MediaType, BusDirection, int32, TBool) override { return kResultOk; }
     tresult PLUGIN_API setActive(TBool value) override { if (!initialized || (value && !block)) return kResultFalse; active = value; return kResultOk; }
     tresult PLUGIN_API setState(IBStream* stream) override {
-        int32 read{}; return stream->read(&gain, sizeof(gain), &read) == kResultOk && read == sizeof(gain) ? kResultOk : kResultFalse;
+        int32 read{}; const auto result = stream->read(&gain, sizeof(gain), &read);
+        controller_gain = gain; return result == kResultOk && read == sizeof(gain) ? kResultOk : kResultFalse;
     }
     tresult PLUGIN_API getState(IBStream* stream) override { return stream->write(&gain, sizeof(gain), nullptr); }
     tresult PLUGIN_API setBusArrangements(SpeakerArrangement*, int32 in, SpeakerArrangement* out, int32 outs) override {
@@ -92,10 +168,18 @@ class Plugin final : public IComponent, public IAudioProcessor, public IEditCont
     tresult PLUGIN_API getParamValueByString(ParamID, TChar*, ParamValue&) override { return kNotImplemented; }
     ParamValue PLUGIN_API normalizedParamToPlain(ParamID, ParamValue value) override { return value; }
     ParamValue PLUGIN_API plainParamToNormalized(ParamID, ParamValue value) override { return value; }
-    ParamValue PLUGIN_API getParamNormalized(ParamID) override { return gain; }
-    tresult PLUGIN_API setParamNormalized(ParamID, ParamValue value) override { gain = value; return kResultOk; }
-    tresult PLUGIN_API setComponentHandler(IComponentHandler*) override { return kResultOk; }
-    IPlugView* PLUGIN_API createView(FIDString) override { return nullptr; }
+    ParamValue PLUGIN_API getParamNormalized(ParamID) override { return controller_gain; }
+    tresult PLUGIN_API setParamNormalized(ParamID, ParamValue value) override { controller_gain = value; return kResultOk; }
+    tresult PLUGIN_API setComponentHandler(IComponentHandler* next) override {
+        if (handler) handler->release(); handler = next; if (handler) handler->addRef(); return kResultOk;
+    }
+    IPlugView* PLUGIN_API createView(FIDString name) override {
+        if (instrument || std::strcmp(name, ViewType::kEditor)) return nullptr;
+        return new View([this] { return controller_gain; }, [this](double value) {
+            controller_gain = value;
+            if (handler) { handler->beginEdit(7); handler->performEdit(7, value); handler->endEdit(7); }
+        });
+    }
     tresult PLUGIN_API getMidiControllerAssignment(int32, int16, CtrlNumber cc, ParamID& id) override {
         if (cc != 1) return kResultFalse; id = 7; return kResultOk;
     }

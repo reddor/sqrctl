@@ -1,5 +1,6 @@
 #include "sqrctl/engine.hpp"
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <functional>
 
@@ -81,6 +82,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("note", {}, {signal("pitch"), signal("gate"), signal("velocity")});
         add("audio.input", {}, {signal("out")});
         add("audio.output", {signal("in")}, {});
+        add("osc.output", {signal("value"), signal("trigger")}, {});
         add("vst3", {signal("in", {0, 0}), midi_port("midi")}, {signal("out")});
         add("master", {signal("audio"), signal("bpm", {120})}, {});
         add("mixer.sum", {signal("in"), signal("gain", {1}), signal("mute")}, {signal("out")});
@@ -107,6 +109,9 @@ const std::map<std::string, Descriptor>& registry() {
     return result;
 }
 Sequence compile_sequence_bank(const Node&);
+uint64_t osc_output_key(const Node& node) {
+    return stable_key(node.id + ":" + std::to_string(node.incarnation) + ":" + node.data.dump());
+}
 Automation compile_automation_bank(const Node&);
 Sequence compile_sequence(const Node& n) {
     if (n.data.contains("patterns"))
@@ -387,6 +392,15 @@ void Document::validate(bool allow_unknown) const {
             }
             require(n.data.value("stateHex", Json("")).is_string() &&
                         n.data.value("stateHex", std::string()).size() <= 512 * 1024, "Invalid VST3 state");
+            const auto saved = n.data.value("parameterValues", Json::object());
+            require(saved.is_object() && saved.size() <= 16384, "Invalid VST3 editor parameter values");
+            for (const auto& [id, value] : saved.items()) {
+                require(!id.empty() && id.size() <= 10 && id.find_first_not_of("0123456789") == std::string::npos &&
+                            std::stoull(id) <= UINT32_MAX && std::to_string(std::stoull(id)) == id,
+                        "Invalid VST3 editor parameter ID");
+                require(value.is_number() && std::isfinite(value.get<double>()) && value >= 0 && value <= 1,
+                        "VST3 editor values must be normalized (0..1)");
+            }
         }
         if (n.type == "master") {
             require(id == "master" && n.parent == "root", "Master must be the permanent root master node");
@@ -448,6 +462,37 @@ void Document::validate(bool allow_unknown) const {
             const double bend_range = n.data.value("pitchBendRange", 2.0);
             require(std::isfinite(bend_range) && bend_range >= 0 && bend_range <= 96,
                     "Pitch bend range must be 0..96 semitones");
+        }
+        if (n.type == "osc.output") {
+            require(n.data.value("enabled", Json(false)).is_boolean(), "OSC enabled must be boolean");
+            const auto host = n.data.value("host", std::string("127.0.0.1"));
+            size_t begin = 0;
+            for (unsigned part = 0; part < 4; ++part) {
+                const auto end = part == 3 ? host.size() : host.find('.', begin);
+                require(end != std::string::npos && end > begin && end - begin <= 3, "OSC host must be a numeric IPv4 address");
+                unsigned octet = 0;
+                const auto parsed = std::from_chars(host.data() + begin, host.data() + end, octet);
+                require(parsed.ec == std::errc{} && parsed.ptr == host.data() + end && octet <= 255 &&
+                        (end - begin == 1 || host[begin] != '0'), "OSC host must be a numeric IPv4 address");
+                begin = end + 1;
+            }
+            const auto port = n.data.value("port", Json(9001));
+            require(port.is_number_integer() && port >= 1 && port <= 65535, "OSC port must be 1..65535");
+            const auto address = n.data.value("address", std::string("/value"));
+            require(address.size() >= 2 && address.size() <= 256 && address.front() == '/' &&
+                    address.back() != '/' && address.find("//") == std::string::npos &&
+                    address.find_first_of(" #*,?[]{}") == std::string::npos &&
+                    std::all_of(address.begin(), address.end(), [](unsigned char c) { return c >= 33 && c <= 126; }),
+                    "OSC address must be an exact path such as /synth/cutoff");
+            const auto mode = n.data.value("mode", std::string("continuous"));
+            require(mode == "continuous" || mode == "trigger", "OSC mode must be continuous or trigger");
+            const auto format = n.data.value("format", std::string("float"));
+            require(format == "float" || format == "int" || format == "bool", "OSC format must be float, int or bool");
+            const auto rate = n.data.value("rate", 60.0);
+            require(std::isfinite(rate) && rate >= 1 && rate <= 240, "OSC rate must be 1..240 Hz");
+            require(values(n, Port{"trigger", "signal", {0}}).size() == 1, "OSC trigger must be mono");
+            for (auto parent = n.parent; !parent.empty(); parent = nodes.at(parent).parent)
+                require(nodes.at(parent).type != "instrument", "OSC outputs must be outside instruments");
         }
         if (n.type == "vst3")
             for (auto parent = n.parent; !parent.empty(); parent = nodes.at(parent).parent)

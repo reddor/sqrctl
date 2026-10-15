@@ -56,6 +56,15 @@ struct Document {
     Json apply(const Json& operations, const std::string& session);
 };
 using Assets = std::map<std::string, std::vector<float>>;
+uint64_t osc_output_key(const Node&);
+class OscOutputHost {
+  public:
+    virtual ~OscOutputHost() = default;
+    virtual void service(const Document&, Renderer&) = 0;
+    virtual Json status(const Document&, const Renderer&) const = 0;
+};
+// Native C++ host adapter for an engine created with sqr_create().
+void attach_osc_output(void* handle, std::unique_ptr<OscOutputHost> host);
 Automation compile_automation(const Node&);
 PlanSpec compile(const Document&, float sample_rate = 48000, bool optimize = true, const Assets& assets = {});
 Json describe_plan(const PlanSpec&, bool share_work = true);
@@ -91,6 +100,7 @@ class Engine {
     Document document_;
     std::unique_ptr<Renderer> renderer_;
     std::unique_ptr<NativePlugins> native_plugins_;
+    std::unique_ptr<OscOutputHost> osc_output_;
     std::map<std::string, Session> sessions_;
     std::string epoch_;
     std::string upstream_epoch_;
@@ -134,6 +144,7 @@ class Engine {
     bool poll(const std::string& session, Json&);
     void disconnect(const std::string& session);
     void service();
+    void attach_osc_output(std::unique_ptr<OscOutputHost> host); // Before audio starts.
     // Host-only return path for a renderer on another thread/process (e.g. WASM).
     void midi_output(uint64_t source, uint64_t frame, uint32_t data);
     void midi_output_panic();

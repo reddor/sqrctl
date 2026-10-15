@@ -16,7 +16,7 @@ bool group(const Node& n) {
     return n.type == "group" || n.type == "instrument";
 }
 bool hardware(const std::string& t) {
-    return t == "master" || t == "mixer.sum" || t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output";
+    return t == "master" || t == "mixer.sum" || t == "audio.input" || t == "audio.output" || t == "midi.input" || t == "midi.output" || t == "osc.output";
 }
 bool outside_instrument(const std::string& t) {
     return t == "instrument" || t == "mixer.channel" || t == "mixer.sendto" ||

@@ -14,24 +14,25 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
   const current = draft ?? values;
   const range = sliderRange(node, port);
   const curved = !!range.scale && range.scale !== 'linear';
-  const mono = (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id) || (node.type === 'vst3' && port.id !== 'in');
+  const osc = node.type === 'osc.output';
+  const mono = (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id) || (node.type === 'vst3' && port.id !== 'in') || (node.type === 'osc.output' && port.id === 'trigger');
   const change = (next: number[]) => {
     immediate.current = next; setDraft(next);
     const version = ++latest.current;
     void setParameter(node.id, port.id, next).then(() => { if (version === latest.current) { immediate.current = null; setDraft(null); } });
   };
-  const hint = mono ? node.type === 'master' ? 'Master tempo in beats per minute' : 'Shared channel control' : 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
+  const hint = osc ? port.id === 'trigger' ? 'A rising edge above zero sends an OSC message' : 'Each channel is one OSC argument' : mono ? node.type === 'master' ? 'Master tempo in beats per minute' : 'Shared channel control' : 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
   return <span className="parameter-sliders nodrag nopan nowheel" title={hint} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
     {current.map((value, channel) => <span className="slider-wrap" key={channel}>
-      {current.length > 1 && <span className="chan">{current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}
+      {current.length > 1 && <span className="chan">{!osc && current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}
       <input className="slider nodrag nopan" type="range" min={curved ? 0 : range.min} max={curved ? 1 : range.max} step={curved ? 'any' : range.step}
         aria-label={`${port.label ?? port.id}${current.length > 1 ? ` channel ${channel + 1}` : ''}`} aria-valuetext={String(Number(value.toPrecision(6)))} title={`${port.label ?? port.id}: ${value} (${range.min} to ${range.max}, ${range.scale ?? 'linear'}) · ${hint}`}
         value={curved ? sliderPosition(value, range) : Math.max(range.min, Math.min(range.max, value))}
         onPointerDown={(e) => {
           useEditor.getState().beginGesture();
-          modifiers.current = { ctrl: e.ctrlKey, alt: e.altKey, collapse: e.ctrlKey && e.altKey && current.length <= 2 };
+          modifiers.current = { ctrl: e.ctrlKey, alt: e.altKey, collapse: !osc && e.ctrlKey && e.altKey && current.length <= 2 };
           if (modifiers.current.collapse) { e.preventDefault(); change([current[0]]); useEditor.getState().endGesture(); }
-          else if (!mono && current.length === 1 && (e.ctrlKey || e.altKey)) change([current[0], current[0]]);
+          else if (!mono && !osc && current.length === 1 && (e.ctrlKey || e.altKey)) change([current[0], current[0]]);
         }}
         onPointerMove={(e) => { if (e.buttons) { modifiers.current.ctrl = e.ctrlKey; modifiers.current.alt = e.altKey; } }}
         onPointerUp={() => { modifiers.current.collapse = false; useEditor.getState().endGesture(); }}
@@ -42,14 +43,16 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
           if (curved) {
             const values = immediate.current ?? current;
             const next = sliderKeyValue(values[channel], e.key, range);
-            if (next !== undefined) { e.preventDefault(); change(editSliderValues(values, next, channel, !mono && e.ctrlKey, !mono && e.altKey, range)); }
+            if (next !== undefined) { e.preventDefault(); change(osc ? values.map((v, i) => i === channel ? next : v) : editSliderValues(values, next, channel, !mono && e.ctrlKey, !mono && e.altKey, range)); }
           }
         }}
         onKeyUp={() => useEditor.getState().endGesture()}
         onBlur={() => useEditor.getState().endGesture()}
         onChange={(e) => {
           if (modifiers.current.collapse) return;
-          change(editSliderValues(immediate.current ?? current, curved ? sliderValue(Number(e.target.value), range) : Number(e.target.value), channel,
+          const value = curved ? sliderValue(Number(e.target.value), range) : Number(e.target.value);
+          const values = immediate.current ?? current;
+          change(osc ? values.map((v, i) => i === channel ? value : v) : editSliderValues(values, value, channel,
             !mono && modifiers.current.ctrl, !mono && modifiers.current.alt, range));
         }} />
       <span className="value" title={String(value)}>{Number(value.toPrecision(5))}</span>

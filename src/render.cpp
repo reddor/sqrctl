@@ -142,6 +142,15 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         }
     }
     native_plugins.resize(spec.native_plugins.size());
+    if (spec.osc_outputs.size() > 64) throw std::runtime_error("Too many OSC outputs");
+    for (const auto& output : spec.osc_outputs) {
+        if (!output.key || output.values.empty() || output.values.size() > max_channels ||
+            !output.interval || output.trigger >= spec.root.ops.size())
+            throw std::runtime_error("Invalid OSC output");
+        for (auto buffer : output.values)
+            if (buffer >= spec.root.ops.size()) throw std::runtime_error("Invalid OSC value buffer");
+    }
+    osc_outputs.resize(spec.osc_outputs.size());
     validate_program(spec.root, spec.instruments.size(), spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate, spec.native_plugins.size());
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
@@ -173,7 +182,7 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         for (uint32_t i = 0; i < program.ops.size(); ++i) {
             const auto& op = program.ops[i];
             if (op.kernel == Kernel::parameter)
-                parameters.push_back({op.key, spec.revision, op.value, op.value, op.value, {}});
+                parameters.push_back({op.key, spec.revision, op.value, op.value, op.value, {}, op.arg == 1});
             else
                 program.calls.push_back(i);
         }
@@ -562,6 +571,10 @@ void Renderer::activate() noexcept {
     if (!next)
         return;
     if (active_) {
+        for (size_t i = 0; i < next->spec.osc_outputs.size(); ++i)
+            for (size_t j = 0; j < active_->spec.osc_outputs.size(); ++j)
+                if (next->spec.osc_outputs[i].key == active_->spec.osc_outputs[j].key)
+                    next->osc_outputs[i] = active_->osc_outputs[j];
         // Sorted locations turn migration into bounded linear work, with vector swaps only.
         size_t a = 0, b = 0;
         while (a < active_->locations.size() && b < next->locations.size()) {
@@ -1046,6 +1059,7 @@ void Renderer::dispatch(const Event& e) noexcept {
 void Renderer::render_parameters(uint32_t frames) noexcept {
     const float smoothing = std::min(1.0f, 1.0f / (0.003f * active_->spec.sample_rate));
     for (auto& parameter : active_->parameters) {
+        if (parameter.immediate) parameter.current = parameter.target;
         if (parameter.current == parameter.target)
             std::fill_n(parameter.values.data(), frames, parameter.current);
         else
@@ -1311,6 +1325,7 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
             run_program(active_->spec.root, active_->spec.root.calls, active_->states, active_->buffers,
                         active_->coefficients, nullptr, inputs, input_channels, offset, count, nullptr);
             if (active_->midi_clocked) midi_tick();
+            if (osc_) capture_osc(count);
             monitor_->capture(-1, active_->buffers, count);
             monitor_->end(active_->spec, count, render_frame_ + count);
         }

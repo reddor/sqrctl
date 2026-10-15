@@ -30,6 +30,10 @@ void process_io(sqrctl::Renderer* renderer, const float* input, uint32_t input_c
     renderer->process(ins.data(), input_channels, outs.data(), channels, frames);
 }
 } // namespace
+void sqrctl::attach_osc_output(void* handle, std::unique_ptr<OscOutputHost> host) {
+    if (!handle) throw Error("unavailable", "Missing native engine");
+    static_cast<Handle*>(handle)->engine.attach_osc_output(std::move(host));
+}
 extern "C" {
 void* sqr_create(float sample_rate, int render, int follower) {
     try {

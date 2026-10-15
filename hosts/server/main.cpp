@@ -1,4 +1,5 @@
 #include "httpserver.h"
+#include "osc.hpp"
 #include "serveraudio.h"
 #include "sqrctl_bridge.h"
 #include <csignal>
@@ -54,6 +55,9 @@ std::string defaultWebroot(const char* executable, bool optional = false) {
 int main(int argc, char** argv) {
     try {
         int port = 8080;
+        int oscPort = -1;
+        std::string oscBind = "127.0.0.1";
+        bool oscBindSet = false;
         std::string bindAddress = "127.0.0.1", webroot;
         bool live = false, capture = false, devices = false, mcp = false;
         std::vector<int> outputs, inputs;
@@ -76,7 +80,12 @@ int main(int argc, char** argv) {
             };
             if (argument == "--port")
                 port = integer();
-            else if (argument == "--bind")
+            else if (argument == "--osc-port")
+                oscPort = sqrctl::osc::parse_port(value());
+            else if (argument == "--osc-bind") {
+                oscBind = value();
+                oscBindSet = true;
+            } else if (argument == "--bind")
                 bindAddress = value();
             else if (argument == "--webroot")
                 webroot = value();
@@ -100,16 +109,22 @@ int main(int argc, char** argv) {
             } else if (argument == "--devices")
                 devices = true;
             else if (argument == "--help" || argument == "-h") {
-                std::cout << "sqrctl_webserver [--bind IPv4] [--port 8080] [--webroot DIR]\n"
-                             "  [--live] [--capture] [--audio-in N] [--audio-out N]\n"
-                             "  [--sample-rate 48000] [--devices] [--run-seconds N] [--mcp]\n"
-                             "--mcp enables a loopback-only Streamable HTTP endpoint at /mcp.\n"
-                             "Audio indices may be repeated; -1 selects the system default.\n"
-                             "The default listen address is 127.0.0.1; use --bind 0.0.0.0 for LAN access.\n";
+                std::cout
+                    << "sqrctl_webserver [--bind IPv4] [--port 8080] [--webroot DIR]\n"
+                       "  [--live] [--capture] [--audio-in N] [--audio-out N]\n"
+                       "  [--sample-rate 48000] [--devices] [--run-seconds N] [--mcp]\n"
+                       "  [--osc-port N [--osc-bind IPv4]] enables OSC UDP control (default 127.0.0.1).\n"
+                       "--mcp enables a loopback-only Streamable HTTP endpoint at /mcp.\n"
+                       "Audio indices may be repeated; -1 selects the system default.\n"
+                       "The default listen address is 127.0.0.1; use --bind 0.0.0.0 for LAN access.\n";
                 return 0;
             } else
                 throw std::runtime_error("Unknown option: " + argument);
         }
+        if (oscBindSet && oscPort < 0)
+            throw std::runtime_error("--osc-bind requires --osc-port");
+        if (oscPort >= 0 && devices)
+            throw std::runtime_error("OSC is unavailable with --devices");
         if (port < 0 || port > 65535)
             throw std::runtime_error("Port must be between 0 and 65535");
         if (sampleRate < 8000 || sampleRate > 384000)
@@ -123,7 +138,7 @@ int main(int argc, char** argv) {
         if (capture && inputs.empty())
             inputs.push_back(-1);
         if (webroot.empty())
-            webroot = defaultWebroot(argv[0], mcp);
+            webroot = defaultWebroot(argv[0], mcp || oscPort >= 0);
         if (!webroot.empty() && !std::filesystem::is_directory(webroot))
             throw std::runtime_error("Webroot is not a directory: " + webroot);
         HTTPServerSettings settings{webroot.empty() ? "" : std::filesystem::canonical(webroot).string(), mcp};
@@ -134,6 +149,11 @@ int main(int argc, char** argv) {
         ServerAudio audio(bridge.engineHandle(), float(sampleRate));
         SqrctlListener listener(&loop, bridge, settings);
         listener.listen(bindAddress, static_cast<uint16_t>(port));
+        std::unique_ptr<sqrctl::osc::Receiver> osc;
+        if (oscPort >= 0)
+            osc = std::make_unique<sqrctl::osc::Receiver>(
+                oscBind, uint16_t(oscPort), live || capture,
+                [&](const auto& method, const auto& params) { bridge.oscCall(method, params); });
         if (live || capture) {
             ServerAudio::Config config;
             config.live = live;
@@ -149,9 +169,13 @@ int main(int argc, char** argv) {
         std::cout << "SQRCTL listening on http://" << bindAddress << ':' << listener.port() << " ("
                   << (live || capture ? "live audio" : "control only") << ", webroot: " << settings.webroot
                   << (mcp ? ", MCP: /mcp (loopback only)" : "") << ")" << std::endl;
+        if (osc)
+            std::cerr << "OSC listening on udp://" << oscBind << ':' << osc->port() << std::endl;
         const auto start = std::chrono::steady_clock::now();
         while (running) {
             loop.poll();
+            if (osc)
+                osc->poll();
             bridge.pollAll();
             if (runSeconds &&
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() >= runSeconds)

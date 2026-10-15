@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import type { Vst3Catalog, Vst3Description } from './vst3';
+import type { Vst3Catalog, Vst3Description, Vst3Editor } from './vst3';
+import { openVst3Editor } from '../core/vst3Editor';
+import type { OscOutputStatus } from './osc';
 import type { Operation as JsonPatchOperation } from 'fast-json-patch';
 import { SqrctlClient } from '../core/client';
 import { MidiDevices, type MidiDevice } from '../core/midi';
@@ -64,6 +66,9 @@ interface EditorState {
   midiDevices: MidiDevice[];
   browserMidiEnabled: boolean;
   nativeMidiAvailable: boolean;
+  nativeVst3EditorAvailable: boolean;
+  nativeOscOutputAvailable: boolean;
+  readOscOutputStatus(): Promise<OscOutputStatus>;
   nativeMidiReason: string;
   midiOwnedNodes: string[];
   masterMidiId: string | null;
@@ -127,6 +132,7 @@ interface EditorState {
   refreshStatus(): Promise<void>;
   listVst3(): Promise<Vst3Catalog>;
   describeVst3(id: string): Promise<Vst3Description>;
+  openVst3Editor(nodeId: string): Promise<Vst3Editor>;
 
   // edits — each sends a transaction and waits for the engine's canonical state
   createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi', edgeId?: string): Promise<void>;
@@ -394,7 +400,11 @@ export const useEditor = create<EditorState>((set, get) => {
       }).finally(() => { controlPending--; });
       await controlQueue;
     },
-    midiDevices: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '', midiOwnedNodes: [],
+    midiDevices: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeVst3EditorAvailable: false, nativeOscOutputAvailable: false, nativeMidiReason: '', midiOwnedNodes: [],
+    async readOscOutputStatus() {
+      if (!client || !get().connected) return { available: false };
+      return client.request<OscOutputStatus>('osc.output.status');
+    },
     async listVst3() {
       if (!client) throw new Error('Connect to a live Windows server first.');
       return client.request<Vst3Catalog>('vst3.list');
@@ -402,6 +412,10 @@ export const useEditor = create<EditorState>((set, get) => {
     async describeVst3(id) {
       if (!client) throw new Error('Connect to a live Windows server first.');
       return client.request<Vst3Description>('vst3.describe', { id });
+    },
+    async openVst3Editor(nodeId) {
+      if (!client || !get().connected) throw new Error('Engine disconnected.');
+      return openVst3Editor(client, nodeId);
     },
     async enableBrowserMidi() {
       try { await midi?.enable(); set({ lastError: null }); } catch (error) { reportError(error); }
@@ -647,7 +661,7 @@ export const useEditor = create<EditorState>((set, get) => {
     async connect(kind, opts = {}) {
       // Tear down any existing connection first.
       get().flushRecovery();
-      set({ connected: false, audioActivated: false });
+      set({ connected: false, audioActivated: false, nativeVst3EditorAvailable: false, nativeOscOutputAvailable: false });
       midi?.close(); midi = undefined;
       set({ midiDevices: [], midiOwnedNodes: [], masterMidiId: null, midiTarget: null, recordArmed: false, recordingTarget: null, committedTake: null, browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '' });
       if (transport) await transport.close();
@@ -673,7 +687,9 @@ export const useEditor = create<EditorState>((set, get) => {
 
       try {
         await client.connect();
-        const capabilities = await client.hello() as { presetFormats?: number[]; library?: { id: string; name: string }; midi?: { native: boolean; reason?: string } };
+        const capabilities = await client.hello() as { presetFormats?: number[]; library?: { id: string; name: string }; midi?: { native: boolean; reason?: string }; plugins?: { vst3Editor?: boolean }; osc?: { output?: boolean } };
+        set({ nativeOscOutputAvailable: !!capabilities.osc?.output });
+        set({ nativeVst3EditorAvailable: !!capabilities.plugins?.vst3Editor });
         set({ nativeMidiAvailable: !!capabilities.midi?.native, nativeMidiReason: capabilities.midi?.reason ?? 'Native MIDI is not available on this engine.' });
         set({ presetsSupported: capabilities.presetFormats?.includes(1) ?? false });
         if (kind === 'ws' && capabilities.library) discoverServerLibrary(endpoint, capabilities.library);

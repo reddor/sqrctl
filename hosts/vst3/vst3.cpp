@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cwctype>
 #include <set>
+#include "editor.hpp"
 
 namespace sqrctl::vst3 {
 namespace fs = std::filesystem;
@@ -55,14 +56,24 @@ struct Entry {
 };
 struct Handler final : IComponentHandler {
     SQR_VST_EMBEDDED(IComponentHandler)
-    tresult PLUGIN_API beginEdit(ParamID) override { return kNotImplemented; }
-    tresult PLUGIN_API performEdit(ParamID, ParamValue) override { return kNotImplemented; }
-    tresult PLUGIN_API endEdit(ParamID) override { return kNotImplemented; }
+    std::set<ParamID> writable;
+    std::map<ParamID, double> edits;
+    struct Authored { double value; std::chrono::steady_clock::time_point until; };
+    std::map<ParamID, Authored> authored;
+    tresult PLUGIN_API beginEdit(ParamID id) override { return writable.contains(id) ? kResultOk : kInvalidArgument; }
+    tresult PLUGIN_API performEdit(ParamID id, ParamValue value) override {
+        if (!writable.contains(id) || !std::isfinite(value) || value < 0 || value > 1) return kInvalidArgument;
+        edits[id] = value;
+        authored[id] = {value, std::chrono::steady_clock::now() + std::chrono::milliseconds(500)};
+        return kResultOk;
+    }
+    tresult PLUGIN_API endEdit(ParamID id) override { return writable.contains(id) ? kResultOk : kInvalidArgument; }
     // Dynamic bus/latency changes need a new prepared instance. Do not claim to
     // support them while a plan is in use on another thread.
     tresult PLUGIN_API restartComponent(int32) override { return kNotImplemented; }
 };
 class Instance final : public NativeProcessor {
+    static_assert(std::atomic<float>::is_always_lock_free);
     std::shared_ptr<Module> module;
     Handler handler;
     Ptr<IComponent> component;
@@ -79,6 +90,12 @@ class Instance final : public NativeProcessor {
     std::vector<AudioBusBuffers> inputs, outputs;
     Events events;
     Parameters parameters;
+    Parameters output_parameters;
+    std::unique_ptr<std::atomic<float>[]> controller_values;
+    std::vector<float> controller_pending; // Control thread only; retains updates during smoothing.
+    std::atomic<bool> controller_dirty{};
+    std::unique_ptr<Editor> editor_view;
+    std::chrono::steady_clock::time_point controller_updated{};
     std::array<std::array<ParamID, 130>, 16> midi_map{};
     std::array<std::array<bool, 128>, 16> held{};
     bool overflow{};
@@ -157,6 +174,7 @@ class Instance final : public NativeProcessor {
                 if (controller->getParameterInfo(i, param) != kResultOk) continue;
                 ids.push_back(param.id);
                 if (!(param.flags & ParameterInfo::kIsReadOnly)) {
+                    handler.writable.insert(param.id);
                     auto value = controller->getParamNormalized(param.id);
                     if (!std::isfinite(value)) value = param.defaultNormalizedValue;
                     info["controls"].push_back({{"id", param.id}, {"name", title(param.title)},
@@ -173,6 +191,10 @@ class Instance final : public NativeProcessor {
             }
         }
         std::sort(ids.begin(), ids.end()); ids.erase(std::unique(ids.begin(), ids.end()), ids.end()); parameters.init(ids);
+        output_parameters.init(ids);
+        controller_values = std::make_unique<std::atomic<float>[]>(ids.size());
+        controller_pending.resize(ids.size(), -1);
+        for (size_t i = 0; i < ids.size(); ++i) controller_values[i].store(-1, std::memory_order_relaxed);
         // Request stereo when there is only one main bus; otherwise preserve the
         // plugin's layout and disable auxiliary buses.
         auto inCount = component->getBusCount(kAudio, kInput), outCount = component->getBusCount(kAudio, kOutput);
@@ -195,8 +217,37 @@ class Instance final : public NativeProcessor {
     }
     double sr_value() const { return double(sample_rate); }
     const Json& description() const { return info; }
+    bool writable(ParamID id) const { return handler.writable.contains(id); }
+    Editor& open_editor() {
+        if (!editor_view) {
+            auto view = std::make_unique<Editor>(); view->open(controller.p); editor_view = std::move(view);
+        }
+        return *editor_view;
+    }
+    void close_editor() { editor_view.reset(); }
+    std::map<ParamID, double> take_edits() { auto result = std::move(handler.edits); handler.edits.clear(); return result; }
+    void sync_controller() {
+        const auto now = std::chrono::steady_clock::now();
+        if (!controller || now - controller_updated < std::chrono::milliseconds(30)) return;
+        controller_updated = now;
+        if (!controller_dirty.exchange(false, std::memory_order_acq_rel) && handler.authored.empty()) return;
+        for (size_t i = 0; i < parameters.queues.size(); ++i) {
+            const auto value = controller_values[i].exchange(-1, std::memory_order_acq_rel);
+            const auto id = parameters.queues[i].id; // Immutable after initialization.
+            if (value >= 0) controller_pending[i] = value;
+            auto& pending = controller_pending[i];
+            if (const auto edit = handler.authored.find(id); edit != handler.authored.end()) {
+                // Do not feed the smoothing ramp back into the knob currently
+                // being edited. Connected automation takes over after the grace period.
+                if (now < edit->second.until && (pending < 0 || std::abs(pending - edit->second.value) > .0001)) continue;
+                handler.authored.erase(edit);
+            }
+            if (pending >= 0 && !handler.edits.contains(id)) { controller->setParamNormalized(id, pending); pending = -1; }
+        }
+    }
     ~Instance() override {
         // The renderer retires plans on the control thread after audio ownership ends.
+        close_editor();
         if (processing) processor->setProcessing(false);
         if (active) component->setActive(false);
         if (connected) {
@@ -270,11 +321,22 @@ class Instance final : public NativeProcessor {
         ProcessData data{}; data.processMode = kRealtime; data.symbolicSampleSize = kSample32; data.numSamples = int32(frames);
         data.numInputs = int32(inputs.size()); data.inputs = inputs.data(); data.numOutputs = int32(outputs.size()); data.outputs = outputs.data();
         data.inputEvents = accepts_events ? &events : nullptr; data.inputParameterChanges = &parameters; data.processContext = &context;
+        data.outputParameterChanges = &output_parameters;
         if (processor->process(data) == kResultOk) for (size_t c = 0; c < 2; ++c) {
             const auto channel = outputs[0].numChannels == 1 ? 0 : c;
             if (!(outputs[0].silenceFlags & (uint64(1) << channel))) std::copy_n(output_storage[0].pointers[channel], frames, output[c]);
         }
-        events.count = 0; parameters.clear();
+        // Audio -> controller mailboxes: no calls into GUI/controller code here.
+        for (auto* changes : {&parameters, &output_parameters}) {
+            for (int32 i = 0; i < changes->count; ++i) {
+                const auto* q = changes->changed[size_t(i)];
+                const auto index = size_t(q - changes->queues.data());
+                if (std::isfinite(q->value)) controller_values[index].store(float(std::clamp(q->value, 0.0, 1.0)), std::memory_order_release);
+            }
+            if (changes->count) controller_dirty.store(true, std::memory_order_release);
+            changes->clear();
+        }
+        events.count = 0;
     }
 };
 class Plugins final : public NativePlugins {
@@ -285,6 +347,28 @@ class Plugins final : public NativePlugins {
     std::map<std::string, Entry> entries;
     std::map<fs::path, std::weak_ptr<Module>> modules;
     std::map<std::string, std::weak_ptr<Instance>> instances;
+    struct Viewer {
+        std::string session, node, key;
+        std::weak_ptr<Instance> instance;
+        std::chrono::steady_clock::time_point touched;
+        std::string error;
+    };
+    std::map<std::string, Viewer> viewers;
+    uint64_t viewer_counter{};
+    static std::string instance_key(const Node& node) {
+        return std::to_string(stable_key(node.id + ":" + std::to_string(node.incarnation))) + "/" +
+            node.data.value("plugin", std::string()) + "/" + node.data.value("stateHex", std::string());
+    }
+    void reconcile(const Document& doc) {
+        const auto now = std::chrono::steady_clock::now();
+        std::erase_if(viewers, [&](const auto& pair) {
+            const auto& v = pair.second; const auto node = doc.nodes.find(v.node);
+            if (node != doc.nodes.end() && instance_key(node->second) == v.key && !v.instance.expired() &&
+                now - v.touched < std::chrono::seconds(30)) return false;
+            if (auto instance = v.instance.lock()) instance->close_editor();
+            return true;
+        });
+    }
     Json errors = Json::array();
     std::shared_ptr<Module> module(const fs::path& file) {
         if (auto existing = modules[file].lock()) return existing;
@@ -353,12 +437,79 @@ class Plugins final : public NativePlugins {
         return {{"plugins", plugins}, {"errors", errors}};
     }
     Json describe(const std::string& id) override { return create(id)->description(); }
-    void service() override {
+    Json editor(const std::string& session, const std::string& action, const Json& p, const Document& doc) override {
+        reconcile(doc);
+        if (action == "open") {
+            const auto& node = doc.nodes.at(p.at("nodeId"));
+            check(node.type == "vst3" && !node.data.value("plugin", std::string()).empty(), "Select a loaded VST3 node");
+            check(!node.data.value("immutable", false), "Unlock the node before opening its editor");
+            const auto key = instance_key(node);
+            for (auto it = viewers.begin(); it != viewers.end(); ++it) if (it->second.key == key) {
+                const auto& viewer = it->second;
+                check(viewer.session == session, "Plugin editor is already open in another browser");
+                if (auto instance = viewer.instance.lock()) instance->close_editor();
+                viewers.erase(it); break;
+            }
+            check(viewers.size() < 4, "At most four plugin editors can be streamed at once");
+            auto instance = instances[key].lock(); check(bool(instance), "Plugin instance is no longer available");
+            instance->sync_controller(); auto result = instance->open_editor().dimensions();
+            const auto id = "editor-" + std::to_string(++viewer_counter);
+            viewers.emplace(id, Viewer{session, node.id, key, instance, std::chrono::steady_clock::now(), {}});
+            result["editorId"] = id; return result;
+        }
+        const auto id = p.at("editorId").get<std::string>();
+        const auto found = viewers.find(id);
+        if (action == "close" && found == viewers.end()) return Json::object();
+        check(found != viewers.end() && found->second.session == session, "Editor session expired or belongs to another browser");
+        auto instance = found->second.instance.lock(); check(bool(instance), "Plugin instance was removed");
+        found->second.touched = std::chrono::steady_clock::now();
+        if (action == "close") { instance->close_editor(); viewers.erase(found); return Json::object(); }
+        if (action == "input") {
+            check(!doc.nodes.at(found->second.node).data.value("immutable", false), "Plugin node is locked");
+            instance->open_editor().input(p.at("event")); return Json::object();
+        }
+        if (action == "frame") {
+            if (!found->second.error.empty()) {
+                auto error = std::move(found->second.error); found->second.error.clear(); throw Error("vst3_error", error);
+            }
+            return instance->open_editor().frame();
+        }
+        throw Error("unknown_method", "Unknown VST3 editor action");
+    }
+    void disconnect(const std::string& session) override {
+        std::erase_if(viewers, [&](const auto& pair) {
+            if (pair.second.session != session) return false;
+            if (auto instance = pair.second.instance.lock()) instance->close_editor();
+            return true;
+        });
+    }
+    void edit_error(const std::string& error) override {
+        for (auto& [id, viewer] : viewers) { (void)id; viewer.error = error; }
+    }
+    Json service(const Document& doc) override {
+        reconcile(doc);
         // VST controllers may own hidden windows/timers even without an editor.
         MSG message{};
         for (unsigned i = 0; i < 64 && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE); ++i) {
             TranslateMessage(&message); DispatchMessageW(&message);
         }
+        Json operations = Json::array();
+        for (const auto& [id, node] : doc.nodes) if (node.type == "vst3") {
+            auto found = instances.find(instance_key(node));
+            auto instance = found == instances.end() ? nullptr : found->second.lock();
+            if (!instance) continue;
+            instance->sync_controller();
+            auto edits = instance->take_edits();
+            auto data = node.data; bool changed = false;
+            for (const auto& [pid, value] : edits) {
+                const auto controls = data.value("controls", Json::array());
+                const auto exposed = std::any_of(controls.begin(), controls.end(), [pid](const Json& c) { return c.at("id") == pid; });
+                if (exposed) operations.push_back({{"op", "parameter.set"}, {"nodeId", id}, {"portId", "p" + std::to_string(pid)}, {"values", {value}}});
+                else { data["parameterValues"][std::to_string(pid)] = value; changed = true; }
+            }
+            if (changed) operations.push_back({{"op", "node.data"}, {"id", id}, {"data", std::move(data)}});
+        }
+        return operations;
     }
     void prepare(PlanSpec& plan, const Document& doc) override {
         std::erase_if(instances, [](const auto& item) { return item.second.expired(); });
@@ -371,8 +522,7 @@ class Plugins final : public NativePlugins {
             if (!instance) { instance = create(id, state); instances[key] = instance; }
             for (const auto& [pid, buffer] : plugin.parameters) {
                 (void)buffer;
-                const auto& controls = instance->description().at("controls");
-                check(std::any_of(controls.begin(), controls.end(), [&](const Json& c) { return c.at("id") == pid; }), "Unknown or read-only VST3 parameter");
+                check(instance->writable(pid), "Unknown or read-only VST3 parameter");
             }
             plugin.processor = std::move(instance);
         }

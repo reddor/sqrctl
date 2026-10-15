@@ -148,7 +148,7 @@ struct Parameters final : IParameterChanges {
         queues.resize(ids.size()); changed.resize(ids.size());
         for (size_t i = 0; i < ids.size(); ++i) queues[i].id = ids[i];
     }
-    void clear() { for (auto& q : queues) q.changed = false; count = 0; }
+    void clear() { for (int32 i = 0; i < count; ++i) changed[size_t(i)]->changed = false; count = 0; }
     int32 PLUGIN_API getParameterCount() override { return count; }
     IParamValueQueue* PLUGIN_API getParameterData(int32 index) override {
         return index >= 0 && index < count ? changed[size_t(index)] : nullptr;

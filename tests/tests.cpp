@@ -168,10 +168,12 @@ void test(const char* name, const std::function<void()>& run) {
 #include "virtual_keyboard_cases.hpp"
 #include "mixer_cases.hpp"
 #include "midi_processor_cases.hpp"
+#include "osc_output_cases.hpp"
 // clang-format on
 int main() {
     try {
         midi_processor_tests();
+        osc_output_tests();
         sequencing_tests();
         mixer_tests();
         follower_tests();

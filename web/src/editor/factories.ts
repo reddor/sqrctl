@@ -4,6 +4,10 @@ import { initialBank } from './sequencing';
 
 export function initialNodeData(type: string, doc: EngineDocument, parent: string, portKind: 'signal' | 'midi' = 'signal'): Record<string, unknown> | undefined {
   if (type === 'master') throw new Error('Every patch already has its permanent master node.');
+  if (type === 'osc.output') {
+    if (inInstrument(doc, parent)) throw new Error('Add OSC output outside the instrument, or inside a regular group.');
+    return { host: '127.0.0.1', port: 9001, address: '/value', mode: 'continuous', rate: 60, format: 'float', enabled: false };
+  }
   if (type === 'mixer.sum') throw new Error('Every patch already has its permanent Mixer Sum.');
   if (type.startsWith('mixer.') && inInstrument(doc, parent)) throw new Error('Mixer nodes must be outside instruments.');
   if (['midi.note', 'midi.arpeggiator', 'vst3'].includes(type) && inInstrument(doc, parent)) throw new Error('Add MIDI generators and VST3 plugins outside the instrument, or inside a regular group.');

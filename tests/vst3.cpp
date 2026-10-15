@@ -13,11 +13,11 @@ void operator delete[](void* p) noexcept { ::operator delete(p); }
 void operator delete(void* p, size_t) noexcept { ::operator delete(p); }
 void operator delete[](void* p, size_t) noexcept { ::operator delete(p); }
 void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
-Json ask(Engine& engine, const std::string& method, Json params = Json::object(), bool ok = true) {
+Json ask(Engine& engine, const std::string& method, Json params = Json::object(), bool ok = true, const std::string& session = "test") {
     static unsigned count{}; auto id = std::to_string(++count);
-    engine.submit("test", {{"v", 1}, {"kind", "request"}, {"requestId", id}, {"method", method}, {"params", params}});
+    engine.submit(session, {{"v", 1}, {"kind", "request"}, {"requestId", id}, {"method", method}, {"params", params}});
     Json response;
-    while (engine.poll("test", response)) if (response.value("requestId", std::string()) == id) {
+    while (engine.poll(session, response)) if (response.value("requestId", std::string()) == id) {
         if (response.at("ok") != ok) throw std::runtime_error(response.dump());
         return ok ? response.at("result") : response.at("error");
     }
@@ -42,6 +42,7 @@ void near(float actual, float expected, std::source_location location = std::sou
 int main() try {
     Engine e;
     check(ask(e, "hello").at("plugins").at("vst3"), "VST3 capability missing");
+    check(ask(e, "hello").at("plugins").at("vst3Editor"), "VST3 editor capability missing");
     auto catalog = ask(e, "vst3.list"); std::string effect, synth; unsigned fixtures = 0;
     for (const auto& item : catalog.at("plugins")) {
         const bool bundle = item.at("module").get<std::string>().find("Contents") != std::string::npos;
@@ -69,11 +70,49 @@ int main() try {
     Engine restored;
     ask(restored, "document.load", {{"document", snapshot}});
     near(render(restored, 97).back(), .25f);
+    {
+        Engine ui;
+        ask(ui, "document.load", {{"document", snapshot}}); near(render(ui, 128).back(), .25f);
+        const auto opened = ask(ui, "vst3.editor.open", {{"nodeId", "plugin"}});
+        const std::string handle = opened.at("editorId");
+        const auto frame = ask(ui, "vst3.editor.frame", {{"editorId", handle}});
+        check(frame.at("width") == 480 && frame.at("height") == 240 &&
+              frame.at("image").get<std::string>().starts_with("data:image/jpeg;base64,/9j/"), "Native editor JPEG missing");
+        ask(ui, "vst3.editor.open", {{"nodeId", "plugin"}}, false, "other-browser");
+        ask(ui, "vst3.editor.input", {{"editorId", handle}, {"event", {{"type", "release"}}}}, false, "other-browser");
+        ask(ui, "vst3.editor.input", {{"editorId", handle}, {"event", {{"type", "pointer.down"}, {"x", 999999}, {"y", 100}}}}, false);
+        auto input = [&](Json event) { ask(ui, "vst3.editor.input", {{"editorId", handle}, {"event", event}}); ui.service(); };
+        input({{"type", "pointer.down"}, {"x", 360}, {"y", 100}, {"button", 0}});
+        input({{"type", "pointer.up"}, {"x", 360}, {"y", 100}, {"button", 0}});
+        near(render(ui, 4096).back(), .75f);
+        near(ui.document().nodes.at("plugin").parameters.at("p7")[0], .75f);
+        input({{"type", "key.down"}, {"keyCode", 12}});
+        input({{"type", "key.up"}, {"keyCode", 12}});
+        near(render(ui, 4096).back(), .85f);
+        input({{"type", "key.down"}, {"character", 114}, {"keyCode", 162}});
+        check(ask(ui, "vst3.editor.frame", {{"editorId", handle}}).at("width") == 640, "Plugin-initiated resize lost");
+        ui.disconnect("test");
+        ask(ui, "vst3.editor.frame", {{"editorId", handle}}, false);
+        const auto next = ask(ui, "vst3.editor.open", {{"nodeId", "plugin"}}, true, "other-browser");
+        ask(ui, "vst3.editor.close", {{"editorId", next.at("editorId")}}, true, "other-browser");
+        auto hidden = data; hidden["controls"] = Json::array();
+        edit(ui, {{{"op", "parameter.delete"}, {"nodeId", "plugin"}, {"portId", "p7"}},
+                  {{"op", "node.data"}, {"id", "plugin"}, {"data", hidden}}});
+        const auto unexposed = ask(ui, "vst3.editor.open", {{"nodeId", "plugin"}}).at("editorId");
+        ask(ui, "vst3.editor.input", {{"editorId", unexposed}, {"event", {{"type", "pointer.down"}, {"x", 240}, {"y", 100}, {"button", 0}}}});
+        ui.service(); near(render(ui, 4096).back(), .5f);
+        near(ui.document().nodes.at("plugin").data.at("parameterValues").at("7"), .5f);
+        Engine ui_restored; ask(ui_restored, "document.load", {{"document", ask(ui, "snapshot")}});
+        near(render(ui_restored, 128).back(), .5f);
+        edit(ui, {{{"op", "node.delete"}, {"id", "plugin"}}});
+        ask(ui, "vst3.editor.frame", {{"editorId", unexposed}}, false);
+    }
     Engine notes;
     auto synthInfo = ask(notes, "vst3.describe", {{"id", synth}});
     edit(notes, Json::array({node("midi", "midi.input"), node("plugin", "vst3", {{"plugin", synth}, {"controls", synthInfo.at("controls")}}),
                             wire("midiwire", "midi", "plugin", "midi"), wire("output", "plugin", "master", "audio")}));
     const auto& midiNode = notes.document().nodes.at("midi");
+    ask(notes, "vst3.editor.open", {{"nodeId", "plugin"}}, false); // Instrument fixture has no custom editor.
     const auto source = stable_key("midi:" + std::to_string(midiNode.incarnation));
     Event on; on.source = source; on.frame = 7; on.data = 0x90 | (60 << 8) | (127 << 16);
     Event off = on; off.frame = 51; off.data = 0x80 | (60 << 8);
@@ -90,8 +129,9 @@ int main() try {
     edit(notes, Json::array({{{"op", "node.delete"}, {"id", "plugin"}}})); near(render(notes, 3).back(), 0);
     Engine control({48000, false});
     ask(control, "vst3.list", {}, false);
+    ask(control, "vst3.editor.open", {{"nodeId", "plugin"}}, false);
     ask(control, "document.load", {{"document", snapshot}}, false);
     check(allocations == 0, "Host allocated or freed in audio callback");
-    std::cout << "VST3 DLL discovery, audio, sample-timed MIDI, CC mapping, panic, state, rollback, lifetime and allocation checks passed\n";
+    std::cout << "VST3 discovery, audio, MIDI, state, native editor capture/input, ownership, cleanup and allocation checks passed\n";
     return 0;
 } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

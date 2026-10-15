@@ -10,6 +10,7 @@
 #include "httpserver.h"
 #include "mcp.h"
 #include "native_midi.hpp"
+#include "osc.hpp"
 #include "sqrctl/c_api.h"
 #include <map>
 #include <string>
@@ -102,6 +103,7 @@ class SqrctlBridge {
   public:
     SqrctlBridge(bool render, float sampleRate = 48000.f)
         : engine(sqr_create(sampleRate, render ? 1 : 0, /*follower=*/0)), live(render) {
+        if (render && engine) sqrctl::attach_osc_output(engine, sqrctl::osc::make_output_host());
         if (render && sqrctl::native_midi_compiled())
             midi = std::make_unique<sqrctl::NativeMidi>(
                 sqrctl::make_midi_backend(),
@@ -128,6 +130,10 @@ class SqrctlBridge {
     // The shared engine handle; the audio device renders its output via the C API.
     void* engineHandle() const {
         return engine;
+    }
+
+    void oscCall(const std::string& method, const sqrctl::Json& params) {
+        request("@osc", method, params);
     }
 
     sqrctl::Json mcpCall(const std::string& method, const sqrctl::Json& params) {
