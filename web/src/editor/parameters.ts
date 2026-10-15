@@ -68,6 +68,7 @@ export function editSliderValues(values: number[], value: number, channel: numbe
 
 // Defaults depend on the port definition, never on the changing parameter value.
 export function sliderRange(node: EngineNode, port: PortDescriptor): SliderRange {
+  if (node.type === 'vst3' && /^p\d+$/.test(port.id)) return { min: 0, max: 1, step: 'any' };
   if (node.type === 'master' && port.id === 'bpm') return { min: 1, max: 1000, step: .1 };
   const saved = editorMetadata(node).sliders?.[port.id];
   if (saved && validRange(saved)) return saved;

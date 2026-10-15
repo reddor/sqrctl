@@ -337,7 +337,7 @@ void dsp_tests() {
         pump(master, slave);
         const auto original = master.document().json();
         for (const auto& data : std::vector<Json>{
-                 {{"length", 1}, {"notes", {pattern_note(.75, .5, 60)}}},
+                 {{"length", 1}, {"notes", {pattern_note(65536, .5, 60)}}},
                  {{"notes", {-1}}, {"channel", 16}},
                  {{"notes", {120}}, {"clips", {{{"beat", 0}, {"transpose", 12}}}}},
                  {{"notes", std::vector<int>(1024, 60)}, {"clips", {{{"beat", 0}, {"repeats", 9}}}}}}) {

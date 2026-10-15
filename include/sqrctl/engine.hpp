@@ -85,10 +85,12 @@ struct EngineConfig {
     bool optimize{true};
     size_t outbox_limit{256};
 };
+class NativePlugins;
 class Engine {
     EngineConfig config_;
     Document document_;
     std::unique_ptr<Renderer> renderer_;
+    std::unique_ptr<NativePlugins> native_plugins_;
     std::map<std::string, Session> sessions_;
     std::string epoch_;
     std::string upstream_epoch_;
@@ -121,6 +123,7 @@ class Engine {
     void publish();
     Json projection(const Subscription&) const;
     void prepare();
+    void prepare_plugins(PlanSpec&, const Document&);
     void runtime_event(Event);
 
   public:

@@ -143,6 +143,7 @@ void bytes_source(std::ostream& out, const char* name, const std::vector<uint8_t
 } // namespace
 
 TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
+    require(input.native_plugins.empty(), "VST3 plugins cannot be included in a tiny export");
     require(frames > 0, "Tiny export needs a positive, finite frame count");
     // Apply the existing plan validator before generating trusted, unchecked data.
     {

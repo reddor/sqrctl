@@ -6,6 +6,8 @@
 export type Method =
   | 'hello'
   | 'types'
+  | 'vst3.list'
+  | 'vst3.describe'
   | 'snapshot'
   | 'status'
   | 'monitor.read'

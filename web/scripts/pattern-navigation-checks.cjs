@@ -5,6 +5,7 @@ module.exports = async (page) => {
   const workspace = page.getByRole('navigation', { name: 'Workspace' });
   for (const view of ['Patch', 'Arrange', 'Live']) {
     await page.evaluate(() => window.__editor.getState().openPattern('seq', 'a'));
+    await editor.getByLabel('Pattern settings', { exact: true }).click();
     await editor.getByLabel('Pattern name').fill(`Saved from ${view}`);
     for (const label of ['Patch', 'Arrange', 'Live']) assert.equal(await workspace.getByRole('button', { name: label, exact: true }).isEnabled(), true);
     await workspace.getByRole('button', { name: view, exact: true }).click();
@@ -18,6 +19,7 @@ module.exports = async (page) => {
     await editor.waitFor({ state: 'hidden' });
   }
   await page.evaluate(() => window.__editor.getState().openPattern('seq', 'a'));
+  await editor.getByLabel('Pattern settings', { exact: true }).click();
   await editor.getByLabel('Pattern name').fill('Keep this draft');
   await page.evaluate(() => window.__editor.setState({ connected: false }));
   await workspace.getByRole('button', { name: 'Patch', exact: true }).click();

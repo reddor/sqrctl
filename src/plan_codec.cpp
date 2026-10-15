@@ -90,6 +90,7 @@ struct Reader {
 };
 } // namespace
 std::vector<uint8_t> encode_plan(const PlanSpec& p) {
+    if (!p.native_plugins.empty()) throw std::runtime_error("VST3 requires native Windows rendering; portable plan export is unavailable");
     Writer w;
     w.u32(0x53515250);
     w.u32(14);

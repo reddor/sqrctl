@@ -666,7 +666,7 @@ label {
 .channel-tabs button { white-space: nowrap; padding: 6px 12px; }
 .channel-tabs [aria-pressed=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .pattern-canvas { display: block; flex: 1 0 240px; height: 100%; min-height: 240px; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); touch-action: none; user-select: none; }
-.piano-roll { flex-basis: 350px; min-height: 350px; }
+.piano-roll { flex-basis: 460px; min-height: 460px; }
 .pattern-canvas text { fill: var(--text-dim); font: 10px system-ui, sans-serif; pointer-events: none; }
 .pattern-canvas:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .curve-point { fill: var(--bg-panel); stroke: currentColor; stroke-width: 2.5; cursor: grab; }
@@ -686,9 +686,31 @@ label {
 .piano-help details { margin: 10px 0; font-size: 11px; color: var(--text-dim); line-height: 1.7; }
 .piano-help summary { cursor: pointer; }
 .piano-help p { margin-bottom: 10px; }
-.piano-selection { min-height: 134px; align-content: center; }
+.piano-selection { min-height: 80px; align-content: center; gap: 8px; }
 .piano-selection-count { align-self: center; color: var(--midi); font-size: 12px; }
 .piano-message { font-size: 12px; color: var(--warn); margin: 0 0 10px; }
+.pattern-main-tools { gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.pattern-main-tools input:not([type=checkbox]) { width: 112px; }
+.pattern-length-actions, .piano-quantize { display: flex; align-items: end; gap: 4px; }
+.pattern-length-actions button, .piano-quantize button { min-height: 30px; padding: 5px 8px; }
+.piano-quantize { margin-left: auto; }
+.piano-quantize select { width: 100px; }
+.pattern-keyboard-hint, .piano-note-count { color: var(--text-dim); font-size: 11px; align-self: center; }
+.pattern-sync-status { display: flex; align-items: center; gap: 7px; color: var(--text-dim); }
+.pattern-sync-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--signal); }
+.pattern-sync-status.has-error::before { background: var(--warn); }
+.piano-outside { fill: var(--bg); opacity: .64; pointer-events: none; }
+.piano-note.outside, .velocity-note.outside { opacity: .38; }
+.piano-loop-end path { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
+.piano-loop-end rect { fill: var(--accent); cursor: ew-resize; }
+.piano-loop-end text { fill: var(--accent); font-size: 9px; font-weight: 600; }
+.velocity-background { fill: var(--bg-panel); }
+.velocity-note { fill: var(--midi); opacity: .65; }
+.velocity-note.active { fill: var(--midi); opacity: 1; }
+.velocity-note.active circle { stroke: var(--text); stroke-width: 1.5; }
+.velocity-hit { fill: transparent; cursor: ns-resize; }
+.velocity-note:hover { opacity: 1; }
+.piano-help .pattern-hint { margin: 8px 0; }
 .note-resize { fill: var(--text); opacity: .6; cursor: ew-resize; }
 .beat-line { stroke: var(--text-dim); opacity: .4; stroke-width: 1; }
 .pattern-hint { color: var(--text-dim); font-size: 11px; line-height: 1.6; margin: 10px 0 16px; }
@@ -701,7 +723,59 @@ label {
 .pattern-footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 750px) { .pattern-heading, .pattern-content, .pattern-footer { padding: 12px; } .pattern-summary { text-align: left; } .pattern-footer { flex-wrap: wrap; } }
 @media (max-width: 1100px) { .pattern-summary { display: none; } .workspace-content > .body { grid-template-columns: 170px minmax(0, 1fr) 320px; } }
+@media (max-height: 820px), (max-width: 1000px) {
+  .pattern-heading { padding: 6px 16px; }
+  .pattern-heading h2 { font-size: 15px; margin-top: 2px; }
+  .pattern-content { padding-top: 8px; }
+  .pattern-tools { gap: 6px; margin-bottom: 8px; }
+  .pattern-main-tools { padding-bottom: 8px; }
+  .pattern-editor .pattern-tools input:not([type=checkbox]), .pattern-editor .pattern-tools select { width: 90px; }
+  .pattern-keyboard-hint, .pitch-range small, .piano-note-count, .pattern-summary { display: none; }
+  .pattern-editor .pattern-tools button { padding: 5px 7px; }
+  .piano-roll { min-height: 350px; flex-basis: 350px; }
+}
 .wavetable-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.piano-content { padding: 8px 12px 12px; position: relative; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.piano-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 8px; flex-shrink: 0; }
+.piano-toolbar > button, .piano-toolbar summary, .piano-toolbar .piano-history button, .piano-playback button { min-height: 32px; white-space: nowrap; }
+.piano-toolbar .piano-history { display: flex; gap: 2px; }
+.piano-toolbar .piano-history button { padding: 4px 8px; }
+.piano-toolbar .piano-back { font-size: 18px; padding: 2px 8px; }
+.piano-toolbar .piano-toolbar-spacer { flex: 1; }
+.piano-toolbar .piano-snap, .piano-toolbar .piano-playback { flex: none; flex-direction: row; gap: 5px; }
+.pattern-main-tools .piano-playback { flex: none; flex-direction: row; gap: 5px; }
+.piano-snap label { flex-direction: row; align-items: center; gap: 5px; }
+.piano-snap select { width: 94px; }
+.piano-toolbar .pattern-sync-status { font-size: 11px; white-space: nowrap; padding: 0 4px; }
+.pattern-menu { position: relative; font-size: 12px; }
+.pattern-menu > summary { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); cursor: pointer; list-style: none; }
+.pattern-menu > summary::-webkit-details-marker { display: none; }
+.pattern-menu > summary:hover, .pattern-menu[open] > summary { border-color: var(--accent); }
+.pattern-menu > summary strong { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pattern-menu > summary small { color: var(--text-dim); font-size: 10px; }
+.pattern-menu-chevron { color: var(--text-dim); }
+.pattern-menu-panel { position: absolute; top: calc(100% + 7px); left: 0; z-index: 20; width: 310px; max-width: calc(100vw - 48px); max-height: min(65vh, 550px); overflow: auto; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel); box-shadow: 0 12px 36px #0008; }
+.pattern-menu.wide .pattern-menu-panel { width: 430px; }
+.pattern-menu:has(.piano-selection) .pattern-menu-panel, .pattern-menu:has(.piano-help) .pattern-menu-panel { left: auto; right: 0; }
+.pattern-menu-panel .pattern-menu-fields { flex-direction: row; flex-wrap: wrap; align-items: end; gap: 10px; }
+.pattern-menu-panel .pattern-menu-fields > label { flex: 1 1 110px; }
+.pattern-menu-panel input:not([type=checkbox]), .pattern-menu-panel select { width: 100%; }
+.pattern-menu-panel .pattern-length-actions { flex-wrap: wrap; width: 100%; }
+.pattern-menu-panel .pattern-clips { width: 100%; margin: 0; }
+.pattern-menu-panel .piano-selection { min-height: 0; }
+.pattern-menu-panel .piano-selection-count { width: 100%; }
+.pattern-menu-panel .piano-help { display: block; font-size: 11px; line-height: 1.8; }
+.pattern-menu-panel .piano-help p { margin: 4px 0 12px; color: var(--text-dim); }
+.piano-ruler { fill: var(--bg-panel); cursor: text; }
+.piano-cursor-head { fill: var(--accent); pointer-events: none; }
+.piano-content > .piano-message { position: absolute; bottom: 18px; right: 24px; padding: 6px 10px; border-radius: 5px; background: var(--bg-panel); pointer-events: none; }
+@media (max-width: 1000px) {
+  .pattern-menu > summary strong { max-width: 90px; }
+  .pattern-menu > summary small { display: none; }
+  .piano-toolbar { gap: 4px; }
+  .piano-toolbar > button, .piano-toolbar summary, .piano-playback button { padding: 5px 7px; }
+}
 .wave-frame-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .wave-preview { display: block; width: 100%; height: 100px; background: #121922; border-radius: 6px; }
 .wave-preview polyline { fill: none; stroke: #56c08a; stroke-width: 1.5; }

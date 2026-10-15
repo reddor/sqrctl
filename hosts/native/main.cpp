@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
     try {
         std::string patch, render;
         double seconds = 1, run_seconds = 0;
-        bool live = false, capture = false, dump = false, list = false;
+        bool live = false, capture = false, dump = false, list = false, list_vst3 = false;
         uint32_t sr = 48000, channels = 2;
         int audio_input = -1, audio_output = -1;
         std::vector<unsigned> midi_in, midi_out;
@@ -116,11 +116,13 @@ int main(int argc, char** argv) {
                 dump = true;
             else if (arg == "--devices")
                 list = true;
+            else if (arg == "--vst3-list")
+                list_vst3 = true;
             else if (arg == "--help") {
                 std::cout << "sqrctl [--patch file.json] [--render out.wav --seconds N --sample-rate 48000 "
                              "--channels 2]\n       [--live [--capture] [--audio-in N] [--audio-out N] "
                              "[--midi-in N] [--midi-out N] "
-                             "[--run-seconds N]] [--devices] [--dump]\nWithout --render/--dump, accept one "
+                             "[--run-seconds N]] [--devices] [--vst3-list] [--dump]\nWithout --render/--dump, accept one "
                              "JSON request per stdin line; emit JSON responses/events.\n";
                 return 0;
             } else
@@ -139,7 +141,11 @@ int main(int argc, char** argv) {
                 "Physical MIDI requires --live; virtual MIDI is available through the bus");
         if (!std::isfinite(run_seconds) || run_seconds < 0 || run_seconds > 3600)
             throw std::runtime_error("Invalid --run-seconds");
-        Engine engine({float(sr), live || !render.empty(), false});
+        Engine engine({float(sr), live || !render.empty() || list_vst3, false});
+        if (list_vst3) {
+            std::cout << ask(engine, "vst3.list", Json::object()).dump(2) << '\n';
+            return 0;
+        }
         if (!patch.empty()) {
             std::ifstream file(patch);
             if (!file)

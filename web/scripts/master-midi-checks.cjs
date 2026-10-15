@@ -168,6 +168,7 @@ module.exports = async function check(page) {
   // The global record button applies a draft before arming, without starting the transport.
   await page.getByRole('button', { name: 'Select Keyboard melody on Bass', exact: true }).dblclick();
   const editor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
+  await editor.getByLabel('Pattern settings', { exact: true }).click();
   await editor.getByRole('textbox', { name: 'Pattern name' }).fill('Played melody');
   await page.getByRole('button', { name: 'Record pattern', exact: true }).click();
   await page.waitForFunction(() => window.__editor.getState().recordArmed);

@@ -7,6 +7,7 @@ import { DataEditor } from './DataEditor';
 import { GroupInterface, PortProperties, MoveSelection } from './GroupProperties';
 import { NodeSettings } from './NodeSettings';
 import { WavetableEditor } from './WavetableEditor';
+import { Vst3Properties } from './Vst3Properties';
 import { MidiProperties } from './MidiProperties';
 import { ConnectionInspector } from './ConnectionInspector';
 import { MixerRouting } from './Mixer';
@@ -84,13 +85,14 @@ export function Properties() {
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
+      {node.type === 'vst3' && <Vst3Properties key={`vst3-${node.id}-${String(node.data.plugin ?? '')}`} node={node} />}
       {node.type === 'oscillator.wavetable' && <WavetableEditor key={`wavetable-${node.id}`} node={node} />}
       {node.type === 'adsr.curved' && <p className="muted">Each curve runs from −1 (fast initial movement) to +1 (slow initial movement). Zero is linear. Attack, decay and release keep their set durations.</p>}
       <MixerRouting node={node} />
       {node.type === 'noise.dust' && <p className="muted">Density is the average number of random impulses per second. Bipolar impulses excite rattles, resonators and impact textures.</p>}
       {node.type === 'envelope.percussive' && <p className="muted">A positive trigger edge starts a complete attack and decay. Timing and curves are captured at the trigger; short notes leave the hit ringing. Retriggers start from the current level.</p>}
       {node.type === 'resonator.string.stiff' && <p className="muted">Stiffness stretches upper partials while compensating fundamental tuning. Pickup changes harmonic cancellations from near the bridge (0.02) toward the middle (0.5). Feed external excitation for struck or sustained textures.</p>}
-      {['automation', 'sequencer'].includes(node.type) && <div className="prop-section"><button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>Open {node.type === 'automation' ? 'automation' : 'piano roll'} editor ↗</button><p className="muted">Double-click the node to edit its {node.type === 'automation' ? 'curve' : 'notes'}. The canvas preview updates when you apply changes.</p></div>}
+      {['automation', 'sequencer'].includes(node.type) && <div className="prop-section"><button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>Open {node.type === 'automation' ? 'automation' : 'piano roll'} editor ↗</button><p className="muted">Double-click the node to edit its {node.type === 'automation' ? 'curve' : 'notes'}. Changes sync live while you edit.</p></div>}
       {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
       {['group.input', 'group.output'].includes(node.type) && <PortProperties key={`port-${node.id}`} node={node} />}
       {descriptor?.inputs.some((p) => p.kind === 'signal') && (
@@ -103,7 +105,7 @@ export function Properties() {
               const values = node.parameters[port.id] ?? port.default ?? [0];
               return (
                 <div key={`${node.id}/${port.id}`} className="parameter-card">
-                  <div className="section-heading"><h4>{port.label ?? port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
+                  <div className="section-heading"><h4>{port.label ?? port.id}</h4>{values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) && !(node.type === 'vst3' && port.id !== 'in') ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}

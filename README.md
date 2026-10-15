@@ -92,6 +92,11 @@ the live native server. Linux server MIDI uses ALSA (`libasound2-dev` at build
 time); Windows uses WinMM. The [editor guide](web/README.md#midi-devices-and-parameter-controls)
 also documents Ctrl/Alt stereo parameter editing and the updated properties panel.
 
+Native Windows builds also host [VST3 instruments and effects](docs/vst3.md).
+With a live server, add a `vst3` node in the browser to choose an installed
+plugin, route stereo audio/MIDI and automate its parameters. The native CLI
+supports offline rendering of these patches and `--vst3-list` discovery.
+
 With an activated Emscripten SDK:
 
 ```sh

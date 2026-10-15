@@ -45,7 +45,7 @@ enum class Kernel : uint32_t {
     lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
     mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send,
     phase_oscillator, morph_oscillator, burst, modal_resonator, wavetable, curved_adsr,
-    colored_noise, dust, percussion_envelope, stiff_string
+    colored_noise, dust, percussion_envelope, stiff_string, native_plugin
 };
 struct Op {
     Kernel kernel{};
@@ -85,6 +85,7 @@ struct Route {
     std::vector<MidiStep> steps;
     uint64_t capture{}; // Sequencer input tap; audible pass-through has its own route.
     int32_t processor{-1};
+    int32_t native_plugin{-1};
 };
 enum class MidiProcessorKind : uint32_t { note, control, chord, arpeggiator };
 struct MidiProcessor {
@@ -201,6 +202,27 @@ struct WavetableRuntime {
     uint32_t frames{};
     std::vector<float> samples;
 };
+// Native extension objects are prepared/reclaimed on the control thread. Their
+// audio methods must not allocate, lock, or call the controller/UI.
+class NativeProcessor {
+  public:
+    virtual ~NativeProcessor() = default;
+    virtual void parameter(uint32_t id, float value) noexcept = 0;
+    virtual void midi(uint32_t data) noexcept = 0;
+    virtual void panic() noexcept = 0;
+    virtual void process(const float* const* input, float* const* output, uint32_t frames,
+                         uint64_t frame, double beat, float tempo, bool playing) noexcept = 0;
+};
+struct NativePluginSpec {
+    std::string node;
+    uint64_t key{};
+    std::vector<std::pair<uint32_t, uint32_t>> parameters; // VST ID -> root buffer
+    std::shared_ptr<NativeProcessor> processor;
+};
+struct NativePluginRuntime {
+    std::array<float, 2 * render_quantum> output{};
+    uint64_t rendered_frame{UINT64_MAX};
+};
 struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
@@ -215,6 +237,7 @@ struct PlanSpec {
     std::vector<std::vector<float>> samples;
     std::vector<WavetableSpec> wavetables;
     std::vector<ProbeSpec> probes;
+    std::vector<NativePluginSpec> native_plugins; // Never serialized to WASM/tiny plans.
     uint32_t implicit_adds{};
 };
 enum class EventKind : uint32_t {
@@ -378,6 +401,7 @@ struct PreparedPlan {
     CoefficientBank coefficients;
     std::array<float, 4097> sine_table{};
     std::vector<WavetableRuntime> wavetable_banks;
+    std::vector<NativePluginRuntime> native_plugins;
     explicit PreparedPlan(PlanSpec input, bool share_work = true);
     PreparedPlan(const PreparedPlan&) = delete;
     PreparedPlan& operator=(const PreparedPlan&) = delete;

@@ -193,6 +193,12 @@ Local processes can control the patch when enabled. Do not forward `/mcp`
 through a public reverse proxy; remote MCP would require an authenticated
 deployment design. The existing editor routes retain their LAN behavior.
 
+## VST3 plugins (Windows)
+
+Windows live servers also support [VST3 plugin nodes](../../docs/vst3.md), with
+plugin discovery and parameter controls in the browser. Build the updated web
+editor to use them. Custom native editor streaming is not included.
+
 ## Native MIDI
 
 Live/capture servers advertise `hello.result.midi.native`. The editor's MIDI

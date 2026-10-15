@@ -42,6 +42,33 @@ Json live_status(Engine& e) {
     return call(e, "status").at("result").at("sequencing").at("lanes");
 }
 void sequencing_tests() {
+    test("overflow notes survive shortening and only the active range plays in Live and Arrange", [] {
+        Engine e;
+        auto bank = note_bank();
+        bank["patterns"][0]["notes"] = {pattern_note(.5, 1, 60), pattern_note(1, .25, 64), pattern_note(2, .5, 67)};
+        bank["clips"] = {{{"id", "arr"}, {"pattern", "a"}, {"beat", 0}, {"length", 2}}};
+        edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", bank), node("out", "midi.output"), wire("m", "seq", "out", "out", "in")}));
+        CHECK(e.document().nodes.at("seq").data == bank);
+        const auto plan = compile(e.document());
+        CHECK(plan.sequences[0].patterns[0].events.size() == 2);
+        CHECK(plan.sequences[0].patterns[0].events[1].beat == 1);
+        CHECK(decode_plan(encode_plan(plan)).sequences == plan.sequences);
+        call(e, "transport", {{"action", "play"}});
+        render(*e.renderer(), 48001);
+        auto events = midi_events(*e.renderer());
+        CHECK(events.size() == 4);
+        CHECK(events[0].frame == 12000 && events[1].frame == 24000 && events[2].frame == 36000 && events[3].frame == 48000);
+        for (const auto& event : events) CHECK(((event.data >> 8) & 127) == 60);
+        call(e, "sequencer.launch", {{"quantization", 0}, {"actions", {{{"nodeId", "seq"}, {"patternId", "a"}}}}});
+        render(*e.renderer(), 48000);
+        events = midi_events(*e.renderer());
+        CHECK(events.size() == 3);
+        for (const auto& event : events) CHECK(((event.data >> 8) & 127) == 60);
+        bank["patterns"][0]["length"] = 3;
+        edit(e, Json::array({{{"op", "node.data"}, {"id", "seq"}, {"data", bank}}}));
+        CHECK(e.document().nodes.at("seq").data["patterns"][0]["notes"].size() == 3);
+        CHECK(compile(e.document()).sequences[0].patterns[0].events.size() == 6);
+    });
     test("stopping and resuming preserves Live patterns, stopped lanes and queued scene boundaries", [] {
         Engine e;
         live_graph(e);

@@ -14,7 +14,7 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
   const current = draft ?? values;
   const range = sliderRange(node, port);
   const curved = !!range.scale && range.scale !== 'linear';
-  const mono = (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id);
+  const mono = (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id) || (node.type === 'vst3' && port.id !== 'in');
   const change = (next: number[]) => {
     immediate.current = next; setDraft(next);
     const version = ++latest.current;

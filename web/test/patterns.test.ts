@@ -35,8 +35,8 @@ describe('pattern editing', () => {
   it('snaps and bounds dragged notes while preserving duration and expression', () => {
     const note = { beat: 1, duration: .5, note: 60, velocity: 96, channel: 2 };
     expect(snapBeat(.37, .25)).toBe(.25); expect(snapBeat(.37, 0)).toBe(.37);
-    expect(movePatternNote(note, 9, 140, 4)).toEqual({ ...note, beat: 3.5, note: 127 });
+    expect(movePatternNote(note, 9, 140, 4)).toEqual({ ...note, beat: 9, note: 127 });
     expect(movePatternNote(note, -1, -4, 4)).toEqual({ ...note, beat: 0, note: 0 });
-    expect(patternError('sequencer', { length: 1, notes: [note] })).toMatch(/fit inside/);
+    expect(patternError('sequencer', { length: 1, notes: [note] })).toBeNull();
   });
 });

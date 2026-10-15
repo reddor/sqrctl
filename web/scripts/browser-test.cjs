@@ -510,8 +510,9 @@ const fixture = { operations: [
     assert.equal(shape(await doc()), shape(preset));
     await page.evaluate((id) => window.__editor.getState().select(id), melody.id);
     await page.evaluate((id) => window.__editor.getState().openPattern(id), melody.id);
+    await page.getByLabel('Note properties', { exact: true }).click();
     await page.getByRole('spinbutton', { name: 'MIDI note', exact: true }).fill('65');
-    await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[aria-label="Pattern sync status"]')?.textContent.includes('all changes synced'));
     await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).data.patterns[0].notes[0].note === 65, melody.id);
     await page.getByRole('button', { name: 'Close editor', exact: true }).click();
     await page.evaluate(() => window.__editor.getState().play());

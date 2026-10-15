@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Vst3Catalog, Vst3Description } from './vst3';
 import type { Operation as JsonPatchOperation } from 'fast-json-patch';
 import { SqrctlClient } from '../core/client';
 import { MidiDevices, type MidiDevice } from '../core/midi';
@@ -124,6 +125,8 @@ interface EditorState {
 
   // queries
   refreshStatus(): Promise<void>;
+  listVst3(): Promise<Vst3Catalog>;
+  describeVst3(id: string): Promise<Vst3Description>;
 
   // edits — each sends a transaction and waits for the engine's canonical state
   createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi', edgeId?: string): Promise<void>;
@@ -141,7 +144,7 @@ interface EditorState {
   disconnectEdge(id: string): Promise<void>;
   setParameter(nodeId: string, portId: string, values: number[]): Promise<void>;
   setSliderRange(nodeId: string, portId: string, range: SliderRange): Promise<void>;
-  setNodeData(id: string, data: Record<string, unknown>, expectedData?: string): Promise<boolean>;
+  setNodeData(id: string, data: Record<string, unknown>, expectedData?: string, editGesture?: number): Promise<boolean>;
   setSongInfo(changes: Partial<SongInfo>, expected?: Partial<SongInfo>): Promise<boolean>;
   setMixerTarget(id: string, target: string): Promise<void>;
   setMixerSend(source: string, target: string, amount: number, tap?: 'out' | 'pre'): Promise<void>;
@@ -392,6 +395,14 @@ export const useEditor = create<EditorState>((set, get) => {
       await controlQueue;
     },
     midiDevices: [], browserMidiEnabled: false, nativeMidiAvailable: false, nativeMidiReason: '', midiOwnedNodes: [],
+    async listVst3() {
+      if (!client) throw new Error('Connect to a live Windows server first.');
+      return client.request<Vst3Catalog>('vst3.list');
+    },
+    async describeVst3(id) {
+      if (!client) throw new Error('Connect to a live Windows server first.');
+      return client.request<Vst3Description>('vst3.describe', { id });
+    },
     async enableBrowserMidi() {
       try { await midi?.enable(); set({ lastError: null }); } catch (error) { reportError(error); }
     },
@@ -843,12 +854,12 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
 
-    async setNodeData(id, data, expectedData) {
+    async setNodeData(id, data, expectedData, editGesture) {
       return sendTransaction(() => {
         const current = get().document?.nodes.find((n) => n.id === id);
         if (expectedData !== undefined && JSON.stringify(current?.data) !== expectedData) throw new Error('Settings changed elsewhere. Reload before applying this draft.');
         return [{ op: 'node.data', id, data }];
-      }, 'Edit node settings');
+      }, 'Edit node settings', editGesture);
     },
     async setSongInfo(changes, expected) {
       return sendTransaction(() => songInfoOperations(get().document!.data, changes, expected), 'Edit song info');

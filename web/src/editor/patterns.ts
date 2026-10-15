@@ -1,5 +1,6 @@
 export interface CurvePoint { beat: number; values: number[] }
 export interface PatternNote { beat: number; duration: number; note: number; velocity: number; channel: number }
+export const MAX_NOTE_BEAT = 65536;
 export const isPattern = (type: string) => type === 'automation' || type === 'sequencer';
 export const patternLoops = (type: string, data: Record<string, unknown>) => Boolean(data.loop ?? (type === 'sequencer' && data.clips === undefined));
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -29,8 +30,8 @@ export function curveValue(points: CurvePoint[], beat: number, linear: boolean):
 export function moveCurvePoint(points: CurvePoint[], index: number, beat: number, value: number, channel: number, length: number): CurvePoint[] {
   return points.map((p, i) => i !== index ? p : { beat: i === 0 ? 0 : clamp(beat, points[i - 1].beat + 1e-6, (points[i + 1]?.beat ?? length + 1e-6) - 1e-6), values: p.values.map((v, c) => c === channel ? value : v) });
 }
-export function movePatternNote(note: PatternNote, beat: number, pitch: number, length: number): PatternNote {
-  return { ...note, beat: clamp(beat, 0, Math.max(0, length - note.duration)), note: clamp(Math.round(pitch), 0, 127) };
+export function movePatternNote(note: PatternNote, beat: number, pitch: number, _length: number): PatternNote {
+  return { ...note, beat: clamp(beat, 0, MAX_NOTE_BEAT - note.duration), note: clamp(Math.round(pitch), 0, 127) };
 }
 export function patternError(type: string, data: Record<string, unknown>): string | null {
   const length = Number(data.length);
@@ -44,7 +45,7 @@ export function patternError(type: string, data: Record<string, unknown>): strin
   } else {
     const notes = data.notes as PatternNote[];
     if (notes.length > 1024) return 'Patterns support up to 1024 notes.';
-    if (notes.some((n) => !Number.isFinite(n.beat) || !Number.isFinite(n.duration) || n.beat < 0 || n.duration <= 0 || n.beat + n.duration > length + 1e-10 || !Number.isInteger(n.note) || n.note < 0 || n.note > 127 || !Number.isInteger(n.velocity) || n.velocity < 1 || n.velocity > 127 || !Number.isInteger(n.channel) || n.channel < 0 || n.channel > 15)) return 'Notes need valid pitch, velocity and channel, and must fit inside the pattern.';
+    if (notes.some((n) => !Number.isFinite(n.beat) || !Number.isFinite(n.duration) || n.beat < 0 || n.duration <= 0 || n.beat + n.duration > MAX_NOTE_BEAT + 1e-10 || !Number.isInteger(n.note) || n.note < 0 || n.note > 127 || !Number.isInteger(n.velocity) || n.velocity < 1 || n.velocity > 127 || !Number.isInteger(n.channel) || n.channel < 0 || n.channel > 15)) return 'Notes need valid pitch, velocity and channel, and timing within 65,536 beats.';
   }
   return null;
 }

@@ -62,16 +62,18 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.stamps.resize(count);
     }
 }
-void validate_program(const Program& p, size_t instruments, size_t samples, size_t wavetables, uint64_t& ops, float sr) {
+void validate_program(const Program& p, size_t instruments, size_t samples, size_t wavetables, uint64_t& ops, float sr, size_t plugins = 0) {
     ops += p.ops.size();
     if (p.ops.size() > max_operations || ops > 65536 || p.outputs.size() > max_channels)
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::stiff_string) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::native_plugin) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
+        if (op.kernel == Kernel::native_plugin && (op.arg >= plugins || (op.value != 0 && op.value != 1)))
+            throw std::runtime_error("Invalid native plugin reference");
         for (auto input : op.in)
             if (input < -1 || input >= int64_t(i))
                 throw std::runtime_error("Invalid instruction dependency");
@@ -131,7 +133,16 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         throw std::runtime_error("Invalid plan limits");
     uint64_t operations = 0;
     size_t memory = 0;
-    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate);
+    if (spec.native_plugins.size() > 32) throw std::runtime_error("Too many native plugins");
+    for (const auto& plugin : spec.native_plugins) {
+        if (!plugin.processor) throw std::runtime_error("Native plugin is not prepared");
+        for (const auto& [id, buffer] : plugin.parameters) {
+            (void)id;
+            if (buffer >= spec.root.ops.size()) throw std::runtime_error("Invalid native parameter buffer");
+        }
+    }
+    native_plugins.resize(spec.native_plugins.size());
+    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate, spec.native_plugins.size());
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
             throw std::runtime_error("Invalid instrument capacity");
@@ -270,7 +281,8 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
             throw std::runtime_error("Runtime identity collision");
     for (const auto& r : spec.routes) {
         if (r.instrument < -1 || r.instrument >= int64_t(instruments.size()) || r.steps.size() > 32 ||
-            r.processor < -1 || r.processor >= int64_t(spec.midi_processors.size()))
+            r.processor < -1 || r.processor >= int64_t(spec.midi_processors.size()) ||
+            r.native_plugin < -1 || r.native_plugin >= int64_t(spec.native_plugins.size()))
             throw std::runtime_error("Invalid MIDI route");
         for (const auto& s : r.steps)
             if (s.channel < -1 || s.channel > 15 || s.low < 0 || s.high > 127 || s.low > s.high ||
@@ -473,6 +485,10 @@ void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
                 const auto output = active_->spec.midi_processors[size_t(route.processor)].source;
                 if (!affected_source(output)) affected[affected_count++] = output;
             }
+    for (size_t i = 0; i < active_->spec.native_plugins.size(); ++i)
+        if (!source || std::any_of(active_->spec.routes.begin(), active_->spec.routes.end(), [&](const Route& route) {
+                return route.native_plugin == int32_t(i) && affected_source(route.source);
+            })) active_->spec.native_plugins[i].processor->panic();
     if (!source) monitor_->silence(0, 0, render_frame_);
     else for (size_t i = 0; i < affected_count; ++i) monitor_->silence(affected[i], origin, render_frame_);
     const auto pending_end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_, [&](const Event& event) {
@@ -588,13 +604,18 @@ void Renderer::activate() noexcept {
         }
         // MIDI wiring changes reset note ownership; unrelated audio changes preserve voices.
         bool same_routes = active_->spec.routes.size() == next->spec.routes.size() &&
-                           active_->spec.midi_processors == next->spec.midi_processors;
+                           active_->spec.midi_processors == next->spec.midi_processors &&
+                           active_->spec.native_plugins.size() == next->spec.native_plugins.size();
+        if (same_routes)
+            for (size_t i = 0; i < active_->spec.native_plugins.size(); ++i)
+                if (active_->spec.native_plugins[i].processor != next->spec.native_plugins[i].processor)
+                    same_routes = false;
         if (same_routes)
             for (size_t i = 0; i < active_->spec.routes.size(); ++i) {
                 auto& x = active_->spec.routes[i];
                 auto& y = next->spec.routes[i];
                 if (x.source != y.source || x.instrument != y.instrument || x.endpoint != y.endpoint ||
-                    x.capture != y.capture || x.processor != y.processor || x.steps.size() != y.steps.size()) {
+                    x.capture != y.capture || x.processor != y.processor || x.native_plugin != y.native_plugin || x.steps.size() != y.steps.size()) {
                     same_routes = false;
                     break;
                 }
@@ -762,6 +783,10 @@ void Renderer::midi(const Event& input) noexcept {
             if (!accepted)
                 continue;
             e.data = status | channel | (d1 << 8) | (d2 << 16);
+            if (route.native_plugin >= 0) {
+                active_->spec.native_plugins[size_t(route.native_plugin)].processor->midi(e.data);
+                continue;
+            }
             if (route.processor >= 0) {
                 midi_processor(uint32_t(route.processor), e);
                 continue;
@@ -1147,6 +1172,19 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
             }
         };
         switch (op.kernel) {
+        case Kernel::native_plugin: {
+            auto& runtime = active_->native_plugins[op.arg];
+            const auto& plugin = active_->spec.native_plugins[op.arg];
+            if (runtime.rendered_frame != render_frame_) {
+                runtime.rendered_frame = render_frame_;
+                for (const auto& [id, buffer] : plugin.parameters)
+                    plugin.processor->parameter(id, std::clamp(active_->buffers[buffer][0], 0.f, 1.f));
+                float* outputs[] = {runtime.output.data(), runtime.output.data() + render_quantum};
+                plugin.processor->process(in.data(), outputs, frames, render_frame_, beat_, tempo_, playing_);
+            }
+            each([&](uint32_t j) { return runtime.output[uint32_t(op.value) * render_quantum + j]; });
+            break;
+        }
 #include "dsp_cases.inc"
         }
     }

@@ -6,7 +6,7 @@ export function initialNodeData(type: string, doc: EngineDocument, parent: strin
   if (type === 'master') throw new Error('Every patch already has its permanent master node.');
   if (type === 'mixer.sum') throw new Error('Every patch already has its permanent Mixer Sum.');
   if (type.startsWith('mixer.') && inInstrument(doc, parent)) throw new Error('Mixer nodes must be outside instruments.');
-  if (['midi.note', 'midi.arpeggiator'].includes(type) && inInstrument(doc, parent)) throw new Error('Add MIDI generators outside the instrument, or inside a regular group.');
+  if (['midi.note', 'midi.arpeggiator', 'vst3'].includes(type) && inInstrument(doc, parent)) throw new Error('Add MIDI generators and VST3 plugins outside the instrument, or inside a regular group.');
   if (type === 'mixer.channel') return { target: 'mixer-sum' };
   if (type === 'mixer.sendto') return {};
   if (type === 'channel.map') return { channels: [0] };

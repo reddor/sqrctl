@@ -81,6 +81,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("note", {}, {signal("pitch"), signal("gate"), signal("velocity")});
         add("audio.input", {}, {signal("out")});
         add("audio.output", {signal("in")}, {});
+        add("vst3", {signal("in", {0, 0}), midi_port("midi")}, {signal("out")});
         add("master", {signal("audio"), signal("bpm", {120})}, {});
         add("mixer.sum", {signal("in"), signal("gain", {1}), signal("mute")}, {signal("out")});
         add("mixer.channel", {signal("in"), signal("gain", {1}), signal("pan"), signal("mute"), signal("solo")},
@@ -142,12 +143,17 @@ Sequence compile_sequence(const Node& n) {
                     item.value("channel", channel)};
         }
         require(std::isfinite(note.beat) && note.beat >= 0 && std::isfinite(note.duration) &&
-                    note.duration > 0 && note.beat + note.duration <= length + 1e-10,
-                "Note outside pattern bounds");
+                    note.duration > 0 && note.beat + note.duration <= 65536 + 1e-10,
+                "Note outside supported timing range");
         require(note.pitch >= 0 && note.pitch < 128 && note.velocity > 0 && note.velocity < 128 &&
                     note.channel >= 0 && note.channel < 16,
                 "Invalid note data");
-        pattern.push_back(note);
+        // Keep overflow notes in the document so shortening a loop is reversible.
+        // Only the active range is compiled; each cycle owns its note-offs.
+        if (note.beat < length) {
+            note.duration = std::min(note.duration, length - note.beat);
+            pattern.push_back(note);
+        }
     }
     const auto clips = data.value("clips", Json::array({{{"beat", 0}, {"repeats", 1}}}));
     require(clips.is_array() && !clips.empty() && clips.size() <= 256, "Expected 1..256 pattern placements");
@@ -302,6 +308,10 @@ std::vector<Port> Document::inputs(const Node& n) const {
         return {{"in", n.data.value("kind", std::string("signal")), n.data.value("kind", std::string("signal")) == "midi" ? std::vector<float>{} : std::vector<float>{0}}};
     auto it = registry().find(n.type);
     auto ports = it == registry().end() ? std::vector<Port>{} : it->second.inputs;
+    if (n.type == "vst3" && n.data.contains("controls"))
+        for (const auto& control : n.data.at("controls"))
+            ports.push_back(signal("p" + std::to_string(control.at("id").get<uint32_t>()),
+                                   {control.value("default", 0.f)}));
     if (n.type == "mixer.channel" && n.data.contains("sends") && n.data.at("sends").is_object())
         for (const auto& [target, tap] : n.data.at("sends").items()) ports.push_back(signal("send:" + target));
     return ports;
@@ -358,6 +368,26 @@ void Document::validate(bool allow_unknown) const {
         }
         require(incarnations.insert(n.incarnation).second, "Duplicate node incarnation");
         require(allow_unknown || registry().contains(n.type), "Unknown node type: " + n.type);
+        if (n.type == "vst3") {
+            require(n.data.value("plugin", Json("")).is_string(), "VST3 plugin must be a catalog ID");
+            require(n.data.value("plugin", std::string()).size() <= 4096, "VST3 plugin ID too long");
+            const auto controls = n.data.value("controls", Json::array());
+            require(controls.is_array() && controls.size() <= 128, "VST3 supports up to 128 exposed parameters");
+            std::set<uint32_t> ids;
+            for (const auto& control : controls) {
+                require(control.is_object() && control.contains("id") && control.at("id").is_number_integer() &&
+                            control.at("id").get<int64_t>() >= 0 && control.at("id").get<uint64_t>() <= UINT32_MAX,
+                        "Invalid VST3 parameter ID");
+                require(ids.insert(control.at("id").get<uint32_t>()).second, "Duplicate VST3 parameter ID");
+                const auto value = control.value("default", 0.f);
+                require(std::isfinite(value) && value >= 0 && value <= 1, "VST3 defaults must be normalized (0..1)");
+                const auto stored = n.parameters.value("p" + std::to_string(control.at("id").get<uint32_t>()), std::vector<float>{value});
+                require(stored.size() == 1 && std::isfinite(stored[0]) && stored[0] >= 0 && stored[0] <= 1,
+                        "VST3 parameters must be mono normalized values (0..1)");
+            }
+            require(n.data.value("stateHex", Json("")).is_string() &&
+                        n.data.value("stateHex", std::string()).size() <= 512 * 1024, "Invalid VST3 state");
+        }
         if (n.type == "master") {
             require(id == "master" && n.parent == "root", "Master must be the permanent root master node");
             const auto bpm = values(n, Port{"bpm", "signal", {120}});
@@ -419,6 +449,9 @@ void Document::validate(bool allow_unknown) const {
             require(std::isfinite(bend_range) && bend_range >= 0 && bend_range <= 96,
                     "Pitch bend range must be 0..96 semitones");
         }
+        if (n.type == "vst3")
+            for (auto parent = n.parent; !parent.empty(); parent = nodes.at(parent).parent)
+                require(nodes.at(parent).type != "instrument", "VST3 manages its own voices; place it outside instruments");
         if (n.type == "group.input" || n.type == "group.output") {
             require(n.data.contains("port") && valid_id(n.data.at("port")),
                     "Group port requires a stable port ID");

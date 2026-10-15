@@ -1,4 +1,5 @@
 #include "sqrctl/engine.hpp"
+#include "sqrctl/native_plugins.hpp"
 #include "sqrctl/monitor.hpp"
 #include "sqrctl/preset.hpp"
 #include <algorithm>
@@ -126,10 +127,20 @@ Engine::Engine(EngineConfig config) : config_(config) {
              std::to_string(++counter);
     if (config.render)
         renderer_ = std::make_unique<Renderer>();
+    if (config.render && !config.follower)
+        native_plugins_ = make_native_plugins(config.sample_rate);
     if (!config.follower)
         prepare();
 }
-Engine::~Engine() = default;
+Engine::~Engine() {
+    // Plugin instances must release their module/controller while the host is alive.
+    renderer_.reset();
+}
+void Engine::prepare_plugins(PlanSpec& spec, const Document& doc) {
+    if (spec.native_plugins.empty()) return;
+    if (!native_plugins_) throw Error("unavailable", "VST3 requires a native Windows engine with audio rendering enabled");
+    native_plugins_->prepare(spec, doc);
+}
 void Engine::send(const std::string& id, Json message) {
     if (relay_owners_.contains(id)) {
         const auto owner = relay_owners_.at(id);
@@ -158,9 +169,10 @@ void Engine::runtime_event(Event e) {
 }
 void Engine::prepare() {
     auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_);
+    prepare_plugins(spec, document_);
     auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
     last_plan_ = describe_plan(spec, config_.optimize);
-    plan_bytes_ = encode_plan(spec);
+    plan_bytes_ = spec.native_plugins.empty() ? encode_plan(spec) : std::vector<uint8_t>{};
     plan_dirty_ = false;
     structure_revision_ = document_.revision;
     if (renderer_)
@@ -172,6 +184,9 @@ void Engine::prepare() {
                           {"revision", std::to_string(document_.revision)}});
 }
 const std::vector<uint8_t>& Engine::plan_bytes() {
+    for (const auto& [id, node] : document_.nodes)
+        if (node.type == "vst3" && !node.data.value("plugin", std::string()).empty())
+            throw Error("unavailable", "VST3 cannot be exported to a portable render plan");
     if (plan_dirty_) {
         auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_);
         plan_bytes_ = encode_plan(spec);
@@ -183,8 +198,9 @@ void Engine::commit(Document candidate) {
     candidate.revision = document_.revision + 1;
     candidate.validate();
     auto spec = compile(candidate, config_.sample_rate, config_.optimize, assets_);
+    prepare_plugins(spec, candidate);
     auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
-    auto bytes = encode_plan(spec);
+    auto bytes = spec.native_plugins.empty() ? encode_plan(spec) : std::vector<uint8_t>{};
     auto info = describe_plan(spec, config_.optimize);
     document_ = std::move(candidate);
     last_plan_ = std::move(info);
@@ -301,8 +317,13 @@ Json Engine::execute(const std::string& session, const Json& request) {
         disconnect(session);
         return Json::object();
     }
+    if (m == "vst3.list" || m == "vst3.describe") {
+        if (!native_plugins_) throw Error("unavailable", "VST3 requires a native Windows engine with audio rendering enabled");
+        return m == "vst3.list" ? native_plugins_->list() : native_plugins_->describe(p.at("id"));
+    }
     if (m == "hello")
         return {{"protocol", 1},
+                {"plugins", {{"vst3", native_plugins_ != nullptr}}},
                 {"audio", {{"live", renderer_ != nullptr}}},
                 {"presetFormats", {1}},
                 {"role", config_.follower ? "slave" : "master"},
@@ -328,6 +349,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
     if (m == "types") {
         Json result = Json::array();
         for (const auto& [type, desc] : registry()) {
+            if (type == "vst3" && !native_plugins_) continue;
             Json in = Json::array(), out = Json::array();
             for (const auto& port : desc.inputs)
                 in.push_back({{"id", port.id}, {"kind", port.kind}, {"default", port.defaults}});
@@ -902,6 +924,7 @@ void Engine::midi_output_panic() {
             send(owner, {{"v", 1}, {"kind", "event"}, {"event", "midi.panic"}});
 }
 void Engine::service() {
+    if (native_plugins_) native_plugins_->service();
     if (!renderer_)
         return;
     renderer_->collect();

@@ -20,6 +20,7 @@ const CATEGORIES: Record<string, Category> = {
 };
 
 export const categoryOf = (type: string): Category => {
+  if (type === 'vst3') return CATEGORIES.effects;
   if (['noise.color', 'noise.dust', 'resonator.string.stiff'].includes(type)) return CATEGORIES.sources;
   if (type === 'envelope.percussive') return CATEGORIES.voice;
   if (type.startsWith('mixer.')) return CATEGORIES.mixer;

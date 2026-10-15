@@ -16,7 +16,7 @@ const ClipPreview = memo(function ClipPreview({ pattern, clip }: { pattern: Musi
   const offset = clip.offset ?? 0, length = pattern.length;
   const origin = clip.loop === false ? -offset : -(offset % length);
   const cycles = clip.loop === false ? 1 : Math.min(32, Math.ceil((clip.length - origin) / length));
-  const notes = pattern.notes ?? [], points = pattern.points ?? [];
+  const notes = (pattern.notes ?? []).filter(n => n.beat < length), points = pattern.points ?? [];
   const pitches = notes.map(n => n.note), low = Math.min(48, ...pitches), high = Math.max(low + 12, ...pitches);
   const [min, max] = points.reduce(([low, high], p) => p.values.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [low, high]), [0, 1]);
   return <svg className="arrangement-preview" viewBox={`0 0 ${clip.length} 100`} preserveAspectRatio="none" aria-hidden="true">
@@ -24,7 +24,7 @@ const ClipPreview = memo(function ClipPreview({ pattern, clip }: { pattern: Musi
       const start = origin + cycle * length;
       return <g key={cycle}>
         {start > 0 && <path d={`M${start} 0V100`} className="clip-loop-line" vectorEffect="non-scaling-stroke" />}
-        {notes.slice(0, 256).map((note, i) => <rect key={i} x={start + note.beat} y={80 - (note.note - low) / (high - low) * 65} width={note.duration} height={8} />)}
+        {notes.slice(0, 256).map((note, i) => <rect key={i} x={start + note.beat} y={80 - (note.note - low) / (high - low) * 65} width={Math.min(note.duration, length - note.beat)} height={8} />)}
         {points[0]?.values.slice(0, 4).map((_, channel) => {
           let d = '';
           const stride = Math.max(1, Math.ceil(points.length / 256));

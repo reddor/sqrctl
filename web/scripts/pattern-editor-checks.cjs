@@ -6,7 +6,7 @@ module.exports = async ({ page, state, webRoot }) => {
   await editor.getByLabel('Automation output channels').selectOption('2');
   await editor.getByLabel('Selected point', { exact: true }).selectOption('1');
   await editor.getByRole('spinbutton', { name: 'Right value', exact: true }).fill('0.2');
-  await editor.getByRole('button', { name: 'Apply changes', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Pattern sync status"]')?.textContent.includes('all changes synced'));
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'echo-motion').data.points[1].values[1] === .2);
   await editor.getByRole('button', { name: 'Right', exact: true }).click();
   const curve = editor.getByRole('application', { name: 'Automation curve editor' });
@@ -15,11 +15,11 @@ module.exports = async ({ page, state, webRoot }) => {
   const cx = beat => curveBox.x + (64 + beat / 8 * (cs.w - 84)) / cs.w * curveBox.width;
   const cy = fraction => curveBox.y + (20 + fraction * (cs.h - 60)) / cs.h * curveBox.height;
   await page.mouse.dblclick(cx(2), cy(.3));
-  assert.equal((await state()).document.nodes.find((n) => n.id === 'echo-motion').data.points.length, 3);
+  await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'echo-motion').data.points.length === 4);
   const point = await curve.locator('[data-point="1"]').boundingBox();
   await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2); await page.mouse.down();
   await page.mouse.move(cx(3), cy(.4), { steps: 6 }); await page.mouse.up();
-  await editor.getByRole('button', { name: 'Apply changes', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Pattern sync status"]')?.textContent.includes('all changes synced'));
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'echo-motion').data.points.length === 4);
   const moved = (await state()).document.nodes.find((n) => n.id === 'echo-motion').data.points[1];
   assert.equal(moved.beat, 3); assert.ok(Math.abs(moved.values[0] - .525) < 1e-6);
@@ -34,6 +34,7 @@ module.exports = async ({ page, state, webRoot }) => {
   // Open a step sequence, preserving its rests and exact gate timing.
   await page.locator('[data-id="pattern"] .head').dblclick();
   const pianoEditor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
+  await pianoEditor.getByLabel('Note properties', { exact: true }).click();
   await pianoEditor.getByRole('spinbutton', { name: 'MIDI note', exact: true }).fill('64');
   await pianoEditor.getByRole('spinbutton', { name: 'Velocity', exact: true }).fill('80');
   await pianoEditor.getByRole('spinbutton', { name: 'Duration (beats)', exact: true }).fill('0.5');
@@ -41,12 +42,12 @@ module.exports = async ({ page, state, webRoot }) => {
   const box = await piano.boundingBox();
   const ps = await piano.evaluate(el => ({ w: el.viewBox.baseVal.width, h: el.viewBox.baseVal.height }));
   const px = beat => box.x + (64 + beat / 8 * (ps.w - 84)) / ps.w * box.width;
-  const py = note => box.y + (24 + (72 - note + .5) * (ps.h - 50) / 25) / ps.h * box.height;
+  const py = note => box.y + (24 + (72 - note + .5) * (ps.h - 172) / 25) / ps.h * box.height;
   await page.mouse.dblclick(px(1), py(67));
   const handle = await piano.locator('[data-note="2"][data-resize="true"]').boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2 + (px(.5) - px(.25)), handle.y + handle.height / 2, { steps: 5 }); await page.mouse.up();
-  await pianoEditor.getByRole('button', { name: 'Apply changes', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Pattern sync status"]')?.textContent.includes('all changes synced'));
   await page.waitForFunction(() => typeof window.__editor.getState().document.nodes.find((n) => n.id === 'pattern').data.notes[0] === 'object');
   const pattern = (await state()).document.nodes.find((n) => n.id === 'pattern').data;
   assert.equal(pattern.length, 8); assert.equal(pattern.notes.length, 3);
@@ -54,8 +55,9 @@ module.exports = async ({ page, state, webRoot }) => {
   assert.equal(pattern.notes[1].beat, 4); assert.equal(pattern.notes[1].duration, .08);
   assert.equal(pattern.notes[2].beat, 1); assert.equal(pattern.notes[2].duration, .5); assert.equal(pattern.notes[2].note, 67);
   await page.screenshot({ path: path.join(webRoot, '../build/sequencer-editor.png') });
+  await pianoEditor.getByLabel('Note properties', { exact: true }).click();
   await pianoEditor.getByRole('button', { name: 'Clear pattern', exact: true }).click();
-  await pianoEditor.getByRole('button', { name: 'Apply changes', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Pattern sync status"]')?.textContent.includes('all changes synced'));
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'pattern').data.notes.length === 0);
   await pianoEditor.getByRole('button', { name: 'Close editor', exact: true }).click();
   await page.evaluate(async () => { await window.__editor.getState().undo(); });
@@ -63,11 +65,13 @@ module.exports = async ({ page, state, webRoot }) => {
 
   // Simulate a competing session's update while a local draft is open.
   await page.evaluate(() => window.__editor.getState().openPattern('pattern'));
-  await pianoEditor.getByRole('spinbutton', { name: 'Velocity', exact: true }).fill('90');
+  await pianoEditor.getByLabel('Note properties', { exact: true }).click();
+  await pianoEditor.getByRole('spinbutton', { name: 'Velocity', exact: true }).fill('0');
   await page.evaluate(async () => { const s = window.__editor.getState(); const n = s.document.nodes.find((n) => n.id === 'pattern'); await s.setNodeData(n.id, { ...n.data, loop: false }); });
   await pianoEditor.getByText(/Settings changed elsewhere/).waitFor();
-  assert.equal(await pianoEditor.getByRole('button', { name: 'Apply changes', exact: true }).isDisabled(), true);
+  assert.match(await pianoEditor.getByLabel('Pattern sync status').textContent(), /Edits waiting/);
   await pianoEditor.getByRole('button', { name: 'Reload settings', exact: true }).click();
+  await pianoEditor.getByLabel('Note properties', { exact: true }).click();
   assert.equal(await pianoEditor.getByRole('spinbutton', { name: 'Velocity', exact: true }).inputValue(), '80');
   await pianoEditor.getByRole('button', { name: 'Close editor', exact: true }).click();
 };

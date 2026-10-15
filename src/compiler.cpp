@@ -264,6 +264,32 @@ class Builder {
                 }
             }
             result = cache.at(token);
+        } else if (n.type == "vst3") {
+            if (inside_instrument) throw Error("invalid_plugin", "VST3 must be outside instruments");
+            auto audio = input(n, "in");
+            if (audio.size() > 2) throw Error("invalid_plugin", "VST3 input must be mono or stereo");
+            if (n.data.value("plugin", std::string()).empty()) {
+                result = {audio[0], audio[audio.size() == 1 ? 0 : 1]};
+            } else {
+                if (plan.native_plugins.size() >= 32) throw Error("capacity", "At most 32 VST3 instances are supported");
+                NativePluginSpec plugin;
+                plugin.node = id;
+                plugin.key = stable_key(id + ":" + std::to_string(n.incarnation));
+                for (const auto& control : n.data.value("controls", Json::array())) {
+                    const auto pid = control.at("id").get<uint32_t>();
+                    auto signal = input(n, "p" + std::to_string(pid));
+                    if (signal.size() != 1) throw Error("invalid_plugin", "VST3 parameter inputs must be mono");
+                    plugin.parameters.emplace_back(pid, signal[0]);
+                }
+                const auto index = uint32_t(plan.native_plugins.size());
+                plan.native_plugins.push_back(std::move(plugin));
+                for (uint32_t c = 0; c < 2; ++c) {
+                    Op op; op.kernel = Kernel::native_plugin; op.arg = index; op.value = float(c);
+                    op.key = parameter_key(n, "output", c);
+                    op.in[0] = int32_t(audio[0]); op.in[1] = int32_t(audio[audio.size() == 1 ? 0 : 1]);
+                    result.push_back(emit(op));
+                }
+            }
         } else if (n.type == "mixer.channel" || n.type == "mixer.sum" || n.type == "mixer.sendto") {
             auto audio = input(n, "in");
             if (audio.size() > 2) throw Error("invalid_channel", "Mixer audio must be mono or stereo: " + n.id);
@@ -657,13 +683,21 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
     // Mixer channels are observable processors, including channels with main output disabled.
     // Building them also validates hidden routes in disconnected parts of the graph.
     for (const auto& [id, n] : d.nodes)
-        if (n.type.starts_with("mixer.")) (void)b.output(id, "out");
+        if (n.type.starts_with("mixer.") || n.type == "vst3") (void)b.output(id, "out");
     b.finish_feedback();
     b.probes();
     p.root = std::move(b.program);
     for (const auto& [id, n] : d.nodes) {
         int32_t instrument = -1;
         uint64_t endpoint = 0;
+        if (n.type == "vst3") {
+            for (size_t i = 0; i < p.native_plugins.size(); ++i) if (p.native_plugins[i].node == id) {
+                Route route; route.native_plugin = int32_t(i);
+                for (const auto& [eid, e] : d.edges)
+                    if (e.to == id && e.input == "midi") trace_midi(d, e.from, e.output, route, {}, p.routes);
+            }
+            continue;
+        }
         if (midi_processors.contains(id)) {
             Route route;
             route.processor = int32_t(midi_processors.at(id));
@@ -727,6 +761,7 @@ Json describe_plan(const PlanSpec& p, bool share_work) {
             {"channels", p.root.outputs.size()},
             {"implicitAdds", p.implicit_adds},
             {"instruments", p.instruments.size()},
+            {"nativePlugins", p.native_plugins.size()},
             {"midiRoutes", p.routes.size()},
             {"automationLanes", p.automation.size()},
             {"sharedParameters", shared},
