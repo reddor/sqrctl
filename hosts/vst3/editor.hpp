@@ -4,6 +4,7 @@
 #include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/base/keycodes.h"
 #include <gdiplus.h>
+#include <commctrl.h>
 #include <chrono>
 
 namespace sqrctl::vst3 {
@@ -22,7 +23,12 @@ inline std::string base64(const unsigned char* bytes, size_t size) {
 }
 class Editor final : public IPlugFrame {
     Ptr<IPlugView> view;
-    HWND window{}, pressed{};
+    HWND window{}, pressed{}, hovered{};
+    POINT pointer{}, hover_origin{};
+    WPARAM pointer_flags{};
+    bool remote_tracking{}, hover_sent{};
+    std::chrono::steady_clock::time_point hover_started{};
+    UINT hover_time{400}, hover_width{4}, hover_height{4};
     ULONG_PTR imaging{};
     bool attached{};
     int width{}, height{};
@@ -35,6 +41,39 @@ class Editor final : public IPlugFrame {
                size.right <= 4096 && size.bottom <= 2160 && int64_t(size.right) * size.bottom <= 8 * 1024 * 1024;
     }
     bool owns(HWND target) const { return target && (target == window || IsChild(window, target)); }
+    static LRESULT CALLBACK trackingProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR data) {
+        auto& self = *reinterpret_cast<Editor*>(data);
+        // TrackMouseEvent observes the host's physical cursor, which is never
+        // over this off-desktop editor. Only the browser may end its hover.
+        if ((msg == WM_MOUSELEAVE || msg == WM_MOUSEHOVER) && !self.remote_tracking) return 0;
+        if (msg == WM_NCDESTROY) {
+            if (self.hovered == hwnd) self.hovered = nullptr;
+            RemoveWindowSubclass(hwnd, trackingProc, id);
+        }
+        return DefSubclassProc(hwnd, msg, w, l);
+    }
+    void track(HWND child) {
+        check(SetWindowSubclass(child, trackingProc, reinterpret_cast<UINT_PTR>(this), reinterpret_cast<DWORD_PTR>(this)) != FALSE,
+              "Cannot track plugin editor pointer");
+    }
+    void leave() {
+        const auto previous = hovered; hovered = nullptr; hover_sent = false;
+        if (owns(previous)) {
+            TRACKMOUSEEVENT cancel{sizeof(cancel), TME_CANCEL | TME_HOVER | TME_LEAVE, previous, 0};
+            TrackMouseEvent(&cancel);
+            remote_tracking = true; SendMessageW(previous, WM_MOUSELEAVE, 0, 0); remote_tracking = false;
+        }
+    }
+    void move(HWND child, POINT point, WPARAM flags) {
+        const bool changed = hovered != child;
+        const bool moved = pointer.x != point.x || pointer.y != point.y;
+        if (changed) { leave(); track(child); hovered = child; }
+        pointer = point; pointer_flags = flags;
+        if (changed || (hover_sent && moved) || std::abs(point.x - hover_origin.x) > LONG(hover_width / 2) ||
+                       std::abs(point.y - hover_origin.y) > LONG(hover_height / 2)) {
+            hover_origin = point; hover_started = std::chrono::steady_clock::now(); hover_sent = false;
+        }
+    }
     HWND target(POINT point) const {
         HWND current = window;
         for (int i = 0; i < 32; ++i) {
@@ -71,12 +110,21 @@ class Editor final : public IPlugFrame {
         view->setFrame(this);
         check(view->attached(window, kPlatformTypeHWND) == kResultOk, "Cannot attach plugin editor");
         attached = true;
+        SystemParametersInfoW(SPI_GETMOUSEHOVERTIME, 0, &hover_time, 0);
+        SystemParametersInfoW(SPI_GETMOUSEHOVERWIDTH, 0, &hover_width, 0);
+        SystemParametersInfoW(SPI_GETMOUSEHOVERHEIGHT, 0, &hover_height, 0);
         view->getSize(&size); check(valid(size), "Unsupported plugin editor size");
         resizeView(view.p, &size);
         ShowWindow(window, SW_SHOWNOACTIVATE); UpdateWindow(window);
     }
     ~Editor() {
         release_input();
+        if (window) {
+            EnumChildWindows(window, [](HWND child, LPARAM data) -> BOOL {
+                RemoveWindowSubclass(child, trackingProc, UINT_PTR(data)); return TRUE;
+            }, reinterpret_cast<LPARAM>(this));
+            RemoveWindowSubclass(window, trackingProc, reinterpret_cast<UINT_PTR>(this));
+        }
         if (view) { if (attached) view->removed(); view->setFrame(nullptr); view.reset(); }
         if (window) DestroyWindow(window);
         if (imaging) Gdiplus::GdiplusShutdown(imaging);
@@ -88,6 +136,15 @@ class Editor final : public IPlugFrame {
         return view->onSize(size);
     }
     Json dimensions() const { return {{"width", width}, {"height", height}}; }
+    void service() {
+        if (!owns(hovered) || hover_sent || buttons ||
+            std::chrono::steady_clock::now() - hover_started < std::chrono::milliseconds(hover_time)) return;
+        hover_sent = true;
+        POINT local = pointer; MapWindowPoints(window, hovered, &local, 1);
+        remote_tracking = true;
+        SendMessageW(hovered, WM_MOUSEHOVER, pointer_flags, MAKELPARAM(short(local.x), short(local.y)));
+        remote_tracking = false;
+    }
     Json frame() {
         check(IsWindow(window), "Plugin editor window was closed");
         const auto now = std::chrono::steady_clock::now();
@@ -141,11 +198,13 @@ class Editor final : public IPlugFrame {
         if (owns(GetCapture())) ReleaseCapture();
         for (const auto& [id, key] : keys) { (void)id; view->onKeyUp(key.character, key.code, key.modifiers); }
         keys.clear(); view->onFocus(false);
+        leave();
     }
     void input(const Json& event) {
         check(IsWindow(window), "Plugin editor window was closed");
         const auto type = event.at("type").get<std::string>();
         if (type == "release") { release_input(); return; }
+        if (type == "pointer.leave") { leave(); return; }
         const auto modifiers = event.value("modifiers", 0);
         check(modifiers >= 0 && modifiers <= 15, "Invalid editor modifiers");
         if (type == "key.down" || type == "key.up") {
@@ -164,7 +223,8 @@ class Editor final : public IPlugFrame {
         const auto x = event.at("x").get<int>(), y = event.at("y").get<int>();
         check(x >= -32768 && x <= 32767 && y >= -32768 && y <= 32767, "Editor coordinates out of range");
         POINT point{LONG(x), LONG(y)};
-        if (!buttons && (x < 0 || y < 0 || x >= width || y >= height)) return;
+        const bool inside = x >= 0 && y >= 0 && x < width && y < height;
+        if (!inside) { leave(); if (!buttons) return; }
         auto child = owns(pressed) ? pressed : target(point);
         if (owns(GetCapture())) child = GetCapture();
         check(owns(child), "Plugin input target was removed");
@@ -192,12 +252,13 @@ class Editor final : public IPlugFrame {
         SetKeyboardState(state);
         WPARAM flags = (buttons & 1 ? MK_LBUTTON : 0) | (buttons & 2 ? MK_RBUTTON : 0) | (buttons & 4 ? MK_MBUTTON : 0) |
                        (modifiers & kShiftKey ? MK_SHIFT : 0) | (modifiers & kCommandKey ? MK_CONTROL : 0);
+        if (inside) move(child, point, flags);
         if (type == "wheel") {
             const auto delta = event.at("delta").get<double>(); check(std::isfinite(delta) && std::abs(delta) <= 1200, "Invalid wheel distance");
             ClientToScreen(window, &point);
             SendMessageW(child, WM_MOUSEWHEEL, MAKEWPARAM(flags, short(delta)), MAKELPARAM(short(point.x), short(point.y)));
         } else SendMessageW(child, message, flags, position);
-        if (!buttons) { pressed = nullptr; if (owns(GetCapture())) ReleaseCapture(); }
+        if (!buttons && type == "pointer.up") { pressed = nullptr; if (owns(GetCapture())) ReleaseCapture(); }
     }
 };
 }

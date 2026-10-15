@@ -42,7 +42,8 @@ ends the editor session. Plugin-requested size changes update the stream, and
 the browser scales the image to fit its viewport without changing coordinates.
 
 Alternatively, choose **Open UI in new window** in the plugin properties. This
-opens just the plugin UI in a separate browser window with its own connection,
+opens just the plugin image, without a SQRCTL header, buttons or padding, in a
+separate browser window with its own connection,
 so changing node selection or closing/reloading the patch editor leaves it
 running. Closing that window releases the native editor. Allow pop-ups for the
 site if your browser blocks it; some browsers may open it as a tab instead.
@@ -67,7 +68,9 @@ presets that bypass parameter notifications are not captured in patch files.
 One browser owns each open editor; up to four editors can be open across clients.
 Closing the dialog, disconnecting, deleting/replacing the node, or leaving a
 session idle for 30 seconds releases the editor. A reconnect requires reopening
-it. Input is sent only to the plugin's child window tree, never injected into
+it. Pointer movement works without clicking; browser leave/blur events end
+hover tracking. Hover and leave notifications use the remote pointer instead
+of the host desktop's physical cursor. Input is sent only to the plugin's child window tree, never injected into
 the desktop. Frame capture includes only that editor.
 
 ## Discovery and CLI
@@ -122,7 +125,9 @@ a Windows engine with a renderer; start the server with `--live` or `--capture`.
   `pointer.up`, `pointer.move` (`x`, `y`, `button`: DOM 0/1/2, `modifiers`, optional
   `doubleClick`), `wheel` (`x`, `y`, `delta`: Windows wheel units), `key.down` /
   `key.up` (`character`: UTF-16, `keyCode`: Steinberg virtual code, `modifiers`),
-  and `release`. Modifiers are Steinberg Shift=1, Alt=2, Ctrl=4, Win/Meta=8.
+  `pointer.leave` (no coordinates), and `release`. Modifiers are Steinberg
+  Shift=1, Alt=2, Ctrl=4, Win/Meta=8. Leaving ends hover without releasing a drag;
+  `release` clears hover, held buttons and held keys.
 - `vst3.editor.close` with `{editorId}` releases the view and held input.
   These transient methods do not populate the engine's mutation replay cache.
 - Create a `vst3` node with `data: {plugin: id, controls, stateHex?}`. Each control
@@ -176,7 +181,7 @@ npm --prefix web run test:vst3
 ```
 
 It exercises discovery, plugin selection, actual streamed JPEG pixels, pointer
-drags, keyboard input, resizing, separate windows, editor cleanup, saving and
+drags, hover/leave tracking, keyboard input, resizing, separate windows, editor cleanup, saving and
 reconnecting against the native live server. Set `SQRCTL_BROWSER` to an installed
 Edge/Chromium executable when Playwright's Chromium is not installed.
 

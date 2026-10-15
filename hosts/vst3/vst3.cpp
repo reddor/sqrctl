@@ -225,6 +225,7 @@ class Instance final : public NativeProcessor {
         return *editor_view;
     }
     void close_editor() { editor_view.reset(); }
+    void service_editor() { if (editor_view) editor_view->service(); }
     std::map<ParamID, double> take_edits() { auto result = std::move(handler.edits); handler.edits.clear(); return result; }
     void sync_controller() {
         const auto now = std::chrono::steady_clock::now();
@@ -498,6 +499,7 @@ class Plugins final : public NativePlugins {
             auto found = instances.find(instance_key(node));
             auto instance = found == instances.end() ? nullptr : found->second.lock();
             if (!instance) continue;
+            instance->service_editor();
             instance->sync_controller();
             auto edits = instance->take_edits();
             auto data = node.data; bool changed = false;

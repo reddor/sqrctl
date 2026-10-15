@@ -17,6 +17,7 @@ DECLARE_UID(controller_id, 0x12345678, 0x12345678, 0x12345678, 0x12345672)
 class View final : public IPlugView {
     uint32 refs{1}; HWND window{}; WNDPROC original{}; IPlugFrame* frame{};
     ViewRect size{0, 0, 480, 240};
+    bool inside{}, hovering{}, tracking{};
     std::function<double()> value;
     std::function<void(double)> edit;
     static LRESULT CALLBACK procedure(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
@@ -31,8 +32,25 @@ class View final : public IPlugView {
             SetTextColor(dc, RGB(255, 255, 255)); SetBkMode(dc, TRANSPARENT);
             const auto label = std::wstring(L"SQRCTL native VST3 fixture — Gain ") + std::to_wstring(self->value());
             TextOutW(dc, 12, 24, label.c_str(), int(label.size()));
+            RECT hover{8, 180, 72, 220};
+            brush = CreateSolidBrush(self->hovering ? RGB(240, 200, 40) : self->inside ? RGB(40, 190, 140) : RGB(24, 32, 48));
+            FillRect(dc, &hover, brush); DeleteObject(brush);
             if (message == WM_PAINT) EndPaint(hwnd, &paint);
             return 0;
+        }
+        if (message == WM_MOUSEMOVE) {
+            self->inside = true; self->hovering = false;
+            if (!self->tracking) {
+                // On an off-desktop window this normally produces an immediate
+                // WM_MOUSELEAVE from the physical cursor, despite remote input.
+                TRACKMOUSEEVENT tracking{sizeof(tracking), TME_HOVER | TME_LEAVE, hwnd, HOVER_DEFAULT};
+                TrackMouseEvent(&tracking); self->tracking = true;
+            }
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        if (message == WM_MOUSELEAVE || message == WM_MOUSEHOVER) {
+            self->inside = message == WM_MOUSEHOVER; self->hovering = self->inside; self->tracking = false;
+            InvalidateRect(hwnd, nullptr, FALSE); return 0;
         }
         if (message == WM_LBUTTONDOWN || (message == WM_MOUSEMOVE && (w & MK_LBUTTON))) {
             self->edit(std::clamp(double(short(LOWORD(l))) / self->size.getWidth(), 0.0, 1.0));

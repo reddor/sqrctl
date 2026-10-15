@@ -78,9 +78,28 @@ const { chromium } = require('playwright');
     });
     const rect = await surface.boundingBox();
     await page.mouse.move(rect.x + rect.width * .25, rect.y + rect.height * .5);
+    // Exercise native TrackMouseEvent without clicking, including leaving and
+    // reentering. Yellow is WM_MOUSEHOVER; dark means WM_MOUSELEAVE/release.
+    const hoverColor = yellow => {
+      const c = document.querySelector('canvas[aria-label="Remote plugin editor"]');
+      const p = c.getContext('2d').getImageData(32, 200, 1, 1).data;
+      return yellow ? p[0] > 200 && p[1] > 150 : p[0] < 50 && p[1] < 60;
+    };
+    await page.waitForFunction(hoverColor, true);
+    await page.mouse.move(rect.x - 5, rect.y + 120);
+    await page.waitForFunction(hoverColor, false);
+    await page.mouse.move(rect.x + rect.width * .25, rect.y + rect.height * .5);
+    await page.waitForFunction(hoverColor, true);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.waitForFunction(hoverColor, false);
+    await page.mouse.move(rect.x + rect.width * .3, rect.y + rect.height * .5);
+    await page.waitForFunction(hoverColor, true);
     await page.mouse.down();
     await page.mouse.move(rect.x + rect.width * .75, rect.y + rect.height * .5, { steps: 8 });
     await page.mouse.up();
+    await page.waitForFunction(hoverColor, true); // Normal capture release must not end hover.
+    await page.mouse.move(rect.x + rect.width * .75 + 1, rect.y + rect.height * .5);
+    await page.waitForFunction(hoverColor, true); // Rearm even for a small movement after hover.
     await page.waitForFunction(() => Math.abs(window.__editor.getState().document.nodes.find(n => n.type === 'vst3').parameters.p7[0] - .75) < .01);
     await surface.press('ArrowUp');
     await page.waitForFunction(() => Math.abs(window.__editor.getState().document.nodes.find(n => n.type === 'vst3').parameters.p7[0] - .85) < .01);
@@ -127,6 +146,10 @@ const { chromium } = require('playwright');
     await popupSurface.waitFor({ state: 'visible' });
     assert.ok((await popup.title()).includes('SQRCTL Test Gain'));
     assert.equal(await popup.getByText('Nodes', { exact: true }).count(), 0, 'Popup should contain only the plugin UI');
+    assert.equal(await popup.locator('header, .vst3-stream-info, button').count(), 0, 'Popup should have no surrounding controls or instructions');
+    const popupBox = await popupSurface.boundingBox();
+    assert.equal(popupBox.y, 0, 'Plugin should start at the top edge');
+    assert.ok(Math.abs(popupBox.width - await popup.evaluate(() => innerWidth)) < 1, 'Plugin should use the available width');
     await page.getByRole('button', { name: 'Open UI in new window', exact: true }).click();
     assert.equal(page.context().pages().length, 2, 'Repeat clicks should focus the existing window');
     await page.evaluate(() => window.__editor.getState().select('master'));
@@ -138,7 +161,7 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => Math.abs(window.__editor.getState().document.nodes.find(n => n.type === 'vst3').parameters.p7[0] - .625) < .01);
     // Refreshing the popup releases its old session and establishes a new one.
     await popup.reload(); await popupSurface.waitFor({ state: 'visible' });
-    await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: 'Close plugin UI', exact: true }).click()]);
+    await popup.close();
     await page.evaluate(() => {
       const state = window.__editor.getState(); state.select(state.document.nodes.find(n => n.type === 'vst3').id);
     });
@@ -175,7 +198,7 @@ const { chromium } = require('playwright');
     });
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
-    console.log(`VST3 browser: stream/input, scaling, save, popup independence/reload/close, popup blocking and disconnect passed (${frames} frames, ${(bytes / 1024).toFixed(0)} KiB).`);
+    console.log(`VST3 browser: stream/input, hover/leave, scaling, save, chrome-free popup independence/reload/close, popup blocking and disconnect passed (${frames} frames, ${(bytes / 1024).toFixed(0)} KiB).`);
   } catch (error) {
     if (page) console.error(await page.locator('.vst3-editor-dialog').innerText({ timeout: 1000 }).catch(() => ''), log);
     throw error;

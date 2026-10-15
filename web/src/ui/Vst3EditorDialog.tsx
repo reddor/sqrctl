@@ -135,17 +135,19 @@ export function Vst3EditorView({ name, openEditor, onClose, standalone = false }
   };
   return <dialog ref={dialog} className={`vst3-editor-dialog${standalone ? ' vst3-editor-window' : ''}`} aria-label={`${name} plugin UI`}
     onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={e => e.stopPropagation()}>
-    <header><strong>{name}</strong><button onClick={onClose} aria-label="Close plugin UI">Close</button></header>
-    <p className="vst3-stream-info">Native plugin UI · LAN stream · up to 30 fps. Click the image to control the plugin.</p>
+    {!standalone && <header><strong>{name}</strong><button onClick={onClose} aria-label="Close plugin UI">Close</button></header>}
+    {!standalone && <p className="vst3-stream-info">Native plugin UI · LAN stream · up to 30 fps. Click the image to control the plugin.</p>}
     {!ready && !error && <p role="status">Opening plugin editor…</p>}
     {error && <p className="prop-error" role="alert">{error}</p>}
     <canvas ref={canvas} width={640} height={360} tabIndex={0} role="application" aria-label="Remote plugin editor"
-      style={{ width: `min(${size.width}px, 85vw, calc(72dvh * ${size.width / size.height}))`, display: ready ? 'block' : 'none' }}
+      style={{ width: standalone ? `min(100vw, calc(100dvh * ${size.width / size.height}))` : `min(${size.width}px, 85vw, calc(72dvh * ${size.width / size.height}))`, display: ready ? 'block' : 'none' }}
+      onPointerEnter={e => pointer('pointer.move', e)}
+      onPointerLeave={e => { if (e.isPrimary) send.current({ type: 'pointer.leave' }); }}
       onPointerDown={e => pointer('pointer.down', e)} onPointerMove={e => pointer('pointer.move', e)}
       onPointerUp={e => pointer('pointer.up', e)} onPointerCancel={() => send.current({ type: 'release' })}
-      onLostPointerCapture={() => send.current({ type: 'release' })}
+      onLostPointerCapture={e => { if (e.buttons) send.current({ type: 'release' }); }}
       onBlur={() => send.current({ type: 'release' })} onContextMenu={e => e.preventDefault()}
       onKeyDown={e => key('key.down', e)} onKeyUp={e => key('key.up', e)} />
-    <p className="vst3-stream-info">Plugin parameters are saved with the patch. The plugin’s own popup windows and file dialogs are not streamed.</p>
+    {!standalone && <p className="vst3-stream-info">Plugin parameters are saved with the patch. The plugin’s own popup windows and file dialogs are not streamed.</p>}
   </dialog>;
 }
