@@ -1,5 +1,69 @@
 # MIDI groups and processors
 
+## Hardware controllers (AKAI MPK mini IV and generic MIDI)
+
+Controller integration runs in the web editor, using Web MIDI on the browser's
+computer. It works with both local WASM and remote WebSocket engines through the
+existing MIDI, transport, recording and parameter APIs. Use HTTPS or localhost
+in a browser supporting Web MIDI, and allow access when prompted.
+
+1. Connect the MPK mini IV over USB. Click the toolbar keyboard button to enable
+   its performance input, then select a `midi.input` node or sequencer as the
+   musical destination. Velocity, pads, sustain, modulation, pitch bend and
+   pressure travel through the existing MIDI route.
+2. Open **MIDI controller settings** with the arrow next to the keyboard button.
+   The **AKAI MPK mini IV** profile is detected from its port name. Choose
+   **MPK mini IV MIDI Port** as the keyboard input and **Software Control Port**
+   as the separate control input, or **DAW Port** when using the DAW preset.
+   The Plugin and DIN ports are not keyboard inputs. If Windows exposes numbered
+   `MIDIIN` names, select the ports manually here; Akai's MIDI driver supplies
+   descriptive names.
+3. Click **Learn** beside Play / Stop, Record, Undo, Redo, Stop or Panic, then
+   press the hardware button to assign. Learning does not execute the action.
+   Releases are consumed without triggering it twice. A physical control can
+   have one assignment; learning it again moves the assignment.
+4. For knobs, use an MPK User Preset with **Abs** knob mode and learn each knob.
+   Close settings and select an instrument, group or other node. Knobs 1–8 edit
+   its first eight signal parameters (excluding the audio `in` port), following
+   slider ranges, scales and steps. Wired parameters retain their slot but are
+   skipped. Linked stereo values preserve their offset. Settings shows the
+   current parameter names. Relative modes are also available when the hardware
+   sends those encodings; the option labels show increment/decrement values.
+
+Mappings and profile choices are stored locally per pair of input IDs. Reopen
+the same inputs after a reload or disconnect to restore them. Device selection
+is explicit, so controllers do not start editing a patch automatically on plug-in.
+Browser privacy settings or changed device IDs can require learning again.
+Starting learning releases held notes; closing settings cancels unfinished learning. A separate control input never
+sends musical notes; unmapped messages on the keyboard input still reach its
+musical destination. Release a port's node binding before choosing it for the
+keyboard or controller. Disconnecting the keyboard releases held notes and
+closes its control input too.
+
+The profile deliberately uses MIDI Learn instead of assuming transport note/CC
+numbers across firmware and presets. Hardware display/LED feedback, SysEx setup,
+shift-modifier combinations and outgoing MIDI clock are not implemented. Keep
+the MPK arpeggiator on its internal clock. Native server MIDI node bindings remain
+available, but controller mappings need devices accessible to the browser.
+Port roles and hardware setup are described in the
+[Akai MPK mini IV user guide](https://cdn.inmusicbrands.com/akai/mpk-mini-4/guides/MPK%20mini%20IV%20-%20User%20Guide%20-%20v1.2.pdf).
+
+To add another model, add a `ControllerProfile` in
+[`web/src/core/controllers.ts`](../web/src/core/controllers.ts) with a stable ID,
+name matcher, port roles and setup guidance. Unknown devices use the generic
+profile and the same MIDI Learn flow. Message matching includes port role,
+channel, message kind and controller/note number. The registry and mapping
+helpers are independent of browser access and engine code; parameter resolution
+lives in `web/src/editor/controllerParameters.ts`. No vendor-specific changes to
+the C++ engine or protocol are needed.
+
+Run `npm run test:controllers` in `web/` for the editor/WASM integration test with
+simulated MPK ports; `test/controllers.test.ts` and `test/midi.test.ts` cover mapping
+validation, relative encodings, port ownership and cleanup. These tests do not
+replace checking the connected hardware's actual preset and MIDI messages.
+
+## MIDI processors
+
 Load [midi-playground.json](../examples/midi-playground.json) in the editor and press Play for a complete example. Open the Chord + arpeggio group to change the chord intervals, direction or octave range. The Chord roots automation is also useful for checking stopped playhead values.
 
 The preset browser's **MIDI** category contains reusable chord, arpeggiator, octave-layer, keyboard-split, CC-to-cutoff and signal-to-MIDI groups. These additional patches demonstrate them with factory instruments and effects. Load a JSON patch using the editor's Open action, enable local audio when using WASM, and press Play; none requires a physical MIDI device.

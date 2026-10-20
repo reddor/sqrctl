@@ -1,5 +1,31 @@
 namespace {
 void follower_tests() {
+    test("browser followers receive note-only payloads for pattern edits and full plans for wiring", [] {
+        Engine server({48000, false, false}), follower({48000, false, true});
+        auto data = Json{{"length", 64}, {"notes", {pattern_note(0, 8, 60)}}};
+        edit(server, Json::array({node("seq", "sequencer", Json::object(), "root", data)}));
+        follower.connect_upstream(); pump(server, follower);
+        const auto graph_revision = follower.document().revision;
+        Json message;
+        while (follower.poll("@runtime", message)) {}
+        while (server.poll("@runtime", message)) {}
+        data["notes"][0]["beat"] = 4;
+        edit(server, Json::array({{{"op", "node.data"}, {"id", "seq"}, {"data", data}}}));
+        pump(server, follower);
+        for (auto* engine : {&server, &follower}) {
+            CHECK(engine->poll("@runtime", message));
+            CHECK(message.at("event") == "runtime.sequences");
+            CHECK(message.at("barrier") == std::to_string(graph_revision));
+            CHECK(!engine->poll("@runtime", message));
+            const auto payload = decode_plan(engine->sequence_bytes());
+            CHECK(payload.root.ops.empty() && payload.instruments.empty() && payload.samples.empty());
+            CHECK(payload.sequences == compile(engine->document()).sequences);
+            CHECK(payload.revision == engine->document().revision);
+        }
+        edit(server, Json::array({node("out", "midi.output"), wire("m", "seq", "out", "out", "in")}));
+        pump(server, follower);
+        CHECK(follower.poll("@runtime", message) && message.at("event") == "runtime.plan");
+    });
     test("master is permanent and BPM uses an ordinary signal input", [] {
         Engine engine;
         CHECK(engine.document().nodes.at("master").type == "master");

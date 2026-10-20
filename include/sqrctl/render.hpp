@@ -131,6 +131,11 @@ struct Sequence {
     std::vector<NotePattern> patterns;
     bool operator==(const Sequence&) const = default;
 };
+struct SequenceUpdate {
+    uint64_t revision{}, barrier{};
+    std::vector<Sequence> sequences;
+};
+void validate_sequences(const std::vector<Sequence>&);
 // mode: 0 follows arrangement, 1 plays a live pattern, 2 is stopped in Live.
 struct ClipPlayer {
     uint32_t mode{}, pending_mode{};
@@ -438,6 +443,8 @@ class Renderer {
     std::atomic<PreparedPlan*> pending_{};
     std::atomic<PreparedPlan*> retired_{};
     PreparedPlan* active_{};
+    std::atomic<SequenceUpdate*> pending_sequences_{}, retired_sequences_{};
+    uint64_t graph_revision_{}, sequence_revision_{};
     SpscQueue<Event, max_events> incoming_;
     SpscQueue<Event, max_events> outgoing_;
     std::unique_ptr<SpscQueue<PerformanceEvent, max_events>> performance_;
@@ -460,11 +467,16 @@ class Renderer {
     float tempo_{120};
     bool playing_{};
     bool recording_{};
+    bool record_pending_{};
+    double record_beat_{};
+    uint64_t record_pattern_{};
+    uint32_t record_action_{};
     uint32_t midi_depth_{}, midi_work_{};
     uint64_t record_source_{};
     bool external_output_{true};
     uint32_t quantum_{render_quantum};
     void activate() noexcept;
+    void activate_sequences() noexcept;
     void dispatch(const Event&) noexcept;
     bool schedule(Event) noexcept;
     void midi(const Event&) noexcept;
@@ -477,6 +489,7 @@ class Renderer {
     void release_sequence(uint64_t, SequenceRuntime&) noexcept;
     void performance(PerformanceKind, uint64_t source = 0, const ClipPlayer* player = nullptr) noexcept;
     void clip_players(uint32_t&) noexcept;
+    void recording_boundary(uint32_t&) noexcept;
     void reset_players(bool interrupted = false, bool preserve_live = false) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,
                      const std::vector<float*>&, CoefficientBank&, Voice*, const float* const*, uint32_t,
@@ -488,6 +501,7 @@ class Renderer {
     ~Renderer(); // Host must stop process() first.
     Renderer(const Renderer&) = delete;
     void submit(std::unique_ptr<PreparedPlan> plan); // One control producer.
+    void submit_sequences(std::unique_ptr<SequenceUpdate> update); // Already validated on control thread.
     void collect();                                  // One control producer.
     Monitor& monitor() { return *monitor_; } // Control thread only.
     void enable_osc_output(); // Host setup only, before starting process().

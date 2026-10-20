@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveNotes, notesInBox, pasteNotes, resizeNotes, changeVelocities, quantizeNotes, repeatPattern } from '../src/editor/pianoRoll';
+import { pianoGrid, moveNotes, notesInBox, pasteNotes, resizeNotes, changeVelocities, quantizeNotes, repeatPattern } from '../src/editor/pianoRoll';
 import { patternError, type PatternNote } from '../src/editor/patterns';
 
 const notes: PatternNote[] = [
@@ -7,6 +7,29 @@ const notes: PatternNote[] = [
   { beat: 2, duration: 1, note: 64, velocity: 70, channel: 3 },
   { beat: 4, duration: .25, note: 67, velocity: 100, channel: 0 },
 ];
+describe('piano roll grid', () => {
+  it('keeps every beat and regular ruler labels when fitting a 64-beat pattern', () => {
+    const grid = pianoGrid(0, 64 * 1.06, 1600, .25);
+    expect(grid.beats).toEqual(Array.from({ length: 68 }, (_, i) => i));
+    expect(grid.labels).toEqual(Array.from({ length: 17 }, (_, i) => i * 4));
+    expect(grid.subdivisions.slice(0, 5)).toEqual([0, .5, 1, 1.5, 2]);
+  });
+  it('anchors triplets and ruler labels independently during pan and zoom', () => {
+    const grid = pianoGrid(.17, 8.7, 1000, 1 / 3);
+    expect(grid.beats).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(grid.labels).toEqual(grid.beats);
+    expect(grid.subdivisions[0]).toBeCloseTo(1 / 3);
+    expect(pianoGrid(0, 64 * 1.06, 700, 1 / 3).labels).toEqual([0, 8, 16, 24, 32, 40, 48, 56, 64]);
+  });
+  it('bounds drawing density at maximum extent and labels fractional beats when zoomed in', () => {
+    const wide = pianoGrid(0, 65536, 1600, 1 / 64);
+    expect(wide.beats.length).toBeLessThanOrEqual(161);
+    expect(wide.subdivisions).toEqual([]);
+    const close = pianoGrid(0, .25, 700, 1 / 64);
+    expect(close.labels).toContain(.125);
+    expect(close.labels).toContain(.25);
+  });
+});
 describe('piano roll selection editing', () => {
   it('moves chords with one bounded delta, preserving timing, intervals and expression', () => {
     const moved = moveNotes(notes, [0, 1], 100, 100, 8);

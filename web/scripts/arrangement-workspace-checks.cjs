@@ -83,6 +83,8 @@ module.exports = async (page, artifacts) => {
   await page.mouse.move(point.x + point.width / 2, point.y - 35, { steps: 10 }); await page.mouse.up();
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points[1].values[0] > .5);
   assert.deepEqual((await bank('curve-lane')).clips.map(c => c.pattern), ['curve', 'curve']);
+  // The document update arrives before the save response enables Undo.
+  await inline.getByText('Saving curve…', { exact: true }).waitFor({ state: 'hidden' });
   await svg.press('Control+z');
   await page.waitForFunction(points => JSON.stringify(window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points) === JSON.stringify(points), original);
   // Cancel a point gesture, then add and delete a point without deleting clips.
@@ -94,6 +96,7 @@ module.exports = async (page, artifacts) => {
   const svgBounds = await svg.boundingBox();
   await svg.dblclick({ position: { x: 64 + (svgBounds.width - 84) / 4, y: 100 } });
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points.length === 4);
+  await inline.getByText('Saving curve…', { exact: true }).waitFor({ state: 'hidden' });
   await svg.press('Delete');
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points.length === 3);
   assert.equal((await bank('curve-lane')).clips.length, 2);

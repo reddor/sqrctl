@@ -50,6 +50,23 @@
 .midi-input-list button[aria-pressed="true"] { border-color: var(--accent); background: #334151; }
 .midi-input-connected { flex: none; font-size: 11px; color: #9ae0b7; }
 .midi-input-dialog .actions { flex-wrap: wrap; }
+.dialog.midi-controller-dialog { margin: auto; width: min(660px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; color: var(--text); }
+.midi-controller-dialog::backdrop { background: #090c16b8; }
+.midi-controller-dialog p { line-height: 1.5; }
+.midi-controller-ports { display: grid; gap: 10px; }
+.midi-controller-ports label { display: grid; gap: 4px; }
+.midi-controller-ports select { width: 100%; min-width: 0; }
+.midi-controller-mappings { display: grid; gap: 6px; }
+.midi-controller-mapping { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+.midi-controller-mapping > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.midi-controller-mapping span { display: block; font-size: 11px; }
+.midi-controller-mapping select { max-width: 155px; min-width: 0; }
+.midi-controller-mapping button[aria-pressed="true"] { border-color: var(--accent); }
+@media (max-width: 520px) {
+  .midi-controller-mapping { flex-wrap: wrap; }
+  .midi-controller-mapping > div { flex-basis: 100%; }
+  .midi-controller-mapping select { flex: 1; }
+}
 @media (max-width: 700px) {
   .toolbar { gap: 5px; }
   .toolbar-project { margin-left: 0; flex-wrap: wrap; }

@@ -42,6 +42,13 @@ const fixture = { operations: [
     const healthy = async () => assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     const bank = id => page.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id).data, id);
     await healthy();
+    await require('./bar-sync-checks.cjs')(page);
+    checks.push('Live launch, editor preview and MIDI recording start on full bars; finishing a take replays promptly without another bar wait');
+    if (process.env.SQRCTL_BAR_ONLY) {
+      assert.deepEqual(errors, []); await healthy();
+      console.log(JSON.stringify({ checks }, null, 2));
+      return;
+    }
     await require('./pattern-navigation-checks.cjs')(page);
     checks.push('workspace navigation applies drafts, closes unchanged drafts, and retains disconnected or conflicting drafts');
     await page.evaluate(() => window.__editor.getState().select(null));

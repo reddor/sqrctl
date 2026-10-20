@@ -342,38 +342,7 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         visited[index] = 2;
     };
     for (size_t i = 0; i < visited.size(); ++i) visit_midi(i, 0);
-    size_t sequence_count = 0;
-    size_t bank_events = 0;
-    for (const auto& s : spec.sequences) {
-        sequence_count += s.events.size();
-        if (!std::isfinite(s.length) || s.length <= 0 || s.length > 1e6 || s.events.size() > 16384 ||
-            sequence_count > 65536)
-            throw std::runtime_error("Invalid sequence");
-        double previous = -1;
-        for (const auto& e : s.events) {
-            if (!std::isfinite(e.beat) || e.beat < previous || e.beat < 0 || e.beat > s.length + 1e-10 ||
-                !e.note_key || (e.data & 0xff808000u) || ((e.data & 0xf0) != 0x80 && (e.data & 0xf0) != 0x90))
-                throw std::runtime_error("Invalid sequence event");
-            previous = e.beat;
-        }
-        if (s.patterns.size() > 64)
-            throw std::runtime_error("Too many note patterns");
-        std::set<uint64_t> ids;
-        for (const auto& p : s.patterns) {
-            bank_events += p.events.size();
-            if (!p.key || !ids.insert(p.key).second || !std::isfinite(p.length) || p.length < .015625 ||
-                p.length > 65536 || p.events.size() > 2048 || bank_events > 65536)
-                throw std::runtime_error("Invalid note pattern");
-            double last = -1;
-            for (const auto& e : p.events) {
-                if (!std::isfinite(e.beat) || e.beat < last || e.beat < 0 || e.beat > p.length + 1e-10 ||
-                    !e.note_key || (e.data & 0xff808000u) ||
-                    ((e.data & 0xf0) != 0x80 && (e.data & 0xf0) != 0x90))
-                    throw std::runtime_error("Invalid pattern event");
-                last = e.beat;
-            }
-        }
-    }
+    validate_sequences(spec.sequences);
     sequences.resize(spec.sequences.size());
     if (spec.automation.size() > 128)
         throw std::runtime_error("Automation lane capacity exceeded");
@@ -450,18 +419,60 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         automation.push_back(std::move(runtime));
     }
 }
+void validate_sequences(const std::vector<Sequence>& sequences) {
+    if (sequences.size() > 64) throw std::runtime_error("Too many sequences");
+    size_t sequence_count = 0;
+    size_t bank_events = 0;
+    for (const auto& s : sequences) {
+        sequence_count += s.events.size();
+        if (!std::isfinite(s.length) || s.length <= 0 || s.length > 1e6 || s.events.size() > 16384 ||
+            sequence_count > 65536)
+            throw std::runtime_error("Invalid sequence");
+        double previous = -1;
+        for (const auto& e : s.events) {
+            if (!std::isfinite(e.beat) || e.beat < previous || e.beat < 0 || e.beat > s.length + 1e-10 ||
+                !e.note_key || (e.data & 0xff808000u) || ((e.data & 0xf0) != 0x80 && (e.data & 0xf0) != 0x90))
+                throw std::runtime_error("Invalid sequence event");
+            previous = e.beat;
+        }
+        if (s.patterns.size() > 64)
+            throw std::runtime_error("Too many note patterns");
+        std::set<uint64_t> ids;
+        for (const auto& p : s.patterns) {
+            bank_events += p.events.size();
+            if (!p.key || !ids.insert(p.key).second || !std::isfinite(p.length) || p.length < .015625 ||
+                p.length > 65536 || p.events.size() > 2048 || bank_events > 65536)
+                throw std::runtime_error("Invalid note pattern");
+            double last = -1;
+            for (const auto& e : p.events) {
+                if (!std::isfinite(e.beat) || e.beat < last || e.beat < 0 || e.beat > p.length + 1e-10 ||
+                    !e.note_key || (e.data & 0xff808000u) ||
+                    ((e.data & 0xf0) != 0x80 && (e.data & 0xf0) != 0x90))
+                    throw std::runtime_error("Invalid pattern event");
+                last = e.beat;
+            }
+        }
+    }
+}
 Renderer::Renderer(bool external_output, uint32_t quantum)
     : monitor_(std::make_unique<Monitor>()),
       performance_(std::make_unique<SpscQueue<PerformanceEvent, max_events>>()),
       external_output_(external_output),
       quantum_(quantum > 0 && quantum <= render_quantum ? quantum : render_quantum) {}
 Renderer::~Renderer() {
+    delete pending_sequences_.exchange(nullptr);
+    delete retired_sequences_.exchange(nullptr);
     delete pending_.exchange(nullptr);
     delete retired_.exchange(nullptr);
     delete active_;
 }
 void Renderer::collect() {
+    delete retired_sequences_.exchange(nullptr, std::memory_order_acq_rel);
     delete retired_.exchange(nullptr, std::memory_order_acq_rel);
+}
+void Renderer::submit_sequences(std::unique_ptr<SequenceUpdate> update) {
+    collect();
+    delete pending_sequences_.exchange(update.release(), std::memory_order_acq_rel);
 }
 void Renderer::submit(std::unique_ptr<PreparedPlan> plan) {
     monitor_->prepare(plan->spec);
@@ -742,6 +753,7 @@ void Renderer::activate() noexcept {
     }
     auto* old = active_;
     active_ = next;
+    graph_revision_ = sequence_revision_ = next->spec.revision;
     retired_.store(old, std::memory_order_release);
     revision_.store(std::max(revision_.load(std::memory_order_relaxed), next->spec.revision),
                     std::memory_order_release);
@@ -1006,7 +1018,7 @@ void Renderer::dispatch(const Event& e) noexcept {
     case EventKind::clip_commit:
         if (active_) {
             const double when =
-                playing_ && e.value > 0 ? std::ceil((beat_ - 1e-9) / e.value) * e.value : beat_;
+                e.value > 0 ? std::ceil((beat_ - 1e-9) / e.value) * e.value : beat_;
             auto admit = [&](uint64_t source, ClipPlayer& p) {
                 if (!p.pending || p.pending_batch != e.origin)
                     return;
@@ -1026,24 +1038,19 @@ void Renderer::dispatch(const Event& e) noexcept {
         }
         break;
     case EventKind::record:
-        if (e.value > 0 && !recording_) {
-            recording_ = true;
+        if (e.value > 0 && !recording_ && !record_pending_) {
+            record_pending_ = true;
             record_source_ = e.source;
+            record_pattern_ = e.key;
+            record_action_ = e.data;
+            const double quantum = e.value - 1;
+            record_beat_ = quantum > 0 ? std::max(beat_, std::ceil((beat_ - 1e-9) / quantum) * quantum) : beat_;
             playing_ = true;
-            performance(PerformanceKind::record_start, record_source_);
-            if (!record_source_ && active_) {
-                for (size_t i = 0; i < active_->sequences.size(); ++i)
-                    if (active_->sequences[i].player.mode)
-                        performance(PerformanceKind::applied, active_->spec.sequences[i].source,
-                                    &active_->sequences[i].player);
-                for (size_t i = 0; i < active_->automation.size(); ++i)
-                    if (active_->automation[i].player.mode)
-                        performance(PerformanceKind::applied, active_->spec.automation[i].key,
-                                    &active_->automation[i].player);
-            }
-        } else if (e.value <= 0 && recording_) {
+        } else if (e.value <= 0 && (recording_ || record_pending_)) {
+            // A cancelled count-in is an empty, zero-length take.
+            if (record_pending_) performance(PerformanceKind::record_start, record_source_);
             performance(PerformanceKind::record_end, record_source_);
-            recording_ = false;
+            recording_ = record_pending_ = false;
         }
         break;
     case EventKind::tempo:
@@ -1251,6 +1258,7 @@ void Renderer::run_instrument(uint32_t index, const float* const* inputs, uint32
 void Renderer::process(const float* const* inputs, uint32_t input_channels, float* const* outputs,
                        uint32_t channels, uint32_t frames) noexcept {
     activate();
+    activate_sequences();
     if (panic_.exchange(false, std::memory_order_acq_rel)) {
         all_notes_off();
         reset_players(true);
@@ -1265,13 +1273,16 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
         schedule(e);
     for (uint32_t offset = 0; offset < frames;) {
         if (active_) monitor_->begin(active_->spec, render_frame_);
+        uint32_t count = std::min(quantum_, frames - offset);
+        // Enable capture before dispatching MIDI timestamped at this boundary.
+        recording_boundary(count);
         while (scheduled_count_ && scheduled_[0].frame <= render_frame_ && active_ &&
                scheduled_[0].barrier <= active_->spec.revision) {
             std::pop_heap(scheduled_.begin(), scheduled_.begin() + scheduled_count_, later);
             e = scheduled_[--scheduled_count_];
             dispatch(e);
+            recording_boundary(count);
         }
-        uint32_t count = std::min(quantum_, frames - offset);
         if (active_ && playing_ && active_->midi_clocked) count = 1;
         if (active_ && playing_)
             clip_players(count);

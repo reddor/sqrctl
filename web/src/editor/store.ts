@@ -5,6 +5,8 @@ import type { OscOutputStatus } from './osc';
 import type { Operation as JsonPatchOperation } from 'fast-json-patch';
 import { SqrctlClient } from '../core/client';
 import { MidiDevices, type MidiDevice } from '../core/midi';
+import { controllerProfiles, detectController, isKnob, learnController, matchesController, parseControllerBindings, replaceControllerBinding, controllerBindingLabel, type ControllerBinding, type ControllerTarget, type MidiSource } from '../core/controllers';
+import { controllerParameters, controllerParameterValues } from './controllerParameters';
 import { LocalEngineTransport } from '../core/localEngine';
 import { ServerEngineTransport } from '../core/serverEngine';
 import { guessWsUrl, type InitialDocument } from '../core/config';
@@ -72,6 +74,15 @@ interface EditorState {
   nativeMidiReason: string;
   midiOwnedNodes: string[];
   masterMidiId: string | null;
+  midiControllerId: string | null;
+  midiControllerProfile: string;
+  midiControllerBindings: ControllerBinding[];
+  midiLearning: ControllerTarget | null;
+  midiLastControl: string | null;
+  setMidiController(id: string | null): Promise<void>;
+  setMidiControllerProfile(id: string): void;
+  learnMidiController(target: ControllerTarget | null): void;
+  updateMidiControllerBinding(target: ControllerTarget, binding: ControllerBinding | null): void;
   midiTarget: string | null;
   setMasterMidi(id: string | null): Promise<void>;
   selectMidiTarget(id: string | null): void;
@@ -211,6 +222,11 @@ export const useEditor = create<EditorState>((set, get) => {
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let recoveryReadFailed = false;
   let midi: MidiDevices | undefined;
+  let controllerQueue = Promise.resolve();
+  let controllerPending = 0;
+  let controllerGeneration = 0;
+  let controllerPlayIntent: boolean | undefined;
+  const controllerValues = new Map<string, number[]>();
   let midiQueue = Promise.resolve();
   let controlQueue = Promise.resolve();
   let controlPending = 0;
@@ -225,6 +241,86 @@ export const useEditor = create<EditorState>((set, get) => {
 
   let errorGeneration = 0;
   const reportError = (error: unknown) => { ++errorGeneration; set({ lastError: error instanceof Error ? error.message : String(error) }); };
+  const controllerStorageKey = () => JSON.stringify(['sqrctl.midi-controller.v1', get().masterMidiId, get().midiControllerId]);
+  const saveController = () => {
+    try { localStorage.setItem(controllerStorageKey(), JSON.stringify({ profile: get().midiControllerProfile, bindings: get().midiControllerBindings })); }
+    catch { reportError('MIDI mappings work for this session, but browser storage is unavailable.'); }
+  };
+  const syncMidi = () => {
+    const masterMidiId = midi?.masterId ?? null, midiControllerId = midi?.controllerId ?? null;
+    const changed = masterMidiId !== get().masterMidiId || midiControllerId !== get().midiControllerId;
+    if (changed && masterMidiId && masterMidiId === get().masterMidiId) void get().sendControlMidi(null);
+    set({ masterMidiId, midiControllerId, browserMidiEnabled: midi?.enabled ?? false, midiOwnedNodes: midi?.ownedNodes ?? [], midiDevices: [...(midi?.devices ?? []), ...get().midiDevices.filter(d => d.provider === 'native')] });
+    if (changed) {
+      controllerGeneration++;
+      controllerPlayIntent = undefined;
+      controllerValues.clear();
+      const device = get().midiDevices.find(d => d.provider === 'browser' && d.id === masterMidiId);
+      let profile = device ? detectController(device).id : 'generic', bindings: ControllerBinding[] = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(controllerStorageKey()) ?? 'null');
+        if (saved && controllerProfiles.some(p => p.id === saved.profile)) profile = saved.profile;
+        bindings = parseControllerBindings(JSON.stringify(saved?.bindings));
+      } catch { /* Missing or invalid preferences use a fresh profile. */ }
+      set({ midiControllerProfile: profile, midiControllerBindings: bindings, midiLearning: null, midiLastControl: null });
+    }
+  };
+  const handleController = (data: number, source: MidiSource): boolean => {
+    const state = get();
+    if (!state.connected || !state.masterMidiId) return false;
+    const learning = state.midiLearning;
+    if (learning) {
+      const binding = learnController(learning, source, data);
+      if (binding) {
+        state.updateMidiControllerBinding(learning, binding);
+        set({ midiLearning: null, midiLastControl: `Learned ${controllerBindingLabel(binding)}` });
+        return true; // Learning never executes the action or plays its note.
+      }
+    }
+    const binding = state.midiControllerBindings.find(b => matchesController(b, source, data));
+    if (!binding) return false;
+    // Suppress existing mappings during learning too, including their releases.
+    if (learning) return true;
+    const value = (data >> 16) & 127;
+    if (isKnob(binding.target)) {
+      const target = controllerParameters(state.document, state.selected, state.types)[Number(binding.target.slice(4)) - 1];
+      if (!target || target.connected) return true;
+      const { node, port } = target;
+      const key = JSON.stringify([node.id, node.incarnation, port.id]);
+      const previous = controllerValues.get(key) ?? node.parameters[port.id] ?? port.default ?? [0];
+      const values = controllerParameterValues(node, port, previous, value, binding.mode);
+      if (values.every((v, i) => v === previous[i])) return true;
+      controllerValues.set(key, values);
+      void state.setParameter(node.id, port.id, values).finally(() => {
+        if (controllerValues.get(key) === values) controllerValues.delete(key);
+      });
+    } else if ((data & 0xf0) !== 0x80 && value > 0) {
+      // Buttons with Note Off or CC 0 releases only act on the press. Devices
+      // that send presses without releases must also work on every press.
+      if (controllerPending >= 32) { reportError('Too many MIDI controller actions. Wait for the engine to catch up.'); return true; }
+      const owner = midi, generation = controllerGeneration;
+      controllerPending++;
+      controllerQueue = controllerQueue.then(async () => {
+        const current = get();
+        if (owner !== midi || !current.connected || generation !== controllerGeneration) return;
+        switch (binding.target) {
+          case 'playStop': {
+            // A status snapshot can lag an accepted transport command by one
+            // audio block. Preserve intent across a burst of queued presses.
+            controllerPlayIntent = !(controllerPlayIntent ?? current.playing);
+            await (controllerPlayIntent ? current.play() : current.stop());
+            break;
+          }
+          case 'stop': controllerPlayIntent = false; await current.stop(); break;
+          case 'record': await current.toggleRecord(); break;
+          case 'undo': await current.undo(); break;
+          case 'redo': await current.redo(); break;
+          case 'panic': await current.panic(); break;
+        }
+      }).catch(reportError).finally(() => { if (!--controllerPending) controllerPlayIntent = undefined; });
+    }
+    return true;
+  };
   const canRecord = () => {
     const take = get().engineStatus?.sequencing?.take;
     if (take?.state === 'ready' && take.id !== get().committedTake) {
@@ -358,6 +454,32 @@ export const useEditor = create<EditorState>((set, get) => {
   };
 
   return {
+    midiControllerId: null, midiControllerProfile: 'generic', midiControllerBindings: [], midiLearning: null, midiLastControl: null,
+    async setMidiController(id) {
+      try {
+        if (id && !get().masterMidiId) throw new Error('Connect a keyboard input first.');
+        await midi?.setController(id); set({ lastError: null });
+      } catch (error) { reportError(error); }
+    },
+    setMidiControllerProfile(id) {
+      if (!controllerProfiles.some(p => p.id === id)) return;
+      set({ midiControllerProfile: id, midiLearning: null }); saveController();
+    },
+    learnMidiController(target) {
+      if (target && get().masterMidiId) {
+        controllerGeneration++;
+        controllerPlayIntent = undefined;
+        // A learned note or sustain controller may have been sounding before
+        // learning; its release will now be consumed by the new mapping.
+        void get().sendControlMidi(null);
+      }
+      set({ midiLearning: get().masterMidiId ? target : null, midiLastControl: null });
+    },
+    updateMidiControllerBinding(target, binding) {
+      const bindings = get().midiControllerBindings.filter(b => b.target !== target);
+      set({ midiControllerBindings: binding ? replaceControllerBinding(bindings, binding) : bindings });
+      saveController();
+    },
     masterMidiId: null, midiTarget: null,
     async setMasterMidi(id) {
       try { await midi?.setMaster(id); await transport?.audio?.start({ audible: get().audible }); set({ lastError: null }); }
@@ -566,7 +688,7 @@ export const useEditor = create<EditorState>((set, get) => {
         if (nodeId) { const node = get().document?.nodes.find(n => n.id === nodeId); if (node && !Array.isArray(node.data.patterns) && !await sendTransaction([{ op: 'node.data', id: node.id, data: bankFor(node) }], 'Create pattern bank')) return; }
         await transport?.audio?.start({ audible: get().audible });
         await get().sendControlMidi(null);
-        await client.request('sequencer.record', { action: 'start', ...(nodeId ? { nodeId, ...(destination?.patternId ? { patternId: destination.patternId } : { stopLane: true }) } : {}) });
+        await client.request('sequencer.record', { action: 'start', quantization: 4, ...(nodeId ? { nodeId, ...(destination?.patternId ? { patternId: destination.patternId } : { stopLane: true }) } : {}) });
         set({ recordArmed: false });
         await get().refreshStatus();
       } catch (error) { reportError(error); }
@@ -596,6 +718,8 @@ export const useEditor = create<EditorState>((set, get) => {
           const operations = recordingOperations(get().document!, take, destination);
           if (operations.length && !await sendTransaction(operations, destination?.patternId ? 'Record into pattern' : destination ? 'Record Live pattern' : 'Record performance')) return;
           set({ committedTake: take.id });
+          // Finishing a take is already the user's replay cue. Quantizing again
+          // after saving can miss that bar and leave a whole silent bar.
           if (launch && operations.length && destination && !destination.patternId && get().playing)
             await target.request('sequencer.launch', { actions: [{ nodeId: destination.nodeId, patternId: take.id, loop: true }], quantization: 0 });
           set({ recordArmed: false, recordingTarget: null });
@@ -683,7 +807,7 @@ export const useEditor = create<EditorState>((set, get) => {
       transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
       client = new SqrctlClient(transport, 'client');
-      midi = new MidiDevices(client, () => set({ masterMidiId: midi?.masterId ?? null, browserMidiEnabled: midi?.enabled ?? false, midiOwnedNodes: midi?.ownedNodes ?? [], midiDevices: [...(midi?.devices ?? []), ...get().midiDevices.filter((d) => d.provider === 'native')] }), reportError, data => { void get().sendControlMidi(data); });
+      midi = new MidiDevices(client, syncMidi, reportError, data => { void get().sendControlMidi(data); }, handleController);
 
       try {
         await client.connect();

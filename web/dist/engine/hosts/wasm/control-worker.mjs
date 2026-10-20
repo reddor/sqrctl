@@ -21,6 +21,11 @@ function drain(session) {
           if (!bytes || !data) throw new Error('Plan export failed');
           const buffer = wasm.HEAPU8.slice(data, data + bytes).buffer;
           postMessage({ type: 'plan', buffer, revision: message.revision }, [buffer]);
+        } else if (message.event === 'runtime.sequences') {
+          const bytes = wasm._sqr_sequences_size(engine), data = wasm._sqr_export_sequences(engine);
+          if (!bytes || !data) throw new Error('Sequence export failed');
+          const buffer = wasm.HEAPU8.slice(data, data + bytes).buffer;
+          postMessage({ type: 'sequences', buffer, barrier: message.barrier }, [buffer]);
         } else if (message.event === 'runtime.event') postMessage({ type: 'runtime', event: message.data });
         else if (message.event === 'runtime.error') throw new Error(message.message);
       } else postMessage({ type: 'message', session, message });

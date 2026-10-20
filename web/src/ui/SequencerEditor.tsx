@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { svgPoint, useSvgSize } from './svgPoint';
 import { clamp, MAX_NOTE_BEAT, noteName, snapBeat, type PatternNote } from '../editor/patterns';
-import { MAX_PATTERN_NOTES, moveNotes, notesInBox, pasteNotes, resizeNotes, selectedNotes, changeVelocities, quantizeNotes } from '../editor/pianoRoll';
+import { MAX_PATTERN_NOTES, pianoGrid, moveNotes, notesInBox, pasteNotes, resizeNotes, selectedNotes, changeVelocities, quantizeNotes } from '../editor/pianoRoll';
 import { PatternField } from './PatternField';
 import { PatternMenu } from './PatternMenu';
 
@@ -120,10 +120,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
   };
   // Anchor the grid to musical beats, even when scrolling or zooming starts
   // the viewport between beats. Keep enough space for readable ruler labels.
-  const gridStep = (snap || .25) * Math.max(1, Math.ceil(viewSpan / (snap || .25) / 128));
-  const firstGridBeat = Math.ceil(viewStart / gridStep) * gridStep;
-  const gridBeats = Array.from({ length: Math.max(0, Math.floor((viewStart + viewSpan - firstGridBeat) / gridStep + 1e-9) + 1) }, (_, i) => firstGridBeat + i * gridStep);
-  const labelStep = Math.max(gridStep, 2 ** Math.ceil(Math.log2(viewSpan / 8)));
+  const grid = pianoGrid(viewStart, viewSpan, right - left, snap);
 
   return <>
     <div className="piano-toolbar" role="toolbar" aria-label="Pattern toolbar">
@@ -225,7 +222,9 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
       <defs><clipPath id={clipId}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath><clipPath id={`${clipId}-velocity`}><rect x={left} y={velocityTop - 5} width={right - left} height={velocityHeight + 10} /></clipPath></defs>
       {Array.from({ length: visiblePitches }, (_, i) => { const pitch = high - i, black = [1, 3, 6, 8, 10].includes(pitch % 12); return <g key={pitch}><rect className={black ? 'piano-row black' : 'piano-row'} x={left} y={y(pitch)} width={right - left} height={rowHeight} /><rect className={black ? 'piano-key black' : 'piano-key'} x={0} y={y(pitch)} width={left - 1} height={rowHeight} /><text x={left - 9} y={y(pitch) + rowHeight * .76} textAnchor="end">{noteName(pitch)}</text></g>; })}
       <rect data-ruler="true" className="piano-ruler" x={left} y={0} width={right - left} height={top}><title>Click to place the edit cursor · scroll time · Ctrl/Cmd-scroll to zoom</title></rect>
-      {gridBeats.map(beat => <g key={beat}><path className={Math.abs(beat - Math.round(beat)) < 1e-8 ? 'beat-line' : 'curve-grid'} d={`M${x(beat)} ${top}V${bottom}`} />{Math.abs(beat / labelStep - Math.round(beat / labelStep)) < 1e-8 && <text x={x(beat)} y={15} textAnchor="middle">{Number(beat.toPrecision(8))}</text>}</g>)}
+      {grid.subdivisions.filter(beat => Math.abs(beat - Math.round(beat)) > 1e-8).map(beat => <path key={`sub-${beat}`} className="curve-grid" d={`M${x(beat)} ${top}V${bottom}`} />)}
+      {grid.beats.map(beat => <path key={`beat-${beat}`} className="beat-line" data-beat={beat} d={`M${x(beat)} ${top}V${bottom}`} />)}
+      {grid.labels.map(beat => <text key={`label-${beat}`} className="piano-ruler-label" x={x(beat)} y={15} textAnchor="middle">{Number(beat.toPrecision(8))}</text>)}
       <g clipPath={`url(#${clipId})`}>
         {length < viewStart + viewSpan && <rect className="piano-outside" x={Math.max(left, x(length))} y={top} width={Math.max(0, right - Math.max(left, x(length)))} height={bottom - top} />}
         <path className="piano-insertion" d={`M${x(cursor)} ${top}V${bottom}`} />
@@ -242,7 +241,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
         <rect className="velocity-background" x={left} y={velocityTop} width={right - left} height={velocityHeight} />
         {[0, .5, 1].map(v => <path key={v} className="curve-grid" d={`M${left} ${velocityBottom - v * velocityHeight}H${right}`} />)}
         <g clipPath={`url(#${clipId}-velocity)`}>
-          {gridBeats.filter(beat => Math.abs(beat - Math.round(beat)) < 1e-8).map(beat => <path key={beat} className="curve-grid" d={`M${x(beat)} ${velocityTop}V${velocityBottom}`} />)}
+          {grid.beats.map(beat => <path key={beat} className="curve-grid" d={`M${x(beat)} ${velocityTop}V${velocityBottom}`} />)}
           {length < viewStart + viewSpan && <rect className="piano-outside" x={Math.max(left, x(length))} y={velocityTop} width={Math.max(0, right - Math.max(left, x(length)))} height={velocityHeight} />}
           {notes.map((n, i) => {
             if (n.beat < viewStart || n.beat > viewStart + viewSpan) return null;

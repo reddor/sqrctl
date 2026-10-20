@@ -52,6 +52,12 @@ other document edits are shared with the server and other editors.
 
 ## MIDI devices and parameter controls
 
+The arrow beside the toolbar keyboard button opens **MIDI controller settings**.
+The AKAI MPK mini IV profile identifies performance and control ports; generic
+controllers use the same MIDI Learn workflow for transport buttons and eight
+knobs following the selected node. Mappings are saved in this browser. See
+[hardware controller setup and extension points](../docs/midi.md#hardware-controllers-akai-mpk-mini-iv-and-generic-midi).
+
 Select a `midi.input` or `midi.output` node to choose its device in Properties.
 **Enable browser MIDI** requests Web MIDI access, then lists devices on the
 browser computer. This works with the local WASM engine and a WebSocket engine.

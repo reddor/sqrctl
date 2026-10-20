@@ -53,8 +53,8 @@ export class SqrctlHost extends EventTarget {
             finally { if (resume) await context.resume(); }
           });
           host.transfers.catch(error => host.fail(error));
-        } else if (data.type === 'runtime') {
-          host.transfers = host.transfers.then(() => host.worklet(data));
+        } else if (data.type === 'runtime' || data.type === 'sequences') {
+          host.transfers = host.transfers.then(() => host.worklet(data, data.buffer ? [data.buffer] : []));
           host.transfers.catch(error => host.fail(error));
         } else if (data.type === 'message') {
           host.dispatchEvent(new CustomEvent('message', { detail: data }));

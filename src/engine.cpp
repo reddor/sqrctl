@@ -73,6 +73,18 @@ bool parameter_changes(const Document& before, const Document& after, std::vecto
     }
     return true;
 }
+bool only_sequences_changed(const Document& before, const Document& after) {
+    auto structure = [](const Document& document) {
+        auto value = document.json();
+        value.erase("revision");
+        for (auto& node : value["nodes"]) {
+            node.erase("metadata");
+            if (node.at("type") == "sequencer") node.erase("data");
+        }
+        return value;
+    };
+    return structure(before) == structure(after);
+}
 } // namespace
 Json monitor_read(Renderer* renderer, const Json& params, const std::string& session) {
     if (!renderer) return {{"available", false}, {"reason", "This server has no active audio renderer."}};
@@ -200,9 +212,37 @@ const std::vector<uint8_t>& Engine::plan_bytes() {
     }
     return plan_bytes_;
 }
+bool Engine::update_sequences(const Document& candidate) {
+    if (!only_sequences_changed(document_, candidate)) return false;
+    auto update = std::make_unique<SequenceUpdate>();
+    update->revision = candidate.revision;
+    update->barrier = structure_revision_;
+    for (const auto& [id, node] : candidate.nodes)
+        if (node.type == "sequencer") update->sequences.push_back(compile_sequence(node));
+    validate_sequences(update->sequences);
+    if (renderer_) renderer_->submit_sequences(std::move(update));
+    else {
+        // Only compiled note data crosses to the browser renderer. No DSP,
+        // sample assets, monitor setup or graph preparation is involved.
+        PlanSpec payload;
+        payload.revision = candidate.revision;
+        payload.sequences = std::move(update->sequences);
+        sequence_bytes_ = encode_plan(payload);
+        send("@runtime", {{"v", 1}, {"kind", "event"}, {"event", "runtime.sequences"},
+                          {"revision", std::to_string(candidate.revision)},
+                          {"barrier", std::to_string(structure_revision_)}});
+    }
+    plan_dirty_ = true;
+    return true;
+}
 void Engine::commit(Document candidate) {
     candidate.revision = document_.revision + 1;
     candidate.validate();
+    if (update_sequences(candidate)) {
+        document_ = std::move(candidate);
+        publish();
+        return;
+    }
     auto spec = compile(candidate, config_.sample_rate, config_.optimize, assets_);
     prepare_plugins(spec, candidate);
     auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
@@ -1188,6 +1228,8 @@ void Engine::receive_upstream(const Json& message) {
             parameter_changes(document_, candidate, parameters) && parameters.size() <= 128 &&
             (renderer_ ? renderer_->event_capacity() >= parameters.size()
                        : sessions_["@runtime"].outbox.size() + parameters.size() < config_.outbox_limit);
+        const bool sequences = !fast && !metadata_only && type == "state.changed" &&
+                               !plan_bytes_.empty() && update_sequences(candidate);
         for (auto it = local_devices_.begin(); it != local_devices_.end();) {
             const auto before = document_.nodes.find(it->first), after = candidate.nodes.find(it->first);
             if (after == candidate.nodes.end() || !after->second.data.value("available", false) ||
@@ -1212,7 +1254,7 @@ void Engine::receive_upstream(const Json& message) {
                 event.barrier = structure_revision_;
                 runtime_event(event);
             }
-        } else if (!metadata_only)
+        } else if (!metadata_only && !sequences)
             try {
                 prepare();
             } catch (const std::exception& e) {

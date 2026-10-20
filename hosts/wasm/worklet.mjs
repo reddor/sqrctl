@@ -55,6 +55,18 @@ class SqrctlProcessor extends AudioWorkletProcessor {
             this.wasm._sqr_render_process(this.renderer, this.output, this.channels, 0);
             this.wasm._sqr_render_collect(this.renderer);
           } finally { this.wasm._free(pointer); }
+        } else if (data.type === 'sequences') {
+          // This payload contains only compiled notes, never a PreparedPlan or
+          // DSP buffers. Apply it without suspending the context or resetting voices.
+          const bytes = new Uint8Array(data.buffer);
+          const pointer = this.wasm._malloc(bytes.byteLength);
+          if (!pointer) throw new Error('Sequence transfer capacity exceeded');
+          try {
+            this.wasm.HEAPU8.set(bytes, pointer);
+            if (!this.wasm._sqr_render_sequences(this.renderer, pointer, bytes.byteLength, BigInt(data.barrier))) throw new Error('Invalid sequence update');
+            this.wasm._sqr_render_process(this.renderer, this.output, this.channels, 0);
+            this.wasm._sqr_render_collect(this.renderer);
+          } finally { this.wasm._free(pointer); }
         } else if (data.type === 'runtime') {
           const e = data.event;
           if (!this.wasm._sqr_render_event(this.renderer, e.kind, BigInt(e.frame), BigInt(e.source), BigInt(e.key), e.value, e.data, BigInt(e.revision), BigInt(e.barrier), BigInt(e.origin))) throw new Error('Render event queue full');

@@ -163,6 +163,25 @@ void* sqr_render_create(int output) {
 void sqr_render_destroy(void* renderer) {
     delete static_cast<sqrctl::Renderer*>(renderer);
 }
+const uint8_t* sqr_export_sequences(void* engine) {
+    return engine ? static_cast<Handle*>(engine)->engine.sequence_bytes().data() : nullptr;
+}
+uint32_t sqr_sequences_size(void* engine) {
+    return engine ? uint32_t(static_cast<Handle*>(engine)->engine.sequence_bytes().size()) : 0;
+}
+int sqr_render_sequences(void* renderer, const uint8_t* bytes, uint32_t count, uint64_t barrier) {
+    try {
+        if (!renderer || !bytes || count > 4 * 1024 * 1024) return 0;
+        auto spec = sqrctl::decode_plan({bytes, count});
+        sqrctl::validate_sequences(spec.sequences);
+        auto update = std::make_unique<sqrctl::SequenceUpdate>();
+        update->revision = spec.revision;
+        update->barrier = barrier;
+        update->sequences = std::move(spec.sequences);
+        static_cast<sqrctl::Renderer*>(renderer)->submit_sequences(std::move(update));
+        return 1;
+    } catch (...) { return 0; }
+}
 int sqr_render_install(void* renderer, const uint8_t* bytes, uint32_t count) {
     try {
         if (!renderer || !bytes)

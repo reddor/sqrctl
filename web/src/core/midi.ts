@@ -1,10 +1,12 @@
 import type { SqrctlClient } from './client';
 import type { Event } from './protocol';
 import type { EngineDocument } from '../editor/types';
+import type { MidiSource } from './controllers';
 
 export interface MidiDevice {
   id: string;
   name: string;
+  manufacturer?: string;
   direction: 'input' | 'output';
   provider: 'browser' | 'native';
 }
@@ -41,34 +43,79 @@ export class MidiDevices {
   private bindings = new Map<string, Binding>();
   private master?: MIDIInput;
   private masterListener?: (e: MIDIMessageEvent) => void;
+  private controller?: MIDIInput;
+  private controllerListener?: (e: MIDIMessageEvent) => void;
+  private selectionQueue = Promise.resolve();
   constructor(private client: SqrctlClient, private changed: () => void,
     private error: (error: unknown) => void,
-    private control: (data: number | null) => void = () => {}) {}
+    private control: (data: number | null) => void = () => {},
+    private controllerMessage: (data: number, source: MidiSource) => boolean = () => false) {}
 
   get enabled() { return !!this.access; }
   get devices(): MidiDevice[] {
     return this.access ? [...this.access.inputs.values(), ...this.access.outputs.values()]
       .filter((p) => p.state === 'connected')
-      .map((p) => ({ id: p.id, name: p.name || p.manufacturer || 'Unnamed MIDI device', direction: p.type, provider: 'browser' })) : [];
+      .map((p) => ({ id: p.id, name: p.name || p.manufacturer || 'Unnamed MIDI device', manufacturer: p.manufacturer ?? '', direction: p.type, provider: 'browser' })) : [];
   }
   get ownedNodes() { return [...this.bindings.keys()]; }
   get masterId() { return this.master?.id ?? null; }
+  get controllerId() { return this.controller?.id ?? null; }
 
-  async setMaster(id: string | null) {
+  // Port switches share a queue so two async open() calls cannot install stale listeners.
+  private selectPort(action: () => Promise<void>) {
+    const task = this.selectionQueue.then(action);
+    this.selectionQueue = task.catch(() => {});
+    return task;
+  }
+  setMaster(id: string | null) { return this.selectPort(() => this.openMaster(id)); }
+  setController(id: string | null) { return this.selectPort(() => this.openController(id)); }
+
+  private async openController(id: string | null) {
+    if (this.closed) throw new Error('The engine connection changed.');
+    const port = id ? this.access?.inputs.get(id) : undefined;
+    if (id && (!port || port.state !== 'connected')) throw new Error('The MIDI control input is disconnected.');
+    if (port && (port === this.master || [...this.bindings.values()].some(b => b.port === port)))
+      throw new Error('This input is already used by the keyboard or a MIDI node. Keyboard controls can be learned without selecting a separate control input.');
+    if (port === this.controller) return;
+    await port?.open();
+    if (this.closed || port?.state === 'disconnected') { await port?.close(); return; }
+    this.dropController();
+    this.controller = port;
+    if (port) {
+      this.controllerListener = e => {
+        const data = e.data && packMidi(e.data);
+        if (data != null && this.controller === port) this.controllerMessage(data, 'control');
+      };
+      port.addEventListener('midimessage', this.controllerListener as EventListener);
+    }
+    this.changed();
+  }
+  private dropController() {
+    const port = this.controller;
+    if (!port) return;
+    this.controller = undefined;
+    if (this.controllerListener) port.removeEventListener('midimessage', this.controllerListener as EventListener);
+    this.controllerListener = undefined;
+    void port.close().catch(this.error);
+    this.changed();
+  }
+
+  private async openMaster(id: string | null) {
     if (this.closed) throw new Error('The engine connection changed.');
     const port = id ? this.access?.inputs.get(id) : undefined;
     if (id && (!port || port.state !== 'connected')) throw new Error('The master keyboard is disconnected.');
+    if (port && port === this.controller) throw new Error('Disconnect this MIDI control input before using it as the keyboard.');
     if (port && [...this.bindings.values()].some(b => b.port === port))
       throw new Error('Release this keyboard from its MIDI node before using it as the master keyboard.');
     if (port === this.master) return;
     await port?.open();
-    if (this.closed) { await port?.close(); return; }
+    if (this.closed || port?.state === 'disconnected') { await port?.close(); return; }
     this.dropMaster();
     this.master = port;
     if (port) {
       this.masterListener = e => {
         const data = e.data && packMidi(e.data);
-        if (data != null && (data & 255) < 0xf0 && this.master === port) this.control(data);
+        if (data != null && (data & 255) < 0xf0 && this.master === port && !this.controllerMessage(data, 'performance')) this.control(data);
       };
       port.addEventListener('midimessage', this.masterListener as EventListener);
     }
@@ -78,6 +125,7 @@ export class MidiDevices {
     const port = this.master;
     if (!port) return;
     this.master = undefined;
+    this.dropController();
     if (this.masterListener) port.removeEventListener('midimessage', this.masterListener as EventListener);
     this.masterListener = undefined;
     this.control(null);
@@ -86,12 +134,14 @@ export class MidiDevices {
   }
 
   async enable() {
+    if (this.access) { this.changed(); return; }
     if (!navigator.requestMIDIAccess) throw new Error(window.isSecureContext ? 'This browser does not support Web MIDI.' : 'Browser MIDI needs HTTPS or localhost. Server MIDI is still available over WebSocket.');
     const access = await navigator.requestMIDIAccess({ sysex: false });
     if (this.closed) return;
     this.access = access;
     access.onstatechange = () => {
       if (this.master?.state === 'disconnected') this.dropMaster();
+      if (this.controller?.state === 'disconnected') this.dropController();
       for (const b of this.bindings.values()) if (b.port?.state === 'disconnected') {
         this.drop(b);
         void this.unregister(b.nodeId).catch(this.error);
@@ -101,13 +151,17 @@ export class MidiDevices {
     this.changed();
   }
 
-  async bind(nodeId: string, incarnation: string, device: MidiDevice, takeOver: boolean) {
+  bind(nodeId: string, incarnation: string, device: MidiDevice, takeOver: boolean) {
+    return this.selectPort(() => this.openBinding(nodeId, incarnation, device, takeOver));
+  }
+  private async openBinding(nodeId: string, incarnation: string, device: MidiDevice, takeOver: boolean) {
     if (this.closed) throw new Error('The engine connection changed.');
     const previous = this.bindings.get(nodeId);
     const duplicate = [...this.bindings.values()].find((b) => b.nodeId !== nodeId && b.device.provider === device.provider && b.device.direction === device.direction && b.device.id === device.id);
     if (duplicate) throw new Error('This device is already assigned to another node in this page. Release it there first.');
     const port = device.provider === 'browser' ? (device.direction === 'input' ? this.access?.inputs.get(device.id) : this.access?.outputs.get(device.id)) : undefined;
     if (port && port === this.master) throw new Error('This device is the master keyboard. Disconnect it with the keyboard button in the top bar before assigning it to a node.');
+    if (port && port === this.controller) throw new Error('This device is the MIDI control input. Disconnect it in MIDI controller settings before assigning it to a node.');
     if (device.provider === 'browser' && (!port || port.state !== 'connected')) throw new Error('The browser device is disconnected. Refresh devices and choose it again.');
     if (previous?.port && previous.port === port) {
       // Re-registering the same port releases held notes in the engine too.
@@ -212,6 +266,7 @@ export class MidiDevices {
   close() {
     this.closed = true;
     this.dropMaster();
+    this.dropController();
     if (this.access) this.access.onstatechange = null;
     for (const b of this.bindings.values()) this.drop(b);
   }

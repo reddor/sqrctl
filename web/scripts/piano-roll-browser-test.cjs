@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const webRoot = path.resolve(__dirname, '..'), url = 'http://127.0.0.1:5217';
+const webRoot = path.resolve(__dirname, '..'), url = process.env.SQRCTL_PIANO_URL || 'http://127.0.0.1:5217';
 const original = [
   { beat: 1, duration: .5, note: 60, velocity: 90, channel: 2 },
   { beat: 1.5, duration: .5, note: 64, velocity: 80, channel: 3 },
@@ -14,8 +14,8 @@ const original = [
 (async () => {
   let browser, page, log = '';
   const artifacts = path.join(webRoot, '../build/piano-roll');
-  const server = spawn(process.execPath, [path.join(webRoot, 'node_modules/vite/bin/vite.js'), '--port', '5217', '--strictPort'], { cwd: webRoot, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  server.stdout.on('data', c => log += c); server.stderr.on('data', c => log += c);
+  const server = process.env.SQRCTL_PIANO_URL ? null : spawn(process.execPath, [path.join(webRoot, 'node_modules/vite/bin/vite.js'), '--port', '5217', '--strictPort'], { cwd: webRoot, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  server?.stdout.on('data', c => log += c); server?.stderr.on('data', c => log += c);
   const checks = [];
   try {
     await fs.mkdir(artifacts, { recursive: true });
@@ -26,6 +26,21 @@ const original = [
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined });
     page = await browser.newPage({ viewport: { width: 1600, height: 1050 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+      window.__audioSuspends = 0; window.__sequenceTransfers = 0; window.__planTransfers = 0;
+      const suspend = AudioContext.prototype.suspend;
+      AudioContext.prototype.suspend = function () { window.__audioSuspends++; return suspend.call(this); };
+      const Worker = window.Worker;
+      window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener('message', ({ data }) => {
+            if (data.type === 'plan') window.__planTransfers++;
+            if (data.type === 'sequences') window.__sequenceTransfers++;
+          });
+        }
+      };
+    });
     await require('./seed-local-patch.cjs')(page);
     await page.goto(url); await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected);
@@ -228,6 +243,46 @@ const original = [
     assert.ok((await editor.getByRole('toolbar').boundingBox()).height < 60);
     await page.screenshot({ path: path.join(artifacts, 'compact-pattern-editor.png') });
     await editor.getByRole('button', { name: 'Stop preview', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.mode === 2);
+    await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
+    await page.setViewportSize({ width: 1777, height: 994 });
+    await page.evaluate(async () => {
+      const s = window.__editor.getState();
+      const notes = Array.from({ length: 4 }, (_, i) => [
+        { beat: i * 16, duration: 8, note: 48, velocity: 90, channel: 0 },
+        { beat: i * 16 + 8, duration: 4, note: 56, velocity: 100, channel: 0 },
+        { beat: i * 16 + 12, duration: 4, note: 49, velocity: 80, channel: 0 },
+      ]).flat();
+      await s.setNodeData('seq', { patterns: [{ id: 'a', name: '64-beat pattern', length: 64, loop: true, notes }], slots: ['a'], clips: [] });
+      s.openPattern('seq', 'a');
+    });
+    await editor.getByRole('button', { name: 'Fit view', exact: true }).click();
+    assert.deepEqual(await piano.locator('.piano-ruler-label').allTextContents(), Array.from({ length: 17 }, (_, i) => String(i * 4)));
+    assert.equal(await piano.locator('[data-beat]').count(), 68);
+    await page.screenshot({ path: path.join(artifacts, '64-beat-grid.png') });
+    await editor.getByRole('button', { name: 'Preview pattern', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.mode === 1);
+    const transfers = () => page.evaluate(() => ({ suspends: window.__audioSuspends, plans: window.__planTransfers, sequences: window.__sequenceTransfers, frame: Number(window.__editor.getState().engineStatus.frame) }));
+    const beforeDrag = await transfers();
+    const longNotes = (await stored()).patterns[0].notes;
+    const from = await point(8.5, 56);
+    await page.mouse.move(from.x, from.y); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) {
+      const to = await point(8.5 + i * .5, 56);
+      await page.mouse.move(to.x, to.y); await page.waitForTimeout(90);
+    }
+    await page.mouse.up(); await synced();
+    await page.waitForFunction(frame => Number(window.__editor.getState().engineStatus.frame) > frame, beforeDrag.frame);
+    const afterDrag = await transfers();
+    assert.equal(afterDrag.suspends, beforeDrag.suspends, 'Moving notes must not suspend browser audio');
+    assert.equal(afterDrag.plans, beforeDrag.plans, 'Moving notes must not install a new DSP graph');
+    assert.ok(afterDrag.sequences >= beforeDrag.sequences + 2, 'Live drag must apply note-only updates');
+    assert.equal((await stored()).patterns[0].notes[1].beat, 11);
+    await undo(); await synced(); assert.deepEqual((await stored()).patterns[0].notes, longNotes);
+    assert.equal((await transfers()).suspends, beforeDrag.suspends, 'Undo must keep browser audio running');
+    checks.push('64-beat Fit view has regular beat lines and labels; live drags and undo update notes without graph installs or audio suspensions');
+    await editor.getByRole('button', { name: 'Stop preview', exact: true }).click();
+    await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.mode === 2);
     await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
     await page.evaluate(() => window.__editor.getState().stop());
     await require('./pattern-navigation-checks.cjs')(page);
@@ -237,5 +292,5 @@ const original = [
   } catch (error) {
     if (page) await page.screenshot({ path: path.join(artifacts, 'failure.png') }).catch(() => {});
     console.error({ checks, log }); throw error;
-  } finally { await browser?.close(); server.kill(); }
+  } finally { await browser?.close(); server?.kill(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

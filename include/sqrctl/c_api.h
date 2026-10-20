@@ -23,6 +23,9 @@ void* sqr_render_create(int external_midi_output);
 void sqr_render_destroy(void* renderer);
 // Non-real-time: decode and prepare only before playback or while the host is suspended.
 int sqr_render_install(void* renderer, const uint8_t* plan, uint32_t bytes);
+const uint8_t* sqr_export_sequences(void* engine);
+uint32_t sqr_sequences_size(void* engine);
+int sqr_render_sequences(void* renderer, const uint8_t* bytes, uint32_t count, uint64_t barrier);
 void sqr_render_process(void* renderer, float* planar_output, uint32_t channels, uint32_t frames);
 void sqr_render_process_io(void* renderer, const float* planar_input, uint32_t input_channels,
                            float* planar_output, uint32_t output_channels, uint32_t frames);

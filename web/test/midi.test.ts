@@ -16,6 +16,45 @@ function fixture() {
   return { midi, input, output, access, client, error, device };
 }
 describe('MIDI devices', () => {
+  it('opens a separate control port, consumes mapped keys, and never plays control notes', async () => {
+    const { client, input, access } = fixture();
+    const controlPort = Object.assign(new EventTarget(), { id: 'control', name: 'MPK mini IV Software Control Port', type: 'input', state: 'connected', open: vi.fn(async () => {}), close: vi.fn(async () => {}) });
+    access.inputs.set('control', controlPort);
+    const notes = vi.fn(), controls = vi.fn((_data: number, source: string) => source === 'performance');
+    const midi = new MidiDevices(client as unknown as SqrctlClient, vi.fn(), vi.fn(), notes, controls);
+    await midi.enable(); await midi.setMaster('in'); await midi.setController('control');
+    const send = (port: EventTarget, bytes: number[]) => port.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) }));
+    send(controlPort, [0x90, 76, 127]);
+    expect(controls).toHaveBeenLastCalledWith(0x7f4c90, 'control');
+    expect(notes).not.toHaveBeenCalled();
+    send(input, [0xb0, 24, 127]); expect(notes).not.toHaveBeenCalled();
+    controls.mockReturnValue(false);
+    send(input, [0x90, 60, 100]); expect(notes).toHaveBeenLastCalledWith(0x643c90);
+    await expect(midi.bind('keys', '1', { id: 'control', name: '', provider: 'browser', direction: 'input' }, false)).rejects.toThrow('MIDI control input');
+    await expect(midi.setMaster('control')).rejects.toThrow('control input');
+    await expect(midi.setController('in')).rejects.toThrow('already used');
+    controlPort.state = 'disconnected'; access.onstatechange!();
+    expect(midi.controllerId).toBeNull(); expect(midi.masterId).toBe('in');
+    const count = controls.mock.calls.length;
+    send(controlPort, [0x90, 76, 127]); expect(controls).toHaveBeenCalledTimes(count);
+    midi.close();
+  });
+  it('serializes port selection and drops an open that completes after close', async () => {
+    const { client, input, access } = fixture();
+    let finish!: () => void;
+    input.open.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+    const midi = new MidiDevices(client as unknown as SqrctlClient, vi.fn(), vi.fn());
+    await midi.enable();
+    const first = midi.setMaster('in');
+    const second = midi.setController('in');
+    await Promise.resolve(); finish(); await first;
+    await expect(second).rejects.toThrow('already used');
+    await midi.setMaster(null);
+    const pending = midi.setController('in');
+    await Promise.resolve(); midi.close(); finish(); await pending;
+    expect(midi.controllerId).toBeNull(); expect(midi.masterId).toBeNull();
+    expect(access.onstatechange).toBeNull();
+  });
   it('uses a master keyboard without a node binding and releases it on unplug', async () => {
     const { client, access, input, device } = fixture();
     const control = vi.fn(), changed = vi.fn();

@@ -1,6 +1,21 @@
 import { clamp, MAX_NOTE_BEAT, snapBeat, type PatternNote } from './patterns';
 
 export const MAX_PATTERN_NOTES = 1024;
+
+// Subdivisions may be triplets, but beat lines and ruler labels always belong
+// to their own musical lattice. Coarsen by octaves, never arbitrary multiples.
+export function pianoGrid(start: number, span: number, width: number, snap: number) {
+  const spacing = span / Math.max(1, width / 10);
+  const base = snap || .25;
+  const subdivision = base * 2 ** Math.max(0, Math.ceil(Math.log2(spacing / base)));
+  const beatStep = 2 ** Math.max(0, Math.ceil(Math.log2(spacing)));
+  const labelStep = 2 ** Math.ceil(Math.log2(span / Math.max(1, width / 70)));
+  const ticks = (step: number) => {
+    const first = Math.ceil(start / step - 1e-9), last = Math.floor((start + span) / step + 1e-9);
+    return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => (first + i) * step);
+  };
+  return { subdivisions: subdivision < 1 ? ticks(subdivision) : [], beats: ticks(beatStep), labels: ticks(labelStep) };
+}
 export const selectedNotes = (notes: PatternNote[], indices: number[]) => indices.filter(i => !!notes[i]).map(i => notes[i]);
 
 // Clamp one shared delta so chords keep their intervals and timing at edges.

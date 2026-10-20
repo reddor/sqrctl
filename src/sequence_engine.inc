@@ -71,10 +71,14 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             return {{"state", state}};
         const bool launch_pattern = action == "start" && params.contains("patternId");
         const bool stop_lane = action == "start" && params.value("stopLane", false);
-        capacity(launch_pattern || stop_lane ? 4 : 1);
+        const double quantum = params.value("quantization", 4.0);
+        if (!std::isfinite(quantum) || quantum < 0 || quantum > 64)
+            throw Error("invalid_record", "Record quantization must be 0..64 beats");
+        capacity(1);
         Event event;
         event.kind = EventKind::record;
-        event.value = action == "start" ? 1 : 0;
+        // Positive values encode start + quantization; zero finishes/cancels.
+        event.value = action == "start" ? float(quantum + 1) : 0;
         event.frame = renderer_ ? renderer_->frame() : 0;
         event.barrier = structure_revision_;
         if (action == "start") {
@@ -93,24 +97,16 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             }
             if (launch_pattern || stop_lane) {
                 if (node_id.empty()) throw Error("invalid_record", "Choose a MIDI recording lane");
-                Event lane;
-                lane.kind = EventKind::clip;
-                lane.source = event.source;
-                lane.frame = event.frame;
-                lane.barrier = event.barrier;
-                lane.origin = ++performance_counter_;
-                lane.data = stop_lane ? 2 : 1;
+                // One render command owns the capture and lane transition, so
+                // they cannot land on different bars across worker messages.
+                event.data = stop_lane ? 2 : 1;
                 if (launch_pattern) {
                     const std::string id = params.at("patternId");
                     const auto& patterns = document_.nodes.at(node_id).data.at("patterns");
                     if (std::none_of(patterns.begin(), patterns.end(), [&](const auto& p) { return p.at("id") == id; }))
                         throw Error("not_found", "Recording pattern no longer exists");
-                    lane.key = stable_key(id);
+                    event.key = stable_key(id);
                 }
-                runtime_event(lane);
-                lane.kind = EventKind::clip_commit;
-                lane.value = 0;
-                runtime_event(lane);
             }
             take_ = {{"id", "take-" + epoch_ + "-" + std::to_string(++performance_counter_)},
                      {"state", "pending"},

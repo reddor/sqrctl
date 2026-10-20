@@ -114,6 +114,7 @@ class Engine {
     std::map<std::string, std::pair<std::string, std::string>> local_devices_;
     Json last_plan_;
     std::vector<uint8_t> plan_bytes_;
+    std::vector<uint8_t> sequence_bytes_;
     Assets assets_;
     uint64_t last_active_revision_{};
     uint64_t structure_revision_{};
@@ -130,6 +131,7 @@ class Engine {
     void send(const std::string&, Json);
     Json execute(const std::string&, const Json&);
     void commit(Document candidate);
+    bool update_sequences(const Document& candidate);
     void publish();
     Json projection(const Subscription&) const;
     void prepare();
@@ -156,6 +158,7 @@ class Engine {
         return renderer_.get();
     }
     const std::vector<uint8_t>& plan_bytes();
+    const std::vector<uint8_t>& sequence_bytes() const { return sequence_bytes_; }
     void connect_upstream();
     void disconnect_upstream();
     bool poll_upstream(Json&);
