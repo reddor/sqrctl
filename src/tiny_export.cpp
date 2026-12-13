@@ -43,6 +43,36 @@ void replace(std::string& text, const std::string& from, const std::string& to) 
     for (size_t pos = 0; (pos = text.find(from, pos)) != std::string::npos; pos += to.size())
         text.replace(pos, from.size(), to);
 }
+// Keep the source ZIP small too. Strip only complete, unused outer blocks
+// with an exact single-kernel guard. Leave shared guards to the C++ compiler.
+std::string selected_cases(const std::set<Kernel>& kernels) {
+    std::set<std::string> unused;
+    for (size_t k = 0; k < std::size(names); ++k)
+        if (!kernels.contains(Kernel(k)))
+            unused.emplace(std::string("#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_") + names[k] + ")");
+
+    std::istringstream input(tiny_sources::cases);
+    std::string result, line;
+    size_t block = 0;
+    int depth = 0;
+    bool omit = false;
+    while (std::getline(input, line)) {
+        if (depth == 0) {
+            block = result.size();
+            omit = unused.contains(line);
+        }
+        result += line;
+        result += '\n';
+        if (line.starts_with("#if"))
+            ++depth;
+        else if (line.starts_with("#endif")) {
+            if (--depth == 0 && omit)
+                result.resize(block);
+        } else if (depth == 1 && (line.starts_with("#else") || line.starts_with("#elif")))
+            omit = false;
+    }
+    return result;
+}
 struct Bytes {
     std::vector<uint8_t> data;
     void byte(uint8_t b) {
@@ -61,10 +91,82 @@ struct Bytes {
             bits >>= 8;
         }
     }
+    void stream(const Bytes& bytes) {
+        integer(uint32_t(bytes.data.size()));
+        data.insert(data.end(), bytes.data.begin(), bytes.data.end());
+    }
 };
 struct Note {
     uint32_t frame, sequence, order, instrument, key, data;
 };
+// The player compares keys only among gated voices of the same instrument.
+// Keep overlapping uses of an identity together, even across voice stealing.
+struct NoteSlots {
+    struct Active {
+        uint32_t slot, count;
+    };
+    std::map<uint32_t, Active> held;
+    std::set<uint32_t> available;
+    uint32_t next{};
+
+    uint32_t assign(uint32_t key, bool on) {
+        auto it = held.find(key);
+        if (it == held.end()) {
+            if (!on)
+                return next; // An unmatched release must never match a reused slot.
+            const auto slot = available.empty() ? next++ : available.extract(available.begin()).value();
+            it = held.emplace(key, Active{slot, 0}).first;
+        }
+        const auto slot = it->second.slot;
+        if (on)
+            ++it->second.count;
+        else if (!--it->second.count) {
+            available.insert(slot);
+            held.erase(it);
+        }
+        return slot;
+    }
+};
+
+Bytes encode_notes(const std::vector<Note>& notes, size_t instruments, unsigned instrument_bits, bool split) {
+    struct Part {
+        NoteSlots slots;
+        uint32_t previous{};
+        Bytes times, tags, pitches, velocities;
+    };
+    std::vector<Part> parts(instruments);
+    Bytes events;
+    uint32_t previous = 0;
+    for (const auto& note : notes) {
+        auto& part = parts[note.instrument];
+        const bool on = (note.data & 0xf0) == 0x90 && (note.data >> 16) != 0;
+        const uint32_t slot = part.slots.assign(note.key, on);
+        if (split) {
+            // Preserve global order, including ties that affect note-age seeds.
+            events.byte(uint8_t(note.instrument));
+            part.times.integer(note.frame - part.previous);
+            part.previous = note.frame;
+            part.tags.integer(slot * 2 + on);
+        } else {
+            events.integer(note.frame - previous);
+            previous = note.frame;
+            events.integer(((slot << instrument_bits) | note.instrument) * 2 + on);
+        }
+        if (on) {
+            (split ? part.pitches : events).byte(uint8_t((note.data >> 8) & 127));
+            (split ? part.velocities : events).byte(uint8_t((note.data >> 16) & 127));
+        }
+    }
+    if (split) {
+        for (const auto& part : parts) {
+            events.stream(part.times);
+            events.stream(part.tags);
+            events.stream(part.pitches);
+            events.stream(part.velocities);
+        }
+    }
+    return events;
+}
 struct Control {
     uint32_t frame, target;
     float value;
@@ -327,19 +429,13 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     std::stable_sort(notes.begin(), notes.end(), [](const auto& a, const auto& b) {
         return std::tie(a.frame, a.sequence, a.order) < std::tie(b.frame, b.sequence, b.order);
     });
-    Bytes events;
-    uint32_t previous = 0;
-    for (const auto& note : notes) {
-        events.integer(note.frame - previous);
-        previous = note.frame;
-        const bool on = (note.data & 0xf0) == 0x90 && (note.data >> 16) != 0;
-        events.integer(note.instrument * 2 + on);
-        events.integer(note.key);
-        if (on) {
-            events.byte(uint8_t((note.data >> 8) & 127));
-            events.byte(uint8_t((note.data >> 16) & 127));
-        }
-    }
+    // Per-instrument deltas expose repeating rhythms to the compressor. On short
+    // songs the extra cursors and decoder cost more than they save.
+    const bool split_events = notes.size() >= 2048 && plan.instruments.size() > 1;
+    // At most 32 instruments and one million routed events fit in a 32-bit tag.
+    const unsigned instrument_bits =
+        plan.instruments.empty() ? 0 : std::bit_width(uint32_t(plan.instruments.size() - 1));
+    const auto events = encode_notes(notes, plan.instruments.size(), instrument_bits, split_events);
     result.events = uint32_t(notes.size());
     Bytes data;
     std::map<uint32_t, uint32_t> constant_indices;
@@ -354,7 +450,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     };
     auto constant = [&](float value) { data.integer(constant_index(value)); };
     Bytes control_events;
-    previous = 0;
+    uint32_t previous = 0;
     for (const auto& control : controls) {
         control_events.integer(control.frame - previous);
         previous = control.frame;
@@ -362,21 +458,29 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         control_events.integer(constant_index(control.value));
     }
     result.control_events = uint32_t(controls.size());
+    bool seeds = false;
     for (size_t n = 0; n < programs.size(); ++n) {
         const auto& p = *programs[n];
         data.integer(uint32_t(p.ops.size()));
-        for (const auto& op : p.ops) {
+        for (uint32_t i = 0; i < p.ops.size(); ++i) {
+            const auto& op = p.ops[i];
             const bool value = std::bit_cast<uint32_t>(op.value) != 0;
             data.byte(uint8_t(op.kernel) | (value ? 64 : 0) | (op.arg ? 128 : 0));
+            // Backward distances repeat across similar subgraphs. An absent
+            // input (-1) is encoded as i and decodes to the usual 65535 sentinel.
             for (uint8_t k = 0; k < arities[size_t(op.kernel)]; ++k)
-                data.integer(uint32_t(op.in[k] + 1));
+                data.integer(i - uint32_t(op.in[k] + 1));
             if (value)
                 constant(op.value);
             if (op.arg)
                 data.integer(op.arg);
             if (op.kernel == Kernel::noise || op.kernel == Kernel::string_resonator ||
-                op.kernel == Kernel::random_smooth || op.kernel == Kernel::burst || op.kernel == Kernel::colored_noise || op.kernel == Kernel::dust || op.kernel == Kernel::stiff_string)
+                op.kernel == Kernel::random_smooth || op.kernel == Kernel::burst ||
+                op.kernel == Kernel::colored_noise || op.kernel == Kernel::dust ||
+                op.kernel == Kernel::stiff_string) {
                 data.integer(uint32_t(op.key ^ (op.key >> 32)));
+                seeds = true;
+            }
         }
         data.integer(uint32_t(p.outputs.size()));
         for (auto index : p.outputs)
@@ -389,14 +493,27 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         }
     }
     uint32_t curve_count = 0, point_count = 0, value_count = 0, clip_count = 0;
+    const bool banks = std::any_of(plan.automation.begin(), plan.automation.end(),
+                                   [](const auto& lane) { return !lane.patterns.empty(); });
+    bool grids = false;
     std::vector<uint32_t> first_curve;
     auto curve = [&](double length, bool linear, const auto& points, uint32_t width) {
+        // Only pay for the grid decoder on dense curves. Verify every timestamp
+        // with the same multiplication as the generated player.
+        bool grid = points.size() >= 64;
+        const double step = grid ? points[1].beat : 0;
+        for (size_t i = 0; grid && i < points.size(); ++i)
+            grid = std::bit_cast<uint64_t>(double(i) * step) == std::bit_cast<uint64_t>(points[i].beat);
+        grids |= grid;
         data.real(length);
-        data.byte(linear);
+        data.byte(uint8_t(linear | (grid ? 2 : 0)));
         data.integer(uint32_t(points.size()));
         data.integer(width);
+        if (grid)
+            data.real(step);
         for (const auto& point : points) {
-            data.real(point.beat);
+            if (!grid)
+                data.real(point.beat);
             for (auto value : point.values)
                 constant(value);
         }
@@ -418,8 +535,10 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         const uint32_t width = uint32_t(lane.targets.size());
         data.integer(targets.at(lane.targets.front()));
         data.integer(width);
-        data.byte(!lane.patterns.empty());
         data.byte(lane.loop);
+        if (!banks)
+            continue;
+        data.byte(!lane.patterns.empty());
         data.integer(first_curve[i]);
         for (float value : lane.idle.empty() ? lane.points.front().values : lane.idle)
             constant(value);
@@ -466,15 +585,20 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     define("FRAMES", frames);
     define("PROGRAMS", programs.size());
     define("EVENTS", notes.size());
+    define("SPLIT_EVENTS", split_events);
+    define("INSTRUMENT_MASK", (1u << instrument_bits) - 1);
     define("CONTROL_EVENTS", controls.size());
     define("LANE_COUNT", plan.automation.size());
     define("CURVE_COUNT", curve_count);
+    define("BANKS", banks);
+    define("GRIDS", grids);
     define("WAVETABLES", wave_banks.size());
     define("WAVE_SAMPLES", result.wavetable_table_bytes / sizeof(float));
     storage("OPS", result.operations);
     storage("INDICES", index_count);
     storage("STATES", result.state_instances);
-    storage("MEMORY", result.delay_samples);
+    define("MEMORY", result.delay_samples);
+    define("SEEDS", seeds);
     storage("VOICES", voice_count);
     storage("INSTRUMENTS", plan.instruments.size());
     storage("MAX_OUTPUTS", max_outputs);
@@ -500,7 +624,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     if (!wave_banks.empty()) bytes_source(tables, "wave_data", wave_data.data);
     if (!controls.empty()) bytes_source(tables, "song_controls", control_events.data);
     result.source = tiny_sources::runtime;
-    std::string support = tiny_sources::support, cases = tiny_sources::cases,
+    std::string support = tiny_sources::support, cases = selected_cases(kernels),
                 enumeration = tiny_sources::kernels;
     replace(support, "std::", "dsp::");
     replace(cases, "std::", "dsp::");

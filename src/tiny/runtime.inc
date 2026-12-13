@@ -74,6 +74,7 @@ struct State {
 };
 struct Op { Kernel kernel; uint16_t in[8]; uint32_t arg, seed; float value; };
 bool random_kernel(Kernel k) {
+    if (!SONG_SEEDS) return false;
     return k == Kernel::noise || k == Kernel::string_resonator || k == Kernel::random_smooth
 #ifdef SQR_KERNEL_burst
         || k == Kernel::burst
@@ -103,6 +104,10 @@ struct Instrument {
     Voice* voices; uint16_t count; bool has_tails, has_envelopes;
     uint32_t rendered_frame;
     float output[SONG_MAX_OUTPUTS];
+#if SONG_SPLIT_EVENTS
+    const uint8_t *times, *tags, *pitches, *velocities;
+    uint32_t event_frame;
+#endif
 };
 struct Point { double beat; float* values; };
 struct Curve { Point* points; uint16_t count; double length; bool linear; };
@@ -119,8 +124,10 @@ Program programs[SONG_PROGRAMS];
 uint16_t indices[SONG_INDICES];
 State state_store[SONG_STATES];
 float value_store[SONG_STATES];
+#if SONG_MEMORY
 float delay_store[SONG_MEMORY];
 uint32_t stamp_store[SONG_MEMORY];
+#endif
 Voice voices[SONG_VOICES];
 Instrument instruments[SONG_INSTRUMENTS];
 Curve curves[SONG_CURVES];
@@ -218,9 +225,27 @@ void run_instrument(uint32_t index) {
         }
     }
 }
+void advance_event() {
+#if SONG_SPLIT_EVENTS
+    auto& inst = instruments[*event_cursor];
+    inst.event_frame += integer(inst.times);
+    next_event_frame = inst.event_frame;
+#else
+    next_event_frame += integer(event_cursor);
+#endif
+}
 void event() {
-    const uint32_t tag = integer(event_cursor), key = integer(event_cursor);
-    auto& inst = instruments[tag >> 1];
+#if SONG_SPLIT_EVENTS
+    const uint32_t index = *event_cursor++;
+    auto& inst = instruments[index];
+    const uint32_t tag = integer(inst.tags);
+#else
+    const uint32_t tag = integer(event_cursor);
+    const uint32_t index = (tag >> 1) & SONG_INSTRUMENT_MASK;
+    auto& inst = instruments[index];
+#endif
+    // The instrument bits are constant within each voice pool.
+    const uint32_t key = tag >> 1;
     Voice* selected = nullptr;
     if (tag & 1) {
         for (uint32_t v = 0; v < inst.count; ++v) if (!inst.voices[v].active) { selected = inst.voices + v; break; }
@@ -230,9 +255,13 @@ void event() {
         }
         auto& voice = *selected;
         voice.active = voice.gate = true; voice.key = key; voice.age = ++age;
+#if SONG_SPLIT_EVENTS
+        voice.note = *inst.pitches++; voice.velocity = float(*inst.velocities++) / 127;
+#else
         voice.note = *event_cursor++; voice.velocity = float(*event_cursor++) / 127;
+#endif
         voice.released_frames = 0; voice.tail_level = 0;
-        const auto& program = programs[(tag >> 1) + 1];
+        const auto& program = programs[index + 1];
         const uint64_t salt = uint64_t(age) * 0x9e3779b97f4a7c15ull;
         for (uint32_t i = 0; i < program.count; ++i) {
             auto& s = voice.states[i];
@@ -249,14 +278,14 @@ void event() {
         }
         if (selected) selected->gate = false;
     }
-    if (--remaining_events) next_event_frame += integer(event_cursor);
+    if (--remaining_events) advance_event();
 }
 void automate() {
     for (uint32_t i = 0; i < SONG_LANE_COUNT; ++i) {
         const auto& lane = lanes[i];
         const Curve* curve = curves + lane.curve;
         double local = beat;
-        if (lane.bank) {
+        if (SONG_BANKS && lane.bank) {
             const Clip* selected = nullptr;
             for (uint32_t c = 0; c < lane.clip_count; ++c) if (lane.clips[c].beat <= beat) selected = lane.clips + c;
             if (!selected || beat >= selected->beat + selected->length) {
@@ -272,7 +301,7 @@ void automate() {
         const auto& b = curve->points[dsp::min(point + 1, uint32_t(curve->count - 1))];
         const double t = curve->linear && b.beat > a.beat ? dsp::clamp((local - a.beat) / (b.beat - a.beat), 0.0, 1.0) : 0;
         for (uint32_t c = 0; c < lane.width; ++c)
-            automation_values[lane.target + c] = lane.bank
+            automation_values[lane.target + c] = SONG_BANKS && lane.bank
                 ? float(a.values[c] + (b.values[c] - a.values[c]) * t)
                 : float(a.values[c] + (double(b.values[c]) - a.values[c]) * t);
     }
@@ -281,18 +310,24 @@ void automate() {
 
 extern "C" void song_init(void) {
     clear(state_store, sizeof(state_store)); clear(value_store, sizeof(value_store));
-    clear(stamp_store, sizeof(stamp_store)); clear(voices, sizeof(voices));
-    clear(instruments, sizeof(instruments));
+#if SONG_MEMORY
+    clear(stamp_store, sizeof(stamp_store));
+#endif
+    clear(voices, sizeof(voices)); clear(instruments, sizeof(instruments));
     frame = age = 0; beat = beat_error = 0;
     const uint8_t* p = song_data;
-    uint32_t op_offset = 0, index_offset = 0, state_offset = 0, memory_offset = 0, voice_offset = 0;
+    uint32_t op_offset = 0, index_offset = 0, state_offset = 0;
+#if SONG_MEMORY
+    uint32_t memory_offset = 0;
+#endif
+    uint32_t voice_offset = 0;
     for (uint32_t n = 0; n < SONG_PROGRAMS; ++n) {
         auto& program = programs[n];
         program.count = uint16_t(integer(p)); program.ops = operations + op_offset;
         for (uint32_t i = 0; i < program.count; ++i) {
             auto& op = program.ops[i]; const uint8_t tag = *p++;
             op.kernel = Kernel(tag & 63);
-            for (uint32_t k = 0; k < 8; ++k) op.in[k] = k < arities[tag & 63] ? uint16_t(integer(p) - 1) : 65535;
+            for (uint32_t k = 0; k < 8; ++k) op.in[k] = k < arities[tag & 63] ? uint16_t(i - 1 - integer(p)) : 65535;
             op.value = tag & 64 ? constants[integer(p)] : 0;
             op.arg = tag & 128 ? integer(p) : 0;
             op.seed = random_kernel(op.kernel) ? integer(p) : 0;
@@ -334,6 +369,7 @@ extern "C" void song_init(void) {
             for (uint32_t i = 0; i < program.count; ++i) {
                 const auto& op = program.ops[i]; auto& s = state_store[state_offset++];
                 s.current = op.value; s.random = op.seed | 1; s.epoch = 1;
+#if SONG_MEMORY
                 const auto k = op.kernel;
                 const uint32_t size =
 #ifdef SQR_KERNEL_stiff_string
@@ -344,21 +380,27 @@ extern "C" void song_init(void) {
 #endif
                     k == Kernel::delay || k == Kernel::fixed_delay || k == Kernel::string_resonator || k == Kernel::reverb ? op.arg : k == Kernel::feedback_read ? feedback_quantum : 0;
                 s.memory = {delay_store + memory_offset, size}; s.stamps = {stamp_store + memory_offset, size}; memory_offset += size;
+#endif
             }
         }
     }
     uint32_t point_offset = 0, value_offset = 0, clip_offset = 0;
     for (uint32_t i = 0; i < SONG_CURVE_COUNT; ++i) {
-        auto& curve = curves[i]; curve.length = real(p); curve.linear = *p++ != 0;
+        auto& curve = curves[i]; curve.length = real(p);
+        const uint8_t flags = *p++; curve.linear = flags & 1;
         curve.count = uint16_t(integer(p)); const auto width = integer(p); curve.points = points + point_offset;
+        const double step = SONG_GRIDS && (flags & 2) ? real(p) : 0;
         for (uint32_t k = 0; k < curve.count; ++k) {
-            auto& point = points[point_offset++]; point.beat = real(p); point.values = curve_values + value_offset;
+            auto& point = points[point_offset++]; point.beat = step ? double(k) * step : real(p);
+            point.values = curve_values + value_offset;
             for (uint32_t c = 0; c < width; ++c) curve_values[value_offset++] = constants[integer(p)];
         }
     }
     for (uint32_t i = 0; i < SONG_LANE_COUNT; ++i) {
         auto& lane = lanes[i]; lane.target = uint16_t(integer(p)); lane.width = uint16_t(integer(p));
-        lane.bank = *p++ != 0; lane.loop = *p++ != 0; lane.curve = uint16_t(integer(p));
+        lane.loop = *p++ != 0;
+        if (!SONG_BANKS) { lane.curve = uint16_t(i); continue; }
+        lane.bank = *p++ != 0; lane.curve = uint16_t(integer(p));
         lane.idle = curve_values + value_offset;
         for (uint32_t c = 0; c < lane.width; ++c) curve_values[value_offset++] = constants[integer(p)];
         lane.clips = clips + clip_offset; lane.clip_count = uint16_t(integer(p));
@@ -388,8 +430,21 @@ extern "C" void song_init(void) {
         }
     }
 #endif
-    event_cursor = song_events; remaining_events = SONG_EVENTS;
-    if (remaining_events) next_event_frame = integer(event_cursor);
+    event_cursor = song_events; remaining_events = SONG_EVENTS; next_event_frame = 0;
+#if SONG_SPLIT_EVENTS
+    const uint8_t* streams = song_events + SONG_EVENTS;
+    auto stream = [&]() {
+        const auto length = integer(streams);
+        const auto* start = streams;
+        streams += length;
+        return start;
+    };
+    for (auto& inst : instruments) {
+        inst.times = stream(); inst.tags = stream();
+        inst.pitches = stream(); inst.velocities = stream();
+    }
+#endif
+    if (remaining_events) advance_event();
 #if SONG_CONTROL_EVENTS
     control_cursor = song_controls; remaining_controls = SONG_CONTROL_EVENTS;
     next_control_frame = integer(control_cursor);
@@ -410,9 +465,11 @@ extern "C" void song_render(float* output, unsigned frames) {
             run_program(programs[0], state_store, root_values, nullptr);
             *output++ = root_values[programs[0].outputs[0]];
             *output++ = root_values[programs[0].outputs[programs[0].outputs_count > 1 ? 1 : 0]];
+#if SONG_LANE_COUNT
             const double increment = double(SONG_TEMPO) / (60.0 * SONG_RATE) - beat_error;
             const double next = beat + increment;
             beat_error = (next - beat) - increment; beat = next;
+#endif
             ++frame;
         } else { *output++ = 0; *output++ = 0; }
     }

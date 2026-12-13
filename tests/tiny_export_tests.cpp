@@ -81,6 +81,34 @@ Document voices() {
                      wire("instrument", "audio", "master", "audio"),
                      {{"op", "parameter.set"}, {"nodeId", "master"}, {"portId", "bpm"}, {"values", {137}}}}));
 }
+Document packed() {
+    auto d = voices();
+    Json notes = Json::array(), points = Json::array();
+    // Two instruments receive the same notes, with more than 64 simultaneous
+    // identities, same-frame releases and extensive voice stealing.
+    for (int i = 0; i < 68; ++i)
+        notes.push_back(note(i / 128., .625, 48 + i % 12));
+    for (int i = 0; i <= 64; ++i)
+        points.push_back({{"beat", i / 64.}, {"values", {.01 * (1 + i % 7)}}});
+    auto irregular = points;
+    irregular[32]["beat"] = .51;
+    d.apply(Json::array({
+        node("dense", "sequencer", Json::object(), "root", {{"length", 1}, {"notes", notes}}),
+        node("second", "instrument", Json::object(), "root", {{"voices", 3}}),
+        node("keys", "note", Json::object(), "second"),
+        node("saw", "oscillator", Json::object(), "second", {{"wave", "saw"}}),
+        node("send", "group.output", Json::object(), "second", {{"port", "audio"}}),
+        node("grid", "automation", Json::object(), "root",
+             {{"length", 1}, {"loop", true}, {"points", points}}),
+        node("irregular", "automation", Json::object(), "root",
+             {{"length", 1}, {"loop", true}, {"interpolation", "hold"}, {"points", irregular}}),
+        wire("dense", "out", "instrument", "midi"), wire("dense", "out", "second", "midi"),
+        wire("keys", "pitch", "saw", "frequency"), wire("keys", "velocity", "saw", "amplitude"),
+        wire("saw", "out", "send", "in"), wire("second", "audio", "master", "audio"),
+        wire("grid", "out", "master", "audio"), wire("irregular", "out", "master", "audio")
+    }), "test");
+    return d;
+}
 Document effects() {
     auto ops = Json::array({node("osc", "oscillator", {{"frequency", {137}}, {"amplitude", {.2}}}),
                             node("trigger", "lfo", {{"frequency", {7.3}}}, "root", {{"wave", "square"}}),
@@ -227,6 +255,7 @@ int main(int argc, char** argv) {
         const auto a = export_tiny(p, 1234), b = export_tiny(p, 1234);
         check(a.source == b.source && a.header == b.header, "Export is not deterministic");
         check(a.events == 0 && a.frames == 1234, "Unexpected no-sequence export");
+        check(a.source.find("case Kernel::reverb:") == std::string::npos, "Unused reverb source exported");
         rejects(p, 0, "frame count");
         auto changed = p;
         changed.samples.push_back({.1f});
@@ -241,6 +270,27 @@ int main(int argc, char** argv) {
             document(Json::array({node("input", "audio.input"), wire("input", "out", "master", "audio")}));
         rejects(compile(live), 100, "live audio");
         auto v = voices();
+        auto reused = compile(v);
+        reused.sequences.resize(1);
+        reused.routes.resize(1);
+        auto& seq = reused.sequences.front();
+        reused.routes.front().source = seq.source;
+        seq.loop = false;
+        seq.events = {{0, 1, 0x643c90}, {.01, 1, 0x3c80}, {.01, 2, 0x643c90}, {.02, 2, 0x3c80}};
+        const auto distinct = export_tiny(reused, 48000);
+        seq.events[2].note_key = seq.events[3].note_key = 1;
+        check(distinct.events == 4 && distinct.source == export_tiny(reused, 48000).source,
+              "Released note IDs were not recycled");
+        const auto dense = packed();
+        const auto packed_plan = compile(dense, 44100);
+        const auto long_song = export_tiny(packed_plan, 44100 * 4);
+        check(long_song.events >= 2048 &&
+                  long_song.source.find("#define SONG_SPLIT_EVENTS 1u") != std::string::npos,
+              "Missing per-instrument streams");
+        check(long_song.source.find("#define SONG_GRIDS 1u") != std::string::npos,
+              "Regular automation timestamps were not packed");
+        check(long_song.source == export_tiny(packed_plan, 44100 * 4).source,
+              "Packed export is not deterministic");
         changed = compile(v);
         changed.routes.front().source = 123;
         rejects(changed, 100, "live MIDI");
@@ -285,7 +335,10 @@ int main(int argc, char** argv) {
         for (uint32_t i = 0; i < 257; ++i) overflow.events.push_back({0, i + 1, 0x643c90});
         rejects(changed, 100, "held-note/controller capacity");
         for (const auto& [name, d] :
-             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"effects", effects()}, {"midi", m}, {"generators", generators()}, {"wavetables", wavetables()}, {"percussion-strings", percussion_strings()}}) {
+             std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"packed", dense},
+                                             {"effects", effects()}, {"midi", m}, {"generators", generators()},
+                                             {"wavetables", wavetables()},
+                                             {"percussion-strings", percussion_strings()}}) {
             (void)export_tiny(compile(d, 44100), 44100 * 4);
             if (argc == 2) {
                 std::filesystem::create_directories(argv[1]);

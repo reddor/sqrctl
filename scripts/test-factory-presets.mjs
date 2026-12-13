@@ -8,13 +8,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const executable = process.env.SQRCTL_NATIVE || path.join(root, 'build/native', process.platform === 'win32' ? 'sqrctl.exe' : 'sqrctl');
 const presets = [...JSON.parse(fs.readFileSync(path.join(root, 'web/src/presets/library.json'))),
   JSON.parse(fs.readFileSync(path.join(root, 'web/src/presets/feedback-delay.json')))];
+const electroOnly = process.argv.includes('--electro');
+const selected = electroOnly ? presets.filter(p => p.tags.some(t => ['miami-pressure', 'bboy-voltage'].includes(t))) : presets;
 const destination = path.join(root, 'build/preset-renders');
 fs.mkdirSync(destination, { recursive: true });
 const key = 'org.example.editor', summary = [];
-const validations = spawnSync(executable, [], { input: presets.map((preset, i) => JSON.stringify({ v: 1, kind: 'request', requestId: String(i), method: 'preset.validate', params: { preset } })).join('\n') + '\n', encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+const validations = spawnSync(executable, [], { input: selected.map((preset, i) => JSON.stringify({ v: 1, kind: 'request', requestId: String(i), method: 'preset.validate', params: { preset } })).join('\n') + '\n', encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
 assert.equal(validations.status, 0, validations.stderr || validations.error?.message);
 const responses = validations.stdout.trim().split(/\r?\n/).map(line => JSON.parse(line)).filter(r => r.kind === 'response');
-assert.equal(responses.length, presets.length);
+assert.equal(responses.length, selected.length);
 for (const response of responses) assert.equal(response.ok, true, JSON.stringify(response));
 function insert(p, prefix = '') {
   return [...p.graph.nodes.map(n => ({ op: 'node.create', ...structuredClone(n), id: prefix + n.id, parent: n.parent ? prefix + n.parent : 'root' })),
@@ -76,12 +78,24 @@ function render(slug, operations, seconds = 4, audible = true, maxPeak = 1) {
   if (audible) assert(peak > 1e-5 && rms > 1e-6, `${slug}: silent ${peak}/${rms}`);
   return { title: slug, peak, rms, stereoDifference: difference };
 }
-for (const p of presets) {
+for (const p of selected) {
   const slug = p.id.replace('sqrctl.', ''), ops = fixture(p);
   const measured = render(slug, ops);
   if (['wide-pad', 'pwm-strings', 'morph-reed'].includes(slug)) assert(measured.stereoDifference > 1, `${slug}: collapsed stereo image`);
   summary.push(measured);
   if (p.graph.nodes.some(n => n.type === 'instrument')) summary.push(render(`${slug}-eight-voices`, fixture(p, true)));
+  if (p.tags.includes('percussion') && p.tags.includes('electro')) {
+    // A 10 ms trigger must retain the same complete hit as a held key.
+    const oneHit = duration => {
+      const operations = fixture(p);
+      operations.find(op => op.id === 'test-source').data.notes = [{ beat: 0, duration, note: 36, velocity: 110 }];
+      return operations;
+    };
+    const short = render(`${slug}-short-trigger`, oneHit(.02));
+    const held = render(`${slug}-held-trigger`, oneHit(2));
+    assert(Math.abs(short.rms - held.rms) < 1e-7, `${slug}: note-off choked the one-shot tail`);
+    summary.push(short, held);
+  }
   // Exercise every public control at both endpoints, preserving stereo width.
   if (process.argv.includes('--ranges') && !p.tags.includes('midi')) {
     for (const [portId, bounds] of Object.entries(p.graph.nodes[0].metadata[key]?.sliders || {})) {
@@ -93,9 +107,10 @@ for (const p of presets) {
     }
   }
 }
-for (const name of ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes', 'feedback-delay']) {
+const electroExamples = ['miami-pressure', 'bboy-voltage'];
+for (const name of [...(electroOnly ? [] : ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes', 'feedback-delay']), ...electroExamples]) {
   const patch = JSON.parse(fs.readFileSync(path.join(root, `examples/${name}.json`)));
-  summary.push(render(`example-${name}`, patch, name === 'percussion-strings-showcase' ? 30 : name.endsWith('showcase') ? 20 : 12));
+  summary.push(render(`example-${name}`, patch, patch.data?.durationSeconds ?? (name === 'percussion-strings-showcase' ? 30 : name.endsWith('showcase') ? 20 : 12)));
 }
-fs.writeFileSync(path.join(destination, 'levels.json'), JSON.stringify(summary, null, 2) + '\n');
-console.log(`Validated ${presets.length} presets; ${summary.length} renders are finite and bounded. WAV previews: ${destination}`);
+fs.writeFileSync(path.join(destination, electroOnly ? 'electro-levels.json' : 'levels.json'), JSON.stringify(summary, null, 2) + '\n');
+console.log(`Validated ${selected.length} presets; ${summary.length} renders are finite and bounded. WAV previews: ${destination}`);

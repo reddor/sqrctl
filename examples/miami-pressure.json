@@ -1,0 +1,7590 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "228",
+  "data": {
+    "title": "Miami Pressure · trunk test",
+    "description": "Eight bars of original electro. Play in Arrange for the full groove, or launch individual patterns in Live. Each instrument is also a portable factory preset. Short drum triggers keep their full tails. Robot voices are synthesized vowels.",
+    "bpm": 132,
+    "durationSeconds": 19.545454545454547,
+    "sections": [
+      {
+        "name": "Main groove",
+        "beat": 0,
+        "length": 16
+      },
+      {
+        "name": "Answer and fill",
+        "beat": 16,
+        "length": 16
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          132
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "miami-subquake-808.unit",
+      "type": "instrument",
+      "name": "Miami · Subquake 808",
+      "parameters": {},
+      "data": {
+        "voices": 2,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "decay": {
+              "min": 0.12,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "drop": {
+              "min": 0.008,
+              "max": 0.12,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sweep": {
+              "min": 20,
+              "max": 400,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tune": {
+              "min": 28,
+              "max": 85,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "click": {
+              "min": 0,
+              "max": 0.2,
+              "step": "any",
+              "scale": "linear"
+            },
+            "drive": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            0
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "4"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.env",
+      "type": "envelope.percussive",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          1.65
+        ],
+        "decayCurve": [
+          -0.35
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "5"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-decay",
+      "type": "group.input",
+      "name": "Boom · seconds",
+      "parameters": {
+        "default": [
+          1.65
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.12,
+              "max": 3,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "6"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.pitch-env",
+      "type": "envelope.percussive",
+      "name": "pitch-env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.045
+        ],
+        "decayCurve": [
+          -0.8
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "7"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-drop",
+      "type": "group.input",
+      "name": "Pitch drop · seconds",
+      "parameters": {
+        "default": [
+          0.045
+        ]
+      },
+      "data": {
+        "port": "drop",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.008,
+              "max": 0.12,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "8"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "9"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-sweep",
+      "type": "group.input",
+      "name": "Punch · Hz",
+      "parameters": {
+        "default": [
+          145
+        ]
+      },
+      "data": {
+        "port": "sweep",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 400,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "10"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.body",
+      "type": "oscillator",
+      "name": "body",
+      "parameters": {
+        "amplitude": [
+          0.46
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "11"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-tune",
+      "type": "group.input",
+      "name": "Tune · Hz",
+      "parameters": {
+        "default": [
+          43.65
+        ]
+      },
+      "data": {
+        "port": "tune",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 28,
+              "max": 85,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "12"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.body-amp",
+      "type": "gain",
+      "name": "body-amp",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "13"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.click",
+      "type": "exciter.burst",
+      "name": "click",
+      "parameters": {
+        "duration": [
+          0.0025
+        ],
+        "brightness": [
+          0.85
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "14"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-click",
+      "type": "group.input",
+      "name": "Click",
+      "parameters": {
+        "default": [
+          0.055
+        ]
+      },
+      "data": {
+        "port": "click",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.2,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "15"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.sum",
+      "type": "add",
+      "name": "sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "16"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "trim": [
+          -7
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "17"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-drive",
+      "type": "group.input",
+      "name": "Drive · dB",
+      "parameters": {
+        "default": [
+          8
+        ]
+      },
+      "data": {
+        "port": "drive",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "18"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "19"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "20"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "21"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "22"
+    },
+    {
+      "parent": "miami-subquake-808.unit",
+      "id": "miami-subquake-808.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7
+        }
+      },
+      "incarnation": "23"
+    },
+    {
+      "parent": "root",
+      "id": "miami-subquake-808-sequence",
+      "type": "sequencer",
+      "name": "1 · miami-subquake-808",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "1 · miami-subquake-808",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 1.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 3.5,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 100
+              },
+              {
+                "beat": 4,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 6.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 8,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 9.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 11.5,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 100
+              },
+              {
+                "beat": 12,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 14.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 15.25,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 95
+              },
+              {
+                "beat": 16,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 17.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 19.5,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 100
+              },
+              {
+                "beat": 20,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 22.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 24,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 25.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 27.5,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 100
+              },
+              {
+                "beat": 28,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 110
+              },
+              {
+                "beat": 30.75,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 105
+              },
+              {
+                "beat": 31.25,
+                "duration": 0.045,
+                "note": 36,
+                "velocity": 95
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            0
+          ]
+        }
+      },
+      "incarnation": "24"
+    },
+    {
+      "parent": "root",
+      "id": "miami-subquake-808-channel",
+      "type": "mixer.channel",
+      "name": "miami-subquake-808",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          1.1
+        ],
+        "pan": [
+          0
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            0
+          ]
+        }
+      },
+      "incarnation": "25"
+    },
+    {
+      "parent": "root",
+      "id": "miami-concrete-snare.unit",
+      "type": "instrument",
+      "name": "Miami · Concrete snare",
+      "parameters": {},
+      "data": {
+        "voices": 2,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "snap": {
+              "min": 0.06,
+              "max": 0.55,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tune": {
+              "min": 120,
+              "max": 300,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "cutoff": {
+              "min": 700,
+              "max": 6000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "drive": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            460
+          ]
+        }
+      },
+      "incarnation": "26"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "27"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.env",
+      "type": "envelope.percussive",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.19
+        ],
+        "decayCurve": [
+          -0.3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.body-env",
+      "type": "envelope.percussive",
+      "name": "body-env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.095
+        ],
+        "decayCurve": [
+          -0.4
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "29"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.control-snap",
+      "type": "group.input",
+      "name": "Wire tail · seconds",
+      "parameters": {
+        "default": [
+          0.19
+        ]
+      },
+      "data": {
+        "port": "snap",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.06,
+              "max": 0.55,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "30"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.body",
+      "type": "oscillator",
+      "name": "body",
+      "parameters": {
+        "amplitude": [
+          0.17
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "31"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.control-tune",
+      "type": "group.input",
+      "name": "Body · Hz",
+      "parameters": {
+        "default": [
+          185
+        ]
+      },
+      "data": {
+        "port": "tune",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 120,
+              "max": 300,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "32"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.overtone-tune",
+      "type": "gain",
+      "name": "overtone-tune",
+      "parameters": {
+        "gain": [
+          1.51
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "33"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.overtone",
+      "type": "oscillator",
+      "name": "overtone",
+      "parameters": {
+        "amplitude": [
+          0.09
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "34"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.body-amp",
+      "type": "gain",
+      "name": "body-amp",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "35"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.noise",
+      "type": "noise",
+      "name": "noise",
+      "parameters": {
+        "amplitude": [
+          0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "36"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.wires",
+      "type": "filter.svf",
+      "name": "wires",
+      "parameters": {
+        "q": [
+          0.7
+        ]
+      },
+      "data": {
+        "mode": "highpass"
+      },
+      "metadata": {},
+      "incarnation": "37"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.control-cutoff",
+      "type": "group.input",
+      "name": "Crack · Hz",
+      "parameters": {
+        "default": [
+          1650
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 700,
+              "max": 6000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "38"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.air",
+      "type": "filter.svf",
+      "name": "air",
+      "parameters": {
+        "cutoff": [
+          11000
+        ],
+        "q": [
+          0.7
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "39"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.wire-amp",
+      "type": "gain",
+      "name": "wire-amp",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "40"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.sum",
+      "type": "add",
+      "name": "sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "41"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "trim": [
+          -9
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "42"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.control-drive",
+      "type": "group.input",
+      "name": "Drive · dB",
+      "parameters": {
+        "default": [
+          9
+        ]
+      },
+      "data": {
+        "port": "drive",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "43"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "44"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "45"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "46"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          1.05
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "47"
+    },
+    {
+      "parent": "miami-concrete-snare.unit",
+      "id": "miami-concrete-snare.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "48"
+    },
+    {
+      "parent": "root",
+      "id": "miami-concrete-snare-sequence",
+      "type": "sequencer",
+      "name": "2 · miami-concrete-snare",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "2 · miami-concrete-snare",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 1,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 3,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 110
+              },
+              {
+                "beat": 5,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 105
+              },
+              {
+                "beat": 7,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 9,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 11,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 110
+              },
+              {
+                "beat": 13,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 105
+              },
+              {
+                "beat": 14.75,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 55
+              },
+              {
+                "beat": 15,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 15.75,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 50
+              },
+              {
+                "beat": 17,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 19,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 110
+              },
+              {
+                "beat": 21,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 105
+              },
+              {
+                "beat": 23,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 25,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 27,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 110
+              },
+              {
+                "beat": 29,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 105
+              },
+              {
+                "beat": 30.75,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 55
+              },
+              {
+                "beat": 31,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 115
+              },
+              {
+                "beat": 31.75,
+                "duration": 0.045,
+                "note": 38,
+                "velocity": 50
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            460
+          ]
+        }
+      },
+      "incarnation": "49"
+    },
+    {
+      "parent": "root",
+      "id": "miami-concrete-snare-channel",
+      "type": "mixer.channel",
+      "name": "miami-concrete-snare",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          1.1
+        ],
+        "pan": [
+          0
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            460
+          ]
+        }
+      },
+      "incarnation": "50"
+    },
+    {
+      "parent": "root",
+      "id": "miami-block-clap.unit",
+      "type": "instrument",
+      "name": "Miami · Block clap",
+      "parameters": {},
+      "data": {
+        "voices": 3,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "tone": {
+              "min": 700,
+              "max": 4000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "spread": {
+              "min": 0.006,
+              "max": 0.024,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tail": {
+              "min": 0.06,
+              "max": 0.4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "drive": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            920
+          ]
+        }
+      },
+      "incarnation": "51"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "52"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.noise",
+      "type": "noise",
+      "name": "noise",
+      "parameters": {
+        "amplitude": [
+          0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "53"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.band",
+      "type": "filter.svf",
+      "name": "band",
+      "parameters": {
+        "q": [
+          0.8
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "54"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.control-tone",
+      "type": "group.input",
+      "name": "Clap band · Hz",
+      "parameters": {
+        "default": [
+          1600
+        ]
+      },
+      "data": {
+        "port": "tone",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 700,
+              "max": 4000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "55"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.echo-one",
+      "type": "delay",
+      "name": "echo-one",
+      "parameters": {
+        "feedback": [
+          0
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "56"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.echo-two",
+      "type": "delay",
+      "name": "echo-two",
+      "parameters": {
+        "feedback": [
+          0
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "57"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.control-spread",
+      "type": "group.input",
+      "name": "Flam spacing · seconds",
+      "parameters": {
+        "default": [
+          0.011
+        ]
+      },
+      "data": {
+        "port": "spread",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.006,
+              "max": 0.024,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "58"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.crack-a",
+      "type": "envelope.percussive",
+      "name": "crack-a",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.012
+        ],
+        "decayCurve": [
+          -0.75
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "59"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.crack-b",
+      "type": "envelope.percussive",
+      "name": "crack-b",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.012
+        ],
+        "decayCurve": [
+          -0.75
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "60"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.crack-c",
+      "type": "envelope.percussive",
+      "name": "crack-c",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.012
+        ],
+        "decayCurve": [
+          -0.75
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "61"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.tail",
+      "type": "envelope.percussive",
+      "name": "tail",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.18
+        ],
+        "decayCurve": [
+          -0.35
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "62"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.control-tail",
+      "type": "group.input",
+      "name": "Tail · seconds",
+      "parameters": {
+        "default": [
+          0.18
+        ]
+      },
+      "data": {
+        "port": "tail",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.06,
+              "max": 0.4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "63"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.tail-level",
+      "type": "gain",
+      "name": "tail-level",
+      "parameters": {
+        "gain": [
+          0.42
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "64"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.clap-amp",
+      "type": "gain",
+      "name": "clap-amp",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "65"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "trim": [
+          -7
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "66"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.control-drive",
+      "type": "group.input",
+      "name": "Drive · dB",
+      "parameters": {
+        "default": [
+          7
+        ]
+      },
+      "data": {
+        "port": "drive",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "67"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "68"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "69"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "70"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          1.1
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "71"
+    },
+    {
+      "parent": "miami-block-clap.unit",
+      "id": "miami-block-clap.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "72"
+    },
+    {
+      "parent": "root",
+      "id": "miami-block-clap-sequence",
+      "type": "sequencer",
+      "name": "3 · miami-block-clap",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "3 · miami-block-clap",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 3,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 100
+              },
+              {
+                "beat": 7,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 95
+              },
+              {
+                "beat": 11,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 100
+              },
+              {
+                "beat": 15,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 95
+              },
+              {
+                "beat": 19,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 100
+              },
+              {
+                "beat": 23,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 95
+              },
+              {
+                "beat": 27,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 100
+              },
+              {
+                "beat": 31,
+                "duration": 0.045,
+                "note": 39,
+                "velocity": 95
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            920
+          ]
+        }
+      },
+      "incarnation": "73"
+    },
+    {
+      "parent": "root",
+      "id": "miami-block-clap-channel",
+      "type": "mixer.channel",
+      "name": "miami-block-clap",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          0.85
+        ],
+        "pan": [
+          0.05
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            920
+          ]
+        }
+      },
+      "incarnation": "74"
+    },
+    {
+      "parent": "root",
+      "id": "miami-chrome-cowbell.unit",
+      "type": "instrument",
+      "name": "Miami · Chrome cowbell",
+      "parameters": {},
+      "data": {
+        "voices": 3,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "tune": {
+              "min": 0.65,
+              "max": 1.6,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tone": {
+              "min": 600,
+              "max": 2600,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "ring": {
+              "min": 0.06,
+              "max": 0.8,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "drive": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            1380
+          ]
+        }
+      },
+      "incarnation": "75"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "76"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.control-tune",
+      "type": "group.input",
+      "name": "Tune · ratio",
+      "parameters": {
+        "default": [
+          1
+        ]
+      },
+      "data": {
+        "port": "tune",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.65,
+              "max": 1.6,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "77"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.tune-0",
+      "type": "gain",
+      "name": "tune-0",
+      "parameters": {
+        "gain": [
+          540
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "78"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.metal-0",
+      "type": "pulse",
+      "name": "metal-0",
+      "parameters": {
+        "amplitude": [
+          0.19
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "79"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.tune-1",
+      "type": "gain",
+      "name": "tune-1",
+      "parameters": {
+        "gain": [
+          800
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "80"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.metal-1",
+      "type": "pulse",
+      "name": "metal-1",
+      "parameters": {
+        "amplitude": [
+          0.19
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "81"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.band",
+      "type": "filter.svf",
+      "name": "band",
+      "parameters": {
+        "q": [
+          0.75
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "82"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.control-tone",
+      "type": "group.input",
+      "name": "Metal band · Hz",
+      "parameters": {
+        "default": [
+          1050
+        ]
+      },
+      "data": {
+        "port": "tone",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 600,
+              "max": 2600,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "83"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.env",
+      "type": "envelope.percussive",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.29
+        ],
+        "decayCurve": [
+          -0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "84"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.control-ring",
+      "type": "group.input",
+      "name": "Ring · seconds",
+      "parameters": {
+        "default": [
+          0.29
+        ]
+      },
+      "data": {
+        "port": "ring",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.06,
+              "max": 0.8,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "85"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.strike",
+      "type": "envelope.percussive",
+      "name": "strike",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.018
+        ],
+        "decayCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "86"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.ring-level",
+      "type": "gain",
+      "name": "ring-level",
+      "parameters": {
+        "gain": [
+          0.65
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "87"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.metal-amp",
+      "type": "gain",
+      "name": "metal-amp",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "88"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "trim": [
+          -6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "89"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.control-drive",
+      "type": "group.input",
+      "name": "Drive · dB",
+      "parameters": {
+        "default": [
+          6
+        ]
+      },
+      "data": {
+        "port": "drive",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "90"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "91"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "92"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "93"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.75
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "94"
+    },
+    {
+      "parent": "miami-chrome-cowbell.unit",
+      "id": "miami-chrome-cowbell.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5
+        }
+      },
+      "incarnation": "95"
+    },
+    {
+      "parent": "root",
+      "id": "miami-chrome-cowbell-sequence",
+      "type": "sequencer",
+      "name": "4 · miami-chrome-cowbell",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "4 · miami-chrome-cowbell",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 2.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 3.25,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 4.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 6,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 7.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 8.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 10.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 11.25,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 12.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 14,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 15.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 16.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 18.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 19.25,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 20.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 22,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 23.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 24.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 26.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 27.25,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              },
+              {
+                "beat": 28.75,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 90
+              },
+              {
+                "beat": 30,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 85
+              },
+              {
+                "beat": 31.5,
+                "duration": 0.045,
+                "note": 56,
+                "velocity": 80
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1380
+          ]
+        }
+      },
+      "incarnation": "96"
+    },
+    {
+      "parent": "root",
+      "id": "miami-chrome-cowbell-channel",
+      "type": "mixer.channel",
+      "name": "miami-chrome-cowbell",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          0.75
+        ],
+        "pan": [
+          -0.16
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            1380
+          ]
+        }
+      },
+      "incarnation": "97"
+    },
+    {
+      "parent": "root",
+      "id": "miami-razor-hat.unit",
+      "type": "instrument",
+      "name": "Miami · Razor hat",
+      "parameters": {},
+      "data": {
+        "voices": 3,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "cutoff": {
+              "min": 3500,
+              "max": 11000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0.025,
+              "max": 0.2,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            1840
+          ]
+        }
+      },
+      "incarnation": "98"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "99"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-sum",
+      "type": "add",
+      "name": "metal-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "100"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-0",
+      "type": "pulse",
+      "name": "metal-0",
+      "parameters": {
+        "frequency": [
+          205.3
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "101"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-1",
+      "type": "pulse",
+      "name": "metal-1",
+      "parameters": {
+        "frequency": [
+          304.4
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "102"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-2",
+      "type": "pulse",
+      "name": "metal-2",
+      "parameters": {
+        "frequency": [
+          369.6
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "103"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-3",
+      "type": "pulse",
+      "name": "metal-3",
+      "parameters": {
+        "frequency": [
+          522.7
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "104"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-4",
+      "type": "pulse",
+      "name": "metal-4",
+      "parameters": {
+        "frequency": [
+          540
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "105"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.metal-5",
+      "type": "pulse",
+      "name": "metal-5",
+      "parameters": {
+        "frequency": [
+          800
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "106"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.air",
+      "type": "noise",
+      "name": "air",
+      "parameters": {
+        "amplitude": [
+          0.16
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "107"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.highpass",
+      "type": "filter.svf",
+      "name": "highpass",
+      "parameters": {
+        "q": [
+          0.8
+        ]
+      },
+      "data": {
+        "mode": "highpass"
+      },
+      "metadata": {},
+      "incarnation": "108"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.control-cutoff",
+      "type": "group.input",
+      "name": "Brightness · Hz",
+      "parameters": {
+        "default": [
+          6900
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 3500,
+              "max": 11000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "109"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.lowpass",
+      "type": "filter.svf",
+      "name": "lowpass",
+      "parameters": {
+        "cutoff": [
+          12500
+        ],
+        "q": [
+          0.7
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "110"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.env",
+      "type": "envelope.percussive",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.065
+        ],
+        "decayCurve": [
+          -0.7
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "111"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.control-decay",
+      "type": "group.input",
+      "name": "Tail · seconds",
+      "parameters": {
+        "default": [
+          0.065
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.025,
+              "max": 0.2,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "112"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "113"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "114"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "115"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.85
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "116"
+    },
+    {
+      "parent": "miami-razor-hat.unit",
+      "id": "miami-razor-hat.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3
+        }
+      },
+      "incarnation": "117"
+    },
+    {
+      "parent": "root",
+      "id": "miami-razor-hat-sequence",
+      "type": "sequencer",
+      "name": "5 · miami-razor-hat",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "5 · miami-razor-hat",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 0.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 1,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 1.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 2,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 2.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 3,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 4,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 4.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 5.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 6,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 6.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 7,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 8,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 8.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 9,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 9.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 10,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 10.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 11,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 12,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 12.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 13,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 13.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 14,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 14.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 15,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 15.25,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 65
+              },
+              {
+                "beat": 15.75,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 60
+              },
+              {
+                "beat": 16,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 16.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 17,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 17.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 18,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 18.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 19,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 20,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 20.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 21,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 21.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 22,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 22.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 23,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 24,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 24.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 25,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 25.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 26,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 26.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 27,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 28,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 28.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 29,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 29.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 30,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 80
+              },
+              {
+                "beat": 30.5,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 90
+              },
+              {
+                "beat": 31,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 85
+              },
+              {
+                "beat": 31.25,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 65
+              },
+              {
+                "beat": 31.75,
+                "duration": 0.045,
+                "note": 42,
+                "velocity": 60
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            1840
+          ]
+        }
+      },
+      "incarnation": "118"
+    },
+    {
+      "parent": "root",
+      "id": "miami-razor-hat-channel",
+      "type": "mixer.channel",
+      "name": "miami-razor-hat",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          0.85
+        ],
+        "pan": [
+          0.18
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            1840
+          ]
+        }
+      },
+      "incarnation": "119"
+    },
+    {
+      "parent": "root",
+      "id": "miami-open-circuit.unit",
+      "type": "instrument",
+      "name": "Miami · Open circuit hat",
+      "parameters": {},
+      "data": {
+        "voices": 3,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "cutoff": {
+              "min": 3500,
+              "max": 11000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0.025,
+              "max": 1,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            2300
+          ]
+        }
+      },
+      "incarnation": "120"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "121"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-sum",
+      "type": "add",
+      "name": "metal-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "122"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-0",
+      "type": "pulse",
+      "name": "metal-0",
+      "parameters": {
+        "frequency": [
+          205.3
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "123"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-1",
+      "type": "pulse",
+      "name": "metal-1",
+      "parameters": {
+        "frequency": [
+          304.4
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "124"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-2",
+      "type": "pulse",
+      "name": "metal-2",
+      "parameters": {
+        "frequency": [
+          369.6
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "125"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-3",
+      "type": "pulse",
+      "name": "metal-3",
+      "parameters": {
+        "frequency": [
+          522.7
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "126"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-4",
+      "type": "pulse",
+      "name": "metal-4",
+      "parameters": {
+        "frequency": [
+          540
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "127"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.metal-5",
+      "type": "pulse",
+      "name": "metal-5",
+      "parameters": {
+        "frequency": [
+          800
+        ],
+        "amplitude": [
+          0.085
+        ],
+        "width": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "128"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.air",
+      "type": "noise",
+      "name": "air",
+      "parameters": {
+        "amplitude": [
+          0.16
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "129"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.highpass",
+      "type": "filter.svf",
+      "name": "highpass",
+      "parameters": {
+        "q": [
+          0.8
+        ]
+      },
+      "data": {
+        "mode": "highpass"
+      },
+      "metadata": {},
+      "incarnation": "130"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.control-cutoff",
+      "type": "group.input",
+      "name": "Brightness · Hz",
+      "parameters": {
+        "default": [
+          5900
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 3500,
+              "max": 11000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "131"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.lowpass",
+      "type": "filter.svf",
+      "name": "lowpass",
+      "parameters": {
+        "cutoff": [
+          12500
+        ],
+        "q": [
+          0.7
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "132"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.env",
+      "type": "envelope.percussive",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.38
+        ],
+        "decayCurve": [
+          -0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "133"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.control-decay",
+      "type": "group.input",
+      "name": "Tail · seconds",
+      "parameters": {
+        "default": [
+          0.38
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.025,
+              "max": 1,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "134"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "135"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "136"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "137"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.85
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "138"
+    },
+    {
+      "parent": "miami-open-circuit.unit",
+      "id": "miami-open-circuit.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3
+        }
+      },
+      "incarnation": "139"
+    },
+    {
+      "parent": "root",
+      "id": "miami-open-circuit-sequence",
+      "type": "sequencer",
+      "name": "6 · miami-open-circuit",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "6 · miami-open-circuit",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 3.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 85
+              },
+              {
+                "beat": 7.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 80
+              },
+              {
+                "beat": 11.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 85
+              },
+              {
+                "beat": 15.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 80
+              },
+              {
+                "beat": 19.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 85
+              },
+              {
+                "beat": 23.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 80
+              },
+              {
+                "beat": 27.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 85
+              },
+              {
+                "beat": 31.5,
+                "duration": 0.045,
+                "note": 46,
+                "velocity": 80
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            2300
+          ]
+        }
+      },
+      "incarnation": "140"
+    },
+    {
+      "parent": "root",
+      "id": "miami-open-circuit-channel",
+      "type": "mixer.channel",
+      "name": "miami-open-circuit",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          0.75
+        ],
+        "pan": [
+          0.12
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            2300
+          ]
+        }
+      },
+      "incarnation": "141"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-parking-lot-bass.unit",
+      "type": "instrument",
+      "name": "B-Boy · Parking lot bass",
+      "parameters": {},
+      "data": {
+        "voices": 1,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "sweep": {
+              "min": 0,
+              "max": 6500,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "cutoff": {
+              "min": 80,
+              "max": 4000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "decay": {
+              "min": 0.05,
+              "max": 0.7,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "release": {
+              "min": 0.015,
+              "max": 0.22,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "drive": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            2760
+          ]
+        }
+      },
+      "incarnation": "142"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "143"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.pluck",
+      "type": "envelope.percussive",
+      "name": "pluck",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.19
+        ],
+        "decayCurve": [
+          -0.7
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "144"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.saw",
+      "type": "oscillator",
+      "name": "saw oscillator",
+      "parameters": {
+        "amplitude": [
+          0.22
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      },
+      "metadata": {},
+      "incarnation": "145"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.pulse",
+      "type": "pulse",
+      "name": "pulse",
+      "parameters": {
+        "amplitude": [
+          0.11
+        ],
+        "width": [
+          0.36
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "146"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.sub",
+      "type": "oscillator",
+      "name": "sine oscillator",
+      "parameters": {
+        "amplitude": [
+          0.15
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "147"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.carrier",
+      "type": "add",
+      "name": "carrier",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "148"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "149"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.control-sweep",
+      "type": "group.input",
+      "name": "Filter punch · Hz",
+      "parameters": {
+        "default": [
+          3100
+        ]
+      },
+      "data": {
+        "port": "sweep",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 6500,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "150"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.filter-touch",
+      "type": "gain",
+      "name": "filter-touch",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "151"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.filter",
+      "type": "filter.svf",
+      "name": "filter",
+      "parameters": {
+        "q": [
+          1.2
+        ]
+      },
+      "data": {
+        "mode": "lowpass"
+      },
+      "metadata": {},
+      "incarnation": "152"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.control-cutoff",
+      "type": "group.input",
+      "name": "Cutoff · Hz",
+      "parameters": {
+        "default": [
+          230
+        ]
+      },
+      "data": {
+        "port": "cutoff",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 80,
+              "max": 4000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "153"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.env",
+      "type": "adsr.curved",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.001
+        ],
+        "decay": [
+          0.19
+        ],
+        "sustain": [
+          0.3
+        ],
+        "release": [
+          0.055
+        ],
+        "decayCurve": [
+          -0.65
+        ],
+        "releaseCurve": [
+          -0.7
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "154"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.control-decay",
+      "type": "group.input",
+      "name": "Pluck · seconds",
+      "parameters": {
+        "default": [
+          0.19
+        ]
+      },
+      "data": {
+        "port": "decay",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 0.7,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "155"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.control-release",
+      "type": "group.input",
+      "name": "Release · seconds",
+      "parameters": {
+        "default": [
+          0.055
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0.015,
+              "max": 0.22,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "156"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "trim": [
+          -6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "157"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.control-drive",
+      "type": "group.input",
+      "name": "Drive · dB",
+      "parameters": {
+        "default": [
+          10
+        ]
+      },
+      "data": {
+        "port": "drive",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "158"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "159"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "160"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "161"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "162"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          1.25
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "163"
+    },
+    {
+      "parent": "bboy-parking-lot-bass.unit",
+      "id": "bboy-parking-lot-bass.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6
+        }
+      },
+      "incarnation": "164"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-parking-lot-bass-sequence",
+      "type": "sequencer",
+      "name": "7 · bboy-parking-lot-bass",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "7 · bboy-parking-lot-bass",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 0.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 118
+              },
+              {
+                "beat": 1.25,
+                "note": 29,
+                "duration": 0.13,
+                "velocity": 96
+              },
+              {
+                "beat": 2.5,
+                "note": 41,
+                "duration": 0.2,
+                "velocity": 96
+              },
+              {
+                "beat": 3.25,
+                "note": 36,
+                "duration": 0.12,
+                "velocity": 118
+              },
+              {
+                "beat": 4.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 5.25,
+                "note": 29,
+                "duration": 0.12,
+                "velocity": 96
+              },
+              {
+                "beat": 5.75,
+                "note": 41,
+                "duration": 0.18,
+                "velocity": 118
+              },
+              {
+                "beat": 6.25,
+                "note": 32,
+                "duration": 0.14,
+                "velocity": 96
+              },
+              {
+                "beat": 7.5,
+                "note": 36,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 8.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 118
+              },
+              {
+                "beat": 9.25,
+                "note": 29,
+                "duration": 0.13,
+                "velocity": 96
+              },
+              {
+                "beat": 10.5,
+                "note": 41,
+                "duration": 0.2,
+                "velocity": 96
+              },
+              {
+                "beat": 11.25,
+                "note": 36,
+                "duration": 0.12,
+                "velocity": 118
+              },
+              {
+                "beat": 12.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 13.25,
+                "note": 29,
+                "duration": 0.12,
+                "velocity": 96
+              },
+              {
+                "beat": 13.75,
+                "note": 41,
+                "duration": 0.18,
+                "velocity": 118
+              },
+              {
+                "beat": 14.25,
+                "note": 32,
+                "duration": 0.14,
+                "velocity": 96
+              },
+              {
+                "beat": 15.5,
+                "note": 36,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 16.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 118
+              },
+              {
+                "beat": 17.25,
+                "note": 29,
+                "duration": 0.13,
+                "velocity": 96
+              },
+              {
+                "beat": 18.5,
+                "note": 41,
+                "duration": 0.2,
+                "velocity": 96
+              },
+              {
+                "beat": 19.25,
+                "note": 36,
+                "duration": 0.12,
+                "velocity": 118
+              },
+              {
+                "beat": 20.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 21.25,
+                "note": 29,
+                "duration": 0.12,
+                "velocity": 96
+              },
+              {
+                "beat": 21.75,
+                "note": 41,
+                "duration": 0.18,
+                "velocity": 118
+              },
+              {
+                "beat": 22.25,
+                "note": 32,
+                "duration": 0.14,
+                "velocity": 96
+              },
+              {
+                "beat": 23.5,
+                "note": 36,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 24.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 118
+              },
+              {
+                "beat": 25.25,
+                "note": 29,
+                "duration": 0.13,
+                "velocity": 96
+              },
+              {
+                "beat": 26.5,
+                "note": 41,
+                "duration": 0.2,
+                "velocity": 96
+              },
+              {
+                "beat": 27.25,
+                "note": 36,
+                "duration": 0.12,
+                "velocity": 118
+              },
+              {
+                "beat": 28.5,
+                "note": 29,
+                "duration": 0.17,
+                "velocity": 96
+              },
+              {
+                "beat": 29.25,
+                "note": 29,
+                "duration": 0.12,
+                "velocity": 96
+              },
+              {
+                "beat": 29.75,
+                "note": 41,
+                "duration": 0.18,
+                "velocity": 118
+              },
+              {
+                "beat": 30.25,
+                "note": 32,
+                "duration": 0.14,
+                "velocity": 96
+              },
+              {
+                "beat": 31.5,
+                "note": 36,
+                "duration": 0.17,
+                "velocity": 96
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            2760
+          ]
+        }
+      },
+      "incarnation": "165"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-parking-lot-bass-channel",
+      "type": "mixer.channel",
+      "name": "bboy-parking-lot-bass",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          1.05
+        ],
+        "pan": [
+          0
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            2760
+          ]
+        }
+      },
+      "incarnation": "166"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-robot-command.unit",
+      "type": "instrument",
+      "name": "B-Boy · Robot command",
+      "parameters": {},
+      "data": {
+        "voices": 2,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "speed": {
+              "min": 0.06,
+              "max": 0.6,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "talk": {
+              "min": 0,
+              "max": 0.6,
+              "step": "any",
+              "scale": "linear"
+            },
+            "mouth": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "breath": {
+              "min": 0,
+              "max": 0.12,
+              "step": "any",
+              "scale": "linear"
+            },
+            "release": {
+              "min": 0.02,
+              "max": 0.4,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "drive": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            3220
+          ]
+        }
+      },
+      "incarnation": "167"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "168"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.saw",
+      "type": "oscillator",
+      "name": "saw oscillator",
+      "parameters": {
+        "amplitude": [
+          0.42
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      },
+      "metadata": {},
+      "incarnation": "169"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.pulse",
+      "type": "pulse",
+      "name": "pulse",
+      "parameters": {
+        "amplitude": [
+          0.16
+        ],
+        "width": [
+          0.28
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "170"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.carrier",
+      "type": "add",
+      "name": "carrier",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "171"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.syllable",
+      "type": "envelope.percussive",
+      "name": "syllable",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.16
+        ],
+        "decayCurve": [
+          -0.45
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "172"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-speed",
+      "type": "group.input",
+      "name": "Syllable · seconds",
+      "parameters": {
+        "default": [
+          0.16
+        ]
+      },
+      "data": {
+        "port": "speed",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.06,
+              "max": 0.6,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "173"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.talk",
+      "type": "gain",
+      "name": "talk",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "174"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-talk",
+      "type": "group.input",
+      "name": "Talk sweep",
+      "parameters": {
+        "default": [
+          0.42
+        ]
+      },
+      "data": {
+        "port": "talk",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.6,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "175"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.mouth",
+      "type": "add",
+      "name": "mouth",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "176"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-mouth",
+      "type": "group.input",
+      "name": "Mouth · ee to ah",
+      "parameters": {
+        "default": [
+          0.25
+        ]
+      },
+      "data": {
+        "port": "mouth",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "177"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.formants",
+      "type": "add",
+      "name": "formants",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "178"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.move-1",
+      "type": "gain",
+      "name": "move-1",
+      "parameters": {
+        "gain": [
+          550
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "179"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.freq-1",
+      "type": "add",
+      "name": "freq-1",
+      "parameters": {
+        "b": [
+          300
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "180"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.formant-1",
+      "type": "filter.svf",
+      "name": "formant-1",
+      "parameters": {
+        "q": [
+          7
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "181"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.band-1",
+      "type": "gain",
+      "name": "band-1",
+      "parameters": {
+        "gain": [
+          1
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "182"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.move-2",
+      "type": "gain",
+      "name": "move-2",
+      "parameters": {
+        "gain": [
+          -1150
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "183"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.freq-2",
+      "type": "add",
+      "name": "freq-2",
+      "parameters": {
+        "b": [
+          2250
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "184"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.formant-2",
+      "type": "filter.svf",
+      "name": "formant-2",
+      "parameters": {
+        "q": [
+          7
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "185"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.band-2",
+      "type": "gain",
+      "name": "band-2",
+      "parameters": {
+        "gain": [
+          0.85
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "186"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.move-3",
+      "type": "gain",
+      "name": "move-3",
+      "parameters": {
+        "gain": [
+          450
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "187"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.freq-3",
+      "type": "add",
+      "name": "freq-3",
+      "parameters": {
+        "b": [
+          2850
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "188"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.formant-3",
+      "type": "filter.svf",
+      "name": "formant-3",
+      "parameters": {
+        "q": [
+          7
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "189"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.band-3",
+      "type": "gain",
+      "name": "band-3",
+      "parameters": {
+        "gain": [
+          0.5
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "190"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.breath",
+      "type": "exciter.burst",
+      "name": "breath",
+      "parameters": {
+        "duration": [
+          0.025
+        ],
+        "brightness": [
+          0.9
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "191"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-breath",
+      "type": "group.input",
+      "name": "Consonant air",
+      "parameters": {
+        "default": [
+          0.035
+        ]
+      },
+      "data": {
+        "port": "breath",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.12,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "192"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.env",
+      "type": "adsr.curved",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.003
+        ],
+        "decay": [
+          0.24
+        ],
+        "sustain": [
+          0.35
+        ],
+        "release": [
+          0.06
+        ],
+        "decayCurve": [
+          -0.5
+        ],
+        "releaseCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "193"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-release",
+      "type": "group.input",
+      "name": "Release · seconds",
+      "parameters": {
+        "default": [
+          0.06
+        ]
+      },
+      "data": {
+        "port": "release",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0.02,
+              "max": 0.4,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "194"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.drive",
+      "type": "saturator",
+      "name": "drive",
+      "parameters": {
+        "trim": [
+          -10
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "195"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-drive",
+      "type": "group.input",
+      "name": "Drive · dB",
+      "parameters": {
+        "default": [
+          8
+        ]
+      },
+      "data": {
+        "port": "drive",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 18,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "196"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.dc",
+      "type": "dc.block",
+      "name": "dc",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "197"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "198"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "199"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "200"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.85
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "201"
+    },
+    {
+      "parent": "bboy-robot-command.unit",
+      "id": "bboy-robot-command.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 7
+        }
+      },
+      "incarnation": "202"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-robot-command-sequence",
+      "type": "sequencer",
+      "name": "8 · bboy-robot-command",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "8 · bboy-robot-command",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 2,
+                "note": 53,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 2.5,
+                "note": 53,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 6,
+                "note": 48,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 6.5,
+                "note": 51,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 10,
+                "note": 53,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 10.5,
+                "note": 53,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 14,
+                "note": 48,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 14.5,
+                "note": 51,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 18,
+                "note": 53,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 18.5,
+                "note": 53,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 22,
+                "note": 48,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 22.5,
+                "note": 51,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 26,
+                "note": 53,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 26.5,
+                "note": 53,
+                "duration": 0.28,
+                "velocity": 92
+              },
+              {
+                "beat": 30,
+                "note": 48,
+                "duration": 0.18,
+                "velocity": 92
+              },
+              {
+                "beat": 30.5,
+                "note": 51,
+                "duration": 0.28,
+                "velocity": 92
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            3220
+          ]
+        }
+      },
+      "incarnation": "203"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-robot-command-channel",
+      "type": "mixer.channel",
+      "name": "bboy-robot-command",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          0.85
+        ],
+        "pan": [
+          -0.08
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            3220
+          ]
+        }
+      },
+      "incarnation": "204"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-ion-zap.unit",
+      "type": "instrument",
+      "name": "B-Boy · Ion zap",
+      "parameters": {},
+      "data": {
+        "voices": 2,
+        "pitchBendRange": 0
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "drop": {
+              "min": 0.025,
+              "max": 0.45,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "tail": {
+              "min": 0.05,
+              "max": 0.7,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "sweep": {
+              "min": 200,
+              "max": 4500,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "floor": {
+              "min": 45,
+              "max": 500,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "edge": {
+              "min": 0,
+              "max": 0.35,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            420,
+            3680
+          ]
+        }
+      },
+      "incarnation": "205"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.note",
+      "type": "note",
+      "name": "note",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "206"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.pitch-env",
+      "type": "envelope.percussive",
+      "name": "pitch-env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.15
+        ],
+        "decayCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "207"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.env",
+      "type": "envelope.percussive",
+      "name": "env",
+      "parameters": {
+        "attack": [
+          0.0005
+        ],
+        "decay": [
+          0.23
+        ],
+        "decayCurve": [
+          -0.6
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "208"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.control-drop",
+      "type": "group.input",
+      "name": "Pitch dive · seconds",
+      "parameters": {
+        "default": [
+          0.15
+        ]
+      },
+      "data": {
+        "port": "drop",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0.025,
+              "max": 0.45,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "209"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.control-tail",
+      "type": "group.input",
+      "name": "Tail · seconds",
+      "parameters": {
+        "default": [
+          0.23
+        ]
+      },
+      "data": {
+        "port": "tail",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0.05,
+              "max": 0.7,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "210"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.sweep",
+      "type": "gain",
+      "name": "sweep",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "211"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.control-sweep",
+      "type": "group.input",
+      "name": "Sweep · Hz",
+      "parameters": {
+        "default": [
+          1600
+        ]
+      },
+      "data": {
+        "port": "sweep",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 200,
+              "max": 4500,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "212"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.zap",
+      "type": "oscillator.phase",
+      "name": "zap",
+      "parameters": {
+        "amplitude": [
+          0.35
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "213"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.control-floor",
+      "type": "group.input",
+      "name": "Floor · Hz",
+      "parameters": {
+        "default": [
+          95
+        ]
+      },
+      "data": {
+        "port": "floor",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 45,
+              "max": 500,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "214"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.control-edge",
+      "type": "group.input",
+      "name": "Metal edge",
+      "parameters": {
+        "default": [
+          0.13
+        ]
+      },
+      "data": {
+        "port": "edge",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 0.35,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "215"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.spark",
+      "type": "exciter.burst",
+      "name": "spark",
+      "parameters": {
+        "duration": [
+          0.002
+        ],
+        "brightness": [
+          0.9
+        ],
+        "amplitude": [
+          0.025
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "216"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.sum",
+      "type": "add",
+      "name": "sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "217"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.amp",
+      "type": "gain",
+      "name": "Envelope level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "218"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.velocity",
+      "type": "gain",
+      "name": "Note velocity",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "219"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.level",
+      "type": "gain",
+      "name": "Output level",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "220"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.control-level",
+      "type": "group.input",
+      "name": "level",
+      "parameters": {
+        "default": [
+          0.8
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "221"
+    },
+    {
+      "parent": "bboy-ion-zap.unit",
+      "id": "bboy-ion-zap.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6
+        }
+      },
+      "incarnation": "222"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-ion-zap-sequence",
+      "type": "sequencer",
+      "name": "9 · bboy-ion-zap",
+      "data": {
+        "patterns": [
+          {
+            "id": "a",
+            "name": "9 · bboy-ion-zap",
+            "length": 32,
+            "loop": true,
+            "notes": [
+              {
+                "beat": 7.75,
+                "duration": 0.045,
+                "note": 72,
+                "velocity": 78
+              },
+              {
+                "beat": 15.5,
+                "duration": 0.045,
+                "note": 72,
+                "velocity": 73
+              },
+              {
+                "beat": 23.75,
+                "duration": 0.045,
+                "note": 72,
+                "velocity": 68
+              },
+              {
+                "beat": 31.5,
+                "duration": 0.045,
+                "note": 72,
+                "velocity": 78
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "a"
+        ],
+        "clips": [
+          {
+            "id": "clip-a",
+            "pattern": "a",
+            "beat": 0,
+            "length": 32,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            0,
+            3680
+          ]
+        }
+      },
+      "incarnation": "223"
+    },
+    {
+      "parent": "root",
+      "id": "bboy-ion-zap-channel",
+      "type": "mixer.channel",
+      "name": "bboy-ion-zap",
+      "data": {
+        "target": "mixer-sum"
+      },
+      "parameters": {
+        "gain": [
+          0.45
+        ],
+        "pan": [
+          0.25
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            3680
+          ]
+        }
+      },
+      "incarnation": "224"
+    },
+    {
+      "parent": "root",
+      "id": "bus-glue",
+      "type": "compressor",
+      "name": "Punch glue",
+      "data": {},
+      "parameters": {
+        "threshold": [
+          -15
+        ],
+        "ratio": [
+          2.5
+        ],
+        "knee": [
+          5
+        ],
+        "attack": [
+          0.025
+        ],
+        "release": [
+          0.14
+        ],
+        "makeup": [
+          6
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1500,
+            100
+          ]
+        }
+      },
+      "incarnation": "225"
+    },
+    {
+      "parent": "root",
+      "id": "bus-limit",
+      "type": "limiter",
+      "name": "Ceiling · -1.5 dBFS",
+      "data": {
+        "lookaheadMs": 5
+      },
+      "parameters": {
+        "ceiling": [
+          -1.5
+        ],
+        "release": [
+          0.09
+        ]
+      },
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1950,
+            100
+          ]
+        }
+      },
+      "incarnation": "226"
+    }
+  ],
+  "connections": [
+    {
+      "id": "miami-subquake-808.wire-1",
+      "from": "miami-subquake-808.note",
+      "output": "gate",
+      "to": "miami-subquake-808.env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-subquake-808.wire-2",
+      "from": "miami-subquake-808.control-decay",
+      "output": "out",
+      "to": "miami-subquake-808.env",
+      "input": "decay"
+    },
+    {
+      "id": "miami-subquake-808.wire-3",
+      "from": "miami-subquake-808.note",
+      "output": "gate",
+      "to": "miami-subquake-808.pitch-env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-subquake-808.wire-4",
+      "from": "miami-subquake-808.control-drop",
+      "output": "out",
+      "to": "miami-subquake-808.pitch-env",
+      "input": "decay"
+    },
+    {
+      "id": "miami-subquake-808.wire-5",
+      "from": "miami-subquake-808.pitch-env",
+      "output": "out",
+      "to": "miami-subquake-808.sweep",
+      "input": "in"
+    },
+    {
+      "id": "miami-subquake-808.wire-6",
+      "from": "miami-subquake-808.control-sweep",
+      "output": "out",
+      "to": "miami-subquake-808.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "miami-subquake-808.wire-7",
+      "from": "miami-subquake-808.control-tune",
+      "output": "out",
+      "to": "miami-subquake-808.body",
+      "input": "frequency"
+    },
+    {
+      "id": "miami-subquake-808.wire-8",
+      "from": "miami-subquake-808.sweep",
+      "output": "out",
+      "to": "miami-subquake-808.body",
+      "input": "frequency"
+    },
+    {
+      "id": "miami-subquake-808.wire-9",
+      "from": "miami-subquake-808.body",
+      "output": "out",
+      "to": "miami-subquake-808.body-amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-subquake-808.wire-10",
+      "from": "miami-subquake-808.env",
+      "output": "out",
+      "to": "miami-subquake-808.body-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-subquake-808.wire-11",
+      "from": "miami-subquake-808.note",
+      "output": "gate",
+      "to": "miami-subquake-808.click",
+      "input": "gate"
+    },
+    {
+      "id": "miami-subquake-808.wire-12",
+      "from": "miami-subquake-808.control-click",
+      "output": "out",
+      "to": "miami-subquake-808.click",
+      "input": "amplitude"
+    },
+    {
+      "id": "miami-subquake-808.wire-13",
+      "from": "miami-subquake-808.body-amp",
+      "output": "out",
+      "to": "miami-subquake-808.sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-subquake-808.wire-14",
+      "from": "miami-subquake-808.click",
+      "output": "out",
+      "to": "miami-subquake-808.sum",
+      "input": "b"
+    },
+    {
+      "id": "miami-subquake-808.wire-15",
+      "from": "miami-subquake-808.sum",
+      "output": "out",
+      "to": "miami-subquake-808.drive",
+      "input": "in"
+    },
+    {
+      "id": "miami-subquake-808.wire-16",
+      "from": "miami-subquake-808.control-drive",
+      "output": "out",
+      "to": "miami-subquake-808.drive",
+      "input": "drive"
+    },
+    {
+      "id": "miami-subquake-808.wire-17",
+      "from": "miami-subquake-808.drive",
+      "output": "out",
+      "to": "miami-subquake-808.dc",
+      "input": "in"
+    },
+    {
+      "id": "miami-subquake-808.wire-18",
+      "from": "miami-subquake-808.dc",
+      "output": "out",
+      "to": "miami-subquake-808.velocity",
+      "input": "in"
+    },
+    {
+      "id": "miami-subquake-808.wire-19",
+      "from": "miami-subquake-808.note",
+      "output": "velocity",
+      "to": "miami-subquake-808.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "miami-subquake-808.wire-20",
+      "from": "miami-subquake-808.velocity",
+      "output": "out",
+      "to": "miami-subquake-808.level",
+      "input": "in"
+    },
+    {
+      "id": "miami-subquake-808.wire-21",
+      "from": "miami-subquake-808.control-level",
+      "output": "out",
+      "to": "miami-subquake-808.level",
+      "input": "gain"
+    },
+    {
+      "id": "miami-subquake-808.wire-22",
+      "from": "miami-subquake-808.level",
+      "output": "out",
+      "to": "miami-subquake-808.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-47",
+      "from": "miami-subquake-808-sequence",
+      "to": "miami-subquake-808.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-48",
+      "from": "miami-subquake-808.unit",
+      "to": "miami-subquake-808-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "miami-concrete-snare.wire-1",
+      "from": "miami-concrete-snare.note",
+      "output": "gate",
+      "to": "miami-concrete-snare.env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-concrete-snare.wire-2",
+      "from": "miami-concrete-snare.note",
+      "output": "gate",
+      "to": "miami-concrete-snare.body-env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-concrete-snare.wire-3",
+      "from": "miami-concrete-snare.control-snap",
+      "output": "out",
+      "to": "miami-concrete-snare.env",
+      "input": "decay"
+    },
+    {
+      "id": "miami-concrete-snare.wire-4",
+      "from": "miami-concrete-snare.control-tune",
+      "output": "out",
+      "to": "miami-concrete-snare.body",
+      "input": "frequency"
+    },
+    {
+      "id": "miami-concrete-snare.wire-5",
+      "from": "miami-concrete-snare.control-tune",
+      "output": "out",
+      "to": "miami-concrete-snare.overtone-tune",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-6",
+      "from": "miami-concrete-snare.overtone-tune",
+      "output": "out",
+      "to": "miami-concrete-snare.overtone",
+      "input": "frequency"
+    },
+    {
+      "id": "miami-concrete-snare.wire-7",
+      "from": "miami-concrete-snare.body",
+      "output": "out",
+      "to": "miami-concrete-snare.body-amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-8",
+      "from": "miami-concrete-snare.body-env",
+      "output": "out",
+      "to": "miami-concrete-snare.body-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-concrete-snare.wire-9",
+      "from": "miami-concrete-snare.overtone",
+      "output": "out",
+      "to": "miami-concrete-snare.body-amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-10",
+      "from": "miami-concrete-snare.noise",
+      "output": "out",
+      "to": "miami-concrete-snare.wires",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-11",
+      "from": "miami-concrete-snare.control-cutoff",
+      "output": "out",
+      "to": "miami-concrete-snare.wires",
+      "input": "cutoff"
+    },
+    {
+      "id": "miami-concrete-snare.wire-12",
+      "from": "miami-concrete-snare.wires",
+      "output": "out",
+      "to": "miami-concrete-snare.air",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-13",
+      "from": "miami-concrete-snare.air",
+      "output": "out",
+      "to": "miami-concrete-snare.wire-amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-14",
+      "from": "miami-concrete-snare.env",
+      "output": "out",
+      "to": "miami-concrete-snare.wire-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-concrete-snare.wire-15",
+      "from": "miami-concrete-snare.wire-amp",
+      "output": "out",
+      "to": "miami-concrete-snare.sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-concrete-snare.wire-16",
+      "from": "miami-concrete-snare.body-amp",
+      "output": "out",
+      "to": "miami-concrete-snare.sum",
+      "input": "b"
+    },
+    {
+      "id": "miami-concrete-snare.wire-17",
+      "from": "miami-concrete-snare.sum",
+      "output": "out",
+      "to": "miami-concrete-snare.drive",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-18",
+      "from": "miami-concrete-snare.control-drive",
+      "output": "out",
+      "to": "miami-concrete-snare.drive",
+      "input": "drive"
+    },
+    {
+      "id": "miami-concrete-snare.wire-19",
+      "from": "miami-concrete-snare.drive",
+      "output": "out",
+      "to": "miami-concrete-snare.dc",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-20",
+      "from": "miami-concrete-snare.dc",
+      "output": "out",
+      "to": "miami-concrete-snare.velocity",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-21",
+      "from": "miami-concrete-snare.note",
+      "output": "velocity",
+      "to": "miami-concrete-snare.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "miami-concrete-snare.wire-22",
+      "from": "miami-concrete-snare.velocity",
+      "output": "out",
+      "to": "miami-concrete-snare.level",
+      "input": "in"
+    },
+    {
+      "id": "miami-concrete-snare.wire-23",
+      "from": "miami-concrete-snare.control-level",
+      "output": "out",
+      "to": "miami-concrete-snare.level",
+      "input": "gain"
+    },
+    {
+      "id": "miami-concrete-snare.wire-24",
+      "from": "miami-concrete-snare.level",
+      "output": "out",
+      "to": "miami-concrete-snare.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-98",
+      "from": "miami-concrete-snare-sequence",
+      "to": "miami-concrete-snare.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-99",
+      "from": "miami-concrete-snare.unit",
+      "to": "miami-concrete-snare-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "miami-block-clap.wire-1",
+      "from": "miami-block-clap.noise",
+      "output": "out",
+      "to": "miami-block-clap.band",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-2",
+      "from": "miami-block-clap.control-tone",
+      "output": "out",
+      "to": "miami-block-clap.band",
+      "input": "cutoff"
+    },
+    {
+      "id": "miami-block-clap.wire-3",
+      "from": "miami-block-clap.note",
+      "output": "gate",
+      "to": "miami-block-clap.echo-one",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-4",
+      "from": "miami-block-clap.echo-one",
+      "output": "out",
+      "to": "miami-block-clap.echo-two",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-5",
+      "from": "miami-block-clap.control-spread",
+      "output": "out",
+      "to": "miami-block-clap.echo-one",
+      "input": "seconds"
+    },
+    {
+      "id": "miami-block-clap.wire-6",
+      "from": "miami-block-clap.control-spread",
+      "output": "out",
+      "to": "miami-block-clap.echo-two",
+      "input": "seconds"
+    },
+    {
+      "id": "miami-block-clap.wire-7",
+      "from": "miami-block-clap.note",
+      "output": "gate",
+      "to": "miami-block-clap.crack-a",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-block-clap.wire-8",
+      "from": "miami-block-clap.echo-one",
+      "output": "out",
+      "to": "miami-block-clap.crack-b",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-block-clap.wire-9",
+      "from": "miami-block-clap.echo-two",
+      "output": "out",
+      "to": "miami-block-clap.crack-c",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-block-clap.wire-10",
+      "from": "miami-block-clap.echo-two",
+      "output": "out",
+      "to": "miami-block-clap.tail",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-block-clap.wire-11",
+      "from": "miami-block-clap.control-tail",
+      "output": "out",
+      "to": "miami-block-clap.tail",
+      "input": "decay"
+    },
+    {
+      "id": "miami-block-clap.wire-12",
+      "from": "miami-block-clap.tail",
+      "output": "out",
+      "to": "miami-block-clap.tail-level",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-13",
+      "from": "miami-block-clap.band",
+      "output": "out",
+      "to": "miami-block-clap.clap-amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-14",
+      "from": "miami-block-clap.crack-a",
+      "output": "out",
+      "to": "miami-block-clap.clap-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-block-clap.wire-15",
+      "from": "miami-block-clap.crack-b",
+      "output": "out",
+      "to": "miami-block-clap.clap-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-block-clap.wire-16",
+      "from": "miami-block-clap.crack-c",
+      "output": "out",
+      "to": "miami-block-clap.clap-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-block-clap.wire-17",
+      "from": "miami-block-clap.tail-level",
+      "output": "out",
+      "to": "miami-block-clap.clap-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-block-clap.wire-18",
+      "from": "miami-block-clap.clap-amp",
+      "output": "out",
+      "to": "miami-block-clap.drive",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-19",
+      "from": "miami-block-clap.control-drive",
+      "output": "out",
+      "to": "miami-block-clap.drive",
+      "input": "drive"
+    },
+    {
+      "id": "miami-block-clap.wire-20",
+      "from": "miami-block-clap.drive",
+      "output": "out",
+      "to": "miami-block-clap.dc",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-21",
+      "from": "miami-block-clap.dc",
+      "output": "out",
+      "to": "miami-block-clap.velocity",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-22",
+      "from": "miami-block-clap.note",
+      "output": "velocity",
+      "to": "miami-block-clap.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "miami-block-clap.wire-23",
+      "from": "miami-block-clap.velocity",
+      "output": "out",
+      "to": "miami-block-clap.level",
+      "input": "in"
+    },
+    {
+      "id": "miami-block-clap.wire-24",
+      "from": "miami-block-clap.control-level",
+      "output": "out",
+      "to": "miami-block-clap.level",
+      "input": "gain"
+    },
+    {
+      "id": "miami-block-clap.wire-25",
+      "from": "miami-block-clap.level",
+      "output": "out",
+      "to": "miami-block-clap.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-149",
+      "from": "miami-block-clap-sequence",
+      "to": "miami-block-clap.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-150",
+      "from": "miami-block-clap.unit",
+      "to": "miami-block-clap-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-1",
+      "from": "miami-chrome-cowbell.control-tune",
+      "output": "out",
+      "to": "miami-chrome-cowbell.tune-0",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-2",
+      "from": "miami-chrome-cowbell.tune-0",
+      "output": "out",
+      "to": "miami-chrome-cowbell.metal-0",
+      "input": "frequency"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-3",
+      "from": "miami-chrome-cowbell.control-tune",
+      "output": "out",
+      "to": "miami-chrome-cowbell.tune-1",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-4",
+      "from": "miami-chrome-cowbell.tune-1",
+      "output": "out",
+      "to": "miami-chrome-cowbell.metal-1",
+      "input": "frequency"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-5",
+      "from": "miami-chrome-cowbell.metal-0",
+      "output": "out",
+      "to": "miami-chrome-cowbell.band",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-6",
+      "from": "miami-chrome-cowbell.metal-1",
+      "output": "out",
+      "to": "miami-chrome-cowbell.band",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-7",
+      "from": "miami-chrome-cowbell.control-tone",
+      "output": "out",
+      "to": "miami-chrome-cowbell.band",
+      "input": "cutoff"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-8",
+      "from": "miami-chrome-cowbell.note",
+      "output": "gate",
+      "to": "miami-chrome-cowbell.env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-9",
+      "from": "miami-chrome-cowbell.control-ring",
+      "output": "out",
+      "to": "miami-chrome-cowbell.env",
+      "input": "decay"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-10",
+      "from": "miami-chrome-cowbell.note",
+      "output": "gate",
+      "to": "miami-chrome-cowbell.strike",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-11",
+      "from": "miami-chrome-cowbell.env",
+      "output": "out",
+      "to": "miami-chrome-cowbell.ring-level",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-12",
+      "from": "miami-chrome-cowbell.band",
+      "output": "out",
+      "to": "miami-chrome-cowbell.metal-amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-13",
+      "from": "miami-chrome-cowbell.ring-level",
+      "output": "out",
+      "to": "miami-chrome-cowbell.metal-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-14",
+      "from": "miami-chrome-cowbell.strike",
+      "output": "out",
+      "to": "miami-chrome-cowbell.metal-amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-15",
+      "from": "miami-chrome-cowbell.metal-amp",
+      "output": "out",
+      "to": "miami-chrome-cowbell.drive",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-16",
+      "from": "miami-chrome-cowbell.control-drive",
+      "output": "out",
+      "to": "miami-chrome-cowbell.drive",
+      "input": "drive"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-17",
+      "from": "miami-chrome-cowbell.drive",
+      "output": "out",
+      "to": "miami-chrome-cowbell.dc",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-18",
+      "from": "miami-chrome-cowbell.dc",
+      "output": "out",
+      "to": "miami-chrome-cowbell.velocity",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-19",
+      "from": "miami-chrome-cowbell.note",
+      "output": "velocity",
+      "to": "miami-chrome-cowbell.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-20",
+      "from": "miami-chrome-cowbell.velocity",
+      "output": "out",
+      "to": "miami-chrome-cowbell.level",
+      "input": "in"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-21",
+      "from": "miami-chrome-cowbell.control-level",
+      "output": "out",
+      "to": "miami-chrome-cowbell.level",
+      "input": "gain"
+    },
+    {
+      "id": "miami-chrome-cowbell.wire-22",
+      "from": "miami-chrome-cowbell.level",
+      "output": "out",
+      "to": "miami-chrome-cowbell.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-196",
+      "from": "miami-chrome-cowbell-sequence",
+      "to": "miami-chrome-cowbell.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-197",
+      "from": "miami-chrome-cowbell.unit",
+      "to": "miami-chrome-cowbell-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "miami-razor-hat.wire-1",
+      "from": "miami-razor-hat.metal-0",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-razor-hat.wire-2",
+      "from": "miami-razor-hat.metal-1",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-razor-hat.wire-3",
+      "from": "miami-razor-hat.metal-2",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-razor-hat.wire-4",
+      "from": "miami-razor-hat.metal-3",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-razor-hat.wire-5",
+      "from": "miami-razor-hat.metal-4",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-razor-hat.wire-6",
+      "from": "miami-razor-hat.metal-5",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-razor-hat.wire-7",
+      "from": "miami-razor-hat.air",
+      "output": "out",
+      "to": "miami-razor-hat.metal-sum",
+      "input": "b"
+    },
+    {
+      "id": "miami-razor-hat.wire-8",
+      "from": "miami-razor-hat.metal-sum",
+      "output": "out",
+      "to": "miami-razor-hat.highpass",
+      "input": "in"
+    },
+    {
+      "id": "miami-razor-hat.wire-9",
+      "from": "miami-razor-hat.control-cutoff",
+      "output": "out",
+      "to": "miami-razor-hat.highpass",
+      "input": "cutoff"
+    },
+    {
+      "id": "miami-razor-hat.wire-10",
+      "from": "miami-razor-hat.highpass",
+      "output": "out",
+      "to": "miami-razor-hat.lowpass",
+      "input": "in"
+    },
+    {
+      "id": "miami-razor-hat.wire-11",
+      "from": "miami-razor-hat.note",
+      "output": "gate",
+      "to": "miami-razor-hat.env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-razor-hat.wire-12",
+      "from": "miami-razor-hat.control-decay",
+      "output": "out",
+      "to": "miami-razor-hat.env",
+      "input": "decay"
+    },
+    {
+      "id": "miami-razor-hat.wire-13",
+      "from": "miami-razor-hat.lowpass",
+      "output": "out",
+      "to": "miami-razor-hat.amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-razor-hat.wire-14",
+      "from": "miami-razor-hat.env",
+      "output": "out",
+      "to": "miami-razor-hat.amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-razor-hat.wire-15",
+      "from": "miami-razor-hat.amp",
+      "output": "out",
+      "to": "miami-razor-hat.velocity",
+      "input": "in"
+    },
+    {
+      "id": "miami-razor-hat.wire-16",
+      "from": "miami-razor-hat.note",
+      "output": "velocity",
+      "to": "miami-razor-hat.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "miami-razor-hat.wire-17",
+      "from": "miami-razor-hat.velocity",
+      "output": "out",
+      "to": "miami-razor-hat.level",
+      "input": "in"
+    },
+    {
+      "id": "miami-razor-hat.wire-18",
+      "from": "miami-razor-hat.control-level",
+      "output": "out",
+      "to": "miami-razor-hat.level",
+      "input": "gain"
+    },
+    {
+      "id": "miami-razor-hat.wire-19",
+      "from": "miami-razor-hat.level",
+      "output": "out",
+      "to": "miami-razor-hat.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-239",
+      "from": "miami-razor-hat-sequence",
+      "to": "miami-razor-hat.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-240",
+      "from": "miami-razor-hat.unit",
+      "to": "miami-razor-hat-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "miami-open-circuit.wire-1",
+      "from": "miami-open-circuit.metal-0",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-open-circuit.wire-2",
+      "from": "miami-open-circuit.metal-1",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-open-circuit.wire-3",
+      "from": "miami-open-circuit.metal-2",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-open-circuit.wire-4",
+      "from": "miami-open-circuit.metal-3",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-open-circuit.wire-5",
+      "from": "miami-open-circuit.metal-4",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-open-circuit.wire-6",
+      "from": "miami-open-circuit.metal-5",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "a"
+    },
+    {
+      "id": "miami-open-circuit.wire-7",
+      "from": "miami-open-circuit.air",
+      "output": "out",
+      "to": "miami-open-circuit.metal-sum",
+      "input": "b"
+    },
+    {
+      "id": "miami-open-circuit.wire-8",
+      "from": "miami-open-circuit.metal-sum",
+      "output": "out",
+      "to": "miami-open-circuit.highpass",
+      "input": "in"
+    },
+    {
+      "id": "miami-open-circuit.wire-9",
+      "from": "miami-open-circuit.control-cutoff",
+      "output": "out",
+      "to": "miami-open-circuit.highpass",
+      "input": "cutoff"
+    },
+    {
+      "id": "miami-open-circuit.wire-10",
+      "from": "miami-open-circuit.highpass",
+      "output": "out",
+      "to": "miami-open-circuit.lowpass",
+      "input": "in"
+    },
+    {
+      "id": "miami-open-circuit.wire-11",
+      "from": "miami-open-circuit.note",
+      "output": "gate",
+      "to": "miami-open-circuit.env",
+      "input": "trigger"
+    },
+    {
+      "id": "miami-open-circuit.wire-12",
+      "from": "miami-open-circuit.control-decay",
+      "output": "out",
+      "to": "miami-open-circuit.env",
+      "input": "decay"
+    },
+    {
+      "id": "miami-open-circuit.wire-13",
+      "from": "miami-open-circuit.lowpass",
+      "output": "out",
+      "to": "miami-open-circuit.amp",
+      "input": "in"
+    },
+    {
+      "id": "miami-open-circuit.wire-14",
+      "from": "miami-open-circuit.env",
+      "output": "out",
+      "to": "miami-open-circuit.amp",
+      "input": "gain"
+    },
+    {
+      "id": "miami-open-circuit.wire-15",
+      "from": "miami-open-circuit.amp",
+      "output": "out",
+      "to": "miami-open-circuit.velocity",
+      "input": "in"
+    },
+    {
+      "id": "miami-open-circuit.wire-16",
+      "from": "miami-open-circuit.note",
+      "output": "velocity",
+      "to": "miami-open-circuit.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "miami-open-circuit.wire-17",
+      "from": "miami-open-circuit.velocity",
+      "output": "out",
+      "to": "miami-open-circuit.level",
+      "input": "in"
+    },
+    {
+      "id": "miami-open-circuit.wire-18",
+      "from": "miami-open-circuit.control-level",
+      "output": "out",
+      "to": "miami-open-circuit.level",
+      "input": "gain"
+    },
+    {
+      "id": "miami-open-circuit.wire-19",
+      "from": "miami-open-circuit.level",
+      "output": "out",
+      "to": "miami-open-circuit.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-282",
+      "from": "miami-open-circuit-sequence",
+      "to": "miami-open-circuit.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-283",
+      "from": "miami-open-circuit.unit",
+      "to": "miami-open-circuit-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-1",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "gate",
+      "to": "bboy-parking-lot-bass.pluck",
+      "input": "trigger"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-2",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "pitch",
+      "to": "bboy-parking-lot-bass.saw",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-3",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "pitch",
+      "to": "bboy-parking-lot-bass.pulse",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-4",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "pitch",
+      "to": "bboy-parking-lot-bass.sub",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-5",
+      "from": "bboy-parking-lot-bass.saw",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.carrier",
+      "input": "a"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-6",
+      "from": "bboy-parking-lot-bass.pulse",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.carrier",
+      "input": "a"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-7",
+      "from": "bboy-parking-lot-bass.sub",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.carrier",
+      "input": "b"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-8",
+      "from": "bboy-parking-lot-bass.pluck",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.sweep",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-9",
+      "from": "bboy-parking-lot-bass.control-sweep",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-10",
+      "from": "bboy-parking-lot-bass.sweep",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.filter-touch",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-11",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "velocity",
+      "to": "bboy-parking-lot-bass.filter-touch",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-12",
+      "from": "bboy-parking-lot-bass.carrier",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.filter",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-13",
+      "from": "bboy-parking-lot-bass.filter-touch",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-14",
+      "from": "bboy-parking-lot-bass.control-cutoff",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.filter",
+      "input": "cutoff"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-15",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "gate",
+      "to": "bboy-parking-lot-bass.env",
+      "input": "gate"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-16",
+      "from": "bboy-parking-lot-bass.control-decay",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.env",
+      "input": "decay"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-17",
+      "from": "bboy-parking-lot-bass.control-decay",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.pluck",
+      "input": "decay"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-18",
+      "from": "bboy-parking-lot-bass.control-release",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.env",
+      "input": "release"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-19",
+      "from": "bboy-parking-lot-bass.filter",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.drive",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-20",
+      "from": "bboy-parking-lot-bass.control-drive",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.drive",
+      "input": "drive"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-21",
+      "from": "bboy-parking-lot-bass.drive",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.dc",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-22",
+      "from": "bboy-parking-lot-bass.dc",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.amp",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-23",
+      "from": "bboy-parking-lot-bass.env",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.amp",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-24",
+      "from": "bboy-parking-lot-bass.amp",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.velocity",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-25",
+      "from": "bboy-parking-lot-bass.note",
+      "output": "velocity",
+      "to": "bboy-parking-lot-bass.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-26",
+      "from": "bboy-parking-lot-bass.velocity",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.level",
+      "input": "in"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-27",
+      "from": "bboy-parking-lot-bass.control-level",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.level",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-parking-lot-bass.wire-28",
+      "from": "bboy-parking-lot-bass.level",
+      "output": "out",
+      "to": "bboy-parking-lot-bass.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-337",
+      "from": "bboy-parking-lot-bass-sequence",
+      "to": "bboy-parking-lot-bass.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-338",
+      "from": "bboy-parking-lot-bass.unit",
+      "to": "bboy-parking-lot-bass-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "bboy-robot-command.wire-1",
+      "from": "bboy-robot-command.note",
+      "output": "pitch",
+      "to": "bboy-robot-command.saw",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-robot-command.wire-2",
+      "from": "bboy-robot-command.note",
+      "output": "pitch",
+      "to": "bboy-robot-command.pulse",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-robot-command.wire-3",
+      "from": "bboy-robot-command.saw",
+      "output": "out",
+      "to": "bboy-robot-command.carrier",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-4",
+      "from": "bboy-robot-command.pulse",
+      "output": "out",
+      "to": "bboy-robot-command.carrier",
+      "input": "b"
+    },
+    {
+      "id": "bboy-robot-command.wire-5",
+      "from": "bboy-robot-command.note",
+      "output": "gate",
+      "to": "bboy-robot-command.syllable",
+      "input": "trigger"
+    },
+    {
+      "id": "bboy-robot-command.wire-6",
+      "from": "bboy-robot-command.control-speed",
+      "output": "out",
+      "to": "bboy-robot-command.syllable",
+      "input": "decay"
+    },
+    {
+      "id": "bboy-robot-command.wire-7",
+      "from": "bboy-robot-command.syllable",
+      "output": "out",
+      "to": "bboy-robot-command.talk",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-8",
+      "from": "bboy-robot-command.control-talk",
+      "output": "out",
+      "to": "bboy-robot-command.talk",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-robot-command.wire-9",
+      "from": "bboy-robot-command.talk",
+      "output": "out",
+      "to": "bboy-robot-command.mouth",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-10",
+      "from": "bboy-robot-command.control-mouth",
+      "output": "out",
+      "to": "bboy-robot-command.mouth",
+      "input": "b"
+    },
+    {
+      "id": "bboy-robot-command.wire-11",
+      "from": "bboy-robot-command.mouth",
+      "output": "out",
+      "to": "bboy-robot-command.move-1",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-12",
+      "from": "bboy-robot-command.move-1",
+      "output": "out",
+      "to": "bboy-robot-command.freq-1",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-13",
+      "from": "bboy-robot-command.carrier",
+      "output": "out",
+      "to": "bboy-robot-command.formant-1",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-14",
+      "from": "bboy-robot-command.freq-1",
+      "output": "out",
+      "to": "bboy-robot-command.formant-1",
+      "input": "cutoff"
+    },
+    {
+      "id": "bboy-robot-command.wire-15",
+      "from": "bboy-robot-command.formant-1",
+      "output": "out",
+      "to": "bboy-robot-command.band-1",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-16",
+      "from": "bboy-robot-command.band-1",
+      "output": "out",
+      "to": "bboy-robot-command.formants",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-17",
+      "from": "bboy-robot-command.mouth",
+      "output": "out",
+      "to": "bboy-robot-command.move-2",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-18",
+      "from": "bboy-robot-command.move-2",
+      "output": "out",
+      "to": "bboy-robot-command.freq-2",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-19",
+      "from": "bboy-robot-command.carrier",
+      "output": "out",
+      "to": "bboy-robot-command.formant-2",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-20",
+      "from": "bboy-robot-command.freq-2",
+      "output": "out",
+      "to": "bboy-robot-command.formant-2",
+      "input": "cutoff"
+    },
+    {
+      "id": "bboy-robot-command.wire-21",
+      "from": "bboy-robot-command.formant-2",
+      "output": "out",
+      "to": "bboy-robot-command.band-2",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-22",
+      "from": "bboy-robot-command.band-2",
+      "output": "out",
+      "to": "bboy-robot-command.formants",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-23",
+      "from": "bboy-robot-command.mouth",
+      "output": "out",
+      "to": "bboy-robot-command.move-3",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-24",
+      "from": "bboy-robot-command.move-3",
+      "output": "out",
+      "to": "bboy-robot-command.freq-3",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-25",
+      "from": "bboy-robot-command.carrier",
+      "output": "out",
+      "to": "bboy-robot-command.formant-3",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-26",
+      "from": "bboy-robot-command.freq-3",
+      "output": "out",
+      "to": "bboy-robot-command.formant-3",
+      "input": "cutoff"
+    },
+    {
+      "id": "bboy-robot-command.wire-27",
+      "from": "bboy-robot-command.formant-3",
+      "output": "out",
+      "to": "bboy-robot-command.band-3",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-28",
+      "from": "bboy-robot-command.band-3",
+      "output": "out",
+      "to": "bboy-robot-command.formants",
+      "input": "a"
+    },
+    {
+      "id": "bboy-robot-command.wire-29",
+      "from": "bboy-robot-command.note",
+      "output": "gate",
+      "to": "bboy-robot-command.breath",
+      "input": "gate"
+    },
+    {
+      "id": "bboy-robot-command.wire-30",
+      "from": "bboy-robot-command.control-breath",
+      "output": "out",
+      "to": "bboy-robot-command.breath",
+      "input": "amplitude"
+    },
+    {
+      "id": "bboy-robot-command.wire-31",
+      "from": "bboy-robot-command.breath",
+      "output": "out",
+      "to": "bboy-robot-command.formants",
+      "input": "b"
+    },
+    {
+      "id": "bboy-robot-command.wire-32",
+      "from": "bboy-robot-command.note",
+      "output": "gate",
+      "to": "bboy-robot-command.env",
+      "input": "gate"
+    },
+    {
+      "id": "bboy-robot-command.wire-33",
+      "from": "bboy-robot-command.control-release",
+      "output": "out",
+      "to": "bboy-robot-command.env",
+      "input": "release"
+    },
+    {
+      "id": "bboy-robot-command.wire-34",
+      "from": "bboy-robot-command.formants",
+      "output": "out",
+      "to": "bboy-robot-command.drive",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-35",
+      "from": "bboy-robot-command.control-drive",
+      "output": "out",
+      "to": "bboy-robot-command.drive",
+      "input": "drive"
+    },
+    {
+      "id": "bboy-robot-command.wire-36",
+      "from": "bboy-robot-command.drive",
+      "output": "out",
+      "to": "bboy-robot-command.dc",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-37",
+      "from": "bboy-robot-command.dc",
+      "output": "out",
+      "to": "bboy-robot-command.amp",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-38",
+      "from": "bboy-robot-command.env",
+      "output": "out",
+      "to": "bboy-robot-command.amp",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-robot-command.wire-39",
+      "from": "bboy-robot-command.amp",
+      "output": "out",
+      "to": "bboy-robot-command.velocity",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-40",
+      "from": "bboy-robot-command.note",
+      "output": "velocity",
+      "to": "bboy-robot-command.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-robot-command.wire-41",
+      "from": "bboy-robot-command.velocity",
+      "output": "out",
+      "to": "bboy-robot-command.level",
+      "input": "in"
+    },
+    {
+      "id": "bboy-robot-command.wire-42",
+      "from": "bboy-robot-command.control-level",
+      "output": "out",
+      "to": "bboy-robot-command.level",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-robot-command.wire-43",
+      "from": "bboy-robot-command.level",
+      "output": "out",
+      "to": "bboy-robot-command.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-420",
+      "from": "bboy-robot-command-sequence",
+      "to": "bboy-robot-command.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-421",
+      "from": "bboy-robot-command.unit",
+      "to": "bboy-robot-command-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "bboy-ion-zap.wire-1",
+      "from": "bboy-ion-zap.note",
+      "output": "gate",
+      "to": "bboy-ion-zap.pitch-env",
+      "input": "trigger"
+    },
+    {
+      "id": "bboy-ion-zap.wire-2",
+      "from": "bboy-ion-zap.note",
+      "output": "gate",
+      "to": "bboy-ion-zap.env",
+      "input": "trigger"
+    },
+    {
+      "id": "bboy-ion-zap.wire-3",
+      "from": "bboy-ion-zap.control-drop",
+      "output": "out",
+      "to": "bboy-ion-zap.pitch-env",
+      "input": "decay"
+    },
+    {
+      "id": "bboy-ion-zap.wire-4",
+      "from": "bboy-ion-zap.control-tail",
+      "output": "out",
+      "to": "bboy-ion-zap.env",
+      "input": "decay"
+    },
+    {
+      "id": "bboy-ion-zap.wire-5",
+      "from": "bboy-ion-zap.pitch-env",
+      "output": "out",
+      "to": "bboy-ion-zap.sweep",
+      "input": "in"
+    },
+    {
+      "id": "bboy-ion-zap.wire-6",
+      "from": "bboy-ion-zap.control-sweep",
+      "output": "out",
+      "to": "bboy-ion-zap.sweep",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-ion-zap.wire-7",
+      "from": "bboy-ion-zap.sweep",
+      "output": "out",
+      "to": "bboy-ion-zap.zap",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-ion-zap.wire-8",
+      "from": "bboy-ion-zap.control-floor",
+      "output": "out",
+      "to": "bboy-ion-zap.zap",
+      "input": "frequency"
+    },
+    {
+      "id": "bboy-ion-zap.wire-9",
+      "from": "bboy-ion-zap.control-edge",
+      "output": "out",
+      "to": "bboy-ion-zap.zap",
+      "input": "feedback"
+    },
+    {
+      "id": "bboy-ion-zap.wire-10",
+      "from": "bboy-ion-zap.note",
+      "output": "gate",
+      "to": "bboy-ion-zap.spark",
+      "input": "gate"
+    },
+    {
+      "id": "bboy-ion-zap.wire-11",
+      "from": "bboy-ion-zap.zap",
+      "output": "out",
+      "to": "bboy-ion-zap.sum",
+      "input": "a"
+    },
+    {
+      "id": "bboy-ion-zap.wire-12",
+      "from": "bboy-ion-zap.spark",
+      "output": "out",
+      "to": "bboy-ion-zap.sum",
+      "input": "b"
+    },
+    {
+      "id": "bboy-ion-zap.wire-13",
+      "from": "bboy-ion-zap.sum",
+      "output": "out",
+      "to": "bboy-ion-zap.amp",
+      "input": "in"
+    },
+    {
+      "id": "bboy-ion-zap.wire-14",
+      "from": "bboy-ion-zap.env",
+      "output": "out",
+      "to": "bboy-ion-zap.amp",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-ion-zap.wire-15",
+      "from": "bboy-ion-zap.amp",
+      "output": "out",
+      "to": "bboy-ion-zap.velocity",
+      "input": "in"
+    },
+    {
+      "id": "bboy-ion-zap.wire-16",
+      "from": "bboy-ion-zap.note",
+      "output": "velocity",
+      "to": "bboy-ion-zap.velocity",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-ion-zap.wire-17",
+      "from": "bboy-ion-zap.velocity",
+      "output": "out",
+      "to": "bboy-ion-zap.level",
+      "input": "in"
+    },
+    {
+      "id": "bboy-ion-zap.wire-18",
+      "from": "bboy-ion-zap.control-level",
+      "output": "out",
+      "to": "bboy-ion-zap.level",
+      "input": "gain"
+    },
+    {
+      "id": "bboy-ion-zap.wire-19",
+      "from": "bboy-ion-zap.level",
+      "output": "out",
+      "to": "bboy-ion-zap.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-461",
+      "from": "bboy-ion-zap-sequence",
+      "to": "bboy-ion-zap.unit",
+      "input": "midi",
+      "output": "out"
+    },
+    {
+      "id": "demo-462",
+      "from": "bboy-ion-zap.unit",
+      "to": "bboy-ion-zap-channel",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "demo-465",
+      "from": "mixer-sum",
+      "to": "bus-glue",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-466",
+      "from": "bus-glue",
+      "to": "bus-limit",
+      "input": "in",
+      "output": "out"
+    },
+    {
+      "id": "demo-467",
+      "from": "bus-limit",
+      "to": "master",
+      "input": "audio",
+      "output": "out"
+    }
+  ]
+}

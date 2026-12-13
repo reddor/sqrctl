@@ -28,16 +28,26 @@ assert(/^[a-z0-9-]+$/.test(slug));
     const expected = { sequencer: song.nodes.filter(n => n.type === 'sequencer').length, automation: song.nodes.filter(n => n.type === 'automation').length };
     for (const [type, count] of Object.entries(expected)) assert.equal(await page.evaluate(type => window.__editor.getState().document.nodes.filter(n => n.type === type).length, type), count);
     await page.getByRole('button', { name: 'Arrange', exact: true }).click();
-    const output = song.connections.find(e => e.to === 'master' && e.input === 'audio').id;
+    // Transport commands are queued to the worklet. A lingering reverb tail
+    // can still meter as audible while the playhead is stopped at the new beat.
+    const cue = async beat => {
+      await page.evaluate(() => window.__editor.getState().stop());
+      await page.waitForFunction(() => window.__editor.getState().engineStatus?.playing === false);
+      await page.evaluate(beat => window.__editor.getState().seek(beat), beat);
+      await page.waitForFunction(beat => Math.abs(window.__editor.getState().engineStatus.beat - beat) < .001, beat);
+    };
     for (const section of song.data.sections) {
-      await page.evaluate(async beat => { const s = window.__editor.getState(); await s.stop(); await s.seek(beat); await s.play(); }, section.beat);
-      await page.waitForFunction(async edge => {
-        const read = await window.__editor.getState().readConnections([edge], '');
-        return read.edges?.[0]?.ready && read.edges[0].peak > .0001;
-      }, output, { timeout: 15000 });
+      await cue(section.beat);
+      await page.evaluate(() => window.__editor.getState().play());
+      await page.waitForFunction(({ beat, length }) => {
+        const { engineStatus: status, audioPeak } = window.__editor.getState();
+        return status.playing && status.beat > beat + Math.min(.5, length / 4) &&
+          status.beat < beat + length && audioPeak > .0001;
+      }, section, { timeout: 15000 });
       assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null, section.name);
     }
-    await page.evaluate(async () => { const s = window.__editor.getState(); await s.stop(); await s.seek(0); });
+    await cue(0);
+    await page.getByRole('button', { name: 'Fit track', exact: true }).click();
     await page.screenshot({ path: path.join(root, `build/${slug}-arrange.png`) });
     const saved = await page.evaluate(() => window.__editor.getState().saveDocument());
     assert(await page.evaluate(json => window.__editor.getState().loadDocument(json), saved));

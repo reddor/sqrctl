@@ -1,0 +1,746 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.bboy-circuit-fm",
+  "revision": "1",
+  "title": "B-Boy · Circuit FM bass",
+  "description": "Percussive phase-modulated bass with a hard, hollow attack and clean sine weight. One voice, velocity-sensitive bite and short gate release. Play MIDI 28–52 with sixteenth-note gaps; decay/release are seconds, bite is phase cycles.",
+  "tags": [
+    "instrument",
+    "bboy-voltage",
+    "electro",
+    "synth",
+    "bass",
+    "fm"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "instrument": 1,
+      "note": 1,
+      "envelope.percussive": 1,
+      "oscillator": 1,
+      "multiply": 1,
+      "gain": 1,
+      "group.input": 1,
+      "oscillator.phase": 1,
+      "filter.svf": 1,
+      "adsr.curved": 1,
+      "saturator": 1,
+      "dc.block": 1,
+      "group.output": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "instrument",
+        "parent": "",
+        "name": "B-Boy · Circuit FM bass",
+        "parameters": {},
+        "data": {
+          "voices": 1,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "bite": {
+                "min": 0,
+                "max": 0.8,
+                "step": "any",
+                "scale": "linear"
+              },
+              "sweep": {
+                "min": 0,
+                "max": 6500,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "cutoff": {
+                "min": 80,
+                "max": 4000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "decay": {
+                "min": 0.05,
+                "max": 0.7,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0.015,
+                "max": 0.22,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "drive": {
+                "min": 0,
+                "max": 18,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "parent": "unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "pluck",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "pluck",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.19
+          ],
+          "decayCurve": [
+            -0.7
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "modulator",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "sine oscillator",
+        "parameters": {
+          "amplitude": [
+            1
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "modulator-tuning",
+        "type": "multiply",
+        "parent": "unit",
+        "name": "modulator-tuning",
+        "parameters": {
+          "b": [
+            2
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "index",
+        "type": "gain",
+        "parent": "unit",
+        "name": "index",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-bite",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Bite · phase cycles",
+        "parameters": {
+          "default": [
+            0.34
+          ]
+        },
+        "data": {
+          "port": "bite",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.8,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "touch",
+        "type": "gain",
+        "parent": "unit",
+        "name": "touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "phase",
+        "type": "multiply",
+        "parent": "unit",
+        "name": "phase",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "carrier",
+        "type": "oscillator.phase",
+        "parent": "unit",
+        "name": "carrier",
+        "parameters": {
+          "amplitude": [
+            0.42
+          ],
+          "feedback": [
+            0.035
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "sweep",
+        "type": "gain",
+        "parent": "unit",
+        "name": "sweep",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-sweep",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Filter punch · Hz",
+        "parameters": {
+          "default": [
+            1800
+          ]
+        },
+        "data": {
+          "port": "sweep",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 6500,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "filter-touch",
+        "type": "gain",
+        "parent": "unit",
+        "name": "filter-touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "filter",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "filter",
+        "parameters": {
+          "q": [
+            0.85
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "control-cutoff",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Cutoff · Hz",
+        "parameters": {
+          "default": [
+            700
+          ]
+        },
+        "data": {
+          "port": "cutoff",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 80,
+                "max": 4000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "env",
+        "type": "adsr.curved",
+        "parent": "unit",
+        "name": "env",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.19
+          ],
+          "sustain": [
+            0.2
+          ],
+          "release": [
+            0.055
+          ],
+          "decayCurve": [
+            -0.65
+          ],
+          "releaseCurve": [
+            -0.7
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-decay",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Pluck · seconds",
+        "parameters": {
+          "default": [
+            0.19
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0.05,
+                "max": 0.7,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-release",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Release · seconds",
+        "parameters": {
+          "default": [
+            0.055
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0.015,
+                "max": 0.22,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "drive",
+        "type": "saturator",
+        "parent": "unit",
+        "name": "drive",
+        "parameters": {
+          "trim": [
+            -6
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-drive",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Drive · dB",
+        "parameters": {
+          "default": [
+            7
+          ]
+        },
+        "data": {
+          "port": "drive",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 18,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dc",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "dc",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "amp",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Envelope level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "velocity",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Note velocity",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "level",
+        "parameters": {
+          "default": [
+            1.1
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "note",
+        "output": "gate",
+        "to": "pluck",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-2",
+        "from": "note",
+        "output": "pitch",
+        "to": "modulator-tuning",
+        "input": "a"
+      },
+      {
+        "id": "wire-3",
+        "from": "modulator-tuning",
+        "output": "out",
+        "to": "modulator",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-4",
+        "from": "pluck",
+        "output": "out",
+        "to": "index",
+        "input": "in"
+      },
+      {
+        "id": "wire-5",
+        "from": "control-bite",
+        "output": "out",
+        "to": "index",
+        "input": "gain"
+      },
+      {
+        "id": "wire-6",
+        "from": "index",
+        "output": "out",
+        "to": "touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-7",
+        "from": "note",
+        "output": "velocity",
+        "to": "touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-8",
+        "from": "modulator",
+        "output": "out",
+        "to": "phase",
+        "input": "a"
+      },
+      {
+        "id": "wire-9",
+        "from": "touch",
+        "output": "out",
+        "to": "phase",
+        "input": "b"
+      },
+      {
+        "id": "wire-10",
+        "from": "note",
+        "output": "pitch",
+        "to": "carrier",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-11",
+        "from": "phase",
+        "output": "out",
+        "to": "carrier",
+        "input": "phase"
+      },
+      {
+        "id": "wire-12",
+        "from": "pluck",
+        "output": "out",
+        "to": "sweep",
+        "input": "in"
+      },
+      {
+        "id": "wire-13",
+        "from": "control-sweep",
+        "output": "out",
+        "to": "sweep",
+        "input": "gain"
+      },
+      {
+        "id": "wire-14",
+        "from": "sweep",
+        "output": "out",
+        "to": "filter-touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-15",
+        "from": "note",
+        "output": "velocity",
+        "to": "filter-touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-16",
+        "from": "carrier",
+        "output": "out",
+        "to": "filter",
+        "input": "in"
+      },
+      {
+        "id": "wire-17",
+        "from": "filter-touch",
+        "output": "out",
+        "to": "filter",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-18",
+        "from": "control-cutoff",
+        "output": "out",
+        "to": "filter",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-19",
+        "from": "note",
+        "output": "gate",
+        "to": "env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-20",
+        "from": "control-decay",
+        "output": "out",
+        "to": "env",
+        "input": "decay"
+      },
+      {
+        "id": "wire-21",
+        "from": "control-decay",
+        "output": "out",
+        "to": "pluck",
+        "input": "decay"
+      },
+      {
+        "id": "wire-22",
+        "from": "control-release",
+        "output": "out",
+        "to": "env",
+        "input": "release"
+      },
+      {
+        "id": "wire-23",
+        "from": "filter",
+        "output": "out",
+        "to": "drive",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "control-drive",
+        "output": "out",
+        "to": "drive",
+        "input": "drive"
+      },
+      {
+        "id": "wire-25",
+        "from": "drive",
+        "output": "out",
+        "to": "dc",
+        "input": "in"
+      },
+      {
+        "id": "wire-26",
+        "from": "dc",
+        "output": "out",
+        "to": "amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "env",
+        "output": "out",
+        "to": "amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-28",
+        "from": "amp",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-29",
+        "from": "note",
+        "output": "velocity",
+        "to": "velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-30",
+        "from": "velocity",
+        "output": "out",
+        "to": "level",
+        "input": "in"
+      },
+      {
+        "id": "wire-31",
+        "from": "control-level",
+        "output": "out",
+        "to": "level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-32",
+        "from": "level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

@@ -1,0 +1,531 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.miami-open-circuit",
+  "revision": "1",
+  "title": "Miami · Open circuit hat",
+  "description": "Six inharmonic pulse oscillators and a little white noise make a bright metallic hat. Short MIDI notes leave the complete one-shot tail. Decay is seconds; cutoff is Hz. Open and closed presets are independent voices, without cross-preset choking.",
+  "tags": [
+    "instrument",
+    "miami-pressure",
+    "electro",
+    "percussion",
+    "hat",
+    "808"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "instrument": 1,
+      "note": 1,
+      "add": 1,
+      "pulse": 1,
+      "noise": 1,
+      "filter.svf": 1,
+      "group.input": 1,
+      "envelope.percussive": 1,
+      "gain": 1,
+      "group.output": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "instrument",
+        "parent": "",
+        "name": "Miami · Open circuit hat",
+        "parameters": {},
+        "data": {
+          "voices": 3,
+          "pitchBendRange": 0
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "cutoff": {
+                "min": 3500,
+                "max": 11000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "decay": {
+                "min": 0.025,
+                "max": 1,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "parent": "unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-sum",
+        "type": "add",
+        "parent": "unit",
+        "name": "metal-sum",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-0",
+        "type": "pulse",
+        "parent": "unit",
+        "name": "metal-0",
+        "parameters": {
+          "frequency": [
+            205.3
+          ],
+          "amplitude": [
+            0.085
+          ],
+          "width": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-1",
+        "type": "pulse",
+        "parent": "unit",
+        "name": "metal-1",
+        "parameters": {
+          "frequency": [
+            304.4
+          ],
+          "amplitude": [
+            0.085
+          ],
+          "width": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-2",
+        "type": "pulse",
+        "parent": "unit",
+        "name": "metal-2",
+        "parameters": {
+          "frequency": [
+            369.6
+          ],
+          "amplitude": [
+            0.085
+          ],
+          "width": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-3",
+        "type": "pulse",
+        "parent": "unit",
+        "name": "metal-3",
+        "parameters": {
+          "frequency": [
+            522.7
+          ],
+          "amplitude": [
+            0.085
+          ],
+          "width": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-4",
+        "type": "pulse",
+        "parent": "unit",
+        "name": "metal-4",
+        "parameters": {
+          "frequency": [
+            540
+          ],
+          "amplitude": [
+            0.085
+          ],
+          "width": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "metal-5",
+        "type": "pulse",
+        "parent": "unit",
+        "name": "metal-5",
+        "parameters": {
+          "frequency": [
+            800
+          ],
+          "amplitude": [
+            0.085
+          ],
+          "width": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "air",
+        "type": "noise",
+        "parent": "unit",
+        "name": "air",
+        "parameters": {
+          "amplitude": [
+            0.16
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "highpass",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "highpass",
+        "parameters": {
+          "q": [
+            0.8
+          ]
+        },
+        "data": {
+          "mode": "highpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "control-cutoff",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Brightness · Hz",
+        "parameters": {
+          "default": [
+            5900
+          ]
+        },
+        "data": {
+          "port": "cutoff",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 3500,
+                "max": 11000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "lowpass",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "lowpass",
+        "parameters": {
+          "cutoff": [
+            12500
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "env",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "env",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.38
+          ],
+          "decayCurve": [
+            -0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-decay",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tail · seconds",
+        "parameters": {
+          "default": [
+            0.38
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.025,
+                "max": 1,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "amp",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Envelope level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "velocity",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Note velocity",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "level",
+        "parameters": {
+          "default": [
+            0.85
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "metal-0",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-2",
+        "from": "metal-1",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-3",
+        "from": "metal-2",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-4",
+        "from": "metal-3",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-5",
+        "from": "metal-4",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-6",
+        "from": "metal-5",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-7",
+        "from": "air",
+        "output": "out",
+        "to": "metal-sum",
+        "input": "b"
+      },
+      {
+        "id": "wire-8",
+        "from": "metal-sum",
+        "output": "out",
+        "to": "highpass",
+        "input": "in"
+      },
+      {
+        "id": "wire-9",
+        "from": "control-cutoff",
+        "output": "out",
+        "to": "highpass",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-10",
+        "from": "highpass",
+        "output": "out",
+        "to": "lowpass",
+        "input": "in"
+      },
+      {
+        "id": "wire-11",
+        "from": "note",
+        "output": "gate",
+        "to": "env",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-12",
+        "from": "control-decay",
+        "output": "out",
+        "to": "env",
+        "input": "decay"
+      },
+      {
+        "id": "wire-13",
+        "from": "lowpass",
+        "output": "out",
+        "to": "amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-14",
+        "from": "env",
+        "output": "out",
+        "to": "amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-15",
+        "from": "amp",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-16",
+        "from": "note",
+        "output": "velocity",
+        "to": "velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-17",
+        "from": "velocity",
+        "output": "out",
+        "to": "level",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "control-level",
+        "output": "out",
+        "to": "level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-19",
+        "from": "level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

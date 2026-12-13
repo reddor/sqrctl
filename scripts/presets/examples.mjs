@@ -1,10 +1,10 @@
 import { library, key, values } from './builder.mjs';
 
 // Pattern banks make the demonstrations usable in both Live and Arrange.
-function bank(notes, length = 16, name = 'Pattern') {
+export function bank(notes, length = 16, name = 'Pattern') {
   return { patterns: [{ id: 'a', name, length, loop: true, notes }], slots: ['a'], clips: [{ id: 'clip-a', pattern: 'a', beat: 0, length, loop: false }] };
 }
-function patch(title, description, bpm = 112) {
+export function patch(title, description, bpm = 112) {
   const operations = [{ op: 'document.data', data: { title, description } }, { op: 'parameter.set', nodeId: 'master', portId: 'bpm', values: [bpm] }];
   const add = (id, type, data = {}, parameters = {}, name = id, position) => {
     operations.push({ op: 'node.create', id, type, name, data, parameters: Object.fromEntries(Object.entries(parameters).map(([k, v]) => [k, values(v)])), metadata: position ? { [key]: { position } } : {} }); return id;
@@ -26,7 +26,7 @@ function patch(title, description, bpm = 112) {
 }
 // Saved documents replace the current patch in the editor. Construction batches
 // would merge instead, leaving old audio playing or colliding with local IDs.
-function snapshot(operations) {
+export function snapshot(operations) {
   const node = (id, type, parent, position) => ({ id, type, parent, name: id, parameters: {}, data: {}, metadata: position ? { [key]: { position } } : {} });
   const nodes = [node('root', 'group', ''), node('master', 'master', 'root', [2540, 80]), node('mixer-sum', 'mixer.sum', 'root', [2540, 420])];
   const connections = [{ id: 'mixer-master', from: 'mixer-sum', output: 'out', to: 'master', input: 'audio' }];

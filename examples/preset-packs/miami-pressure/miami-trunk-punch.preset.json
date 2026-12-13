@@ -1,0 +1,610 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.miami-trunk-punch",
+  "revision": "1",
+  "title": "Miami · Trunk punch",
+  "description": "Short, hard electro kick with a steeper pitch drop and sharp transient. One-shot tail ignores note-off. Tune in Hz; decay and drop in seconds. Built for busy syncopated patterns.",
+  "tags": [
+    "instrument",
+    "miami-pressure",
+    "electro",
+    "percussion",
+    "kick",
+    "808"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "instrument": 1,
+      "note": 1,
+      "envelope.percussive": 1,
+      "group.input": 1,
+      "gain": 1,
+      "oscillator": 1,
+      "exciter.burst": 1,
+      "add": 1,
+      "saturator": 1,
+      "dc.block": 1,
+      "group.output": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "instrument",
+        "parent": "",
+        "name": "Miami · Trunk punch",
+        "parameters": {},
+        "data": {
+          "voices": 2,
+          "pitchBendRange": 0
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "decay": {
+                "min": 0.12,
+                "max": 3,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "drop": {
+                "min": 0.008,
+                "max": 0.12,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "sweep": {
+                "min": 20,
+                "max": 400,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "tune": {
+                "min": 28,
+                "max": 85,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "click": {
+                "min": 0,
+                "max": 0.2,
+                "step": "any",
+                "scale": "linear"
+              },
+              "drive": {
+                "min": 0,
+                "max": 18,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "parent": "unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "env",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "env",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.36
+          ],
+          "decayCurve": [
+            -0.6
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-decay",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Boom · seconds",
+        "parameters": {
+          "default": [
+            0.36
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0.12,
+                "max": 3,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "pitch-env",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "pitch-env",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.032
+          ],
+          "decayCurve": [
+            -0.8
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-drop",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Pitch drop · seconds",
+        "parameters": {
+          "default": [
+            0.032
+          ]
+        },
+        "data": {
+          "port": "drop",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.008,
+                "max": 0.12,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "sweep",
+        "type": "gain",
+        "parent": "unit",
+        "name": "sweep",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-sweep",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Punch · Hz",
+        "parameters": {
+          "default": [
+            215
+          ]
+        },
+        "data": {
+          "port": "sweep",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 20,
+                "max": 400,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "body",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "body",
+        "parameters": {
+          "amplitude": [
+            0.46
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "control-tune",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tune · Hz",
+        "parameters": {
+          "default": [
+            52
+          ]
+        },
+        "data": {
+          "port": "tune",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 28,
+                "max": 85,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "body-amp",
+        "type": "gain",
+        "parent": "unit",
+        "name": "body-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "click",
+        "type": "exciter.burst",
+        "parent": "unit",
+        "name": "click",
+        "parameters": {
+          "duration": [
+            0.0025
+          ],
+          "brightness": [
+            0.85
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-click",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Click",
+        "parameters": {
+          "default": [
+            0.12
+          ]
+        },
+        "data": {
+          "port": "click",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.2,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "sum",
+        "type": "add",
+        "parent": "unit",
+        "name": "sum",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "drive",
+        "type": "saturator",
+        "parent": "unit",
+        "name": "drive",
+        "parameters": {
+          "trim": [
+            -7
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-drive",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Drive · dB",
+        "parameters": {
+          "default": [
+            12
+          ]
+        },
+        "data": {
+          "port": "drive",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 18,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dc",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "dc",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "velocity",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Note velocity",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "level",
+        "parameters": {
+          "default": [
+            0.8
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "note",
+        "output": "gate",
+        "to": "env",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-2",
+        "from": "control-decay",
+        "output": "out",
+        "to": "env",
+        "input": "decay"
+      },
+      {
+        "id": "wire-3",
+        "from": "note",
+        "output": "gate",
+        "to": "pitch-env",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-4",
+        "from": "control-drop",
+        "output": "out",
+        "to": "pitch-env",
+        "input": "decay"
+      },
+      {
+        "id": "wire-5",
+        "from": "pitch-env",
+        "output": "out",
+        "to": "sweep",
+        "input": "in"
+      },
+      {
+        "id": "wire-6",
+        "from": "control-sweep",
+        "output": "out",
+        "to": "sweep",
+        "input": "gain"
+      },
+      {
+        "id": "wire-7",
+        "from": "control-tune",
+        "output": "out",
+        "to": "body",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-8",
+        "from": "sweep",
+        "output": "out",
+        "to": "body",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-9",
+        "from": "body",
+        "output": "out",
+        "to": "body-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-10",
+        "from": "env",
+        "output": "out",
+        "to": "body-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-11",
+        "from": "note",
+        "output": "gate",
+        "to": "click",
+        "input": "gate"
+      },
+      {
+        "id": "wire-12",
+        "from": "control-click",
+        "output": "out",
+        "to": "click",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-13",
+        "from": "body-amp",
+        "output": "out",
+        "to": "sum",
+        "input": "a"
+      },
+      {
+        "id": "wire-14",
+        "from": "click",
+        "output": "out",
+        "to": "sum",
+        "input": "b"
+      },
+      {
+        "id": "wire-15",
+        "from": "sum",
+        "output": "out",
+        "to": "drive",
+        "input": "in"
+      },
+      {
+        "id": "wire-16",
+        "from": "control-drive",
+        "output": "out",
+        "to": "drive",
+        "input": "drive"
+      },
+      {
+        "id": "wire-17",
+        "from": "drive",
+        "output": "out",
+        "to": "dc",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "dc",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-19",
+        "from": "note",
+        "output": "velocity",
+        "to": "velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-20",
+        "from": "velocity",
+        "output": "out",
+        "to": "level",
+        "input": "in"
+      },
+      {
+        "id": "wire-21",
+        "from": "control-level",
+        "output": "out",
+        "to": "level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-22",
+        "from": "level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

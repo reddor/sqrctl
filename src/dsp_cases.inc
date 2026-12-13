@@ -63,12 +63,20 @@ each([&](uint32_t j) {
 break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_sine) || defined(SQR_KERNEL_saw) || defined(SQR_KERNEL_pulse)
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_sine)
 case Kernel::sine:
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_saw)
 case Kernel::saw:
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_pulse)
 case Kernel::pulse:
+#endif
 each([&](uint32_t j) {
     const float increment = std::clamp(in[0][j], -sr * 0.49f, sr * 0.49f) / sr;
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_saw) || defined(SQR_KERNEL_pulse)
     const float phase = float(s.phase), dt = std::abs(increment);
+#endif
     float value;
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_sine)
     if (op.kernel == Kernel::sine) {
@@ -78,15 +86,22 @@ each([&](uint32_t j) {
         value = sine_table[index] + (sine_table[index + 1] - sine_table[index]) * frac;
     } else
 #endif
-        if (op.kernel == Kernel::saw) {
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_saw)
+    if (op.kernel == Kernel::saw) {
         value = float(2 * s.phase - 1) - poly_blep(phase, dt);
-    } else {
+    } else
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_pulse)
+    {
         const float width = std::clamp(in[2][j], 0.01f, 0.99f);
         float edge = phase - width;
         if (edge < 0)
             edge += 1;
         value = (phase < width ? 1.0f : -1.0f) + poly_blep(phase, dt) - poly_blep(edge, dt);
     }
+#else
+        return 0.f;
+#endif
     s.phase += increment;
     s.phase -= std::floor(s.phase);
     return value * in[1][j];

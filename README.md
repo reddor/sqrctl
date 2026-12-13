@@ -12,6 +12,10 @@ For something darker, [Blackwater Array](examples/blackwater-array.md) is a
 distorted Reese/FM bass and a deep mono sub. Open `examples/blackwater-array.json`,
 or run `node scripts/generate-blackwater-array.mjs --render` for the 3:05 WAV.
 
+[Race Condition](examples/race-condition.md) is a 3:16 cinematic electronic score
+with interlocking clocks, a five-note signal and a double-time showdown. Open
+`examples/race-condition.json` or run `node scripts/generate-race-condition.mjs --render`.
+
 For warm electric piano, [Amber Hour](examples/amber-hour.md) is a 3:03 soul/jazz
 track at 88 BPM, built around the new **Amber suitcase** preset: touch-sensitive
 tine synthesis, preamp/cabinet colour, compression, stereo tremolo, chorus and
@@ -22,6 +26,12 @@ For something deliberately uneventful, [Mezzanine](examples/mezzanine.md) is a
 2:39 elevator bossa at 112 BPM: soft flute, nylon-style plucks, warm piano and
 polite percussion in C major. Open `examples/mezzanine.json`, or render with
 `node scripts/generate-mezzanine.mjs --render`.
+
+For heavy Miami bass and b-boy electro, [Miami Pressure / B-Boy Voltage](examples/electro-packs.md)
+adds twelve factory presets: booming 808s, snare, clap, cowbell, metallic hats,
+two punchy basses, robot vowels and a laser. Open `examples/miami-pressure.json`
+or `examples/bboy-voltage.json` for editable eight-bar grooves, or run
+`node scripts/render-electro.mjs` for stereo WAV previews.
 
 The [tiny track exporter](docs/tiny-export.md) generates a self-contained,
 size-focused player with only `song_init` and `song_render`. It supports native

@@ -1,0 +1,618 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.miami-block-clap",
+  "revision": "1",
+  "title": "Miami · Block clap",
+  "description": "Three tightly spaced noise cracks followed by a sandy tail. One-shot envelopes make short MIDI triggers work. Spread is seconds between claps; tail is seconds. Dry and centered for layering with Concrete snare.",
+  "tags": [
+    "instrument",
+    "miami-pressure",
+    "electro",
+    "percussion",
+    "clap"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "instrument": 1,
+      "note": 1,
+      "noise": 1,
+      "filter.svf": 1,
+      "group.input": 1,
+      "delay": 1,
+      "envelope.percussive": 1,
+      "gain": 1,
+      "saturator": 1,
+      "dc.block": 1,
+      "group.output": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "instrument",
+        "parent": "",
+        "name": "Miami · Block clap",
+        "parameters": {},
+        "data": {
+          "voices": 3,
+          "pitchBendRange": 0
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "tone": {
+                "min": 700,
+                "max": 4000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "spread": {
+                "min": 0.006,
+                "max": 0.024,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "tail": {
+                "min": 0.06,
+                "max": 0.4,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "drive": {
+                "min": 0,
+                "max": 18,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "parent": "unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "noise",
+        "type": "noise",
+        "parent": "unit",
+        "name": "noise",
+        "parameters": {
+          "amplitude": [
+            0.65
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "band",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "band",
+        "parameters": {
+          "q": [
+            0.8
+          ]
+        },
+        "data": {
+          "mode": "bandpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "control-tone",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Clap band · Hz",
+        "parameters": {
+          "default": [
+            1600
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 700,
+                "max": 4000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "echo-one",
+        "type": "delay",
+        "parent": "unit",
+        "name": "echo-one",
+        "parameters": {
+          "feedback": [
+            0
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "echo-two",
+        "type": "delay",
+        "parent": "unit",
+        "name": "echo-two",
+        "parameters": {
+          "feedback": [
+            0
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-spread",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Flam spacing · seconds",
+        "parameters": {
+          "default": [
+            0.011
+          ]
+        },
+        "data": {
+          "port": "spread",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.006,
+                "max": 0.024,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "crack-a",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "crack-a",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.012
+          ],
+          "decayCurve": [
+            -0.75
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "crack-b",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "crack-b",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.012
+          ],
+          "decayCurve": [
+            -0.75
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "crack-c",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "crack-c",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.012
+          ],
+          "decayCurve": [
+            -0.75
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "tail",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "tail",
+        "parameters": {
+          "attack": [
+            0.0005
+          ],
+          "decay": [
+            0.18
+          ],
+          "decayCurve": [
+            -0.35
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-tail",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tail · seconds",
+        "parameters": {
+          "default": [
+            0.18
+          ]
+        },
+        "data": {
+          "port": "tail",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0.06,
+                "max": 0.4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "tail-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "tail-level",
+        "parameters": {
+          "gain": [
+            0.42
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "clap-amp",
+        "type": "gain",
+        "parent": "unit",
+        "name": "clap-amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "drive",
+        "type": "saturator",
+        "parent": "unit",
+        "name": "drive",
+        "parameters": {
+          "trim": [
+            -7
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-drive",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Drive · dB",
+        "parameters": {
+          "default": [
+            7
+          ]
+        },
+        "data": {
+          "port": "drive",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 18,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dc",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "dc",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "velocity",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Note velocity",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "level",
+        "parameters": {
+          "default": [
+            1.1
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "noise",
+        "output": "out",
+        "to": "band",
+        "input": "in"
+      },
+      {
+        "id": "wire-2",
+        "from": "control-tone",
+        "output": "out",
+        "to": "band",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-3",
+        "from": "note",
+        "output": "gate",
+        "to": "echo-one",
+        "input": "in"
+      },
+      {
+        "id": "wire-4",
+        "from": "echo-one",
+        "output": "out",
+        "to": "echo-two",
+        "input": "in"
+      },
+      {
+        "id": "wire-5",
+        "from": "control-spread",
+        "output": "out",
+        "to": "echo-one",
+        "input": "seconds"
+      },
+      {
+        "id": "wire-6",
+        "from": "control-spread",
+        "output": "out",
+        "to": "echo-two",
+        "input": "seconds"
+      },
+      {
+        "id": "wire-7",
+        "from": "note",
+        "output": "gate",
+        "to": "crack-a",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-8",
+        "from": "echo-one",
+        "output": "out",
+        "to": "crack-b",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-9",
+        "from": "echo-two",
+        "output": "out",
+        "to": "crack-c",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-10",
+        "from": "echo-two",
+        "output": "out",
+        "to": "tail",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-11",
+        "from": "control-tail",
+        "output": "out",
+        "to": "tail",
+        "input": "decay"
+      },
+      {
+        "id": "wire-12",
+        "from": "tail",
+        "output": "out",
+        "to": "tail-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-13",
+        "from": "band",
+        "output": "out",
+        "to": "clap-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-14",
+        "from": "crack-a",
+        "output": "out",
+        "to": "clap-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-15",
+        "from": "crack-b",
+        "output": "out",
+        "to": "clap-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-16",
+        "from": "crack-c",
+        "output": "out",
+        "to": "clap-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-17",
+        "from": "tail-level",
+        "output": "out",
+        "to": "clap-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-18",
+        "from": "clap-amp",
+        "output": "out",
+        "to": "drive",
+        "input": "in"
+      },
+      {
+        "id": "wire-19",
+        "from": "control-drive",
+        "output": "out",
+        "to": "drive",
+        "input": "drive"
+      },
+      {
+        "id": "wire-20",
+        "from": "drive",
+        "output": "out",
+        "to": "dc",
+        "input": "in"
+      },
+      {
+        "id": "wire-21",
+        "from": "dc",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-22",
+        "from": "note",
+        "output": "velocity",
+        "to": "velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-23",
+        "from": "velocity",
+        "output": "out",
+        "to": "level",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "control-level",
+        "output": "out",
+        "to": "level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-25",
+        "from": "level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

@@ -157,12 +157,45 @@ messages; live MIDI routes into processors are rejected, just like live routes
 into instruments. Instruments retain their pitch bend range setting, but the
 current authored note sources do not emit pitch wheel messages.
 
-The initial pass conservatively keeps the compiled DSP topology and authored
-voice counts. It does not yet perform full dead-code elimination, per-kernel
-state layout packing, delay-capacity reduction or repeated-note-pattern
-compression. This preserves state and random note-age behavior while providing
-a small runtime. Those are follow-up size opportunities, rather than reasons
-to add more CPU-oriented runtime machinery.
+## Compressed size
+
+The exporter preserves the compiled topology and authored voice counts. Each
+DSP input uses a backward distance within its program, so copies of a subgraph
+can share the same byte sequence. The player decodes the indices once at startup.
+
+Note IDs are local to an instrument. Overlapping uses of the same identity keep
+one ID until the last matching release, even if a voice was stolen. The encoder
+then reuses the lowest free ID. Short arrangements combine the ID, instrument
+and gate in one integer and store frame deltas in playback order.
+
+For at least 2,048 routed events across a plan with multiple instruments, each
+instrument gets separate streams for frame deltas, ID/gate pairs, pitches and
+velocities. A global stream of instrument indices preserves the original
+same-frame ordering and random seeds. These streams can take more bytes before
+compression. Compare the compressed **whole player** including the decoder.
+
+For curves with at least 64 points, the exporter stores one beat interval when
+multiplying it by each point index reproduces every timestamp bit for bit.
+Other curves retain their original double-precision timestamps. The player
+omits unused modes such as automation banks and delay storage initialization.
+The source download also omits unused individually guarded DSP cases.
+
+### Whole-module comparison, 2026-12-13
+
+Both builds used 48 kHz, Clang 22 wasm32, `-Oz -flto` and
+`scripts/build-tiny-wasm.mjs` with Node 26.4.0. The baseline was `d9fcf1e`.
+The first two examples use 32 seconds. The others use their authored
+`data.durationSeconds`. Sizes are bytes after compression. Each pair of
+modules produced identical stereo float32 output for the full duration.
+
+| Example | Brotli before | Brotli after | gzip before | gzip after |
+|---|---:|---:|---:|---:|
+| Basic | 1,449 | 1,130 | 1,555 | 1,181 |
+| Eight instruments (`track.json`) | 6,575 | 4,590 | 8,571 | 5,005 |
+| Amber Hour | 16,502 | 9,369 | 21,559 | 10,373 |
+| Mezzanine | 16,725 | 7,681 | 23,860 | 8,499 |
+| Afterimage | 19,485 | 9,442 | 26,330 | 10,488 |
+| Blackwater Array | 26,381 | 11,397 | 35,781 | 12,924 |
 
 ## Validation and measurements
 
@@ -176,7 +209,9 @@ With `SQRCTL_WASM_CLANG` configured, this also builds the minimal modules, audit
 their imports/exports, and compares their output. Fixtures cover the basic
 patch, full eight-instrument track, feedback delay, factory showcase, automation
 banks with gaps/offsets, overlapping notes and voice stealing, and a broader
-effects/mixer graph. A MIDI fixture adds all four processor types, all arpeggiator
+effects/mixer graph. The packed fixture exercises multi-byte note tags,
+same-frame events across two instruments, and regular and irregular curves
+in the same player. A MIDI fixture adds all four processor types, all arpeggiator
 directions, group ports, signal modulation, converter-driven generators and
 conversion inside an instrument. They exercise 48 and 44.1 kHz, irregular callback sizes,
 whole-buffer rendering, repeated initialization, zero-frame calls, and silence
