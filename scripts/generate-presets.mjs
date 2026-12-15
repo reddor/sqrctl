@@ -9,6 +9,7 @@ import './presets/wavetables.mjs';
 import './presets/percussion-strings.mjs';
 import './presets/midi.mjs';
 import './presets/electro.mjs';
+import './presets/song-presets.mjs';
 import { examples } from './presets/examples.mjs';
 import { electroExamples } from './presets/electro-examples.mjs';
 import './generate-feedback-delay.mjs';

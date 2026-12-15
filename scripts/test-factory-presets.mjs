@@ -18,6 +18,29 @@ assert.equal(validations.status, 0, validations.stderr || validations.error?.mes
 const responses = validations.stdout.trim().split(/\r?\n/).map(line => JSON.parse(line)).filter(r => r.kind === 'response');
 assert.equal(responses.length, selected.length);
 for (const response of responses) assert.equal(response.ok, true, JSON.stringify(response));
+
+// Each part and effects return should work independently of the song timeline.
+if (!electroOnly) for (const slug of ['race-condition', 'someone-else-is-here', 'night-ferry']) {
+  const song = JSON.parse(fs.readFileSync(path.join(root, `examples/${slug}.json`)));
+  const sources = song.nodes.filter(n => n.type === 'instrument' || n.type === 'mixer.sendto');
+  const pack = selected.filter(p => p.tags.includes(slug));
+  assert.deepEqual(pack.map(p => p.title).sort(), sources.map(n => n.name).sort(), slug);
+  for (const source of sources) {
+    const p = pack.find(p => p.title === source.name);
+    const { nodes } = p.graph;
+    assert(!nodes.some(n => ['sequencer', 'automation', 'master'].includes(n.type) || n.type.startsWith('mixer.')), p.title);
+    const voice = nodes.find(n => n.type === 'instrument');
+    const inputs = nodes.filter(n => n.parent === p.graph.root && n.type === 'group.input');
+    if (source.type === 'instrument') {
+      assert.deepEqual(voice.data, source.data, p.title);
+      assert(voice.id === p.graph.root || inputs.some(n => n.data.port === 'midi' && n.data.kind === 'midi'), p.title);
+      const tables = (list, parent) => list.filter(n => n.parent === parent && n.type === 'oscillator.wavetable').map(n => n.data.frames);
+      assert.deepEqual(tables(nodes, voice.id), tables(song.nodes, source.id), p.title);
+    } else {
+      assert(inputs.some(n => n.data.port === 'mix' && n.parameters.default[0] === 1), p.title);
+    }
+  }
+}
 function insert(p, prefix = '') {
   return [...p.graph.nodes.map(n => ({ op: 'node.create', ...structuredClone(n), id: prefix + n.id, parent: n.parent ? prefix + n.parent : 'root' })),
     ...p.graph.connections.map(e => ({ op: 'connect', ...e, id: prefix + e.id, from: prefix + e.from, to: prefix + e.to }))];
@@ -81,7 +104,7 @@ function render(slug, operations, seconds = 4, audible = true, maxPeak = 1) {
 for (const p of selected) {
   const slug = p.id.replace('sqrctl.', ''), ops = fixture(p);
   const measured = render(slug, ops);
-  if (['wide-pad', 'pwm-strings', 'morph-reed'].includes(slug)) assert(measured.stereoDifference > 1, `${slug}: collapsed stereo image`);
+  if (p.tags.includes('stereo') || ['wide-pad', 'pwm-strings', 'morph-reed'].includes(slug)) assert(measured.stereoDifference > 1, `${slug}: collapsed stereo image`);
   summary.push(measured);
   if (p.graph.nodes.some(n => n.type === 'instrument')) summary.push(render(`${slug}-eight-voices`, fixture(p, true)));
   if (p.tags.includes('percussion') && p.tags.includes('electro')) {

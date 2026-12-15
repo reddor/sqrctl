@@ -7,6 +7,11 @@ For a complete musical demo, open [Afterimage](examples/afterimage.md): an origi
 automation and a full mixer. Load `examples/afterimage.json` in the editor and
 press Play, or run `node scripts/generate-afterimage.mjs --render` for a WAV.
 
+[Night Ferry](examples/night-ferry.md) is a 3:48 deep house track at 120 BPM.
+A four-note piano hook returns on a detuned synth lead over swung percussion
+and sidechained strings. Open `examples/night-ferry.json` or run
+`node scripts/generate-night-ferry.mjs --render`.
+
 For something darker, [Blackwater Array](examples/blackwater-array.md) is a
 174 BPM, 128-bar drum-and-bass song with eerie evolving pads, chopped breaks,
 distorted Reese/FM bass and a deep mono sub. Open `examples/blackwater-array.json`,
@@ -15,6 +20,11 @@ or run `node scripts/generate-blackwater-array.mjs --render` for the 3:05 WAV.
 [Race Condition](examples/race-condition.md) is a 3:16 cinematic electronic score
 with interlocking clocks, a five-note signal and a double-time showdown. Open
 `examples/race-condition.json` or run `node scripts/generate-race-condition.mjs --render`.
+
+[Someone Else Is Here](examples/someone-else-is-here.md) opens with quiet
+arpeggios and builds to a four-on-the-floor pulse of kick drum and filtered
+noise. Open `examples/someone-else-is-here.json` or run
+`node scripts/generate-someone-else-is-here.mjs --render` for the 3:20 score.
 
 For warm electric piano, [Amber Hour](examples/amber-hour.md) is a 3:03 soul/jazz
 track at 88 BPM, built around the new **Amber suitcase** preset: touch-sensitive
@@ -401,7 +411,9 @@ dry ──► add ──► delay ──┬──► wet gain ──► output (
 
 The [audio toolkit and factory library](docs/audio-toolkit.md) adds linked dynamics, anti-aliased shaping, fractional rubberband delays, string synthesis, modulation and stereo reverb. Load `examples/factory-showcase.json` to try a complete arrangement, or insert individual groups from the preset browser.
 
-The refreshed factory library contains 51 presets with explicit control ranges and linear, logarithmic or power slider scales. Start with Starter synth, Level control and Resonant lowpass; try Amber suitcase, PWM strings, Silk phaser and Touch wah for richer sounds. Phase metal, Morph reed, Wooden modes and Struck alloy demonstrate the new sound generators. Spectral drift, Drawbar glass, Vowel current and Prism pluck add procedural wavetables with a harmonic editor and curved ADSR; audition them in the [wavetable showcase](examples/wavetable-showcase.json). Punch kick, Brush snare, Dust shaker, Dispersive wire, Double course and Rosin wash demonstrate one-shot percussion, colored noise and richer strings in the [percussion/string showcase](examples/percussion-strings-showcase.json). The **MIDI** category includes chords, arpeggiation, octave layering, keyboard splitting, CC mapping and signal-to-note conversion. The [MIDI guide](docs/midi.md) links three playable examples that demonstrate these with synths and effects.
+The built-in library contains 126 presets. Search **Presets** for **Race Condition**, **Someone Else Is Here** or **Night Ferry** to find each track’s instruments, percussion and effects. Try **Glass key**, **Anglepoise** or **Pool lights** with a keyboard, then run the audio through **Dotted echo** and lower its mix for a blend of dry sound and repeats.
+
+Start with Starter synth, Level control and Resonant lowpass. Try Amber suitcase, PWM strings, Silk phaser and Touch wah for richer sounds. Phase metal, Morph reed, Wooden modes and Struck alloy demonstrate the new sound generators. Spectral drift, Drawbar glass, Vowel current and Prism pluck add procedural wavetables with a harmonic editor and curved ADSR. Audition them in the [wavetable showcase](examples/wavetable-showcase.json). Punch kick, Brush snare, Dust shaker, Dispersive wire, Double course and Rosin wash demonstrate one-shot percussion, colored noise and richer strings in the [percussion/string showcase](examples/percussion-strings-showcase.json). The **MIDI** category includes chords, arpeggiation, octave layering, keyboard splitting, CC mapping and signal-to-note conversion. The [MIDI guide](docs/midi.md) links three playable examples that demonstrate these with synths and effects.
 
 The compiler follows output dependencies, eliminates group/routing wrappers, expands channels, inserts adds and MIDI fan-in routes, and folds immutable constant math. Mutable parameters remain runtime bindings. Ordinary signal inputs expand cyclically to the widest input; merging/reduction is explicit. The renderer executes operators in blocks of up to 32 samples, splitting at MIDI, parameter and sequencer event boundaries. Signals still support per-sample modulation and irregular host callbacks. Feedback retains a fixed 32-sample delay.
 

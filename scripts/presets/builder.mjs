@@ -9,6 +9,7 @@ export const level = range(0, 2, 'power');
 
 export function preset(id, title, description, tags, instrument = false) {
   const nodes = [], connections = [];
+  const graph = { root: 'unit', nodes, connections };
   const add = (id, type, parameters = {}, data = {}, name = id) => {
     nodes.push({ id, type, parent: id === 'unit' ? '' : 'unit', name,
       parameters: Object.fromEntries(Object.entries(parameters).map(([k, v]) => [k, values(v)])), data, metadata: {} });
@@ -33,13 +34,14 @@ export function preset(id, title, description, tags, instrument = false) {
   const output = (from, port = instrument ? 'audio' : 'out', kind = 'signal', source = 'out') => {
     const id = add(`output-${port}`, 'group.output', {}, { port, kind }, `${port} output`);
     nodes.at(-1).metadata[key] = { portOrder: order++ };
-    wire(from, id, 'in', source);
+    if (from) wire(from, id, 'in', source);
+    return id;
   };
   const finish = (last, port, kind) => {
     if (last) output(last, port, kind);
     const outside = nodes.some(n => ['instrument', 'midi.note', 'midi.arpeggiator'].includes(n.type));
     const p = { format: 'sqrctl.preset', version: 1, id: `sqrctl.${id}`, revision: '2', title, description, tags,
-      assets: [], requirements: { context: outside ? 'outside-instrument' : 'any', nodeTypes: Object.fromEntries(nodes.map(n => [n.type, 1])) }, graph: { root: 'unit', nodes, connections } };
+      assets: [], requirements: { context: outside ? 'outside-instrument' : 'any', nodeTypes: Object.fromEntries(nodes.map(n => [n.type, 1])) }, graph };
     library.push(p); return p;
   };
   const embed = (p, prefix) => {
@@ -49,7 +51,8 @@ export function preset(id, title, description, tags, instrument = false) {
     for (const e of p.graph.connections) wire(prefix + e.from, prefix + e.to, e.input, e.output);
     return prefix + p.graph.root;
   };
-  return { add, wire, input, control, output, finish, embed };
+  // An unfinished graph can be embedded without publishing a second library entry.
+  return { graph, add, wire, input, control, output, finish, embed };
 }
 
 export function envelope(b, settings, exposeSustain = true) {

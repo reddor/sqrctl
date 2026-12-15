@@ -1,6 +1,31 @@
 # Audio toolkit and factory presets
 
-The built-in preset browser includes 63 portable factory presets: basic building blocks, playable instruments, effects and six MIDI processors. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The earlier library retains its IDs and revision 2; the twelve Miami Pressure / B-Boy Voltage presets start at revision 1. Patches already containing earlier copies keep their saved sound.
+The built-in preset browser includes 126 portable factory presets. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The song presets start at revision 1. Existing presets keep their IDs and revisions.
+
+## Sounds from the example tracks
+
+Search **Presets** by track title or tag to find the individual sounds. The names match the instruments and effects in **Patch**.
+
+| Track and search tag | MIDI voices | Delay and reverb sends |
+| --- | --- | --- |
+| [Race Condition](../examples/race-condition.md) · `race-condition` | 20, including Glass key, Cipher, Thread A and Thread B | Turbine hall, 3 + 5 echo, Steel chamber |
+| [Someone Else Is Here](../examples/someone-else-is-here.md) · `someone-else-is-here` | 16, including Anglepoise, Una corda, Steam pipe and Fire door | Lift shaft, Ghost notes, Early reflections |
+| [Night Ferry](../examples/night-ferry.md) · `night-ferry` | 18, including Pool lights, Undercurrent, Keel and Vapour | Drum plate, Dotted echo, Sea mist |
+
+Connect a keyboard or sequencer to `midi` and route `audio` to a mixer channel.
+Each voice keeps its original polyphony. Where the track processes the summed
+voices, open the group to edit the instrument and its shared effects separately.
+The level control leaves headroom for chords. Filter, drive and gain automation
+become controls set to the track’s idle values. Try sweeping cutoff on Headwind
+or Stack overflow over a sustained note. Patterns, pan, buses and sends stay
+in the song.
+
+The nine return effects use `in` and `out` and start fully wet for use on a send.
+For an insert, lower `mix` to bring back the dry signal. Echo times are in
+seconds at the original tempo. Edit the left and right times independently
+when changing tempo.
+
+## Electro packs and factory showcase
 
 [Miami Pressure / B-Boy Voltage](../examples/electro-packs.md) supplies seven
 one-shot drum voices and five electro bass, formant-vocal and FX instruments,
@@ -126,7 +151,7 @@ not allocate. See [measured player sizes](tiny-export.md#wavetables-and-curved-e
 | Dynamics/mastering | Bus compressor, Output limiter, Gentle master |
 | MIDI | Major seventh chord, Two octave arpeggio, Octave layer, Keyboard split, Mod wheel to cutoff, Signal to MIDI |
 
-Synths expose MIDI in and audio out, use eight voices, and respond to note velocity and ±2-semitone pitch bend. Bass and lead combine two oscillators with a velocity-sensitive filter envelope; Wide pad layers detuned stereo saws, PWM strings modulates stereo pulse widths, and the FM voices use pitch-scaled, decaying modulation. Percussion triggers on any note, with two kick voices and four snare/hat voices to control overlapping hits; pitch bend is disabled. Hold drum notes through their decay for a full hit, or shorten the gate to choke them.
+The original synth presets expose MIDI in and audio out, use eight voices, and respond to note velocity and ±2-semitone pitch bend. Bass and lead combine two oscillators with a velocity-sensitive filter envelope. Wide pad layers detuned stereo saws, PWM strings modulates stereo pulse widths, and the FM voices use pitch-scaled, decaying modulation. The original kick, snare and hat presets trigger on any note, with two kick voices and four snare/hat voices to control overlapping hits. Pitch bend is disabled on these drums. Hold drum notes through their decay for a full hit, or shorten the gate to choke them.
 
 Every exposed numeric control has an explicit minimum, maximum, step and slider scale, both on the container and its internal group-input default. Frequency, rate and most timing controls use logarithmic scales; linear amplitude uses power scales; mixes, bipolar values and dB controls use linear scales. These are editor ranges, not clamps on wired modulation. Descriptions specify units. Double-click a group to inspect its construction, change oscillator/filter modes or edit MIDI settings. Stereo echo times and ensemble/PWM rates have independently editable left/right values; modulation delay ranges keep their read heads positive at maximum depth.
 
@@ -146,8 +171,8 @@ Antiderivative shaping reduces aliasing; it is not alias-free processing and doe
 
 ## Regeneration and checks
 
-- `node scripts/generate-presets.mjs` regenerates the library, factory/generator/wavetable/percussion-and-string showcases, two electro packs and grooves, feedback-delay demo and three MIDI examples. Definitions live in `scripts/presets/`; generated JSON is committed.
-- `node scripts/test-factory-presets.mjs --ranges` validates all 63 packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), checks stereo instruments and renders every exposed audio control at both endpoints. It also renders all six showcases, feedback-delay and three MIDI examples. Add `--electro` to focus on the twelve electro voices and two grooves, including short-trigger tail checks. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale; endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
+- `node scripts/generate-presets.mjs` regenerates the library, showcases, electro packs and MIDI examples. The song presets read the three example JSON documents above. After editing a song generator, regenerate its example before rebuilding the library. [The catalog](../scripts/presets/song-catalog.mjs) sets tags, playing tips, output levels and control choices. [The extractor](../scripts/presets/song-presets.mjs) reads the synthesis graphs and effects directly from each track.
+- `node scripts/test-factory-presets.mjs --ranges` validates all 126 packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), compares song voices and wavetable banks with their sources, checks stereo output and renders every exposed audio control at both endpoints. It also renders all six showcases, feedback-delay and three MIDI examples. Add `--electro` to focus on the twelve electro voices and two grooves, including short-trigger tail checks. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale. Endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
 - [Amber Hour](../examples/amber-hour.md) demonstrates the electric-piano collection in a complete 64-bar song. `node scripts/generate-amber-hour.mjs --render` writes its patch, portable suitcase preset and a metered 48 kHz stereo WAV; `node web/scripts/song-browser-test.cjs amber-hour` checks every section in WASM and verifies pattern/clip save-load.
 - `npm --prefix web run test:factory` tests insertion, undo, slider metadata and example playback/save/load using WASM. Pass a native server executable after `--` to test WebSocket mode; `SQRCTL_WEBROOT` overrides the default `build/native/web` bundle.
 - Native/WASM behavior tests cover harmonic synthesis, pitch filtering, frame interpolation, curved envelope timing, fractional timing, pitch bending, callback splitting, dynamics calibration, linked limiting, RMS, DC rejection, anti-aliasing, reverb decay, string tuning and state migration. Render callbacks use preallocated storage throughout.

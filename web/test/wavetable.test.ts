@@ -24,14 +24,22 @@ describe('harmonic banks', () => {
       expect(waveform(frame).every(v => Number.isFinite(v) && Math.abs(v) <= 1)).toBe(true);
     }
   });
-  it('ships four portable voices using the same complete 512-byte bank', () => {
-    const presets = builtins.filter(p => p.tags.includes('wavetable'));
+  it('shares one complete 512-byte bank across the four wavetable showcase voices', () => {
+    const showcase = ['sqrctl.spectral-drift', 'sqrctl.drawbar-glass', 'sqrctl.vowel-current', 'sqrctl.prism-pluck'];
+    const presets = builtins.filter(p => showcase.includes(p.id) && p.tags.includes('wavetable'));
     expect(presets).toHaveLength(4);
     const banks = presets.map(p => harmonicFrames(p.graph.nodes.find(n => n.type === 'oscillator.wavetable')!.data));
     for (let i = 0; i < banks.length; i++) {
       expect(banks[i]).toEqual(banks[0]); expect(banks[i].flat().length * 2).toBe(512);
       expect(presets[i].requirements.nodeTypes).toHaveProperty('adsr.curved', 1);
       expect(JSON.parse(JSON.stringify(presets[i]))).toEqual(presets[i]);
+    }
+  });
+  it('keeps every tagged wavetable voice editable, including custom song banks', () => {
+    for (const p of builtins.filter(p => p.tags.includes('wavetable'))) {
+      const tables = p.graph.nodes.filter(n => n.type === 'oscillator.wavetable');
+      expect(tables.length, p.title).toBeGreaterThan(0);
+      for (const n of tables) expect(harmonicFrames(n.data)).toEqual(n.data.frames);
     }
   });
   it('uses normalized position and bipolar envelope curve sliders', () => {
