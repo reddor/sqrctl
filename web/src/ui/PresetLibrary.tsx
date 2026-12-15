@@ -12,7 +12,7 @@ const saveCopy = (preset: Preset, destination: 'personal' | 'server') => {
   return library.save(preset, destination, previous?.preset.revision);
 };
 
-export function PresetLibrary() {
+export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) => void }) {
   const entries = usePresetLibrary((s) => s.entries), libraryError = usePresetLibrary((s) => s.error);
   const serverName = usePresetLibrary((s) => s.serverName);
   const connected = useEditor((s) => s.connected), supported = useEditor((s) => s.presetsSupported);
@@ -29,7 +29,7 @@ export function PresetLibrary() {
     if (selected) setSelected(entries.find((e) => e.source === selected.source && e.preset.id === selected.preset.id) ?? null);
   }, [entries]); // Preserve selection after a revision is saved.
   const act = async (action: () => Promise<void>) => { setPending(true); setError(null); try { await action(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); } };
-  const insert = (preset: Preset) => { if (doc) void useEditor.getState().insertPreset(preset, defaultAddPosition(doc, parent, types)); };
+  const insert = (preset: Preset) => { if (doc) onInsert(useEditor.getState().insertPreset(preset, defaultAddPosition(doc, parent, types))); };
   const filtered = entries.filter((e) => (source === 'all' || e.source === source) && `${e.preset.title} ${e.preset.description} ${e.preset.tags.join(' ')} ${presetCategory(e.preset)}`.toLowerCase().includes(search.trim().toLowerCase()));
   const categories = ['Instruments', 'Percussion', 'MIDI', 'Delay', 'Reverb', 'Modulation', 'Distortion', 'Dynamics', 'Utilities', 'Effects', 'Groups'];
   const selectedReason = selected && (!connected ? 'Connect to an engine to insert.' : presetError(selected.preset, doc, parent, types, supported));

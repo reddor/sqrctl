@@ -608,13 +608,14 @@ const fixture = { operations: [
     await page.getByLabel('Import preset file').setInputFiles(presetFile);
     await page.getByRole('button', { name: 'Insert Portable test synth', exact: true }).waitFor();
     const beforePresetDrop = (await doc()).nodes.length;
+    const exportedPreset = JSON.parse(await fs.readFile(presetFile, 'utf8'));
     await page.evaluate(() => {
       const transfer = new DataTransfer();
       document.querySelector('.preset-title').dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: transfer }));
       const canvas = document.querySelector('.react-flow'); const bounds = canvas.getBoundingClientRect();
       canvas.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer, clientX: bounds.left + 250, clientY: bounds.top + 160 }));
     });
-    await page.waitForFunction((count) => window.__editor.getState().document.nodes.length === count + 6, beforePresetDrop);
+    await page.waitForFunction((count) => window.__editor.getState().document.nodes.length === count, beforePresetDrop + exportedPreset.graph.nodes.length);
     await page.getByRole('button', { name: /fit view/i }).click();
     await page.screenshot({ path: path.join(webRoot, '../build/editor-presets.png') });
     await assertHealthy();
@@ -625,7 +626,7 @@ const fixture = { operations: [
     await page.getByLabel('Search presets').fill('Portable test synth');
     await page.getByRole('button', { name: 'Insert Portable test synth', exact: true }).waitFor();
     const beforeRevisionImport = await page.evaluate(() => window.__editor.getState().saveDocument());
-    const updatedPreset = JSON.parse(await fs.readFile(presetFile, 'utf8'));
+    const updatedPreset = { ...exportedPreset };
     updatedPreset.revision = 'imported-revision-2'; updatedPreset.title = 'Portable test synth v2';
     await page.getByLabel('Import preset file').setInputFiles({ name: 'updated.sqrpreset.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(updatedPreset)) });
     await page.getByRole('button', { name: 'Insert Portable test synth v2', exact: true }).waitFor();
@@ -634,6 +635,8 @@ const fixture = { operations: [
     checks.push('presets save without patch edits, insert independent instances, undo/redo, export/import, survive library deletion and browser reload');
     await require('./slider-scale-checks.cjs')(page, webRoot);
     checks.push('logarithmic frequency and power volume controls, keyboard steps, stereo isolation and saved curve metadata');
+    await require('./patch-workspace-checks.cjs')(browser, url);
+    checks.push('keyboard node search, framing additions, locating nodes, and narrow-screen library and properties panels');
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ status: 'passed', checks }, null, 2));
   } catch (error) {

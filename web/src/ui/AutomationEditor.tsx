@@ -2,8 +2,9 @@ import { svgPoint, useSvgSize } from './svgPoint';
 import { useId, useRef, useState } from 'react';
 import { clamp, curveValue, moveCurvePoint, snapBeat, type CurvePoint } from '../editor/patterns';
 import { PatternField } from './PatternField';
+import { PreviewMarker } from './PreviewMarker';
 const left = 64, top = 20;
-export function AutomationEditor({ data, change, snap }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number }) {
+export function AutomationEditor({ data, change, snap, previewStart }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; previewStart?: number }) {
   const { ref, width: W, height: H } = useSvgSize(320), right = W - 20, bottom = H - 40;
   const clipId = useId();
   const points = data.points as CurvePoint[], length = Math.max(.001, Number(data.length));
@@ -25,7 +26,7 @@ export function AutomationEditor({ data, change, snap }: { data: Record<string, 
     const values = curveValue(points, beat, data.interpolation !== 'hold'); values[active] = value;
     const next = [...points, { beat, values }].sort((a, b) => a.beat - b.beat); putPoints(next); setSelected(next.findIndex((p) => p.beat === beat));
   };
-  const divisions = Math.min(16, Math.max(1, Math.ceil(length)));
+  const divisions = Math.min(16, Math.max(1, Math.floor((right - left) / 50)), Math.max(1, Math.ceil(length)));
   return <>
     <div className="pattern-tools">
       <label>Output channels<select aria-label="Automation output channels" value={points[0].values.length} onChange={(e) => { const width = Number(e.target.value); putPoints(points.map((p) => ({ ...p, values: Array.from({ length: width }, (_, c) => p.values[c % p.values.length]) }))); setChannel(Math.min(active, width - 1)); }}>{Array.from({ length: 32 }, (_, c) => <option key={c} value={c + 1}>{c === 0 ? 'Mono' : c === 1 ? 'Stereo' : `${c + 1} channels`}</option>)}</select></label>
@@ -48,6 +49,7 @@ export function AutomationEditor({ data, change, snap }: { data: Record<string, 
         {points[0].values.map((_, c) => { let path = `M${x(points[0].beat)} ${y(points[0].values[c])}`; for (const p of points.slice(1)) path += data.interpolation === 'hold' ? ` H${x(p.beat)} V${y(p.values[c])}` : ` L${x(p.beat)} ${y(p.values[c])}`; path += ` H${right}`; return <path key={c} d={path} className="curve-line" opacity={c === active ? 1 : .25} style={{ stroke: c % 2 ? 'var(--midi)' : 'var(--signal)' }} />; })}
         {points.map((p, i) => <circle key={i} data-point={i} cx={x(p.beat)} cy={y(p.values[active])} r={selected === i ? 8 : 6} className={`curve-point${selected === i ? ' active' : ''}`}><title>Point {i + 1}: beat {p.beat}, value {p.values[active]}</title></circle>)}
       </g>
+      <PreviewMarker start={previewStart} length={length} x={x} top={top} bottom={bottom} />
     </svg>
     <p className="pattern-hint">Double-click to add a point · Drag to move · Arrow keys to fine-tune · Delete removes the selected point · Beat zero stays fixed</p>
     <div className="pattern-selection">

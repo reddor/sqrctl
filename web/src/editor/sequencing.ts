@@ -1,6 +1,8 @@
 import type { EngineDocument, EngineNode, Operation } from './types';
 import { patternDraft, type CurvePoint, type PatternNote } from './patterns';
 
+export const BEATS_PER_BAR = 4;
+
 export interface MusicalPattern extends Record<string, unknown> { id: string; name: string; length: number; loop?: boolean; notes?: PatternNote[]; points?: CurvePoint[]; interpolation?: string }
 export interface ArrangementClip { id: string; pattern: string; beat: number; length: number; offset?: number; loop?: boolean; transpose?: number }
 export interface PatternBank extends Record<string, unknown> { patterns: MusicalPattern[]; slots: (string | null)[]; clips: ArrangementClip[]; idle?: number[] }
@@ -28,7 +30,8 @@ export function recordingOperations(document: EngineDocument, take: RecordedTake
     const slot = target.slot ?? (data.slots.indexOf(null) >= 0 ? data.slots.indexOf(null) : data.slots.length);
     if (slot < 0 || slot >= 128 || data.slots[slot]) throw new Error('The recording slot is no longer empty. The take is retained.');
     if (data.patterns.length >= 64) throw new Error('This lane already has 64 patterns. The take is retained.');
-    const length = Math.max(4, Math.ceil(((take.end ?? 0) - (take.start ?? 0)) / 4) * 4);
+    const bars = Math.max(1, Math.ceil(((take.end ?? 0) - (take.start ?? 0)) / BEATS_PER_BAR));
+    const length = bars * BEATS_PER_BAR;
     data.patterns.push({ id: take.id, name: `Recorded ${data.patterns.length + 1}`, length, loop: true, notes: take.notes });
     while (data.slots.length <= slot) data.slots.push(null);
     data.slots[slot] = take.id;

@@ -9,7 +9,7 @@ import { readSongInfo, songInfoFields, type SongInfo } from '../editor/songInfo'
 import packageInfo from '../../package.json';
 import './mainMenu.css';
 
-export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOpenConnect: () => void }) {
+export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: SqrctlConfig; onOpenConnect: () => void; onProjectLoaded: () => void }) {
   const connected = useEditor(s => s.connected), hasDocument = useEditor(s => !!s.document);
   const remote = useEditor(s => s.transportKind === 'ws');
   const editing = useEditor(s => !!s.patternNode);
@@ -48,6 +48,7 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
       useEditor.getState().closePattern();
       useEditor.getState().navigateToGroup('root');
       useEditor.getState().select(null);
+      onProjectLoaded();
     }
   };
   const newProject = () => {
@@ -68,7 +69,9 @@ export function MainMenu({ config, onOpenConnect }: { config: SqrctlConfig; onOp
         ? window.confirm(`Apply operations from “${selected.name}” to ${remote ? 'the shared project for every connected editor' : 'the current project'}?`)
         : confirmReplace(`Open “${selected.name}”?`);
       if (confirmed) await replace(json);
-    } catch (cause) { useEditor.getState().reportError(cause); }
+    } catch (cause) {
+      useEditor.getState().reportError(`Cannot load patch “${selected.name}”. ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
   };
   const download = () => {
     close();

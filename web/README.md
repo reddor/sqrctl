@@ -109,22 +109,37 @@ the same position. External wires survive only when the port ID, direction and
 signal/MIDI type match; other wires are removed. Undo restores the original
 subtree and all its connections.
 
+In **Arrange**, search by pattern or lane name. Press Enter to select the first
+match or use **＋** beside a lane to create a pattern. **Place in next gap**
+finds the first snapped opening at or after the playhead that fits the entire
+pattern. **Place at playhead** uses the next bar boundary, including the current
+one if already on a bar. Select a clip and choose **Edit pattern** to edit its
+source. On small screens, **Patterns** opens the library and **More** reveals
+extra controls. Swipe the timeline to pan or use **Locate** to show the playhead.
+Open **?** beside the bar ruler for timeline shortcuts.
+
 Live fills the workspace with scrollable scene rows and sticky lane controls.
 Channels stay 120 pixels wide; a faint grid continues across unused space, with
 **Add channel** beside the last lane to create another instrument and sequencer.
-Drop a pattern into an empty row to build a scene; more empty rows appear after
-the last occupied scene. Ctrl/Cmd-drag creates an independent duplicate. Scene
-launches stop lanes with empty slots at the same boundary as populated slots;
-an entirely empty scene stops all lanes. Use **×**, **Delete pattern**, or
-Delete/Backspace on the selected pattern to delete it and all its Live slots and
-arrangement clips, including the last pattern in a lane. **Clear slot** removes
-only that placement. Undo restores either edit. **Stop all channels** stops all
+Select a pattern name and choose **Move slot** or **Copy slot**, then pick an
+empty destination. Arrow keys move focus between slots. Press Enter to place
+the pattern or Escape to cancel. You can also drag to move or Ctrl/Cmd-drag to make an
+independent copy. Select **＋** in an empty slot to create or reuse a pattern.
+The channel picker jumps to a lane. Each scene shows how many channels will
+play or stop, and lane headers count down to queued changes. An empty scene
+stops all lanes. **Clear slot** removes only that placement. **Delete pattern…**
+or Delete/Backspace on a selected Live pattern shows the affected slots and
+clips before deletion. Undo restores either edit. **Stop all channels** stops all
 note and automation lanes at the selected launch boundary while keeping the
 transport running; **Return all to arrangement** resumes arrangement playback.
 Transport Stop preserves Live selections and queued launches for resuming.
 Pattern and routing edits also preserve Live state on surviving lanes.
 
-In the piano roll, the mouse wheel or trackpad scrolls the notes and piano keys
+In the piano roll, drag the highlighted window in the overview to scroll
+through the full pattern. The arrows shift the pitch view by one octave and
+the plus and minus buttons zoom in time. During a pattern preview, a green
+line tracks playback independently of the blue paste cursor. Choosing a note
+in **Notes** brings it into view. The mouse wheel or trackpad scrolls the notes and piano keys
 vertically through the full MIDI pitch range. **Shift-scroll** pans through
 time; **Ctrl/Cmd-scroll** zooms the timeline around the pointer. These controls
 only change the view.
@@ -379,8 +394,18 @@ npm run test:insertion # drag nodes/presets into wires, smart ports and undo/red
   to any ancestor; the up button or Alt+Up returns one level. Each level remembers
   its zoom and pan position. If an open group is deleted, navigation returns to
   the nearest surviving ancestor.
-- **Palette** (left): drag a node type onto the canvas, or click to add it to the
-  current group. New group input/output nodes receive unique port IDs.
+- **Node library** on the left supports search by type or category. Press **/**
+  in the patch workspace, type a query such as `midi input`, then use the arrow
+  keys and **Enter** to add a result. **Escape** clears the search. You can also
+  click a type or drag it to an exact position. New group input/output nodes
+  receive unique port IDs.
+- **Finding nodes** works at each level of the patch. Click an empty part of the
+  canvas to see the node list in **Properties**, then choose a node to locate
+  it. **Zoom to selection** frames the selected cards. **Fit view** shows the
+  whole group.
+- **Narrow screens** have **Library** and **Properties** buttons above the
+  canvas. Tap the button again, tap outside the panel or press **Escape** to
+  close it. Drag the background on a touchscreen to pan and pinch to zoom.
 - **Canvas**: drag empty space to box-select; Shift/Ctrl/Cmd-click adds or removes
   nodes from the selection. Space-drag or middle/right-drag pans; scroll zooms.
   Drag a handle to connect. Drag selected nodes to move them together. Moving a

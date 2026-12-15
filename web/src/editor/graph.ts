@@ -116,23 +116,20 @@ export function descendantIds(doc: EngineDocument, groupId: string): string[] {
   return out;
 }
 
-// A sensible drop position for a click-added node: just past the current
-// graph's bounding box, cascading in a loose diagonal grid so repeated adds
-// don't land on top of each other.
+// Stack click-added nodes to the left of the automatic layout. Its columns
+// start at x=0 and can shift when a new source is added. Extending to the
+// right would also push an unpositioned Master farther away on every click.
 export function defaultAddPosition(doc: EngineDocument, parent = 'root', types = new Map<string, NodeTypeDescriptor>()): [number, number] {
   const layout = layoutDocument(doc, types);
-  const siblings = new Set(doc.nodes.filter((n) => n.parent === parent).map((n) => n.id));
-  if (!siblings.size) return [40, 40];
-  let maxX = 0;
-  let maxY = 0;
-  for (const [id, rect] of layout) {
-    if (!siblings.has(id)) continue;
-    maxX = Math.max(maxX, rect.x + rect.width);
-    maxY = Math.max(maxY, rect.y + rect.height);
+  const rects = doc.nodes.filter(n => n.parent === parent).flatMap(n => layout.get(n.id) ?? []);
+  if (!rects.length) return [40, 40];
+  const left = Math.min(0, ...rects.map(r => r.x));
+  const top = Math.min(...rects.map(r => r.y));
+  const columnWidth = NODE_WIDTH + 80;
+  if (left <= -columnWidth) {
+    const column = rects.filter(r => r.x < left + columnWidth);
+    const next = Math.max(...column.map(r => r.y + r.height)) + 48;
+    if (next - top <= 2 * NODE_WIDTH) return [left, next];
   }
-  const count = siblings.size;
-  const step = 34;
-  const col = count % 6;
-  const row = Math.floor(count / 6);
-  return [maxX + 60 + col * step, maxY + 60 + row * 26 + col * 10];
+  return [left - columnWidth, top];
 }

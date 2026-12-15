@@ -23,17 +23,16 @@ export function StatusBar() {
       </span>
 
       {engineStatus && (
-        <span className="pill">
-          rev {engineStatus.revision} · active {engineStatus.activeRevision ?? '—'} · frame{' '}
-          {engineStatus.frame ?? '0'} · dropped {engineStatus.droppedEvents}
+        <span className="pill engine-stats">
+          <span>rev {engineStatus.revision} · active {engineStatus.activeRevision ?? '—'} · frame {engineStatus.frame ?? '0'} · </span>
+          <span className={engineStatus.droppedEvents ? 'has-drops' : undefined}>dropped {engineStatus.droppedEvents}</span>
         </span>
       )}
 
-      {document && <span className="pill">{document.nodes.length} nodes · {document.connections.length} wires</span>}
-      {audio && <span className="pill" style={{ color: 'var(--signal)' }}>audible</span>}
+      {document && <span className="pill patch-counts">{document.nodes.length} nodes · {document.connections.length} {document.connections.length === 1 ? 'wire' : 'wires'}</span>}
+      {audio && <span className="pill output-state">audible</span>}
       {peak !== null && <span className="output-meter" title="Local output peak before muting"><meter aria-label="Output peak" min={0} max={1} high={0.95} value={peak} />{peak >= 1 ? 'Clipping' : peak > 0 ? `${(20 * Math.log10(peak)).toFixed(1)} dB` : 'Silent'}</span>}
-      <span className="spacer" style={{ flex: 1 }} />
-      {lastError && <span className="pill" style={{ color: 'var(--danger)' }}>{lastError}</span>}
+      {lastError && <span className="status-error" role="alert">{lastError}</span>}
     </div>
   );
 }

@@ -25,9 +25,13 @@ module.exports = async ({ page, state, webRoot }) => {
   assert.equal(moved.beat, 3); assert.ok(Math.abs(moved.values[0] - .525) < 1e-6);
   await page.screenshot({ path: path.join(webRoot, '../build/automation-editor.png') });
   await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
+  // Drawing and dragging the point are separate synced gestures.
+  await page.evaluate(() => window.__editor.getState().undo());
+  assert.equal((await state()).document.nodes.find(n => n.id === 'echo-motion').data.points[1].beat, 2);
   await page.evaluate(async () => { await window.__editor.getState().undo(); });
   assert.equal((await state()).document.nodes.find((n) => n.id === 'echo-motion').data.points.length, 3);
-  await page.evaluate(async () => { await window.__editor.getState().redo(); });
+  await page.evaluate(async () => { await window.__editor.getState().redo(); await window.__editor.getState().redo(); });
+  assert.deepEqual((await state()).document.nodes.find(n => n.id === 'echo-motion').data.points[1], moved);
   await page.getByRole('button', { name: /fit view/i }).click();
   await page.screenshot({ path: path.join(webRoot, '../build/pattern-previews.png') });
 

@@ -43,7 +43,7 @@ const fixture = { operations: [
     const bank = id => page.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id).data, id);
     await healthy();
     await require('./bar-sync-checks.cjs')(page);
-    checks.push('Live launch, editor preview and MIDI recording start on full bars; finishing a take replays promptly without another bar wait');
+    checks.push('Live launch, editor preview, MIDI recording and replay after a mid-bar finish all start on bar boundaries');
     if (process.env.SQRCTL_BAR_ONLY) {
       assert.deepEqual(errors, []); await healthy();
       console.log(JSON.stringify({ checks }, null, 2));

@@ -19,6 +19,7 @@ module.exports = async function checkBarSync(page) {
   await page.getByRole('button', { name: 'Launch Bass A on Bass', exact: true }).click();
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.queued?.patternId === 'a');
   assert.equal((await lane()).queued.start, 4);
+  await page.locator('.lane-status[data-state="Queued"]').filter({ hasText: /Launch in \d+ beats?/ }).first().waitFor({ timeout: 1500 });
   assert.notEqual((await lane()).mode, 1);
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.mode === 1);
   atBar((await lane()).start);
@@ -32,6 +33,11 @@ module.exports = async function checkBarSync(page) {
   assert.notEqual((await lane()).mode, 1);
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.patternId === 'b');
   atBar((await lane()).start);
+  // A vertical SVG stroke has a zero-width bounding box in Playwright.
+  const marker = editor.locator('.overview-track .preview-marker');
+  await marker.waitFor({ state: 'attached' });
+  assert.notEqual(await marker.evaluate(el => getComputedStyle(el).stroke), 'none');
+  await page.waitForFunction(path => document.querySelector('.overview-track .preview-marker')?.getAttribute('d') !== path, await marker.getAttribute('d'));
   await editor.getByRole('button', { name: 'Close editor', exact: true }).click();
 
   await seekStopped(1.25);
@@ -54,17 +60,24 @@ module.exports = async function checkBarSync(page) {
   await page.evaluate(() => window.__editor.getState().sendNote('keys', 67, true));
   await page.waitForTimeout(120);
   await page.evaluate(() => window.__editor.getState().sendNote('keys', 67, false));
-  const finishBeat = await page.evaluate(() => window.__editor.getState().engineStatus.beat);
+  // Independently queue a second lane on beat 8. Manual launch preferences
+  // must not shift the recorded loop away from this downbeat.
+  await page.getByRole('button', { name: 'Launch Rise on Filter', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Launch quantization' }).selectOption('0');
   await page.getByRole('button', { name: 'Finish recording in Bass, scene 3', exact: true }).click();
   await page.waitForFunction(() => !window.__editor.getState().sequenceBusy && window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns.length === 3);
   const recorded = await page.evaluate(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.patterns.at(-1));
   assert.deepEqual(recorded.notes.map(n => n.note), [67]);
-  await page.waitForFunction(id => window.__editor.getState().engineStatus?.sequencing?.lanes.seq?.patternId === id, recorded.id);
-  const replay = await lane();
-  assert.equal(replay.mode, 1);
-  assert.equal(replay.queued, undefined);
-  assert.ok(replay.start >= finishBeat && replay.start - finishBeat < 1,
-    `Finishing must replay promptly without another bar wait: finish ${finishBeat}, replay ${replay.start}`);
+  assert.equal(recorded.length, 4);
+  await page.waitForFunction(id => {
+    const lanes = window.__editor.getState().engineStatus?.sequencing?.lanes;
+    return lanes?.seq?.patternId === id && lanes?.motion?.patternId === 'rise';
+  }, recorded.id);
+  const { seq, motion } = await page.evaluate(() => window.__editor.getState().engineStatus.sequencing.lanes);
+  assert.equal(seq.mode, 1);
+  assert.equal(seq.queued, undefined);
+  assert.ok(Math.abs(motion.start - 8) < .0001);
+  assert.equal(seq.start, motion.start, 'The recorded loop must start on the same sample as the other lane');
   assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
 
   await page.evaluate(async saved => { const s = window.__editor.getState(); await s.stop(); await s.loadDocument(saved); await s.seek(0); }, saved);

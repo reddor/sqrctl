@@ -16,7 +16,8 @@ import { mixerControlIsMono, mixerName } from '../editor/mixer';
 
 // Full editor for the selected node: name, signal parameters (per-channel), and
 // the raw `data` block for node types with operator settings.
-export function Properties() {
+export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
+  const group = useEditor(s => s.currentGroup);
   const selected = useEditor((s) => s.selected);
   const selectedConnection = useEditor((s) => s.selectedConnection);
   const selectedIds = useEditor((s) => s.selectedIds);
@@ -47,10 +48,25 @@ export function Properties() {
   }
 
   if (!node) {
+    const siblings = document?.nodes.filter(n => n.parent === group && n.id !== group)
+      .map(item => ({ item, name: item.type.startsWith('mixer.') ? mixerName(document, item) : item.name || item.type }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) ?? [];
     return (
-      <div className="panel properties">
+      <div key="overview" className="panel properties">
         <h3>Properties</h3>
-        <div className="empty">Select a node to edit its parameters, or a connection to inspect its signal.</div>
+        <p className="muted">{siblings.length
+          ? 'Choose a node below to locate it and edit its settings. Select a wire on the canvas to inspect its signal.'
+          : 'Add a node from the library to edit its settings.'}</p>
+        {siblings.length > 0 && <div className="node-directory" role="group" aria-label="Nodes in this group">
+          {siblings.map(({ item, name }) => (
+            <button key={item.id} aria-label={`Locate ${name}`} aria-description={item.type} title={`${name} · ${item.type}`} onClick={() => onLocate(item.id)}>
+              <span className="directory-color" style={{ background: categoryOf(item.type).color }} />
+              <span className="directory-name">{name}</span>
+              <span className="muted">{name === item.type ? categoryOf(item.type).name : item.type}</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+            </button>
+          ))}
+        </div>}
       </div>
     );
   }
@@ -59,7 +75,7 @@ export function Properties() {
 
 
   return (
-    <div className="panel properties">
+    <div key={node.id} className="panel properties">
       <div className="properties-heading"><span className="category-dot" style={{ background: category.color }} /><div><h3>{node.name || node.type}</h3><span className="muted">{node.type}</span></div></div>
 
       {isGroupType(node.type) && <button className="open-group-property" onClick={() => useEditor.getState().navigateToGroup(node.id)}>

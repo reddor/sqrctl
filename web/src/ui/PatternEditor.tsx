@@ -30,6 +30,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
   const read = (current: EngineNode) => bank ? bankFor(current).patterns.find(p => p.id === patternId) ?? bankFor(current).patterns[0] ?? {} : current.data;
   const history = usePatternDraft(() => patternDraft(initialNode.type, read(initialNode)));
   const { data, change: setData } = history;
+  const previewStart = bank && playback?.mode === 1 && playback.patternId === data.id ? playback.start : undefined;
   const [snap, setSnap] = useState(.25), [generation, setGeneration] = useState(0);
   const reset = (current: EngineNode, resetView = false) => { const draft = patternDraft(current.type, read(current)); history.reset(draft); sync.accept(current, draft); if (resetView) setGeneration(n => n + 1); };
   const sync = usePatternSync(node, data, history.gesture, (current, draft) => {
@@ -111,8 +112,8 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
       <div className={`pattern-content${automation ? '' : ' piano-content'}`}>
         {automation ? <fieldset disabled={disabled}>
           <div className="pattern-tools pattern-main-tools">{settings}{snapControl}{previewControl}</div>
-          <AutomationEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} />
-        </fieldset> : <SequencerEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} disabled={disabled} toolbarStart={toolbarStart} toolbarEnd={toolbarEnd} />}
+          <AutomationEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} previewStart={previewStart} />
+        </fieldset> : <SequencerEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} disabled={disabled} toolbarStart={toolbarStart} toolbarEnd={toolbarEnd} previewStart={previewStart} />}
       {stale && dirty && <p role="alert" className="prop-error">Settings changed elsewhere. Your draft is kept here; reload to use the current version.</p>}
       {(error || invalid) && <p role="alert" className="prop-error">{error || invalid}</p>}
       </div>

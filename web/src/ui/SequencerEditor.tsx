@@ -4,6 +4,8 @@ import { clamp, MAX_NOTE_BEAT, noteName, snapBeat, type PatternNote } from '../e
 import { MAX_PATTERN_NOTES, pianoGrid, moveNotes, notesInBox, pasteNotes, resizeNotes, selectedNotes, changeVelocities, quantizeNotes } from '../editor/pianoRoll';
 import { PatternField } from './PatternField';
 import { PatternMenu } from './PatternMenu';
+import { PianoOverview } from './PianoOverview';
+import { PreviewMarker } from './PreviewMarker';
 
 const left = 64, top = 24;
 // An internal note clipboard works between patterns in this editor session.
@@ -11,7 +13,7 @@ let clipboard: PatternNote[] = [];
 type Point = { x: number; y: number; beat: number; pitch: number };
 type Gesture = { kind: 'notes' | 'box' | 'velocity' | 'length' | 'cursor'; cursor: number; length: number; original: PatternNote[]; selection: number[]; anchor: number; origin: Point; at: Point; moved: boolean; resize: boolean; copy: boolean; additive: boolean };
 
-export function SequencerEditor({ data, change, snap, disabled = false, toolbarStart, toolbarEnd }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; disabled?: boolean; toolbarStart?: ReactNode; toolbarEnd?: ReactNode }) {
+export function SequencerEditor({ data, change, snap, disabled = false, toolbarStart, toolbarEnd, previewStart }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; disabled?: boolean; toolbarStart?: ReactNode; toolbarEnd?: ReactNode; previewStart?: number }) {
   const { ref, width: W, height: H } = useSvgSize(460), right = W - 20, bottom = H - 148;
   const clipId = useId();
   const velocityTop = bottom + 36, velocityBottom = H - 16, velocityHeight = velocityBottom - velocityTop;
@@ -19,8 +21,17 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
   const notes = data.notes as PatternNote[], length = Math.max(.015625, Number(data.length));
   const [selection, setSelection] = useState<number[]>(notes.length ? [0] : []);
   const selected = selection.filter(i => !!notes[i]), single = selected.length === 1 ? notes[selected[0]] : undefined;
-  const [start, setStart] = useState(0), [span, setSpan] = useState(Math.min(8, length));
-  const [low, setLow] = useState(Math.max(0, Math.min(103, Math.floor((Math.min(60, ...notes.map(n => n.note)) - 4) / 12) * 12)));
+  const [span, setSpan] = useState(Math.min(8, length));
+  const [start, setStart] = useState(() => {
+    const first = Math.min(...notes.map(n => n.beat));
+    return notes.length && first >= span ? Math.max(0, first - span / 4) : 0;
+  });
+  const [low, setLow] = useState(() => {
+    const min = notes.length ? Math.min(...notes.map(n => n.note)) : 60;
+    const max = notes.length ? Math.max(...notes.map(n => n.note)) : 60;
+    const base = Math.floor((min - 4) / 12) * 12;
+    return clamp(Math.max(base, Math.min(min, max - visiblePitches + 1)), 0, 128 - visiblePitches);
+  });
   const previousPitches = useRef(visiblePitches);
   useEffect(() => {
     const shift = Math.round((previousPitches.current - visiblePitches) / 2);
@@ -118,6 +129,17 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
     setStart(0); setSpan(Math.min(MAX_NOTE_BEAT, Math.max(1, end * 1.06)));
     if (notes.length) setLow(clamp(Math.round((Math.min(...notes.map(n => n.note)) + Math.max(...notes.map(n => n.note)) - visiblePitches + 1) / 2), 0, 128 - visiblePitches));
   };
+  const zoomBy = (factor: number) => {
+    const next = clamp(viewSpan * factor, .25, MAX_NOTE_BEAT);
+    setSpan(next); setStart(clamp(viewStart + (viewSpan - next) / 2, 0, MAX_NOTE_BEAT - next));
+  };
+  const selectNote = (value: string) => {
+    if (!value) { setSelection([]); return; }
+    const index = Number(value), n = notes[index];
+    setSelection([index]);
+    if (n.beat < viewStart || n.beat >= viewStart + viewSpan) setStart(Math.max(0, n.beat - viewSpan / 4));
+    if (n.note < low || n.note > high) setLow(clamp(n.note - Math.floor(visiblePitches / 2), 0, 128 - visiblePitches));
+  };
   // Anchor the grid to musical beats, even when scrolling or zooming starts
   // the viewport between beats. Keep enough space for readable ruler labels.
   const grid = pianoGrid(viewStart, viewSpan, right - left, snap);
@@ -131,7 +153,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
 </fieldset></PatternMenu>
       <PatternMenu label="Note properties" title={<>Notes <small>{selected.length || notes.length}</small></>} wide>    <fieldset disabled={disabled} className="pattern-menu-fields piano-selection">
       <span className="piano-selection-count" role="status" aria-label="Note selection">{selected.length ? `${selected.length} ${selected.length === 1 ? 'note' : 'notes'} selected` : 'No notes selected'}</span>
-      {selected.length <= 1 && <label>Selected note<select aria-label="Selected note" value={selected[0] ?? ''} onChange={e => setSelection(e.target.value === '' ? [] : [Number(e.target.value)])}><option value="">None</option>{notes.map((n, i) => <option key={i} value={i}>{noteName(n.note)} · Beat {Number(n.beat.toPrecision(5))}</option>)}</select></label>}
+      {selected.length <= 1 && <label>Selected note<select aria-label="Selected note" value={selected[0] ?? ''} onChange={e => selectNote(e.target.value)}><option value="">None</option>{notes.map((n, i) => <option key={i} value={i}>{noteName(n.note)} · Beat {Number(n.beat.toPrecision(5))}</option>)}</select></label>}
       {single && <><PatternField label="Note beat" value={single.beat} min={0} max={MAX_NOTE_BEAT - single.duration} onChange={beat => update({ beat })} /><PatternField label="Duration (beats)" value={single.duration} min={.000001} max={MAX_NOTE_BEAT - single.beat} onChange={duration => update({ duration })} /><PatternField label="MIDI note" value={single.note} min={0} max={127} step={1} onChange={pitch => update({ note: pitch })} /><PatternField label="Velocity" value={single.velocity} min={1} max={127} step={1} onChange={velocity => update({ velocity })} /><PatternField label="MIDI channel" value={single.channel + 1} min={1} max={16} step={1} onChange={channel => update({ channel: channel - 1 })} /></>}
       {selected.length > 1 && <><button type="button" onClick={() => moveSelection(0, -12)}>Octave down</button><button type="button" onClick={() => moveSelection(0, 12)}>Octave up</button><PatternField label="Selection velocity" value={Math.round(selectedNotes(notes, selected).reduce((sum, n) => sum + n.velocity, 0) / selected.length)} min={1} max={127} step={1} onChange={velocity => put(notes.map((n, i) => selected.includes(i) ? { ...n, velocity } : n))} /></>}
       <button type="button" disabled={notes.length >= MAX_PATTERN_NOTES} onClick={() => add(viewStart, clamp(60, low, high))}>Add note</button>
@@ -152,6 +174,8 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
       <span className="piano-toolbar-spacer" />
       {toolbarEnd}
     </div>
+    <PianoOverview notes={notes} length={length} start={viewStart} span={viewSpan} low={low} high={high} previewStart={previewStart}
+      pan={setStart} octave={delta => setLow(clamp(low + delta, 0, 128 - visiblePitches))} zoom={zoomBy} />
     <svg ref={ref} className={`pattern-canvas piano-roll${copying ? ' copying' : ''}`} viewBox={`0 0 ${W} ${H}`} role="application" aria-label="Piano roll editor" aria-describedby={`${clipId}-help`} aria-disabled={disabled} tabIndex={0} data-view-start={viewStart} data-view-span={viewSpan} data-low={low} data-high={high} data-cursor={cursor}
       onPointerDown={e => {
         if (disabled || e.button !== 0 || gesture.current) return;
@@ -196,10 +220,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
         }
         if (!modifier && key === 'f') fitView();
         else if (!modifier && key === 'home') setStart(0);
-        else if (!modifier && ['+', '=', '-', '_'].includes(key)) {
-          const next = clamp(viewSpan * (key === '+' || key === '=' ? .5 : 2), .25, MAX_NOTE_BEAT);
-          setSpan(next); setStart(clamp(viewStart + (viewSpan - next) / 2, 0, MAX_NOTE_BEAT - next));
-        }
+        else if (!modifier && ['+', '=', '-', '_'].includes(key)) zoomBy(key === '+' || key === '=' ? .5 : 2);
         else if (key === 'pageup' || key === 'pagedown') {
           if (e.shiftKey) setStart(clamp(viewStart + (key === 'pageup' ? -1 : 1) * viewSpan * .8, 0, MAX_NOTE_BEAT - viewSpan));
           else setLow(clamp(low + (key === 'pageup' ? 12 : -12), 0, 128 - visiblePitches));
@@ -232,6 +253,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
           <rect data-note={i} x={x(n.beat)} y={y(n.note) + 1} width={Math.max(4, n.duration / viewSpan * (right - left))} height={rowHeight - 2} rx={2} className={`piano-note${selected.includes(i) ? ' active' : ''}${n.beat >= length ? ' outside' : ''}`} fillOpacity={.45 + n.velocity / 127 * .55}><title>{noteName(n.note)} · beat {n.beat} · {n.duration} beats · velocity {n.velocity}</title></rect>
           {n.duration / viewSpan * (right - left) > 12 && <rect data-note={i} data-resize="true" x={x(n.beat + n.duration) - 7} y={y(n.note) + 2} width={6} height={rowHeight - 4} className="note-resize" />}
         </g>)}
+        <PreviewMarker start={previewStart} length={length} x={x} top={top} bottom={bottom} />
         {marquee && <rect className="piano-marquee" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} />}
       </g>
       <g className="piano-velocity-lane" role="group" aria-label="Velocity editor">

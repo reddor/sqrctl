@@ -45,7 +45,8 @@ const setRange = (locator, value) => locator.evaluate((input, next) => {
       node('lead', 'mixer.channel', 'lead-group', {}, '', {}, [480, 0]), wire('lead-wire', 'lead-osc', 'lead'),
       node('reverb', 'mixer.sendto', 'root', {}, 'Reverb', {}, [430, 150]),
     ] }));
-    await page.locator('.toolbar input[type=file]').setInputFiles(file);
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByLabel('Open project file').setInputFiles(file);
     const panel = page.getByRole('region', { name: 'Global mixer', exact: true });
     const bass = page.locator('[data-mixer-id="bass"]'), lead = page.locator('[data-mixer-id="lead"]');
     assert.equal(await page.getByRole('button', { name: 'Mixer', exact: true }).getAttribute('aria-expanded'), 'false');

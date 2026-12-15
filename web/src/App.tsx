@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from './editor/store';
 import { useLiveConnections } from './editor/monitor';
-import { GraphEditor } from './ui/GraphEditor';
+import { PatchWorkspace } from './ui/PatchWorkspace';
 import { ErrorBoundary } from './ui/ErrorBoundary';
-import { Palette } from './ui/Palette';
-import { Properties } from './ui/Properties';
 import { Toolbar } from './ui/Toolbar';
 import { StatusBar } from './ui/StatusBar';
 import { ConnectDialog } from './ui/ConnectDialog';
@@ -22,6 +20,7 @@ export function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [editorMixerOpen, setEditorMixerOpen] = useState(false);
+  const [projectKey, setProjectKey] = useState(0);
   const connect = useEditor((s) => s.connect);
   const document = useEditor((s) => s.document);
   const connected = useEditor((s) => s.connected);
@@ -87,7 +86,9 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar config={config} onOpenConnect={() => setDialogOpen(true)} onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen} onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
+        <Toolbar config={config} onOpenConnect={() => setDialogOpen(true)} onProjectLoaded={() => setProjectKey(key => key + 1)}
+          onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen}
+          onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
         {localRecovery && connected && recovery && <div className="recovery-banner" role="status">
           <span>The saved patch from {new Date(recovery.savedAt).toLocaleString()} could not be loaded automatically.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
@@ -97,13 +98,7 @@ export function App() {
       </div>
       <ErrorBoundary><Mixer open={pattern ? editorMixerOpen : mixerOpen} /></ErrorBoundary>
       <div className="workspace-content" hidden={!!pattern}>
-      {workspace === 'patch' ? <div className="body">
-        <Palette />
-        <ErrorBoundary>
-          <GraphEditor />
-        </ErrorBoundary>
-        <Properties />
-      </div> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
+      {workspace === 'patch' ? <PatchWorkspace key={projectKey} /> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       </div>
       {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId + ':' + Array.isArray(pattern.data.patterns)} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
       <StatusBar />

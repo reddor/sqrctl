@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import {
-  ReactFlow, Background, Controls, MiniMap, ReactFlowProvider,
-  useNodesState, useEdgesState, useReactFlow, useNodesInitialized, applyNodeChanges, SelectionMode,
+  ReactFlow, Background, Controls, ControlButton, MiniMap, ReactFlowProvider,
+  useNodesState, useEdgesState, useReactFlow, useNodesInitialized, useStore, applyNodeChanges, SelectionMode,
   type Node, type Edge, type Connection, type NodeChange, type Viewport,
 } from '@xyflow/react';
 import { useEditor } from '../editor/store';
 import { toGraph, isGroupType } from '../editor/graph';
 import { groupingError } from '../editor/actions';
-import { groupPath } from '../editor/navigation';
 import { connectionError } from '../editor/connections';
 import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
@@ -21,16 +20,20 @@ const isEditing = (target: EventTarget | null) => target instanceof HTMLElement 
 const connectionDropId = (target: EventTarget | null) => target instanceof Element ? target.closest('[data-connection-center]')?.getAttribute('data-connection-center') ?? undefined : undefined;
 
 type Menu = { x: number; y: number; position: [number, number]; edgeId?: string; groupId?: string };
+type RevealProps = { reveal: string[]; onRevealed: () => void };
+const frame = { padding: 0.2, maxZoom: 1.25 };
 
-function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: string; initialViewport?: Viewport; onViewportChange: (viewport: Viewport) => void }) {
+function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRevealed }: RevealProps & { groupId: string; initialViewport?: Viewport; onViewportChange: (viewport: Viewport) => void }) {
   const document = useEditor((s) => s.document);
   const types = useEditor((s) => s.types);
   const selectedIds = useEditor((s) => s.selectedIds);
   const hasClipboard = useEditor((s) => s.hasClipboard);
   const connected = useEditor((s) => s.connected);
-  const { screenToFlowPosition, getViewport, fitView } = useReactFlow();
+  const { screenToFlowPosition, getViewport, fitView, getNodesBounds, getNodes, getNode } = useReactFlow();
   const nodesInitialized = useNodesInitialized();
-  const fitted = useRef(!!initialViewport);
+  const width = useStore(s => s.width), height = useStore(s => s.height);
+  const previousWidth = useRef<number>();
+  const touch = window.matchMedia('(pointer: coarse)').matches;
   const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -42,14 +45,26 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
     window.addEventListener('drop', clear);
     return () => { window.removeEventListener('dragend', clear); window.removeEventListener('drop', clear); };
   }, []);
-  // Fitting on the first individual handle measurement can zoom into a single
-  // node. Wait until the entire level has dimensions before framing it.
+  // Wait for React Flow to measure new cards. Keep the surrounding graph in
+  // view when it fits at a readable scale, otherwise frame just the addition.
   useEffect(() => {
-    if (!fitted.current && nodesInitialized && nodes.length) {
-      fitted.current = true;
-      void fitView({ padding: 0.2, maxZoom: 1.25 });
-    }
-  }, [nodesInitialized, nodes.length, fitView]);
+    if (!nodesInitialized || !width || !height) return;
+    const resize = previousWidth.current !== undefined && previousWidth.current !== width;
+    const first = previousWidth.current === undefined && !initialViewport;
+    previousWidth.current = width;
+    if (!first && !resize && !reveal.length) return;
+    if (reveal.some(id => !getNode(id)?.measured?.height)) return;
+    const fits = (ids: string[]) => {
+      const bounds = getNodesBounds(ids);
+      return bounds.width * 0.75 <= width && bounds.height * 0.75 <= height;
+    };
+    // A starter adds several related cards. On a phone prioritise the selected
+    // instrument when the full set would shrink its controls too far.
+    const targets = reveal.length && fits(reveal) ? reveal : selectedIds;
+    const overview = !targets.length || fits(getNodes().map(node => node.id));
+    void fitView({ ...frame, nodes: overview ? undefined : targets.map(id => ({ id })) });
+    if (reveal.length) onRevealed();
+  }, [nodesInitialized, width, height, reveal, selectedIds, onRevealed, initialViewport, getNode, getNodesBounds, getNodes, fitView]);
   const wrapper = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => { wrapper.current?.focus({ preventScroll: true }); }, []);
@@ -64,8 +79,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   const selectedConnection = selectedEdges.length === 1 && !selectedIds.length ? selectedEdges[0].id : null;
   useGraphConnections(graph.edges.map((e) => e.id));
   useEffect(() => { useEditor.setState({ selectedConnection }); return () => useEditor.setState({ selectedConnection: null }); }, [selectedConnection]);
-  const path = groupPath(document, groupId);
-  const parentId = path.at(-2)?.id;
+  const parentId = document?.nodes.find(node => node.id === groupId)?.parent;
   const navigate = (id: string) => {
     onViewportChange(getViewport());
     useEditor.getState().navigateToGroup(id);
@@ -211,16 +225,6 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         setPresetDrop(id ? { id, valid } : null);
         e.dataTransfer.dropEffect = id && !valid ? 'none' : 'copy';
       }}>
-      <nav className="graph-breadcrumbs" aria-label="Graph hierarchy">
-        <button className="go-up" aria-label="Go to parent group" title="Go to parent (Alt+↑)" disabled={!parentId} onClick={() => parentId && navigate(parentId)}>↑</button>
-        <ol>
-          {(path.length ? path : [{ id: 'root', name: 'Root', type: 'group' }]).map((node, i) => <li key={node.id}>
-            {i > 0 && <span className="breadcrumb-separator" aria-hidden="true">›</span>}
-            <button aria-current={node.id === groupId ? 'page' : undefined} title={node.id === 'root' ? 'Root' : `${node.name || node.type} (${node.type})`}
-              onClick={() => navigate(node.id)}>{node.id === 'root' ? 'Root' : node.name || node.type}</button>
-          </li>)}
-        </ol>
-      </nav>
       <ReactFlow nodes={nodes.map(n => n.id === presetDrop?.id ? { ...n, className: `${n.className ?? ''} preset-drop-${presetDrop.valid ? 'valid' : 'invalid'}` } : n)} edges={edges.map(e => e.id === connectionDrop ? { ...e, data: { ...e.data, insertionTarget: true } } : e)} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
         nodeTypes={nodeTypes} edgeTypes={edgeTypes} onConnect={onConnect}
         isValidConnection={(c) => !!document && !!c.sourceHandle && !!c.targetHandle && !connectionError(document, types, c.source, c.sourceHandle, c.target, c.targetHandle, reconnecting.current)}
@@ -240,15 +244,21 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
         onMoveStart={() => setMenu(null)}
         onMoveEnd={(_, viewport) => onViewportChange(viewport)}
         connectionRadius={28}
-        selectionOnDrag selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
-        panOnDrag={[1, 2]} panActivationKeyCode="Space" deleteKeyCode={null}
+        selectionOnDrag={!touch} selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
+        panOnDrag={touch || [1, 2]} panActivationKeyCode="Space" deleteKeyCode={null} minZoom={0.05}
         elevateNodesOnSelect={false}
         colorMode="dark" zoomOnDoubleClick={false}
         defaultViewport={initialViewport} proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ type: 'smoothstep', style: { stroke: '#5a6072' } }}>
         <Background color="#333a48" gap={22} size={1} />
-        <Controls showInteractive={false} />
-        <MiniMap nodeColor={(n) => n.data?.isGroup ? '#2c303c' : '#4f9cf9'} maskColor="rgba(20,22,28,0.7)" style={{ background: '#1b1d24' }} />
+        <Controls showInteractive={false} orientation={width < 560 && height > 300 ? 'horizontal' : 'vertical'}>
+          {!!selectedIds.length && <ControlButton aria-label="Zoom to selection" title="Zoom to selection"
+            onClick={() => void fitView({ ...frame, nodes: selectedIds.map(id => ({ id })) })}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2" d="M10 0v5m0 10v5M0 10h5m10 0h5"/><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx="10" cy="10" r="2" /></svg>
+          </ControlButton>}
+        </Controls>
+        {width >= 620 && height >= 420 && nodes.length > 3 &&
+          <MiniMap pannable zoomable nodeColor={n => n.selected ? '#98caff' : '#4f779f'} maskColor="rgba(20,22,28,0.7)" style={{ background: '#1b1d24', width: 144, height: 96 }} />}
       </ReactFlow>
       <div className={`canvas-hint ${presetDrop || connectionDrop ? 'preset-drop-hint' : ''}`} role={presetDrop || connectionDrop ? 'status' : undefined}>{connectionDrop ? 'Drop to insert into connection · Matching port IDs preferred' : presetDrop ? presetDrop.valid ? 'Drop to replace · Matching port IDs and types keep their wires' : 'Replace instrument ↔ instrument or group ↔ group only' : 'Drop on a connection center to insert · Double-click a group to open · Space-drag to pan'}</div>
       {document && !nodes.length && <div className="canvas-empty">{groupId === 'root' ? 'The graph is empty.' : 'This group is empty.'}<span>Add a node from the palette to get started.</span></div>}
@@ -272,9 +282,9 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange }: { groupId: 
   );
 }
 
-export function GraphEditor() {
+export function GraphEditor(props: RevealProps) {
   const currentGroup = useEditor((s) => s.currentGroup);
   const viewports = useRef(new Map<string, Viewport>());
-  return <ReactFlowProvider key={currentGroup}><GraphCanvas groupId={currentGroup} initialViewport={viewports.current.get(currentGroup)}
+  return <ReactFlowProvider key={currentGroup}><GraphCanvas {...props} groupId={currentGroup} initialViewport={viewports.current.get(currentGroup)}
     onViewportChange={(viewport) => viewports.current.set(currentGroup, viewport)} /></ReactFlowProvider>;
 }

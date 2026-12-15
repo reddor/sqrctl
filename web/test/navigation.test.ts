@@ -57,4 +57,22 @@ describe('hierarchy navigation', () => {
     expect(defaultAddPosition(doc, 'root')[0]).toBeLessThan(9000);
     expect(toGraph(doc, new Map(), 'Effects').nodes.map((n) => n.id)).toEqual(['gain']);
   });
+
+  it('stacks additions without covering a tall card or moving Master across the patch', () => {
+    const doc = fixture();
+    doc.nodes.push(node('master', 'master', 'root'));
+    const masterX = layoutDocument(doc).get('master')!.x;
+    for (let i = 0; i < 6; i++) {
+      const next = node('input' + i, 'midi.input', 'root');
+      next.metadata[KEY] = { position: defaultAddPosition(doc) };
+      doc.nodes.push(next);
+      const rects = layoutDocument(doc);
+      const added = rects.get(next.id)!;
+      expect(rects.get('master')!.x).toEqual(masterX);
+      for (const other of doc.nodes.filter(n => n.parent === 'root' && n.id !== next.id)) {
+        const r = rects.get(other.id)!;
+        expect(added.x + added.width < r.x || r.y + r.height < added.y).toBe(true);
+      }
+    }
+  });
 });

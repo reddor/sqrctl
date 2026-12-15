@@ -34,7 +34,7 @@ import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
 import { mixerChannels, setMixerSendOperations } from './mixer';
-import { bankFor, recordingOperations, type RecordingTarget, type LaneAction, type RecordedTake } from './sequencing';
+import { bankFor, BEATS_PER_BAR, recordingOperations, type RecordingTarget, type LaneAction, type RecordedTake } from './sequencing';
 import { songInfoOperations, type SongInfo } from './songInfo';
 
 export type TransportKind = 'local' | 'ws';
@@ -644,7 +644,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!bank.patterns.length) { set({ workspace: 'live', patternNode: null, patternId: null }); return; }
       set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bank.patterns[0].id : null) });
     },
-    async launchPatterns(actions, quantization = 4) {
+    async launchPatterns(actions, quantization = BEATS_PER_BAR) {
       try {
         if (!client) return;
         const nodes = get().document?.nodes ?? [];
@@ -688,7 +688,7 @@ export const useEditor = create<EditorState>((set, get) => {
         if (nodeId) { const node = get().document?.nodes.find(n => n.id === nodeId); if (node && !Array.isArray(node.data.patterns) && !await sendTransaction([{ op: 'node.data', id: node.id, data: bankFor(node) }], 'Create pattern bank')) return; }
         await transport?.audio?.start({ audible: get().audible });
         await get().sendControlMidi(null);
-        await client.request('sequencer.record', { action: 'start', quantization: 4, ...(nodeId ? { nodeId, ...(destination?.patternId ? { patternId: destination.patternId } : { stopLane: true }) } : {}) });
+        await client.request('sequencer.record', { action: 'start', quantization: BEATS_PER_BAR, ...(nodeId ? { nodeId, ...(destination?.patternId ? { patternId: destination.patternId } : { stopLane: true }) } : {}) });
         set({ recordArmed: false });
         await get().refreshStatus();
       } catch (error) { reportError(error); }
@@ -718,10 +718,10 @@ export const useEditor = create<EditorState>((set, get) => {
           const operations = recordingOperations(get().document!, take, destination);
           if (operations.length && !await sendTransaction(operations, destination?.patternId ? 'Record into pattern' : destination ? 'Record Live pattern' : 'Record performance')) return;
           set({ committedTake: take.id });
-          // Finishing a take is already the user's replay cue. Quantizing again
-          // after saving can miss that bar and leave a whole silent bar.
+          // Use the renderer's bar grid for both capture and replay. The save
+          // acknowledgement can arrive anywhere in the bar.
           if (launch && operations.length && destination && !destination.patternId && get().playing)
-            await target.request('sequencer.launch', { actions: [{ nodeId: destination.nodeId, patternId: take.id, loop: true }], quantization: 0 });
+            await target.request('sequencer.launch', { actions: [{ nodeId: destination.nodeId, patternId: take.id, loop: true }], quantization: BEATS_PER_BAR });
           set({ recordArmed: false, recordingTarget: null });
           await get().sendControlMidi(null);
         }

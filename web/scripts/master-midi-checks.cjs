@@ -165,6 +165,29 @@ module.exports = async function check(page) {
   assert.equal(await page.evaluate(() => JSON.stringify(window.__editor.getState().document)), before);
   await page.evaluate(() => window.__masterMidi.send([0x82, 69, 0]));
 
+  // Switch destinations in place, keeping Patch selection until an explicit reveal.
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const timeline = page.getByLabel('Arrangement timeline', { exact: true });
+  const bass = timeline.getByRole('button', { name: 'Select lane Bass', exact: true });
+  const second = timeline.getByRole('button', { name: 'Select lane Second', exact: true });
+  assert.equal(await second.getAttribute('aria-pressed'), 'true');
+  await bass.click();
+  assert.equal(await bass.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => window.__editor.getState().selected), 'second');
+  await page.evaluate(() => window.__masterMidi.send([0x94, 67, 83]));
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '148,67,83'));
+  await second.click();
+  await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '180,123,0'));
+  await page.evaluate(() => window.__masterMidi.send([0x84, 67, 0]));
+  assert.equal(await bass.getAttribute('aria-pressed'), 'false');
+  assert.equal(await second.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByLabel('Master MIDI destination', { exact: true }).textContent(), '→ Second');
+  assert.equal(await page.evaluate(() => JSON.stringify(window.__editor.getState().document)), before);
+  await bass.dblclick();
+  assert.equal(await page.evaluate(() => window.__editor.getState().workspace), 'patch');
+  assert.equal(await page.evaluate(() => window.__editor.getState().selected), 'seq');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+
   // The global record button applies a draft before arming, without starting the transport.
   await page.getByRole('button', { name: 'Select Keyboard melody on Bass', exact: true }).dblclick();
   const editor = page.getByRole('region', { name: 'Sequencer editor', exact: true });
@@ -204,6 +227,7 @@ module.exports = async function check(page) {
   const capturePlans = await page.evaluate(() => window.__workletTraffic.plans);
   await page.getByRole('button', { name: 'Select lane Second', exact: true }).click();
   assert.equal(await page.getByLabel('Master MIDI destination', { exact: true }).textContent(), '→ Bass', 'show the actual pinned recording destination');
+  assert.equal(await page.getByRole('button', { name: 'Select lane Bass', exact: true }).getAttribute('aria-pressed'), 'true');
   // An explicit input overrides the pinned sequencer and uses its own wires.
   await page.evaluate(() => { const s = window.__editor.getState(); s.setWorkspace('patch'); s.select('focus-keys'); window.__masterMidi.send([0x95, 60, 88]); window.__masterMidi.send([0x85, 60, 0]); });
   await page.waitForFunction(() => window.__masterMidi.received.some(bytes => bytes.join() === '149,72,88') && window.__masterMidi.received.some(bytes => bytes.join() === '133,72,0'));

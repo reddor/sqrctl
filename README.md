@@ -12,6 +12,11 @@ A four-note piano hook returns on a detuned synth lead over swung percussion
 and sidechained strings. Open `examples/night-ferry.json` or run
 `node scripts/generate-night-ferry.mjs --render`.
 
+[December Calling](examples/december-calling.md) is a 3:56 holiday synth-pop
+instrumental at 108 BPM. Glass bells trade phrases with a warm lead over
+chorused strings, sleigh bells and a drum machine. Open
+`examples/december-calling.json` or run `node scripts/generate-december-calling.mjs --render`.
+
 For something darker, [Blackwater Array](examples/blackwater-array.md) is a
 174 BPM, 128-bar drum-and-bass song with eerie evolving pads, chopped breaks,
 distorted Reese/FM bass and a deep mono sub. Open `examples/blackwater-array.json`,

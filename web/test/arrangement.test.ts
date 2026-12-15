@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { bankFor, deleteClipSelection, editPatternOperations, initialBank, placeClipSelection, type ClipSelection, type PatternBank } from '../src/editor/sequencing';
-import { timelineZoom, zoomTimelineAt } from '../src/editor/timeline';
+import { fitTimeline, nextClipGap, timelineZoom, zoomTimelineAt } from '../src/editor/timeline';
 import type { EngineDocument, EngineNode, Operation } from '../src/editor/types';
 
 const lane = (id: string, type = 'sequencer'): EngineNode => ({ id, type, parent: 'root', name: id, incarnation: '1', data: initialBank(type), metadata: {}, parameters: {} });
+describe('Placement and navigation', () => {
+  it('finds the first gap that fits the full pattern and respects snap', () => {
+    const clips = [10, 0].map(beat => ({ id: String(beat), pattern: 'a', beat, length: 4.25 }));
+    expect(nextClipGap(clips, 0, 5, 1)).toBe(5);
+    expect(nextClipGap(clips, 0, 5.5, 1)).toBe(15);
+    expect(nextClipGap(clips, 0, 5.5, 0)).toBe(4.25);
+    expect(nextClipGap(clips, 6.1, 2, .25)).toBe(6.25);
+    expect(nextClipGap(clips, 22.25, 2, 4)).toBe(24);
+    expect(clips.map(c => c.beat)).toEqual([10, 0]);
+  });
+  it('fits the compact lane gutter and preserves the beat under the pointer', () => {
+    expect(fitTimeline(32, 390)).toBe((390 - 104) / 32);
+    expect(zoomTimelineAt(24, 48, 120, 200, 104)).toBe(336);
+  });
+});
 function fixture() {
   const a = lane('a'), b = lane('b'), c = lane('c'), motion = lane('motion', 'automation');
   for (const node of [a, b, motion]) {

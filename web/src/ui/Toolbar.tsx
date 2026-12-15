@@ -23,8 +23,9 @@ function Icon({ name }: { name: 'undo' | 'redo' | 'start' | 'back' | 'play' | 's
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
-export function Toolbar({ config, onOpenConnect, mixerOpen, onToggleMixer, onWorkspaceSelect, onRecord }: {
+export function Toolbar({ config, onOpenConnect, onProjectLoaded, mixerOpen, onToggleMixer, onWorkspaceSelect, onRecord }: {
   config: SqrctlConfig;
+  onProjectLoaded: () => void;
   onOpenConnect: () => void; mixerOpen: boolean; onToggleMixer: () => void;
   onWorkspaceSelect: (view: 'patch' | 'arrange' | 'live') => Promise<void>;
   onRecord: () => Promise<void>;
@@ -46,7 +47,7 @@ export function Toolbar({ config, onOpenConnect, mixerOpen, onToggleMixer, onWor
   const engineLabel = transportKind === 'ws' ? localAudio ? 'Shared editing' : 'Audio server' : 'Local';
 
   return <header className="toolbar" aria-label="Application and transport">
-    <MainMenu config={config} onOpenConnect={onOpenConnect} />
+    <MainMenu config={config} onOpenConnect={onOpenConnect} onProjectLoaded={onProjectLoaded} />
     <div className="toolbar-navigation">
       <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
       <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} title={editing ? 'Apply changes and return to ' + view : undefined} aria-pressed={!editing && workspace === view} onClick={() => void onWorkspaceSelect(view)} onDragEnter={() => { if (!editing) useEditor.getState().setWorkspace(view); }}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>

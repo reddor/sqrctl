@@ -35,7 +35,7 @@
 .toolbar .panic-button { color: #b88c8c; }
 .toolbar .panic-button:hover:not(:disabled) { color: #f0b1b1; background: #4f3339; }
 @media (max-width: 1200px) { .toolbar { gap: 8px; } .toolbar-project { gap: 4px; } }
-@media (max-width: 1000px) { .toolbar { flex-wrap: wrap; } .transport-bar { order: 3; flex: 1 0 100%; justify-content: center; } }
+@media (max-width: 1120px) { .toolbar { flex-wrap: wrap; } .transport-bar { order: 3; flex: 1 0 100%; justify-content: center; } }
 @media (max-width: 480px) { .toolbar { padding: 6px; gap: 6px; } .toolbar-project > .toolbar-divider, .patch-state { display: none; } .toolbar-views { flex: 1; justify-content: flex-end; } .transport-bar { flex-wrap: wrap; gap: 5px; } .transport-position input { width: 72px; } .transport-tempo input { width: 42px; } .transport-buttons .toolbar-icon { width: 26px; } }
 
 .toolbar .arrangement-record { width: 32px; padding: 0; color: #e7888d; font-size: 18px; }
@@ -74,4 +74,12 @@
   .toolbar-views { margin-left: auto; }
   .pattern-heading { flex-wrap: wrap; gap: 8px; }
   .pattern-summary { display: none; }
+}
+@media (max-width: 480px) {
+  .toolbar-views { flex: 0 1 auto; }
+  .toolbar-navigation button, .toolbar button.main-menu-trigger { padding-inline: 5px; }
+  .transport-readout { padding-inline: 5px; }
+  .transport-position input { width: clamp(56px, 17vw, 72px); }
+  .transport-buttons { flex-wrap: wrap; justify-content: center; }
+  .transport-buttons .arrangement-record { width: 26px; }
 }
