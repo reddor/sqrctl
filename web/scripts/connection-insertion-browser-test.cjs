@@ -47,7 +47,18 @@ const snapshot = page => page.evaluate(() => {
     await page.waitForTimeout(350);
     const before = await snapshot(page);
     const paletteNode = type => page.locator(`.palette-item[title^="${type} —"]`);
-    const drop = async (source, edgeId = 'wire') => {
+    const marker = page.locator('[data-connection-center="wire"] circle');
+    await marker.hover();
+    await page.locator('.connection-wire.traced [data-connection-center="wire"]').waitFor();
+    assert.equal(await page.locator('.handle.traced').count(), 2);
+    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.connection-wire.dimmed')).opacity) < .3);
+    await page.mouse.move(0, 0);
+    await page.locator('.connection-wire.dimmed').first().waitFor({ state: 'detached' });
+    await page.locator('.react-flow__edge[data-id="branch-wire"]').focus();
+    await page.locator('.connection-wire.traced [data-connection-center="branch-wire"]').waitFor();
+    await page.locator('.graph-canvas').focus();
+
+    const drop = async (source, edgeId = 'wire', compatible = true) => {
       await source.scrollIntoViewIfNeeded();
       const start = await source.boundingBox(), center = page.locator(`[data-connection-center="${edgeId}"] circle`);
       const end = await center.boundingBox();
@@ -57,9 +68,14 @@ const snapshot = page => page.evaluate(() => {
       await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 20 });
       await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
       await page.locator(`[data-connection-center="${edgeId}"].highlighted`).waitFor();
-      assert.match(await page.locator('.canvas-hint').textContent(), /Drop to insert into connection/);
+      const hint = await page.locator('.canvas-hint').textContent();
+      assert.match(hint, compatible ? /Drop to insert into connection/ : /compatible input and output/);
+      if (edgeId === 'nf-272') assert.match(hint, /swell · out → bend · a/);
+      assert.equal(await page.locator('.wire-preview').count(), compatible ? 1 : 0);
+      const preview = compatible && await page.locator('.wire-preview').evaluate(el => [parseFloat(el.style.left), parseFloat(el.style.top)]);
       await page.screenshot({ path: path.join(artifacts, `drop-${edgeId}.png`) });
       await page.mouse.up();
+      return preview;
     };
     const inserted = async (edgeId, input, output) => {
       await page.waitForFunction(id => {
@@ -96,7 +112,7 @@ const snapshot = page => page.evaluate(() => {
 
     for (const type of ['audio.output', 'midi.transpose']) {
       await page.evaluate(() => window.__editor.setState({ lastError: null }));
-      await drop(paletteNode(type));
+      await drop(paletteNode(type), 'wire', false);
       await page.waitForFunction(() => window.__editor.getState().lastError);
       assert.match(await page.evaluate(() => window.__editor.getState().lastError), /compatible input and output/);
       assert.deepEqual(await snapshot(page), before, 'An incompatible drop must leave the document intact');
@@ -114,6 +130,7 @@ const snapshot = page => page.evaluate(() => {
     assert.deepEqual(await snapshot(page), before);
     await page.evaluate(() => window.__editor.getState().redo());
     assert.deepEqual(await snapshot(page), presetAfter);
+    await require('./graph-layout-checks.cjs')({ page, drop, paletteNode, snapshot });
     assert.deepEqual(errors, []);
     console.log('PASS actual node/preset dragging, center highlight, matching IDs, fallback ports, MIDI, incompatible drops, branch preservation, and atomic undo/redo');
     console.log(`Screenshots: ${artifacts}`);

@@ -2,7 +2,12 @@ import { EDITOR_METADATA_KEY, type EditorMetadata, type EngineNode, type PortDes
 
 export function editorMetadata(node: Pick<EngineNode, 'metadata'>): EditorMetadata {
   const value = node.metadata?.[EDITOR_METADATA_KEY];
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as EditorMetadata : {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const meta = value as EditorMetadata, p = meta.position;
+  if (p !== undefined && (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) {
+    return { ...meta, position: undefined };
+  }
+  return meta;
 }
 
 export function validRange(range: SliderRange): boolean {

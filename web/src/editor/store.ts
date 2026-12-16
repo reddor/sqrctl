@@ -21,15 +21,15 @@ import {
   EDITOR_METADATA_KEY,
 } from './types';
 import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
-import { positionOp } from './graph';
+import { initialPositionOps, positionOp } from './graph';
+import { layoutDocument, resolvePositions } from './layout';
 import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
 import { contentKey, documentOperations, EditHistory } from './history';
-import { initialNodeData } from './factories';
 import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
 import { insertPresetOnConnectionOperations, replacePresetOperations, starterInstrument } from './presets';
-import { connectionError, insertOnConnectionOperations } from './connections';
+import { connectionError, insertOnConnectionOperations, nodeCreation } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
@@ -169,6 +169,8 @@ interface EditorState {
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
+  nudgeSelection(dx: number, dy: number, repeat: boolean): Promise<void>;
+  arrange(group: string, selection?: string[]): Promise<void>;
   // Copy the given node ids (and the wires between them) to an in-memory
   // clipboard; paste re-creates them with fresh ids, offset positions, and the
   // intra-clipboard connections re-wired.
@@ -221,6 +223,7 @@ export const useEditor = create<EditorState>((set, get) => {
   let gesture: number | undefined;
   let gestureCounter = 0;
   let writing = false;
+  let replacingDocument = false;
   let historyKey = '';
   let savedKey = '';
   let endpoint = 'local';
@@ -359,13 +362,23 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!get().document || BigInt(snapshot.revision) >= BigInt(get().document!.revision)) { model.set(snapshot); publishDocument(); }
     }
   };
-  const sendTransaction = (build: Operation[] | (() => Operation[]), label = 'Edit patch', editGesture?: number): Promise<boolean> => enqueue(async (targetClient) => {
+  const sendTransaction = (build: Operation[] | (() => Operation[]), label = 'Edit patch', editGesture?: number, importing = false): Promise<boolean> => enqueue(async (targetClient) => {
       const before = get().document!;
       const operations = typeof build === 'function' ? build() : build;
       if (!operations.length) return;
       if (operations.length > 512) throw new Error('This edit exceeds the engine limit of 512 operations. Select fewer nodes.');
-      const result = await targetClient.transaction(operations, before.revision) as { revision: string };
-      await synchronize(targetClient, result.revision);
+      // Share a legacy canvas's initial layout with late joiners on its first
+      // structural edit or move. Keep explicit edits and respect the batch limit.
+      // When opening a construction batch on a blank patch, place the two
+      // unpositioned default sinks around the imported cards on first layout.
+      const initial = importing && before.nodes.every(n => ['root', 'master', 'mixer-sum'].includes(n.id));
+      const positions = !initial && model.document ? initialPositionOps(model.document, before, operations) : [];
+      replacingDocument = initial;
+      let result: { revision: string };
+      try {
+        result = await targetClient.transaction([...positions, ...operations], before.revision) as { revision: string };
+        await synchronize(targetClient, result.revision);
+      } finally { replacingDocument = false; }
       const after = get().document!;
       if (after.revision === result.revision) history.record({ before, after, label, gesture: editGesture });
       else clearHistory(); // Another editor has already advanced the document.
@@ -438,6 +451,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
   const publishDocument = () => {
     const document = structuredCloneSafe(model.document);
+    if (document) resolvePositions(document, replacingDocument ? null : get().document, get().types);
     const midiTarget = get().document?.nodes.find(n => n.id === get().midiTarget);
     const currentGroup = survivingGroup(document, get().document, get().currentGroup);
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
@@ -922,11 +936,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const id = freshId();
       const selection = selectionVersion;
       if (await sendTransaction(() => {
-        const data = initialNodeData(type, get().document!, parent, portKind);
-        const creation: Operation[] = [{ op: 'node.create', id, type, parent,
-          ...(data ? { data } : {}),
-          metadata: { [EDITOR_METADATA_KEY]: { position } },
-        }];
+        const creation = [nodeCreation(get().document!, id, type, position, parent, portKind)];
         return edgeId ? insertOnConnectionOperations(get().document!, get().types, creation, id, edgeId) : creation;
       }, edgeId ? `Insert ${type} into wire` : `Add ${type}`) && selectionVersion === selection) get().select(parent === get().currentGroup ? id : parent);
     },
@@ -1055,6 +1065,28 @@ export const useEditor = create<EditorState>((set, get) => {
       }), 'Move nodes');
     },
 
+    async nudgeSelection(dx, dy, repeat) {
+      const ids = new Set(get().selectedIds), group = get().currentGroup;
+      if (!repeat) ++gestureCounter;
+      await sendTransaction(() => get().document!.nodes.flatMap(node => {
+        const p = editorMetadata(node).position;
+        return p && node.parent === group && ids.has(node.id) ? [positionOp(node, [p[0] + dx, p[1] + dy])] : [];
+      }), 'Move nodes', gestureCounter);
+    },
+
+    async arrange(group, selection) {
+      await sendTransaction(() => {
+        const doc = get().document!;
+        const nodes = doc.nodes.filter(n => n.parent === group && (!selection || selection.includes(n.id)));
+        const rects = layoutDocument(doc, get().types, new Set(nodes.map(n => n.id)));
+        return nodes.flatMap(n => {
+          const { x, y } = rects.get(n.id)!;
+          const saved = editorMetadata(n).position;
+          return saved?.[0] === x && saved[1] === y ? [] : [positionOp(n, [x, y])];
+        });
+      }, selection ? 'Arrange selection' : 'Arrange group');
+    },
+
     copySelection(nodeIds) {
       const doc = get().document;
       if (!doc) return;
@@ -1153,11 +1185,14 @@ export const useEditor = create<EditorState>((set, get) => {
       // A construction batch (has operations) is applied as a transaction;
       // a saved snapshot (has format) is loaded via document.load.
       if (doc.operations) {
-        return sendTransaction(doc.operations, 'Import patch');
+        return sendTransaction(doc.operations, 'Import patch', undefined, true);
       } else if (doc.format) {
         return enqueue(async (target) => {
-          const result = await target.loadDocument(doc) as { revision: string };
-          await synchronize(target, result.revision);
+          replacingDocument = true;
+          try {
+            const result = await target.loadDocument(doc) as { revision: string };
+            await synchronize(target, result.revision);
+          } finally { replacingDocument = false; }
           clearHistory(); historyKey = contentKey(get().document!);
           savedKey = historyKey; set({ dirty: false });
           recoveryReadFailed = false;

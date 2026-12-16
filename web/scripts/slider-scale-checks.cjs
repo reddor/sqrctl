@@ -15,7 +15,7 @@ module.exports = async (page, webRoot) => {
   assert.equal(await card.getByLabel('frequency slider scale').inputValue(), 'logarithmic');
   await card.getByLabel('frequency minimum').fill('20');
   await card.getByRole('button', { name: 'Apply range' }).click();
-  await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-test').metadata['org.example.editor']?.sliders.frequency.min === 20);
+  await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-test').metadata['org.example.editor']?.sliders?.frequency?.min === 20);
   const slider = card.getByRole('slider', { name: 'frequency channel 1', exact: true });
   await slider.press('Control+Home');
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-test').parameters.frequency[0] === 20);

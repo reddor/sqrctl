@@ -152,7 +152,7 @@ export function pasteOperations(doc: EngineDocument, clipboard: GraphClipboard, 
     const [x, y] = meta.position ?? [0, 0];
     operations.push({ op: 'node.create', id: idMap.get(n.id), type: n.type, parent: newParent,
       name: n.name, parameters: remapMixerParameters(n, idMap, doc), data: remapMixerTarget(n, idMap, doc),
-      metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...meta, position: roots.has(n.id) ? [x + offset[0], y + offset[1]] : [x, y] } },
+      metadata: roots.has(n.id) ? { ...n.metadata, [EDITOR_METADATA_KEY]: { ...meta, position: [x + offset[0], y + offset[1]] } } : n.metadata,
     });
   }
   for (const e of clipboard.connections) {

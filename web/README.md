@@ -291,7 +291,7 @@ npm test            # unit tests: client correlation + editor model
 npm run test:ws     # WebSocket path: WsTransport -> bridge -> native engine
 npm run test:browser  # local engine path: real AudioWorklet in Chromium
 npm run test:menu     # menu, local files and configurable external services
-npm run test:insertion # drag nodes/presets into wires, smart ports and undo/redo
+npm run test:insertion # wire tracing, insertion, stable positions, arrange and undo/redo
 ```
 
 - **Unit** — request/response correlation, event routing, document/patch model,
@@ -303,9 +303,11 @@ npm run test:insertion # drag nodes/presets into wires, smart ports and undo/red
 
 ## Usage
 
-- **Insert into a connection**: drag a node or preset onto the round center of a
-  wire. The center highlights while hovering. The new card is placed there and
-  wired between the original endpoints, preferring matching port IDs and then
+- **Insert into a connection** by dragging a node or preset onto a round wire
+  marker. Check the highlighted endpoints and the preview of the nearest free
+  space for the new card. At low zoom, the closest marker wins. If two markers
+  are equally close, choose the intended connection from the menu.
+  The editor wires the new card between the endpoints, preferring matching port IDs and then
   the first compatible signal or MIDI input/output. If either direction has no
   compatible port, the patch stays unchanged. Creation and rewiring undo/redo
   together as one edit.
@@ -411,7 +413,13 @@ npm run test:insertion # drag nodes/presets into wires, smart ports and undo/red
 - **Canvas**: drag empty space to box-select; Shift/Ctrl/Cmd-click adds or removes
   nodes from the selection. Space-drag or middle/right-drag pans; scroll zooms.
   Drag a handle to connect. Drag selected nodes to move them together. Moving a
-  group card preserves the layout of its interior canvas. Positions persist in metadata.
+  group card preserves the layout of its interior canvas.
+- **Positioning** gives cards without saved positions an initial layout. Wiring
+  leaves those positions in place. Arrow keys move selected cards by 5 canvas
+  units, or 20 with Shift. Hold an arrow for a continuous move, then undo it in
+  one step. Right-click for **Arrange group** or select multiple cards and
+  right-click for **Arrange selection**. Each arrangement is undoable and
+  affects only the current canvas. Positions are saved in project metadata.
 - **Group selection**: right-click the selection, use the Properties action, or
   press Ctrl/Cmd+G. Selected siblings become a group with `group.input` and
   `group.output` nodes for crossing signal and MIDI wires. Internal connections
@@ -459,6 +467,12 @@ Automation only uses its `out` signal. Direct-target lanes and their conversion 
 For feedback, load `examples/feedback-delay.json` with **Load patch…**, then Play and enable Audible for local audio. Double-click its Feedback delay group to inspect the numbered loop. The same effect is available under **Presets → Feedback delay**. The feedback node remembers 32 samples; a separate delay sets the audible echo time, and the repeat gain controls decay.
 
 ## Connection monitoring
+
+Hover over a wire, focus it with Tab, or select it to highlight both ports
+and dim other connections. The canvas shows the source and destination names
+and port IDs. Wires use separate lanes where space permits and route around
+cards. Moving a card updates its wires during the drag and checks for blocked
+paths on release.
 
 Wires light up from actual signal levels or MIDI traffic. Select a connection to inspect it in Properties. **Waveform** starts at ±1 amplitude. Scroll up over the waveform to magnify quiet signals, or down to reveal louder signals; **+ / −** also adjust the range. The axis labels and amplitude readout follow the zoom. An amber icon beside the amplitude indicates display clipping; its tooltip shows the range, and its reserved space keeps the layout steady. **Reset** or a double-click restores ±1. Zoom affects only the display, preserving the original peak/RMS/current value and audio. The **5 / 20 / 50 / 100 ms** window stays fixed with **Stabilize** enabled: periodic waves align to a rising crossing, so different pitches show different numbers of cycles. Noisy or irregular signals run freely. **Freeze** holds the capture and allows zooming and switching views.
 

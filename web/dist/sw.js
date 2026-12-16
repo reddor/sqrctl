@@ -1,7 +1,7 @@
 /* Replaced by the build with every app asset, including WASM and worker modules. */
 const CACHE_PREFIX = `sqrctl-app:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}58bd923591ec3f7bf47a`;
-const ASSETS = new Set(["assets/index-BD81hmo_.css","assets/index-BxIjl7mW.js","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
+const CACHE_NAME = `${CACHE_PREFIX}21f317759a5a69f61320`;
+const ASSETS = new Set(["assets/index-84wKsLIR.css","assets/index-CApFz8DE.js","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
 const INDEX = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', event => {

@@ -1,6 +1,6 @@
 import type { Node, Edge } from '@xyflow/react';
 import { layoutDocument, NODE_WIDTH, type Rect } from './layout';
-import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from './types';
+import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor, type Operation } from './types';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata } from './parameters';
 import { mixerName, mixerTarget, mixerSendTaps } from './mixer';
@@ -16,7 +16,8 @@ export interface SqrctlNodeData {
   childCount: number;
   connectedInputs: Set<string>;
   connectedOutputs: Set<string>;
-  displayName?: string;
+  displayName: string;
+  cardHeight: number;
   mixerDestination?: string;
 }
 
@@ -65,13 +66,15 @@ export function toGraph(
       type: isGroup ? 'groupNode' : 'sqrctlNode',
       position,
       data: {
+        cardHeight: rect.height,
         engineNode: n,
         descriptor: descriptorFor(doc, n, types),
         isGroup,
         childCount: isGroup ? doc.nodes.filter((child) => child.parent === n.id).length : 0,
         connectedInputs: connectedIn.get(n.id) ?? new Set(),
         connectedOutputs: connectedOut.get(n.id) ?? new Set(),
-        ...(n.type.startsWith('mixer.') ? { displayName: mixerName(doc, n) } : {}),
+        displayName: n.type.startsWith('mixer.') ? mixerName(doc, n) : n.name ||
+          (n.type === 'group.input' || n.type === 'group.output' ? String(n.data.port ?? n.type) : n.type),
         ...(n.type === 'mixer.channel' ? { mixerDestination: mixerTarget(n) ? mixerName(doc, doc.nodes.find((p) => p.id === mixerTarget(n)) ?? n) : 'None' } : {}),
         ...(n.type === 'mixer.sendto' ? { mixerDestination: 'Aux sum · graph output' } : {}),
       },
@@ -99,6 +102,44 @@ export function positionOp(node: EngineNode, position: [number, number]) {
   return { op: 'node.metadata.set' as const, id: node.id, key: EDITOR_KEY, value: { ...editorMetadata(node), position } };
 }
 
+export function initialPositionOps(raw: EngineDocument, view: EngineDocument, edits: Operation[]) {
+  if (edits.every(e => e.op === 'parameter.set' || e.op === 'parameter.delete')) return [];
+  const parents = new Set<string>(), changed = new Set<string>();
+  const byId = new Map(raw.nodes.map(n => [n.id, n]));
+  const includeCanvas = (id?: string) => {
+    const parent = id && byId.get(id)?.parent;
+    if (parent) parents.add(parent);
+  };
+  for (const edit of edits) {
+    switch (edit.op) {
+      case 'node.create': parents.add(edit.parent ?? 'root'); break;
+      case 'node.move':
+      case 'node.delete':
+        if (edit.op === 'node.move') parents.add(edit.parent);
+        includeCanvas(edit.id);
+        changed.add(edit.id);
+        break;
+      case 'node.metadata.set':
+      case 'node.metadata.delete':
+        if (edit.key === EDITOR_KEY) {
+          changed.add(edit.id);
+          if (edit.op === 'node.metadata.set' && editorMetadata({ metadata: { [EDITOR_KEY]: edit.value } }).position) includeCanvas(edit.id);
+        }
+        break;
+      case 'connect': includeCanvas(edit.from); break;
+      case 'disconnect': includeCanvas(raw.connections.find(c => c.id === edit.id)?.from); break;
+    }
+  }
+  const positions: ReturnType<typeof positionOp>[] = [];
+  if (parents.size) for (const n of view.nodes) {
+    if (positions.length + edits.length >= 512) break;
+    if (!parents.has(n.parent) || changed.has(n.id)) continue;
+    const original = byId.get(n.id), position = editorMetadata(n).position;
+    if (original && position && !editorMetadata(original).position) positions.push(positionOp(n, position));
+  }
+  return positions;
+}
+
 // All node ids whose parent chain descends from `groupId` (recursive).
 export function descendantIds(doc: EngineDocument, groupId: string): string[] {
   const out: string[] = [];
@@ -116,9 +157,7 @@ export function descendantIds(doc: EngineDocument, groupId: string): string[] {
   return out;
 }
 
-// Stack click-added nodes to the left of the automatic layout. Its columns
-// start at x=0 and can shift when a new source is added. Extending to the
-// right would also push an unpositioned Master farther away on every click.
+// Stack click-added nodes to the left of the existing cards.
 export function defaultAddPosition(doc: EngineDocument, parent = 'root', types = new Map<string, NodeTypeDescriptor>()): [number, number] {
   const layout = layoutDocument(doc, types);
   const rects = doc.nodes.filter(n => n.parent === parent).flatMap(n => layout.get(n.id) ?? []);

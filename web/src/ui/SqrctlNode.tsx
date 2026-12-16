@@ -1,4 +1,5 @@
-import { memo, useEffect, type ReactNode } from 'react';
+import { memo, useContext, useEffect, type ReactNode } from 'react';
+import { WireHighlight } from './useGraphWires';
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { categoryOf } from './nodeColors';
 import { ParameterSliders } from './ParameterControl';
@@ -18,7 +19,10 @@ import { OscOutputBadge } from './OscOutputProperties';
 // instead of all stacking at the vertical centre.
 const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
   const { data, selected, footer } = props;
-  const { engineNode, descriptor, connectedInputs, isGroup, displayName, mixerDestination } = data as unknown as SqrctlNodeData;
+  const { engineNode, descriptor, connectedInputs, isGroup, displayName: name, mixerDestination } = data as unknown as SqrctlNodeData;
+  const wire = useContext(WireHighlight);
+  const traceIn = wire?.target === props.id ? wire.targetHandle : undefined;
+  const traceOut = wire?.source === props.id ? wire.sourceHandle : undefined;
   const updateInternals = useUpdateNodeInternals();
 
   const inputs = descriptor?.inputs ?? [];
@@ -29,7 +33,6 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
   useEffect(() => { updateInternals(engineNode.id); }, [engineNode.id, descriptor, geometry, updateInternals]);
   const rowCenter = (i: number) => NODE_HEADER_HEIGHT + heights.slice(0, i).reduce((sum, h) => sum + h, 0) + heights[i] / 2;
   const category = categoryOf(engineNode.type);
-  const name = displayName || engineNode.name || (engineNode.type === 'group.input' || engineNode.type === 'group.output' ? String(engineNode.data.port ?? engineNode.type) : engineNode.type);
 
   return (
     <div className={`sqrctl-node${isGroup ? ' group-card' : ''}${selected ? ' selected' : ''}`} title={isGroup || isPattern(engineNode.type) ? 'Double-click to open' : undefined}>
@@ -51,7 +54,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     id={input.id}
                     type="target"
                     position={Position.Left}
-                    className={`handle ${input.kind}`}
+                    className={`handle ${input.kind}${traceIn === input.id ? ' traced' : ''}`}
                     title={`${input.label ?? input.id} · ${input.kind} input`}
                     style={{ top: rowCenter(i) }}
                   />
@@ -66,7 +69,7 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
                     id={output.id}
                     type="source"
                     position={Position.Right}
-                    className={`handle ${output.kind}`}
+                    className={`handle ${output.kind}${traceOut === output.id ? ' traced' : ''}`}
                     title={`${output.id} · ${output.kind} output`}
                     style={{ top: rowCenter(i) }}
                   />

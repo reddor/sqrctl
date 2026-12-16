@@ -1,5 +1,6 @@
 import { descriptorFor } from './ports';
-import { layoutDocument } from './layout';
+import { cardHeight, freePosition, layoutDocument, NODE_WIDTH } from './layout';
+import { initialNodeData } from './factories';
 import { editorMetadata } from './parameters';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor, type Operation, type PortDescriptor } from './types';
 
@@ -15,9 +16,14 @@ export function connectionError(doc: EngineDocument, types: Map<string, NodeType
   return null;
 }
 
-// Plan the entire insertion before sending anything: an unsuitable node must
-// leave the original wire and document intact. Group ports need all new children.
-export function insertOnConnectionOperations(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, creation: Operation[], nodeId: string, edgeId: string): Operation[] {
+export function nodeCreation(doc: EngineDocument, id: string, type: string, position: [number, number], parent: string, portKind: 'signal' | 'midi' = 'signal'): Operation {
+  const data = initialNodeData(type, doc, parent, portKind);
+  return { op: 'node.create', id, type, parent, ...(data ? { data } : {}), metadata: { [EDITOR_METADATA_KEY]: { position } } };
+}
+
+// The preview and transaction use the same ports, connected height and free
+// space. Recheck against the latest document when the queued edit executes.
+export function planConnectionInsertion(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, creation: Operation[], nodeId: string, edgeId: string) {
   const edge = doc.connections.find(e => e.id === edgeId);
   if (!edge) throw new Error('The connection no longer exists.');
   const created: EngineNode[] = creation.flatMap(op => op.op === 'node.create' && op.id ? [{
@@ -45,10 +51,19 @@ export function insertOnConnectionOperations(doc: EngineDocument, types: Map<str
   if (projected.nodes.length > 512 || doc.connections.length + creation.filter(op => op.op === 'connect').length + 1 > 2048) throw new Error('This patch has insufficient graph capacity.');
   const incoming = { from: edge.from, output: edge.output, to: nodeId, input: input.id };
   const outgoing = { from: nodeId, output: output.id, to: edge.to, input: edge.input };
-  // Center the new card on the drop point, including its now-connected input.
-  const rect = layoutDocument({ ...projected, connections: [...doc.connections.filter(e => e.id !== edgeId), { id: '', ...incoming }, { id: edgeId, ...outgoing }] }, types).get(nodeId)!;
-  const position = editorMetadata(node).position!;
-  return [...creation.map(op => op.op === 'node.create' && op.id === nodeId ? {
-    ...op, metadata: { ...op.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(node), position: [position[0] - rect.width / 2, position[1] - rect.height / 2] } },
+  const position = editorMetadata(node).position;
+  if (!position) throw new Error('Insertion requires a position on the canvas.');
+  const [x, y] = position;
+  const height = cardHeight(projected, node, types, new Set([input.id]));
+  const existing = layoutDocument(doc, types);
+  const occupied = doc.nodes.filter(n => n.parent === node.parent).map(n => existing.get(n.id)!);
+  const rect = freePosition({ x: x - NODE_WIDTH / 2, y: y - height / 2, width: NODE_WIDTH, height }, occupied);
+  const operations: Operation[] = [...creation.map(op => op.op === 'node.create' && op.id === nodeId ? {
+    ...op, metadata: { ...op.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(node), position: [rect.x, rect.y] } },
   } : op), { op: 'disconnect', id: edgeId }, { op: 'connect', ...incoming }, { op: 'connect', id: edgeId, ...outgoing }];
+  return { operations, rect };
+}
+
+export function insertOnConnectionOperations(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, creation: Operation[], nodeId: string, edgeId: string): Operation[] {
+  return planConnectionInsertion(doc, types, creation, nodeId, edgeId).operations;
 }

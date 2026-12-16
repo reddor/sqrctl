@@ -6,7 +6,7 @@ import { layoutDocument } from './layout';
 import { editorMetadata } from './parameters';
 import { descriptorFor, isGroupType } from './ports';
 import { presetError, readPreset, type Preset } from '../presets/model';
-import { insertOnConnectionOperations } from './connections';
+import { planConnectionInsertion } from './connections';
 
 export function insertPresetOnConnectionOperations(doc: EngineDocument, value: Preset, position: [number, number], parent: string, edgeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
   const preset = readPreset(value);
@@ -17,7 +17,7 @@ export function insertPresetOnConnectionOperations(doc: EngineDocument, value: P
   } : {}) }));
   const insertion = pasteOperations(doc, { nodes, connections: preset.graph.connections, roots: [preset.graph.root] }, position, parent);
   const rootId = insertion.ids[0];
-  return { rootId, operations: insertOnConnectionOperations(doc, types, insertion.operations, rootId, edgeId) };
+  return { rootId, ...planConnectionInsertion(doc, types, insertion.operations, rootId, edgeId) };
 }
 
 export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {

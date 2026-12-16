@@ -35,7 +35,7 @@ const webRoot = path.resolve(__dirname, '..');
     await page.goto(`http://127.0.0.1:5213/?wsUrl=${encodeURIComponent(endpoint)}`);
     await require('./activate-audio.cjs')(page);
     await page.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().document?.nodes.some((n) => n.type === 'master'));
-    assert.equal(await page.getByRole('button', { name: /Muted|Audible/ }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: /^(Mute|Enable) audio output$/ }).count(), 1);
     await page.evaluate(async () => { const s = window.__editor.getState(); await s.createNode('constant', [100, 100]); const id = window.__editor.getState().selected; await s.setParameter(id, 'value', [0.5]); await s.undo(); });
     assert.equal(await page.evaluate(() => Object.keys(window.__editor.getState().document.nodes.find((n) => n.type === 'constant').parameters).length), 0);
     const before = await page.evaluate(() => window.__editor.getState().document);
@@ -57,12 +57,20 @@ const webRoot = path.resolve(__dirname, '..');
 
     await page.evaluate(async () => { const s = window.__editor.getState(); await s.createNode('midi.input', [150, 300]); await s.renameNode(window.__editor.getState().selected, 'Reloadable keys'); });
     const keyboardId = await page.evaluate(() => window.__editor.getState().selected);
-    const beforePlaying = await page.evaluate(() => window.__editor.getState().document);
     const second = await browser.newPage();
     second.on('pageerror', (e) => errors.push(e.message));
     await second.goto(`http://127.0.0.1:5213/?wsUrl=${encodeURIComponent(endpoint)}`);
     await require('./activate-audio.cjs')(second);
     await second.waitForFunction(() => window.__editor?.getState().connected);
+    const positions = tab => tab.evaluate(() => Object.fromEntries(window.__editor.getState().document.nodes
+      .map(n => [n.id, n.metadata['org.example.editor']?.position])));
+    const original = await positions(page);
+    assert.deepEqual(await positions(second), original, 'A late joiner sees the same initial positions');
+    await second.evaluate(id => window.__editor.getState().persistPosition(id, [185, 345]), keyboardId);
+    await page.waitForFunction(id => window.__editor.getState().document.nodes.find(n => n.id === id)
+      .metadata['org.example.editor'].position[0] === 185, keyboardId);
+    assert.deepEqual(await positions(page), { ...original, [keyboardId]: [185, 345] });
+    const beforePlaying = await page.evaluate(() => window.__editor.getState().document);
     for (const editor of [page, second]) {
       await editor.evaluate(async (id) => { const s = window.__editor.getState(); await s.sendNote(id, 60, true); await s.sendNote(id, 60, false); }, keyboardId);
       assert.equal(await editor.locator('.node-keyboard').count(), 1);

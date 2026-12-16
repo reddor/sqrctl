@@ -38,7 +38,8 @@ const selectWire = async (page, id) => { const box = await page.locator(`[data-i
       create('up', 'midi.transpose', 520, 750, {}, { semitones: 12 }), create('midi-out', 'midi.output', 1000, 750),
       wire('notes', 'seq', 'chord'), wire('chorded', 'chord', 'up'), wire('transposed', 'up', 'midi-out')
     ] }));
-    await page.locator('.toolbar input[type=file]').setInputFiles(file);
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByLabel('Open project file').setInputFiles(file);
     await page.waitForSelector('[data-id="osc"]');
     await page.getByRole('button', { name: /fit view/i }).click();
     await page.getByRole('button', { name: 'Play', exact: true }).click();
