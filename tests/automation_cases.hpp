@@ -15,6 +15,32 @@ Document automation_document(Json data, Json manual = {-1, -2}) {
                                  node("lane", "automation", Json::object(), "root", data), wire("control", "lane", "out", "value", "value")}));
 }
 void automation_tests() {
+    test("transport beats and fractional phase follow the sample clock", [] {
+        auto d = document(Json::array({
+            node("clock", "transport.beats"), node("fraction", "frac"), node("pair", "channel.merge"),
+            node("out", "audio.output"), wire("a", "clock", "out", "fraction", "in"),
+            wire("b", "fraction", "out", "pair", "a"), wire("c", "clock", "phase", "pair", "b"),
+            wire("d", "pair", "out", "out", "in")}));
+        auto r = std::make_unique<Renderer>();
+        r->submit(std::make_unique<PreparedPlan>(decode_plan(encode_plan(compile(d)))));
+        Event seek;
+        seek.kind = EventKind::seek;
+        seek.value = 3.75f;
+        CHECK(r->enqueue(seek));
+        CHECK(render(*r, 64)[0].back() == .75f);
+        start(*r);
+        const auto audio = render(*r, 6002);
+        for (unsigned i = 0; i < 6002; ++i) {
+            const double beat = 3.75 + i / 24000.0;
+            CHECK(audio[0][i] == float(beat) - std::floor(float(beat)));
+            CHECK(std::abs(audio[1][i] - (beat - std::floor(beat))) < 1e-7);
+        }
+        seek.value = 8192.25f;
+        CHECK(r->enqueue(seek));
+        const auto late = render(*r, 2);
+        CHECK(late[1][0] == .25f);
+        CHECK(std::abs(late[1][1] - (.25 + 1.0 / 24000)) < 1e-7);
+    });
     test("transport status follows the rendered beat, tempo, stop and seek", [] {
         Engine engine;
         CHECK(call(engine, "status").at("result").at("beat") == 0);

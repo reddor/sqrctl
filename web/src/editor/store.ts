@@ -199,6 +199,12 @@ export function controlMidiNode(state: EditorState) {
     : selected?.type === 'sequencer' ? selected : undefined;
 }
 
+export function hasPendingRecording(state: EditorState) {
+  const take = state.engineStatus?.sequencing?.take;
+  return state.recordArmed || state.sequenceBusy || ['pending', 'recording', 'finishing'].includes(take?.state ?? '')
+    || (take?.state === 'ready' && take.id !== state.committedTake);
+}
+
 export const useEditor = create<EditorState>((set, get) => {
   let transport: Transport | null = null;
   let client: SqrctlClient | null = null;
@@ -856,6 +862,19 @@ export const useEditor = create<EditorState>((set, get) => {
         statusTimer = setInterval(() => void get().refreshStatus(), 100);
         await get().refreshStatus();
         savedKey = get().document ? contentKey(get().document!) : '';
+        // The host suspends audio during setup even when autoplay is allowed.
+        // A blocked resume can stay pending until a gesture, so bound the wait.
+        const audio = thisTransport.audio;
+        if (audio) {
+          const activation = audio.setAudible(true).then(() => {
+            if (transport === thisTransport && !get().audioActivated)
+              set({ audible: true, audioActivated: true });
+          }, () => { /* The activation dialog lets the user retry in a gesture. */ });
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          await Promise.race([activation, new Promise<void>(resolve => { timer = setTimeout(resolve, 300); })]);
+          clearTimeout(timer);
+        }
+        if (transport !== thisTransport || thisTransport.status !== 'connected') return;
         set({ dirty: false, connected: true });
         get().flushRecovery();
         await get().refreshMidiDevices();

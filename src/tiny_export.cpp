@@ -33,8 +33,9 @@ constexpr const char* names[] = {"constant",      "parameter",
                                  "allpass",       "reverb",
                                  "mixer_pan",     "mixer_level",
                                  "mixer_gate",    "mixer_solo",
-                                 "mixer_send", "phase_oscillator", "morph_oscillator", "burst", "modal_resonator", "wavetable", "curved_adsr", "colored_noise", "dust", "percussion_envelope", "stiff_string"};
-static_assert(std::size(names) == size_t(Kernel::stiff_string) + 1 && std::size(names) < 64);
+                                 "mixer_send", "phase_oscillator", "morph_oscillator", "burst", "modal_resonator", "wavetable", "curved_adsr", "colored_noise", "dust", "percussion_envelope", "stiff_string",
+                                 "native_plugin", "transport_beats", "frac"};
+static_assert(std::size(names) == size_t(Kernel::frac) + 1 && std::size(names) < 64);
 void require(bool value, const char* message) {
     if (!value)
         throw std::runtime_error(message);

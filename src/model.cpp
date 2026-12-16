@@ -51,6 +51,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("gain", {signal("in"), signal("gain", {1})}, {signal("out")});
         add("clip", {signal("in"), signal("limit", {1})}, {signal("out")});
         add("filter", {signal("in"), signal("cutoff", {1200})}, {signal("out")});
+        add("filter.crossover", {signal("in"), signal("frequency", {1000})}, {signal("low"), signal("high")});
         add("filter.svf", {signal("in"), signal("cutoff", {1200}), signal("q", {0.70710678f})},
             {signal("out")});
         add("adsr",
@@ -103,6 +104,8 @@ const std::map<std::string, Descriptor>& registry() {
         add("midi.chord", {midi_port("in")}, {midi_port("out")});
         add("midi.arpeggiator", {midi_port("in"), signal("rate", {.25f}), signal("gate", {.5f})}, {midi_port("out")});
         add("sequencer", {midi_port("in")}, {midi_port("out")});
+        add("transport.beats", {}, {signal("out"), signal("phase")});
+        add("frac", {signal("in")}, {signal("out")});
         add("automation", {}, {signal("out")});
         return r;
     }();

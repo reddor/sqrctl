@@ -33,14 +33,14 @@ export const categoryOf = (type: string): Category => {
   if (['amplitude.toDb', 'db.toAmplitude'].includes(type)) return CATEGORIES.math;
   if (['group', 'instrument', 'group.input', 'group.output'].includes(type)) return CATEGORIES.structure;
   if (['constant', 'oscillator', 'oscillator.wavetable', 'noise', 'pulse', 'sample'].includes(type)) return CATEGORIES.sources;
-  if (['add', 'multiply', 'gain', 'clip'].includes(type)) return CATEGORIES.math;
-  if (['filter', 'filter.svf', 'delay', 'feedback'].includes(type)) return CATEGORIES.effects;
+  if (['add', 'frac', 'multiply', 'gain', 'clip'].includes(type)) return CATEGORIES.math;
+  if (['filter', 'filter.svf', 'filter.crossover', 'delay', 'feedback'].includes(type)) return CATEGORIES.effects;
   if (['note', 'envelope', 'adsr', 'adsr.curved'].includes(type)) return CATEGORIES.voice;
   if (['channel.map', 'channel.merge', 'channel.sum', 'audio.input', 'audio.output'].includes(type))
     return CATEGORIES.io;
   if (type.startsWith('midi.'))
     return CATEGORIES.midi;
-  if (['sequencer', 'automation'].includes(type)) return CATEGORIES.sequence;
+  if (['sequencer', 'automation', 'transport.beats'].includes(type)) return CATEGORIES.sequence;
   return CATEGORIES.structure;
 };
 

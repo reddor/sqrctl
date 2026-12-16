@@ -9,8 +9,20 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll([...ASSETS].map(url => new Request(url, { cache: 'reload' })));
   })());
-  // Updates wait for all existing app windows to close. Activating mid-session
-  // could mix a new engine with the running app or interrupt audio/patch edits.
+});
+
+// Switching engine versions affects every tab in the scope. Only switch early
+// when the requesting editor is the sole window and is about to reload.
+self.addEventListener('message', event => {
+  if (event.data !== 'APPLY_UPDATE' || !event.source) return;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (windows.some(client => client.id !== event.source.id && client.url.startsWith(self.registration.scope))) {
+      event.source.postMessage('OTHER_WINDOWS');
+      return;
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {

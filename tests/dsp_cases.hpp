@@ -123,6 +123,40 @@ void dsp_tests() {
         const auto instant = render_input(*r, {0, 1, 1, 0, 0});
         CHECK(instant == std::vector<float>({0, .7f, .7f, 0, 0}));
     });
+    test("LR4 crossover splits at -6 dB and recombines with flat magnitude", [] {
+        auto d = document(Json::array({
+            node("in", "audio.input", Json::object(), "root", {{"channels", 1}}),
+            node("split", "filter.crossover", {{"frequency", {1200}}}), node("pair", "channel.merge"),
+            node("out", "audio.output"), wire("a", "in", "out", "split", "in"),
+            wire("b", "split", "low", "pair", "a"), wire("c", "split", "high", "pair", "b"),
+            wire("d", "pair", "out", "out", "in")}));
+        for (float sr : {44100.f, 48000.f, 96000.f}) {
+            auto r = std::make_unique<Renderer>();
+            r->submit(std::make_unique<PreparedPlan>(decode_plan(encode_plan(compile(d, sr)))));
+            constexpr unsigned frames = 2048;
+            std::vector<float> impulse(frames), low(frames), high(frames);
+            impulse[0] = 1;
+            const float* input = impulse.data();
+            float* outputs[] = {low.data(), high.data()};
+            guard_audio = true;
+            r->process(&input, 1, outputs, 2, frames);
+            guard_audio = false;
+            CHECK(audio_allocations == 0);
+            for (double hz : {0., 300., 600., 1200., 2400., 4800., 18000.}) {
+                std::complex<double> lo{}, hi{};
+                for (unsigned j = 0; j < frames; ++j) {
+                    const auto phase = std::polar(1., -tau * hz * j / sr);
+                    lo += double(low[j]) * phase;
+                    hi += double(high[j]) * phase;
+                }
+                const double ratio = std::tan(tau * hz / (2 * sr)) / std::tan(tau * 1200 / (2 * sr));
+                const double expected = 1 / (1 + std::pow(ratio, 4));
+                CHECK(std::abs(std::abs(lo) - expected) < 1e-4);
+                CHECK(std::abs(std::abs(hi) - (1 - expected)) < 1e-4);
+                CHECK(std::abs(std::abs(lo + hi) - 1) < 1e-4);
+            }
+        }
+    });
     test("SVF response at multiple sample rates", [] {
         for (float sr : {44100.0f, 48000.0f, 96000.0f}) {
             for (const std::string mode : {"lowpass", "highpass", "bandpass", "notch"}) {

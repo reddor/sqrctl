@@ -13,6 +13,26 @@ case Kernel::parameter:
 #endif
 break;
 #endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_transport_beats)
+case Kernel::transport_beats: {
+#ifdef SQRCTL_TINY
+    const double start = beat, step = 0;
+#else
+    const double start = beat_, step = playing_ ? double(tempo_) / (60.0 * sr) : 0;
+#endif
+    each([&](uint32_t j) {
+        const double position = start + j * step;
+        // Wrap before narrowing so long timelines retain sub-beat precision.
+        return float(op.arg ? position - std::floor(position) : position);
+    });
+    break;
+}
+#endif
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_frac)
+case Kernel::frac:
+each([&](uint32_t j) { return in[0][j] - std::floor(in[0][j]); });
+break;
+#endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_add)
 case Kernel::add:
 each([&](uint32_t j) { return in[0][j] + in[1][j]; });

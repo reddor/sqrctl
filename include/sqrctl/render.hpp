@@ -45,7 +45,7 @@ enum class Kernel : uint32_t {
     lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
     mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send,
     phase_oscillator, morph_oscillator, burst, modal_resonator, wavetable, curved_adsr,
-    colored_noise, dust, percussion_envelope, stiff_string, native_plugin
+    colored_noise, dust, percussion_envelope, stiff_string, native_plugin, transport_beats, frac
 };
 struct Op {
     Kernel kernel{};

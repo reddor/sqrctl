@@ -465,7 +465,7 @@ extern "C" void song_render(float* output, unsigned frames) {
             run_program(programs[0], state_store, root_values, nullptr);
             *output++ = root_values[programs[0].outputs[0]];
             *output++ = root_values[programs[0].outputs[programs[0].outputs_count > 1 ? 1 : 0]];
-#if SONG_LANE_COUNT
+#if SONG_LANE_COUNT || defined(SQR_KERNEL_transport_beats)
             const double increment = double(SONG_TEMPO) / (60.0 * SONG_RATE) - beat_error;
             const double next = beat + increment;
             beat_error = (next - beat) - increment; beat = next;

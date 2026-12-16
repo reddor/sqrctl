@@ -1,7 +1,7 @@
 /* Replaced by the build with every app asset, including WASM and worker modules. */
 const CACHE_PREFIX = `sqrctl-app:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}106ee52359a46b2a99f0`;
-const ASSETS = new Set(["assets/index-BD81hmo_.css","assets/index-CsoplnO2.js","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
+const CACHE_NAME = `${CACHE_PREFIX}58bd923591ec3f7bf47a`;
+const ASSETS = new Set(["assets/index-BD81hmo_.css","assets/index-BxIjl7mW.js","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
 const INDEX = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', event => {
@@ -9,8 +9,20 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll([...ASSETS].map(url => new Request(url, { cache: 'reload' })));
   })());
-  // Updates wait for all existing app windows to close. Activating mid-session
-  // could mix a new engine with the running app or interrupt audio/patch edits.
+});
+
+// Switching engine versions affects every tab in the scope. Only switch early
+// when the requesting editor is the sole window and is about to reload.
+self.addEventListener('message', event => {
+  if (event.data !== 'APPLY_UPDATE' || !event.source) return;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (windows.some(client => client.id !== event.source.id && client.url.startsWith(self.registration.scope))) {
+      event.source.postMessage('OTHER_WINDOWS');
+      return;
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {

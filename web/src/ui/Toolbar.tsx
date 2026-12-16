@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useEditor } from '../editor/store';
+import { hasPendingRecording, useEditor } from '../editor/store';
 import { MidiControl } from './MidiControl';
 import { MainMenu } from './MainMenu';
 import type { SqrctlConfig } from '../core/config';
@@ -35,7 +35,7 @@ export function Toolbar({ config, onOpenConnect, onProjectLoaded, mixerOpen, onT
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
   const editing = useEditor(s => !!s.patternNode);
   const recording = take && ['pending', 'recording', 'finishing'].includes(take.state);
-  const connectionBlocked = useEditor(s => !!s.patternNode || s.recordArmed || s.sequenceBusy || ['pending', 'recording', 'finishing'].includes(s.engineStatus?.sequencing?.take?.state ?? '') || (s.engineStatus?.sequencing?.take?.state === 'ready' && s.engineStatus.sequencing.take.id !== s.committedTake));
+  const connectionBlocked = useEditor(s => !!s.patternNode || hasPendingRecording(s));
   const connectionStatus = useEditor((s) => s.connectionStatus);
   const transportKind = useEditor((s) => s.transportKind);
   const canUndo = useEditor((s) => s.canUndo), canRedo = useEditor((s) => s.canRedo);

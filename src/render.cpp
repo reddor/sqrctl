@@ -68,7 +68,7 @@ void validate_program(const Program& p, size_t instruments, size_t samples, size
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::native_plugin) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::frac) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");

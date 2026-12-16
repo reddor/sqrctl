@@ -323,11 +323,19 @@ Core node types include:
 | --- | --- |
 | Structure | `master`, `group`, `instrument`, `group.input`, `group.output` |
 | Sources | `constant`, `oscillator` (sine/PolyBLEP saw), `pulse` (PolyBLEP), `noise`, `sample` |
-| Math and effects | `add`, `multiply`, `gain`, `clip`, `filter` (one-pole lowpass), `filter.svf` (resonant lowpass/highpass/bandpass/notch), `delay`, `feedback` |
+| Math and effects | `frac`, `add`, `multiply`, `gain`, `clip`, `filter` (one-pole lowpass), `filter.crossover` (24 dB/octave), `filter.svf` (resonant lowpass/highpass/bandpass/notch), `delay`, `feedback` |
 | Voice control | `note` (pitch/gate/velocity), `envelope` (exponential AR), `adsr` (linear stages) |
 | Channels and I/O | `channel.map`, `channel.merge`, `channel.sum`, `audio.input`, `audio.output` |
 | External control | `osc.output` (native UDP; continuous or triggered, 1–32 arguments) |
-| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `automation` |
+| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `automation`, `transport.beats` |
+
+### Frequency crossover
+
+`filter.crossover` splits `in` into `low` and `high` with a fourth-order Linkwitz–Riley filter. The `frequency` input sets the split in Hz (default 1000) and accepts modulation. Each band is down 6 dB at the split. At a fixed frequency, adding the two bands at unity gain gives a flat magnitude response with a phase shift.
+
+For a three-band EQ, split at 250 Hz, then split the high band at 2500 Hz. To match phase before mixing, pass the low band through another 2500 Hz crossover and add both of its outputs. Apply separate gains to the resulting low, mid and high bands.
+
+### Sequencer patterns
 
 `sequencer` has MIDI `in` and `out` ports. Connect a keyboard to `in` and an instrument to `out` for live monitoring and note recording. Its pattern bank is shared by the global **Live** and **Arrange** workspaces:
 
@@ -352,6 +360,12 @@ Live launches use the renderer's shared clock and can be quantized individually 
 **Record** captures Live launches and stops into arrangement clips, copying the played pattern contents. Finishing inserts the complete take as one undoable edit. The red button in an empty MIDI slot records incoming notes into a new pattern, including velocity, channel and sustain duration. Recording and **Preview pattern** start at the next four-beat bar boundary, matching the default Live launch timing; at beat zero they start immediately. A queued recording shows **Next bar…** and can be cancelled before it begins. Recording currently uses fixed tempo and locks patch edits. See [the sequencing guide](docs/sequencing.md) for the workflow, schema, limits and remaining work.
 
 `examples/track.json` contains an eight-instrument, 64-beat arrangement at 128 BPM, including synthesized drums, shared effects, master fade, looping bass-filter and pulse-width automation, and stepped echo levels. It needs no sample assets. `node scripts/generate-track.mjs` regenerates it.
+
+### Beat-synced modulation
+
+`transport.beats` outputs the playback position in beats on `out`. It follows tempo changes and seeks sample by sample and holds its position while stopped. Its `phase` output wraps from 0 to 1 each beat, calculated before rounding the position to a float for better precision on long timelines.
+
+For a sine LFO, connect `phase` to the `phase` input of `oscillator.phase` and set its frequency to 0 Hz. For one cycle every four beats, send `out` through `multiply` by 0.25 and then `frac` into that same phase input. The `frac` node computes `x - floor(x)` per channel.
 
 ### Automation signals
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useEditor } from './editor/store';
+import { hasPendingRecording, useEditor } from './editor/store';
 import { useLiveConnections } from './editor/monitor';
 import { PatchWorkspace } from './ui/PatchWorkspace';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -12,11 +12,12 @@ import { PatternEditor, type PatternEditorHandle } from './ui/PatternEditor';
 import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
 import { SequencingWorkspace } from './ui/SequencingWorkspace';
-import { registerPwa } from './core/pwa';
+import { registerPwa, reloadPwa, type UpdateStatus } from './core/pwa';
 
 export function App() {
   useLiveConnections();
   const [config, setConfig] = useState<SqrctlConfig>({});
+  const [update, setUpdate] = useState<UpdateStatus>();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
   const [editorMixerOpen, setEditorMixerOpen] = useState(false);
@@ -25,6 +26,7 @@ export function App() {
   const document = useEditor((s) => s.document);
   const connected = useEditor((s) => s.connected);
   const needsAudioActivation = useEditor((s) => s.connected && s.localAudio && !s.audioActivated);
+  const recording = useEditor(hasPendingRecording);
   const recovery = useEditor((s) => s.recoveryDraft);
   const recoveryError = useEditor((s) => s.recoveryError);
   const localRecovery = useEditor((s) => s.transportKind === 'local');
@@ -37,6 +39,12 @@ export function App() {
     if (pattern && !await patternEditor.current?.applyAndClose()) return;
     useEditor.getState().setWorkspace(view);
   };
+  const applyUpdate = async () => {
+    if (pattern && !await patternEditor.current?.apply()) return;
+    useEditor.getState().flushRecovery();
+    if (useEditor.getState().recoveryError || useEditor.getState().recoveryDraft) return;
+    await reloadPwa(setUpdate);
+  };
   const toggleRecord = async () => {
     if (pattern && !await patternEditor.current?.apply()) return;
     await useEditor.getState().toggleRecord();
@@ -47,12 +55,12 @@ export function App() {
   // A remote engine must be configured explicitly. Local startup failures stay
   // local, including offline launches; never probe a WebSocket server.
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       let cfg: SqrctlConfig;
       try { cfg = await resolveConfig(); }
-      catch (error) { if (!cancelled) useEditor.getState().reportError(error); return; }
-      if (cancelled) return;
+      catch (error) { if (!controller.signal.aborted) useEditor.getState().reportError(error); return; }
+      if (controller.signal.aborted) return;
       setConfig(cfg);
       if (cfg.localEngine === false) {
         try {
@@ -62,14 +70,14 @@ export function App() {
         }
         return;
       }
-      void registerPwa();
+      void registerPwa(setUpdate, controller.signal);
       try {
         await connect('local', cfg.document ? { document: cfg.document } : undefined);
       } catch (error) {
         useEditor.getState().reportError(error);
       }
     })();
-    return () => { cancelled = true; };
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -89,6 +97,15 @@ export function App() {
         <Toolbar config={config} onOpenConnect={() => setDialogOpen(true)} onProjectLoaded={() => setProjectKey(key => key + 1)}
           onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen}
           onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
+        {update && <div className="recovery-banner" role="status">
+          <span>{recording ? 'New version available. Finish recording before reloading.'
+            : update === 'other-windows' ? 'Close other SQRCTL tabs and app windows, then try again.'
+            : 'New version available. Reloading stops audio.'}</span>
+          <button disabled={update === 'reloading' || recording || !!recovery} onClick={applyUpdate}>
+            {update === 'reloading' ? 'Reloading…' : 'Reload to update'}
+          </button>
+          {update !== 'reloading' && <button onClick={() => setUpdate(undefined)}>Later</button>}
+        </div>}
         {localRecovery && connected && recovery && <div className="recovery-banner" role="status">
           <span>The saved patch from {new Date(recovery.savedAt).toLocaleString()} could not be loaded automatically.</span>
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>

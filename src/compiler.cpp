@@ -81,6 +81,7 @@ class Builder {
     std::map<std::string, uint32_t>& instrument_ids;
     std::map<std::string, std::set<std::string>> mixer_sources;
     uint32_t any_solo{UINT32_MAX};
+    uint32_t butterworth_q{UINT32_MAX};
 
   public:
     Program program;
@@ -434,6 +435,11 @@ class Builder {
                     op.kernel = Kernel::add;
                 else if (n.type == "multiply" || n.type == "gain")
                     op.kernel = Kernel::multiply;
+                else if (n.type == "transport.beats") {
+                    op.kernel = Kernel::transport_beats;
+                    op.arg = port == "phase";
+                } else if (n.type == "frac")
+                    op.kernel = Kernel::frac;
                 else if (n.type == "oscillator")
                     op.kernel =
                         n.data.value("wave", std::string("sine")) == "saw" ? Kernel::saw : Kernel::sine;
@@ -468,7 +474,22 @@ class Builder {
                     op.kernel = Kernel::pulse;
                 else if (n.type == "adsr")
                     op.kernel = Kernel::adsr;
-                else if (n.type == "filter.svf") {
+                else if (n.type == "filter.crossover") {
+                    // LR4 cascades two identical Butterworth sections per band.
+                    // Share Q so the renderer can reuse coefficients across both bands.
+                    if (butterworth_q == UINT32_MAX) {
+                        Op q;
+                        q.kernel = Kernel::constant;
+                        q.value = 0.70710678f;
+                        butterworth_q = emit(q);
+                    }
+                    op.kernel = Kernel::svf;
+                    op.arg = port == "high";
+                    op.in[2] = butterworth_q;
+                    Op first = op;
+                    first.key = parameter_key(n, "stage1/" + port, c);
+                    op.in[0] = emit(first);
+                } else if (n.type == "filter.svf") {
                     op.kernel = Kernel::svf;
                     auto mode = n.data.value("mode", std::string("lowpass"));
                     op.arg = mode == "highpass" ? 1 : mode == "bandpass" ? 2 : mode == "notch" ? 3 : 0;

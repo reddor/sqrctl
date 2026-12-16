@@ -264,9 +264,13 @@ for browser-specific support.
 
 The first online visit in local mode installs a service worker that caches the
 app, icons, WASM binary, control worker and AudioWorklet together. Once that
-installation completes, the app can reopen and play audio offline. Audio still
-requires the **Enable audio** gesture. A new release waits until all app windows
-are closed before activating; it then removes the previous release's cache.
+installation completes, the app can reopen and play audio offline. If the browser blocks audio startup,
+click **Enable audio**. The editor checks for updates on launch,
+when you return to the tab or reconnect, and hourly while visible. Once a release
+has downloaded, choose **Reload to update** to save the patch and reload the editor,
+or **Later** to keep working. Close other editor tabs and installed app windows
+before updating. Closing all windows also activates a waiting release automatically.
+Activation removes only the previous release's cache.
 Runtime server configuration, APIs and server preset libraries are never cached.
 Remote sessions still require their server and do not install the offline cache.
 Development mode deliberately does not register a service worker.
@@ -274,9 +278,7 @@ Development mode deliberately does not register a service worker.
 Local patches are saved to localStorage on the same browser/device and origin,
 including imports and edits just before navigating away. Reload automatically
 loads that patch before editing is enabled, using existing recovery copies too.
-When no local patch has been saved, the bundled
-[`Afterimage` track](../examples/afterimage.json) loads as the starting patch and
-is autosaved. Existing patches (including empty ones) always take precedence.
+Without a saved patch or a configured project, the editor starts with an empty patch.
 Clearing site data removes it; **SQRCTL → Download project…** downloads a JSON copy.
 Run `npm run test:pwa` for production installation, offline playback, automatic
 restoration, storage failure and update lifecycle coverage. App icons can be
@@ -352,9 +354,9 @@ npm run test:insertion # drag nodes/presets into wires, smart ports and undo/red
 - **Starter instrument**: the palette button creates a wired eight-voice synth,
   keyboard input, melody sequencer and audio output connection in one edit.
   Select the sequencer to change notes, rests (-1), step duration, gate and loop.
-  On load, click **Enable audio** to activate browser sound. This also applies to
-  WASM followers connected to a control-only server; live native servers skip
-  the overlay. Muting later does not prompt again. Press Play for sequenced
+  Browser sound starts automatically when allowed. If prompted, click
+  **Enable audio**. This applies to local projects and WASM followers
+  connected to a control-only server. Live native servers skip the overlay. Muting later does not prompt again. Press Play for sequenced
   playback. Every MIDI input node has an
   inline keyboard: click notes or focus it and use A/W/S/E/D/F/T/G/Y/H/U/J/K.
   The octave buttons shift its range from C−1 through the top of the MIDI range.

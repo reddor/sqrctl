@@ -19,7 +19,41 @@ const { WebSocketServer } = require('ws');
         server.stdout.on('data', data => { if (String(data).includes('5215')) { clearTimeout(timer); resolve(); } });
       });
     }
-    browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=user-gesture-required'] });
+    const launch = policy => chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=' + policy] });
+    const openEditor = async page => {
+      // Playwright evaluations can grant user activation. Wait passively until
+      // the initial resume has settled or the browser has left it pending.
+      await page.addInitScript(() => {
+        const timer = setInterval(() => {
+          if (window.__editor?.getState().connected) {
+            clearInterval(timer);
+            console.log('audio startup complete');
+          }
+        }, 20);
+      });
+      const ready = page.waitForEvent('console', message => message.text() === 'audio startup complete');
+      await page.goto(url);
+      await ready;
+    };
+    browser = await launch('no-user-gesture-required');
+    const allowed = await browser.newPage();
+    await require('./seed-local-patch.cjs')(allowed);
+    await allowed.addInitScript(() => {
+      window.__audioPrompts = 0;
+      const show = HTMLDialogElement.prototype.showModal;
+      HTMLDialogElement.prototype.showModal = function () {
+        if (this.classList.contains('audio-activation')) ++window.__audioPrompts;
+        return show.call(this);
+      };
+    });
+    await openEditor(allowed);
+    assert.deepEqual(await allowed.evaluate(() => {
+      const { audioActivated, audible, playing } = window.__editor.getState();
+      return [audioActivated, audible, playing, window.__audioPrompts];
+    }), [true, true, false, 0]);
+    await browser.close();
+
+    browser = await launch('document-user-activation-required');
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -36,8 +70,7 @@ const { WebSocketServer } = require('ws');
       };
     });
     await require('./seed-local-patch.cjs')(page);
-    await page.goto(url);
-    await page.waitForFunction(() => window.__editor?.getState().connected);
+    await openEditor(page);
     const dialog = page.getByRole('dialog', { name: 'Enable audio', exact: true });
     await dialog.waitFor();
     assert.equal(await page.evaluate(() => window.__audioContexts.at(-1).state), 'suspended');
@@ -54,18 +87,16 @@ const { WebSocketServer } = require('ws');
     assert.equal(await page.evaluate(() => window.__editor.getState().audible), true);
     assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
     assert.deepEqual(await page.evaluate(() => window.__editor.getState().document), before);
-    assert(await page.evaluate(() => window.__resumeGestures.every(Boolean)), 'Audio resume must run inside the click gesture');
+    assert.deepEqual(await page.evaluate(() => window.__resumeGestures), [false, true, true]);
     await page.getByTitle('Toggle audible output').click();
     assert.equal(await dialog.count(), 0, 'Muting must not reopen activation');
     assert.equal(await page.evaluate(() => window.__editor.getState().audible), false);
 
     await page.reload();
-    await dialog.waitFor();
-    assert.equal(await page.evaluate(() => window.__audioContexts.at(-1).state), 'suspended');
     await require('./activate-audio.cjs')(page);
     await page.evaluate(() => window.__editor.getState().reconnect());
-    await dialog.waitFor();
-    await require('./activate-audio.cjs')(page);
+    assert.equal(await dialog.count(), 0, 'An unlocked page can reconnect without a second click');
+    assert.equal(await page.evaluate(() => window.__editor.getState().audible), true);
 
     // A live server has no browser audio engine and must not show the overlay.
     const live = await page.evaluate(() => {
@@ -87,7 +118,7 @@ const { WebSocketServer } = require('ws');
     assert.equal(await page.evaluate(() => window.__audioContexts.length), count);
     assert.equal(await dialog.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('Audio activation: suspended startup, click/resume/unmute, retry, mute, reload, reconnect, and live-server bypass passed.');
+    console.log('Audio activation: autoplay, suspended startup, click/resume/unmute, retry, mute, reload, reconnect, and live-server bypass passed.');
   } finally {
     await browser?.close();
     if (liveServer) { for (const socket of liveServer.clients) socket.terminate(); await new Promise(resolve => liveServer.close(resolve)); }

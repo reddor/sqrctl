@@ -43,25 +43,18 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     await page.goto(url);
     await activateAudio(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const updateButton = page.getByRole('button', { name: 'Reload to update' });
+    assert.equal(await updateButton.count(), 0);
     const afterimage = JSON.parse(await fs.readFile(path.resolve(__dirname, '../../examples/afterimage.json'), 'utf8'));
     const initial = await page.evaluate(() => window.__editor.getState().document);
-    assert.equal(initial.data.title, 'Afterimage');
-    assert.deepEqual(initial.nodes.map(node => node.id).sort(), afterimage.nodes.map(node => node.id).sort());
-    const byId = (a, b) => a.id.localeCompare(b.id);
-    assert.deepEqual([...initial.connections].sort(byId), [...afterimage.connections].sort(byId));
-    assert.deepEqual(initial.nodes.find(node => node.id === 'master').parameters.bpm, afterimage.nodes.find(node => node.id === 'master').parameters.bpm);
     assert.deepEqual(shape(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).document, storageKey)), shape(initial));
     assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
-    checks.push('first launch loads and autosaves the bundled Afterimage track without starting playback');
+    checks.push('first launch autosaves the initial patch without starting playback');
     assert.equal(await page.getByRole('button', { name: 'Connect to engine', exact: true }).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Mixer', exact: true }).getAttribute('aria-expanded'), 'false');
     assert.equal(await page.getByRole('region', { name: 'Global mixer', exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.__websocketAttempts), 0);
     await page.screenshot({ path: path.resolve(process.env.SQRCTL_SCREENSHOT_DIR || path.resolve(__dirname, '../../build'), 'editor-pwa.png') });
-    await page.getByRole('button', { name: 'Mixer', exact: true }).click();
-    await page.getByRole('region', { name: 'Global mixer', exact: true }).waitFor();
-    checks.push('local mode has no remote control or WebSocket attempts; mixer starts hidden and can be opened');
-
     const cdp = await context.newCDPSession(page);
     const manifest = await cdp.send('Page.getAppManifest');
     assert.deepEqual(manifest.errors, []);
@@ -85,9 +78,21 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     await context.setOffline(true);
     await page.goto(url);
     await activateAudio(page);
-    assert.equal(await page.evaluate(() => window.__editor.getState().document.data.title), 'Afterimage');
+    assert.deepEqual(shape(await page.evaluate(() => window.__editor.getState().document)), shape(initial));
+    // The standalone editor starts empty. Import the playback fixture explicitly.
+    assert(await page.evaluate(doc => window.__editor.getState().loadDocument(JSON.stringify(doc)), afterimage));
+    const loaded = await page.evaluate(() => window.__editor.getState().document);
+    assert.equal(loaded.data.title, 'Afterimage');
+    assert.deepEqual(loaded.nodes.map(node => node.id).sort(), afterimage.nodes.map(node => node.id).sort());
+    const byId = (a, b) => a.id.localeCompare(b.id);
+    assert.deepEqual([...loaded.connections].sort(byId), [...afterimage.connections].sort(byId));
+    assert.deepEqual(loaded.nodes.find(node => node.id === 'master').parameters.bpm, afterimage.nodes.find(node => node.id === 'master').parameters.bpm);
     await context.setOffline(false);
-    checks.push('the default track also loads offline when localStorage is empty');
+    await page.getByRole('button', { name: 'Mixer', exact: true }).click();
+    await page.getByRole('region', { name: 'Global mixer', exact: true }).waitFor();
+    checks.push('local mode has no remote control or WebSocket attempts; mixer starts hidden and can be opened');
+
+    checks.push('offline startup with empty storage and import of Afterimage');
 
     await page.evaluate(async () => {
       const editor = window.__editor.getState();
@@ -131,16 +136,40 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     await context.setOffline(false);
     const firstCache = await page.evaluate(async () => (await caches.keys())[0]);
     nextRelease = true;
-    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await updateButton.waitFor();
+    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    assert.equal(await updateButton.count(), 0);
+    await page.reload();
+    await activateAudio(page);
+    await updateButton.waitFor();
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
     assert.equal(await page.evaluate(() => window.__editor.getState().connected), true);
     assert.equal((await page.evaluate(() => caches.keys())).length, 2);
+    const other = await context.newPage();
+    await other.goto(url);
+    await updateButton.click();
+    await page.getByText('Close other SQRCTL tabs and app windows, then try again.').waitFor();
+    await other.close();
+    await page.evaluate(() => window.__editor.getState().renameNode('master', 'Before update'));
+    await Promise.all([page.waitForEvent('load'), updateButton.click()]);
+    await activateAudio(page);
+    assert.equal(await updateButton.count(), 0);
+    assert.equal(await page.evaluate(() => window.__editor.getState().document.nodes.find(node => node.id === 'master').name), 'Before update');
+    assert.equal((await page.evaluate(() => caches.keys())).length, 1);
+    const previousCache = await page.evaluate(async () => (await caches.keys())[0]);
+    assert.notEqual(previousCache, firstCache);
+    checks.push('a downloaded update can be deferred and applied on reload without interrupting another window or losing edits');
+
+    nextRelease = false;
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+    await updateButton.waitFor();
     await page.close();
     // With no controlled windows, the waiting worker activates and removes the old release.
     const worker = context.serviceWorkers().find(worker => worker.url().endsWith('/sw.js'));
     for (let i = 0; i < 100; i++) {
       const keys = await worker.evaluate(() => caches.keys()).catch(() => []);
-      if (keys.length === 1 && keys[0] !== firstCache) break;
+      if (keys.length === 1 && keys[0] !== previousCache) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     page = await context.newPage();
@@ -148,8 +177,8 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     await activateAudio(page);
     const latestCaches = await page.evaluate(() => caches.keys());
     assert.equal(latestCaches.length, 1);
-    assert.notEqual(latestCaches[0], firstCache);
-    assert.equal(await page.evaluate(() => window.__editor.getState().document.nodes.find(node => node.id === 'master').name), 'Edited offline');
+    assert.equal(latestCaches[0], firstCache);
+    assert.equal(await page.evaluate(() => window.__editor.getState().document.nodes.find(node => node.id === 'master').name), 'Before update');
     checks.push('updates wait for open windows, retire the previous cache and preserve the patch');
 
     const saved = await page.evaluate(() => window.__editor.getState().document);
