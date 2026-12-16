@@ -61,7 +61,7 @@ export function useGraphWires(nodes: Node[], edges: Edge[], group: string, dragg
   // screen pixels, independent of SVG drawing order. Never steal a card drop.
   const targets = (e: React.MouseEvent | React.DragEvent, markerOnly = false) => {
     if ((e.target as Element).closest('.react-flow__node, .react-flow__panel')) return [];
-    const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    const p = screenToFlowPosition({ x: e.clientX, y: e.clientY }, { snapToGrid: false });
     const zoom = getZoom(), radius = markerOnly ? Math.max(4, 3 * zoom) : Math.max(12, 14 * zoom);
     const hits: { id: string; distance: number }[] = [];
     for (const { id, marker } of routes.values()) {

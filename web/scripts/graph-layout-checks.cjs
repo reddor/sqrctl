@@ -36,8 +36,8 @@ module.exports = async function graphLayoutChecks({ page, drop, paletteNode, sna
   await call('selectMany', ['bass-sub', 'bass-osc']);
   const unarranged = await snapshot(page);
   await card.locator('.head').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Arrange selection' }).click();
-  await page.waitForFunction(() => window.__editor.getState().undoLabel === 'Arrange selection');
+  await page.getByRole('menuitem', { name: 'Auto Layout Selection' }).click();
+  await page.waitForFunction(() => window.__editor.getState().undoLabel === 'Auto Layout Selection');
   const arranged = await snapshot(page);
   const fixed = doc => doc.nodes.filter(n => n.id !== 'bass-sub' && n.id !== 'bass-osc');
   assert.deepEqual(fixed(arranged), fixed(unarranged));
@@ -56,30 +56,37 @@ module.exports = async function graphLayoutChecks({ page, drop, paletteNode, sna
   await page.getByRole('searchbox', { name: 'Search nodes' }).fill('gain');
   const original = await snapshot(page);
   // A drop halfway between two nearby markers must ask before editing.
-  const midpoint = await page.evaluate(() => {
-    const center = id => {
-      const r = document.querySelector(`[data-connection-center="${id}"] circle`).getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    };
-    const a = center('nf-271'), b = center('nf-273');
-    const x = Math.round((a.x + b.x) / 2), y = Math.round((a.y + b.y) / 2);
+  const tie = await page.evaluate(() => {
+    // Measure the actual routes. The two nearest markers can change when
+    // the router has enough room to use another lane.
+    const markers = [...document.querySelectorAll('[data-connection-center]')].map(el => {
+      const r = el.querySelector('circle').getBoundingClientRect();
+      return { id: el.dataset.connectionCenter, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
     const distance = (x, y, p) => Math.hypot(x - p.x, y - p.y);
-    for (let dx = -3; dx <= 3; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const l = distance(x + dx, y + dy, a), r = distance(x + dx, y + dy, b);
-      if (Math.max(l, r) < 12 && Math.abs(l - r) < .95) return { clientX: x + dx, clientY: y + dy };
+    for (const [i, a] of markers.entries()) for (const b of markers.slice(i + 1)) {
+      if (distance(a.x, a.y, b) >= 24) continue;
+      const x = Math.round((a.x + b.x) / 2), y = Math.round((a.y + b.y) / 2);
+      for (let clientX = x - 2; clientX <= x + 2; clientX++) for (let clientY = y - 2; clientY <= y + 2; clientY++) {
+        const l = distance(clientX, clientY, a), r = distance(clientX, clientY, b);
+        if (Math.max(l, r) >= 12 || Math.abs(l - r) >= .95) continue;
+        if (markers.some(p => p !== a && p !== b && distance(clientX, clientY, p) < Math.min(l, r) + 1)) continue;
+        return { clientX, clientY, ids: [a.id, b.id].sort() };
+      }
     }
   });
-  assert(midpoint);
+  assert(tie, 'Two markers have intersecting drop areas at overview zoom');
   const dataTransfer = await page.evaluateHandle(() => {
     const data = new DataTransfer();
     data.setData('application/sqrctl-node', 'gain');
     return data;
   });
-  await page.locator('.react-flow__pane').dispatchEvent('drop', { ...midpoint, dataTransfer });
+  await page.locator('.react-flow__pane').dispatchEvent('drop', { clientX: tie.clientX, clientY: tie.clientY, dataTransfer });
   const menu = page.getByRole('menu', { name: 'Graph actions' });
   await menu.waitFor();
   assert.match(await menu.textContent(), /Choose a wire/);
   assert.equal(await menu.getByRole('menuitem').count(), 2);
+  assert.deepEqual((await menu.locator('kbd').allTextContents()).sort(), tie.ids);
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'detached' });
   assert.deepEqual(await snapshot(page), original);

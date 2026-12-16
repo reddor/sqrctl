@@ -131,6 +131,7 @@ const snapshot = page => page.evaluate(() => {
     await page.evaluate(() => window.__editor.getState().redo());
     assert.deepEqual(await snapshot(page), presetAfter);
     await require('./graph-layout-checks.cjs')({ page, drop, paletteNode, snapshot });
+    await require('./auto-layout-checks.cjs')({ page, snapshot, artifacts });
     assert.deepEqual(errors, []);
     console.log('PASS actual node/preset dragging, center highlight, matching IDs, fallback ports, MIDI, incompatible drops, branch preservation, and atomic undo/redo');
     console.log(`Screenshots: ${artifacts}`);

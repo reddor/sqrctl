@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DocumentModel } from '../src/editor/model';
 import { initialPositionOps, toGraph } from '../src/editor/graph';
 import { layoutDocument, resolvePositions } from '../src/editor/layout';
+import { autoLayout } from '../src/editor/autoLayout';
 import type { EngineDocument, NodeTypeDescriptor } from '../src/editor/types';
 
 // A minimal but realistic engine document: an oscillator → gain → output chain
@@ -79,9 +80,9 @@ describe('persistent canvas layout', () => {
     doc.nodes[2].metadata = { 'org.example.editor': { position: [1400, 360] } };
     doc.nodes[4].metadata = { 'org.example.editor': { position: [400, 0] } };
     const before = layoutDocument(doc, types);
-    const arranged = layoutDocument(doc, types, new Set(['osc', 'gain']));
+    const arranged = autoLayout(doc, types, 'root', { selection: ['osc', 'gain'] });
     for (const id of ['inst', 'inst-note', 'out']) expect(arranged.get(id)).toEqual(before.get(id));
-    expect(arranged.get('gain')!.x).toBe(400);
+    expect(arranged.get('gain')!.x).toBe(418);
     expect(arranged.get('gain')!.y).toBeGreaterThan(arranged.get('inst')!.height);
   });
 });

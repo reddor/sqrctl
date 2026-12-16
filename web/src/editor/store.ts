@@ -22,7 +22,8 @@ import {
 } from './types';
 import { copyGraph, deleteOperations, groupOperations, pasteOperations, freshId, type GraphClipboard } from './actions';
 import { initialPositionOps, positionOp } from './graph';
-import { layoutDocument, resolvePositions } from './layout';
+import { positionLocked, resolvePositions, snap, type Rect } from './layout';
+import { autoLayout, type Spacing } from './autoLayout';
 import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
 import { contentKey, documentOperations, EditHistory } from './history';
@@ -169,8 +170,9 @@ interface EditorState {
   persistPosition(id: string, position: [number, number]): Promise<void>;
   // Batch-persist positions for a multi-selection on the current canvas.
   persistPositions(items: { id: string; position: [number, number] }[]): Promise<void>;
-  nudgeSelection(dx: number, dy: number, repeat: boolean): Promise<void>;
-  arrange(group: string, selection?: string[]): Promise<void>;
+  nudgeSelection(dx: number, dy: number, repeat: boolean, grid?: boolean): Promise<void>;
+  lockPositions(ids: string[], locked: boolean): Promise<void>;
+  arrange(group: string, selection?: string[], spacing?: Spacing, heights?: Map<string, number>): Promise<Rect[]>;
   // Copy the given node ids (and the wires between them) to an in-memory
   // clipboard; paste re-creates them with fresh ids, offset positions, and the
   // intra-clipboard connections re-wired.
@@ -1061,30 +1063,53 @@ export const useEditor = create<EditorState>((set, get) => {
       if (items.length === 0) return;
       await sendTransaction(() => items.flatMap((it) => {
         const node = get().document?.nodes.find((n) => n.id === it.id);
-        return node ? [positionOp(node, it.position)] : [];
+        return node && !positionLocked(node) ? [positionOp(node, it.position)] : [];
       }), 'Move nodes');
     },
 
-    async nudgeSelection(dx, dy, repeat) {
+    async nudgeSelection(dx, dy, repeat, grid) {
       const ids = new Set(get().selectedIds), group = get().currentGroup;
       if (!repeat) ++gestureCounter;
-      await sendTransaction(() => get().document!.nodes.flatMap(node => {
-        const p = editorMetadata(node).position;
-        return p && node.parent === group && ids.has(node.id) ? [positionOp(node, [p[0] + dx, p[1] + dy])] : [];
-      }), 'Move nodes', gestureCounter);
+      await sendTransaction(() => {
+        const nodes = get().document!.nodes.filter(n => n.parent === group && ids.has(n.id) && !positionLocked(n));
+        if (!nodes.length) return [];
+        // Snap the anchor once and preserve relative offsets in a selection.
+        const [x, y] = editorMetadata(nodes[0]).position!;
+        const moveX = grid && dx ? snap(x + dx) - x : dx;
+        const moveY = grid && dy ? snap(y + dy) - y : dy;
+        return nodes.map(n => {
+          const p = editorMetadata(n).position!;
+          return positionOp(n, [p[0] + moveX, p[1] + moveY]);
+        });
+      }, 'Move nodes', gestureCounter);
     },
 
-    async arrange(group, selection) {
-      await sendTransaction(() => {
+    async lockPositions(ids, locked) {
+      const selected = new Set(ids), group = get().currentGroup;
+      await sendTransaction(() => get().document!.nodes.flatMap(n => {
+        if (n.parent !== group || !selected.has(n.id) || positionLocked(n) === locked) return [];
+        const value = { ...editorMetadata(n) };
+        if (locked) value.positionLocked = true;
+        else delete value.positionLocked;
+        return [{ op: 'node.metadata.set', id: n.id, key: EDITOR_METADATA_KEY, value }];
+      }), locked ? 'Lock position' : 'Unlock position');
+    },
+
+    async arrange(group, selection, spacing, heights) {
+      let arranged: Rect[] = [];
+      const ok = await sendTransaction(() => {
         const doc = get().document!;
         const nodes = doc.nodes.filter(n => n.parent === group && (!selection || selection.includes(n.id)));
-        const rects = layoutDocument(doc, get().types, new Set(nodes.map(n => n.id)));
+        const rects = autoLayout(doc, get().types, group, { selection, spacing, heights });
+        arranged = nodes.map(n => rects.get(n.id)!);
         return nodes.flatMap(n => {
+          if (positionLocked(n)) return [];
           const { x, y } = rects.get(n.id)!;
           const saved = editorMetadata(n).position;
           return saved?.[0] === x && saved[1] === y ? [] : [positionOp(n, [x, y])];
         });
-      }, selection ? 'Arrange selection' : 'Arrange group');
+      }, selection ? 'Auto Layout Selection' : 'Auto Layout');
+      return ok ? arranged : [];
     },
 
     copySelection(nodeIds) {

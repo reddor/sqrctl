@@ -73,6 +73,7 @@ export const EDITOR_METADATA_KEY = 'org.example.editor';
 
 export interface EditorMetadata {
   position?: [number, number];
+  positionLocked?: boolean;
   sliders?: Record<string, SliderRange>;
   color?: string;
   collapsed?: boolean;

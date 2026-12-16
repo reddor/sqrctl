@@ -1,0 +1,107 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+module.exports = async function autoLayoutChecks({ page, snapshot, artifacts }) {
+  const call = (name, ...args) => page.evaluate(([name, args]) => window.__editor.getState()[name](...args), [name, args]);
+  const button = name => page.getByRole('button', { name, exact: true });
+  const action = name => page.getByRole('menuitem', { name, exact: true });
+  const card = id => page.locator(`.react-flow__node[data-id="${id}"]`);
+  const head = id => card(id).locator('.head');
+  const grid = page.getByRole('checkbox', { name: /Snap to Grid/ });
+  const settings = page.getByRole('group', { name: 'Layout settings' });
+  const pos = (doc, id) => doc.nodes.find(n => n.id === id).metadata['org.example.editor'].position;
+  const waitEdit = label => page.waitForFunction(label => window.__editor.getState().undoLabel === label, label);
+  const drag = async id => {
+    const b = await head(id).boundingBox();
+    await page.mouse.move(b.x + 16, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 51, b.y + b.height / 2 + 37, { steps: 10 });
+    await page.mouse.up();
+  };
+  assert(await call('loadDocument', await fs.readFile(path.join(__dirname, '../../examples/feedback-delay.json'), 'utf8')));
+  await call('navigateToGroup', 'echo');
+  await card('delay').waitFor();
+  await page.getByRole('button', { name: /fit view/i }).click();
+  await page.waitForTimeout(300);
+  const before = await snapshot(page);
+  await button('Layout').click();
+  assert.equal(await button('Balanced').getAttribute('aria-pressed'), 'true');
+  assert.equal(await grid.isChecked(), false);
+  await button('Compact').click();
+  await grid.check();
+  assert.deepEqual(await snapshot(page), before, 'Settings alone never edit the patch');
+  await button('Auto Layout').click();
+  await settings.waitFor({ state: 'hidden' });
+  await waitEdit('Auto Layout');
+  const compact = await snapshot(page);
+  assert.deepEqual(compact.connections, before.connections);
+  assert.deepEqual(compact.nodes.filter(n => n.parent !== 'echo'), before.nodes.filter(n => n.parent !== 'echo'));
+  for (const n of compact.nodes.filter(n => n.parent === 'echo')) assert(pos(compact, n.id).every(v => v % 22 === 0));
+  await call('undo');
+  assert.deepEqual(await snapshot(page), before);
+  await call('redo');
+  assert.deepEqual(await snapshot(page), compact);
+
+  await head('delay').click({ button: 'right' });
+  await action('Lock Position').click();
+  await card('delay').locator('.node-lock').waitFor();
+  const locked = await snapshot(page);
+  const anchor = pos(locked, 'delay');
+  await card('delay').press('ArrowRight');
+  await drag('delay');
+  assert.deepEqual(await snapshot(page), locked);
+  await call('undo');
+  await card('delay').locator('.node-lock').waitFor({ state: 'detached' });
+  await call('redo');
+  await card('delay').locator('.node-lock').waitFor();
+
+  await call('selectMany', ['delay', 'sum']);
+  await button('Layout').click();
+  await button('Spacious').click();
+  await page.screenshot({ path: path.join(artifacts, 'layout-controls.png'), animations: 'disabled' });
+  await button('Auto Layout').click();
+  await waitEdit('Auto Layout');
+  const spacious = await snapshot(page);
+  assert.deepEqual(pos(spacious, 'delay'), anchor);
+  assert(Math.abs(pos(spacious, 'sum')[0] - anchor[0]) > Math.abs(pos(compact, 'sum')[0] - anchor[0]));
+  await page.waitForFunction(() => {
+    const b = document.querySelector('.graph-canvas').getBoundingClientRect();
+    return [...document.querySelectorAll('.react-flow__node')].every(el => {
+      const r = el.getBoundingClientRect();
+      return b.left <= r.left && r.right <= b.right && b.top <= r.top && r.bottom <= b.bottom;
+    });
+  });
+  await page.screenshot({ path: path.join(artifacts, 'layout-feedback.png') });
+  await call('selectMany', ['delay', 'sum']);
+  await drag('sum');
+  await waitEdit('Move nodes');
+  const moved = await snapshot(page);
+  assert.deepEqual(pos(moved, 'delay'), anchor);
+  assert.notDeepEqual(pos(moved, 'sum'), pos(spacious, 'sum'));
+  assert(pos(moved, 'sum').every(v => v % 22 === 0));
+  await card('sum').press('ArrowRight');
+  await page.waitForFunction(old => window.__editor.getState().document.nodes.find(n => n.id === 'sum')
+    .metadata['org.example.editor'].position[0] === old + 22, pos(moved, 'sum')[0]);
+  assert.deepEqual(pos(await snapshot(page), 'delay'), anchor);
+
+  await page.reload();
+  await require('./activate-audio.cjs')(page);
+  await call('navigateToGroup', 'echo');
+  await card('delay').locator('.node-lock').waitFor();
+  assert.deepEqual(pos(await snapshot(page), 'delay'), anchor);
+  await page.setViewportSize({ width: 390, height: 840 });
+  await button('Layout').click();
+  assert.equal(await button('Spacious').getAttribute('aria-pressed'), 'true');
+  assert(await grid.isChecked());
+  const box = await settings.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 840);
+  await grid.uncheck();
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'hidden' });
+  await card('delay').locator('.node-lock').click();
+  await waitEdit('Unlock position');
+  await card('delay').locator('.node-lock').waitFor({ state: 'detached' });
+  assert.deepEqual(pos(await snapshot(page), 'delay'), anchor);
+  console.log('PASS grid layout, spacing, locks, snapping, undo, reload and narrow layout controls');
+};

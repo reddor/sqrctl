@@ -1,7 +1,7 @@
 import type { Rect } from './layout';
 
 export type Point = { x: number; y: number };
-export type Wire = { id: string; source: Point; target: Point };
+export type Wire = { id: string; source: Point; target: Point; feedback?: boolean };
 type Segment = { vertical: boolean; axis: number; low: number; high: number };
 export interface Route extends Wire {
   path: string;
@@ -37,13 +37,19 @@ function hits(s: Segment, r: Rect) {
     (s.vertical ? s.axis : s.high) > r.x - 5 && (s.vertical ? s.high : s.axis) > r.y - 5;
 }
 
+// Use the same pitch for detour candidates and lane clearance so a wide
+// grid column can carry more independent wires in a dense fan-out.
+const lane = 12;
+const offsets = [lane, 2 * lane, 3 * lane, 4 * lane, 5 * lane];
+const reach = offsets[offsets.length - 1];
+
 // Penalize long shared runs much more than isolated crossings. Very short
 // common stubs are unavoidable for wires leaving or entering the same port.
 function conflict(s: Segment, other: Segment) {
   if (s.vertical !== other.vertical) {
     return s.low < other.axis && other.axis < s.high && other.low < s.axis && s.axis < other.high ? 40 : 0;
   }
-  if (Math.abs(s.axis - other.axis) >= 12) return 0;
+  if (Math.abs(s.axis - other.axis) >= lane) return 0;
   const overlap = Math.min(s.high, other.high) - Math.max(s.low, other.low);
   if (overlap <= 0) return 0;
   return (overlap > 24 ? 230 : 0) + (s.axis === other.axis ? Math.min(overlap, 200) * 1.5 : 0);
@@ -58,17 +64,17 @@ function choose(wire: Wire, cards: Rect[], used: Segment[], channels: number[], 
   const direct = length(wire);
   // Limit collision checks to the candidate corridor. Expand vertically
   // only if a detour is needed. This keeps local edits cheap on large canvases.
-  const xMin = Math.min(a.x, b.x - 45) - 12, xMax = Math.max(a.x + 45, b.x) + 12;
+  const xMin = Math.min(a.x, b.x - reach) - lane, xMax = Math.max(a.x + reach, b.x) + lane;
   const nearby = (yMin: number, yMax: number) => used.filter(s => s.vertical
     ? s.axis > xMin && s.axis < xMax && s.low < yMax && s.high > yMin
     : s.axis > yMin && s.axis < yMax && s.low < xMax && s.high > xMin);
   const top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
-  let tracks = nearby(top - 12, bottom + 12);
+  let tracks = nearby(top - lane, bottom + lane);
   const obstacles = cards.filter(r => r.x < xMax && r.x + r.width > xMin);
   let blockers = obstacles.filter(r => r.y < bottom + 5 && r.y + r.height > top - 5);
   let best = Infinity, chosen: Point[] = [];
-  const score = (points: Point[]) => {
-    let cost = (points.length - 2) * 10;
+  const score = (points: Point[], penalty = 0) => {
+    let cost = (points.length - 2) * 10 + penalty;
     for (const s of segments(points)) {
       cost += (s.high - s.low) * .035;
       if (blockers.some(r => hits(s, r))) cost += 100000;
@@ -94,13 +100,18 @@ function choose(wire: Wire, cards: Rect[], used: Segment[], channels: number[], 
   if (!chosen.length || best >= 100000 || (gap > 100 && best > direct * .035 + 40)) {
     const center = (a.y + b.y) / 2;
     // Skip rows that would cross a card for every possible pair of bends.
-    const low = gap > 90 ? a.x + 45 : b.x;
-    const high = gap > 90 ? b.x - 45 : a.x;
-    const between = gap > 0 && gap <= 90 ? [] : obstacles.filter(r => r.x < high + 5 && r.x + r.width > low - 5);
+    const low = gap > 0 ? a.x + reach : b.x;
+    const high = gap > 0 ? b.x - reach : a.x;
+    const between = low > high ? [] : obstacles.filter(r => r.x < high + 5 && r.x + r.width > low - 5);
     const rows = [center, Math.min(a.y, b.y) - 48, Math.max(a.y, b.y) + 48, ...channels];
     rows.sort((u, v) => Math.abs(u - center) - Math.abs(v - center));
+    // Let feedback return around the outside of its chain. Keep interior
+    // lanes as a fallback if a fixed card obstructs both outer approaches.
+    const outside = wire.feedback && gap < 0
+      ? [Math.min(top, ...between.map(r => r.y)) - 30, Math.max(bottom, ...between.map(r => r.y + r.height)) + 30]
+      : [];
     const clear: number[] = [];
-    for (const y of rows) {
+    for (const y of new Set([...outside, ...rows])) {
       if (Math.min(Math.abs(a.y - y), Math.abs(b.y - y)) < 10 ||
           between.some(r => r.y - 5 < y && y < r.y + r.height + 5)) continue;
       clear.push(y);
@@ -108,14 +119,18 @@ function choose(wire: Wire, cards: Rect[], used: Segment[], channels: number[], 
       if (clear.length >= (dense ? 4 : 12)) break;
     }
     const min = Math.min(top, ...clear), max = Math.max(bottom, ...clear);
-    tracks = nearby(min - 12, max + 12);
+    tracks = nearby(min - lane, max + lane);
     blockers = obstacles.filter(r => r.y < max + 5 && r.y + r.height > min - 5);
     for (const y of clear) {
-      for (const left of [15, 30, 45]) for (const right of [15, 30, 45]) {
+      // Avoid going around a whole stack to save just one crossing.
+      const detour = Math.max(0, top - y - 220, y - bottom - 220);
+      const inside = outside.length && y > outside[0] && y < outside[1];
+      const penalty = detour * .2 + (inside ? 500 : 0);
+      for (const left of offsets) for (const right of offsets) {
         if (dense && left !== right) continue;
         const x1 = a.x + left, x2 = b.x - right;
         if (Math.abs(x1 - x2) < 10) continue;
-        score([a, { x: x1, y: a.y }, { x: x1, y }, { x: x2, y }, { x: x2, y: b.y }, b]);
+        score([a, { x: x1, y: a.y }, { x: x1, y }, { x: x2, y }, { x: x2, y: b.y }, b], penalty);
       }
     }
   }
@@ -167,7 +182,7 @@ export function routeWires(wires: Wire[], cards: Rect[], previous?: Map<string, 
   const pending: Wire[] = [];
   for (const w of wires) {
     const old = previous?.get(w.id);
-    if (old && same(w.source, old.source) && same(w.target, old.target) && !old.segments.some(s => cards.some(r => hits(s, r)))) {
+    if (old && w.feedback === old.feedback && same(w.source, old.source) && same(w.target, old.target) && !old.segments.some(s => cards.some(r => hits(s, r)))) {
       routes.set(w.id, old);
       used.push(...old.segments);
       reserved.push(old.marker);
@@ -182,4 +197,20 @@ export function routeWires(wires: Wire[], cards: Rect[], previous?: Map<string, 
     reserved.push(route.marker);
   }
   return routes;
+}
+
+// Compare alternate card orders using the same clearance and shared-lane
+// penalties as the renderer, including detours forced by fixed cards.
+export function routingCost(wires: Wire[], cards: Rect[]) {
+  const prior: Segment[] = [];
+  let cost = 0;
+  for (const route of routeWires(wires, cards).values()) {
+    for (const s of route.segments) {
+      cost += (s.high - s.low) * .035 + 10;
+      if (cards.some(r => hits(s, r))) cost += 100000;
+      for (const other of prior) cost += conflict(s, other);
+    }
+    prior.push(...route.segments);
+  }
+  return cost;
 }

@@ -57,7 +57,19 @@ const fixture = { operations: [
       await s.loadDocument(JSON.stringify(data));
     }, fixture);
     await page.waitForSelector('[data-id="gain"]');
-    await page.getByRole('button', { name: /fit view/i }).click();
+    // Coordinate-based gestures need the final transform, not the one
+    // visible during the first frame of Fit view.
+    const fitBeforeGesture = async () => {
+      await page.getByRole('button', { name: /fit view/i }).click();
+      await page.waitForFunction(() => {
+        const view = document.querySelector('.graph-canvas').getBoundingClientRect();
+        return [...document.querySelectorAll('.react-flow__node')].every(node => {
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= view.left && r.top >= view.top && r.right <= view.right && r.bottom <= view.bottom;
+        });
+      });
+    };
+    await fitBeforeGesture();
     const head = (id) => page.locator(`.react-flow__node[data-id="${id}"] .head`);
     const doc = () => page.evaluate(() => window.__editor.getState().document);
     const waitSelected = (ids) => page.waitForFunction((expected) => {
@@ -522,7 +534,7 @@ const fixture = { operations: [
     checks.push('starter instrument is one undoable edit; bank pattern editing and arrangement playback produce audio');
 
     await page.evaluate((id) => window.__editor.getState().select(id), keyboard.id);
-    await page.getByRole('button', { name: /fit view/i }).click();
+    await fitBeforeGesture();
     await page.getByRole('button', { name: 'Play C4', exact: true }).waitFor();
     const keyBox = await page.getByRole('button', { name: 'Play C4', exact: true }).boundingBox();
     await page.mouse.move(keyBox.x + keyBox.width / 2, keyBox.y + keyBox.height / 2); await page.mouse.down();

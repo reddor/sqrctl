@@ -6,6 +6,9 @@ import { isPattern } from './patterns';
 export interface Rect { x: number; y: number; width: number; height: number }
 export const NODE_WIDTH = 320;
 export const NODE_HEADER_HEIGHT = 36;
+export const GRID = 22;
+export const snap = (value: number) => Math.round(value / GRID) * GRID;
+export const positionLocked = (node: EngineNode) => editorMetadata(node).positionLocked === true;
 export function portRowHeights(node: EngineNode, inputs: PortDescriptor[], outputs: PortDescriptor[], connected = new Set<string>()): number[] {
   return Array.from({ length: Math.max(inputs.length, outputs.length) }, (_, i) => {
     const port = inputs[i];
@@ -55,12 +58,12 @@ export function freePosition(wanted: Rect, occupied: Rect[], gap = 32): Rect {
   return best;
 }
 
-// Arrange one canvas. Only the requested nodes participate in layering on
-// explicit arrange. Other cards are obstacles and keep their exact coordinates.
-function layer(kids: EngineNode[], rects: Map<string, Rect>, incoming: Map<string, string[]>, arrange?: Set<string>) {
-  const moving = kids.filter(n => arrange ? arrange.has(n.id) : !editorMetadata(n).position);
+// Opening a patch only fills gaps in its saved positions. Explicit layout
+// is a separate, undoable command and never runs while decoding snapshots.
+function layer(kids: EngineNode[], rects: Map<string, Rect>, incoming: Map<string, string[]>) {
+  const moving = kids.filter(n => !editorMetadata(n).position);
   if (!moving.length) return;
-  const ids = new Set((arrange ? moving : kids).map(n => n.id));
+  const ids = new Set(kids.map(n => n.id));
   const columns = new Map<string, number>();
   const column = (id: string): number => {
     if (columns.has(id)) return columns.get(id)!;
@@ -70,19 +73,17 @@ function layer(kids: EngineNode[], rects: Map<string, Rect>, incoming: Map<strin
     columns.set(id, col);
     return col;
   };
-  const originX = arrange ? Math.min(...moving.map(n => rects.get(n.id)!.x)) : 0;
-  const originY = arrange ? Math.min(...moving.map(n => rects.get(n.id)!.y)) : 0;
   const fixed = kids.filter(n => !moving.includes(n)).map(n => rects.get(n.id)!);
   const nextY = new Map<number, number>();
   const step = NODE_WIDTH + 80;
   // Put Master last so an initial layout can keep it beyond the other cards.
   for (const n of moving.sort((a, b) => Number(a.id === 'master') - Number(b.id === 'master'))) {
     const rect = rects.get(n.id)!;
-    rect.x = originX + column(n.id) * step;
-    if (n.id === 'master' && kids.length > 1 && (!arrange || moving.length === kids.length)) {
+    rect.x = column(n.id) * step;
+    if (n.id === 'master' && kids.length > 1) {
       rect.x = Math.max(...kids.filter(k => k !== n).map(k => rects.get(k.id)!.x)) + step;
     }
-    rect.y = nextY.get(rect.x) ?? originY;
+    rect.y = nextY.get(rect.x) ?? 0;
     for (const other of fixed.filter(r => Math.abs(r.x - rect.x) < NODE_WIDTH + 32).sort((a, b) => a.y - b.y)) {
       if (rect.y + rect.height + 40 > other.y) rect.y = Math.max(rect.y, other.y + other.height + 40);
     }
@@ -90,7 +91,7 @@ function layer(kids: EngineNode[], rects: Map<string, Rect>, incoming: Map<strin
   }
 }
 
-export function layoutDocument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>(), arrange?: Set<string>): Map<string, Rect> {
+export function layoutDocument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()): Map<string, Rect> {
   const rects = new Map<string, Rect>();
   const groups = new Map<string, EngineNode[]>(), incoming = new Map<string, string[]>(), connected = new Map<string, Set<string>>();
   for (const e of doc.connections) {
@@ -106,7 +107,7 @@ export function layoutDocument(doc: EngineDocument, types = new Map<string, Node
     if (!groups.has(n.parent)) groups.set(n.parent, []);
     groups.get(n.parent)!.push(n);
   }
-  for (const kids of groups.values()) layer(kids, rects, incoming, arrange);
+  for (const kids of groups.values()) layer(kids, rects, incoming);
   return rects;
 }
 

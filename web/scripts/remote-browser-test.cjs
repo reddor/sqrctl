@@ -48,15 +48,16 @@ const webRoot = path.resolve(__dirname, '..');
     await page.evaluate(async () => { const s = window.__editor.getState(); await s.renameNode(s.document.nodes.find((n) => n.type === 'constant').id, 'After reconnect'); });
     assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
     assert(requests.some((r) => r.method === 'relay')); // Correlation IDs are scoped to each connection.
-    for (const socket of wss.clients) socket.send(JSON.stringify({ v: 1, kind: 'event', event: 'resync_required' }));
-    await page.waitForFunction(() => window.__editor.getState().connected);
-    await page.waitForFunction(() => window.__editor.getState().document.nodes.some((n) => n.name === 'After reconnect'));
     const count = requests.filter((r) => r.method === 'subscribe').length;
-    for (let i = 0; i < 30 && requests.filter((r) => r.method === 'subscribe').length <= 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.ok(requests.filter((r) => r.method === 'subscribe').length >= 3, `resubscribed (${count})`);
+    for (const socket of wss.clients) socket.send(JSON.stringify({ v: 1, kind: 'event', event: 'resync_required' }));
+    // The old connection is still ready until the browser consumes the event.
+    for (let i = 0; i < 30 && requests.filter((r) => r.method === 'subscribe').length <= count; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok(requests.filter((r) => r.method === 'subscribe').length > count, `resubscribed (${count})`);
+    await page.waitForFunction(() => window.__editor.getState().connected && window.__editor.getState().document.nodes.some((n) => n.name === 'After reconnect'));
 
     await page.evaluate(async () => { const s = window.__editor.getState(); await s.createNode('midi.input', [150, 300]); await s.renameNode(window.__editor.getState().selected, 'Reloadable keys'); });
     const keyboardId = await page.evaluate(() => window.__editor.getState().selected);
+    assert(keyboardId, 'The keyboard was added after the resync completed');
     const second = await browser.newPage();
     second.on('pageerror', (e) => errors.push(e.message));
     await second.goto(`http://127.0.0.1:5213/?wsUrl=${encodeURIComponent(endpoint)}`);
@@ -70,6 +71,12 @@ const webRoot = path.resolve(__dirname, '..');
     await page.waitForFunction(id => window.__editor.getState().document.nodes.find(n => n.id === id)
       .metadata['org.example.editor'].position[0] === 185, keyboardId);
     assert.deepEqual(await positions(page), { ...original, [keyboardId]: [185, 345] });
+    await second.evaluate(id => window.__editor.getState().lockPositions([id], true), keyboardId);
+    await page.locator(`[data-id="${keyboardId}"] .node-lock`).waitFor();
+    await page.evaluate(id => window.__editor.getState().persistPosition(id, [0, 0]), keyboardId);
+    assert.deepEqual((await positions(page))[keyboardId], [185, 345], 'A shared position lock blocks moves');
+    await page.evaluate(id => window.__editor.getState().lockPositions([id], false), keyboardId);
+    await second.locator(`[data-id="${keyboardId}"] .node-lock`).waitFor({ state: 'detached' });
     const beforePlaying = await page.evaluate(() => window.__editor.getState().document);
     for (const editor of [page, second]) {
       await editor.evaluate(async (id) => { const s = window.__editor.getState(); await s.sendNote(id, 60, true); await s.sendNote(id, 60, false); }, keyboardId);

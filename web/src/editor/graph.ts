@@ -1,5 +1,5 @@
 import type { Node, Edge } from '@xyflow/react';
-import { layoutDocument, NODE_WIDTH, type Rect } from './layout';
+import { layoutDocument, NODE_WIDTH, positionLocked, type Rect } from './layout';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor, type Operation } from './types';
 import { descriptorFor, isGroupType } from './ports';
 import { editorMetadata } from './parameters';
@@ -63,6 +63,7 @@ export function toGraph(
     nodes.push({
       id: n.id,
       deletable: n.id !== 'master' && n.id !== 'mixer-sum',
+      draggable: !positionLocked(n),
       type: isGroup ? 'groupNode' : 'sqrctlNode',
       position,
       data: {
@@ -82,15 +83,16 @@ export function toGraph(
     });
   }
 
-  const visibleIds = new Set(nodes.map((n) => n.id));
-  const edges: Edge[] = doc.connections.filter((c) => visibleIds.has(c.from) && visibleIds.has(c.to)).map((c) => ({
+  const visible = new Map(nodes.map(n => [n.id, n.data as unknown as SqrctlNodeData]));
+  const edges: Edge[] = doc.connections.filter((c) => visible.has(c.from) && visible.has(c.to)).map((c) => ({
     id: c.id,
     source: c.from,
     target: c.to,
     sourceHandle: c.output,
     targetHandle: c.input,
     type: 'connection',
-    data: { kind: descriptorFor(doc, doc.nodes.find((n) => n.id === c.from)!, types)?.outputs.find((p) => p.id === c.output)?.kind ?? 'signal' },
+    data: { kind: visible.get(c.from)!.descriptor?.outputs.find(p => p.id === c.output)?.kind ?? 'signal',
+      feedback: visible.get(c.from)!.engineNode.type === 'feedback' },
   }));
 
   return { nodes, edges, rects: layout };

@@ -16,6 +16,7 @@ export function PatchWorkspace() {
   const parent = path.at(-2);
   const [drawer, setDrawer] = useState<Panel | null>(null);
   const [reveal, setReveal] = useState<string[]>([]);
+  const [layoutHost, setLayoutHost] = useState<HTMLDivElement | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -96,9 +97,10 @@ export function PatchWorkspace() {
             onClick={() => useEditor.getState().navigateToGroup(node.id)}>{node.id === 'root' ? 'Root' : node.name || node.type}</button>
         </li>)}
       </ol>
+      <div ref={setLayoutHost} />
       {toggle('properties', 'Properties')}
     </nav>
-    <ErrorBoundary><GraphEditor reveal={reveal} onRevealed={() => setReveal([])} /></ErrorBoundary>
+    <ErrorBoundary><GraphEditor layoutHost={layoutHost} reveal={reveal} onRevealed={() => setReveal([])} /></ErrorBoundary>
     {drawer && <div className="patch-backdrop" aria-hidden="true" onClick={closeDrawer} />}
     <aside id="patch-library" aria-label="Library" tabIndex={-1} onDragStart={e => {
       if (drawer && e.dataTransfer.types.some(type => type.startsWith('application/sqrctl-'))) {

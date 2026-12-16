@@ -414,12 +414,20 @@ npm run test:insertion # wire tracing, insertion, stable positions, arrange and 
   nodes from the selection. Space-drag or middle/right-drag pans; scroll zooms.
   Drag a handle to connect. Drag selected nodes to move them together. Moving a
   group card preserves the layout of its interior canvas.
-- **Positioning** gives cards without saved positions an initial layout. Wiring
-  leaves those positions in place. Arrow keys move selected cards by 5 canvas
-  units, or 20 with Shift. Hold an arrow for a continuous move, then undo it in
-  one step. Right-click for **Arrange group** or select multiple cards and
-  right-click for **Arrange selection**. Each arrangement is undoable and
-  affects only the current canvas. Positions are saved in project metadata.
+- **Layout** sits beside the graph breadcrumbs. Choose **Compact**, **Balanced**
+  (the default) or **Spacious**, then **Auto Layout** for the current canvas or
+  **Auto Layout Selection** for just the selected cards. Both commands are also
+  in the right-click menu. They arrange signal chains from left to right, leave
+  room for wires and place loose cards in rows. Each layout undoes in one step.
+  Changing spacing or editing wires leaves existing positions alone.
+- **Snap to Grid** is off by default. Enable it to snap manual drags and drops
+  to the 22-unit canvas grid. Dragging a selection preserves relative offsets.
+  Arrow keys move one grid step with snapping, or 5 units with snapping off.
+  Hold Shift for four times the step. The browser remembers spacing and snapping.
+- **Lock Position** in the Layout or right-click menu keeps a card in place
+  during layout, dragging and keyboard moves. You can still edit and wire it.
+  Click the padlock in its header to unlock it. Locks and positions are saved
+  in the project and shared with connected editors.
 - **Group selection**: right-click the selection, use the Properties action, or
   press Ctrl/Cmd+G. Selected siblings become a group with `group.input` and
   `group.output` nodes for crossing signal and MIDI wires. Internal connections

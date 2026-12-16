@@ -1,10 +1,12 @@
 import { memo, useContext, useEffect, type ReactNode } from 'react';
 import { WireHighlight } from './useGraphWires';
+import { LockIcon } from './LayoutControls';
+import { useEditor } from '../editor/store';
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { categoryOf } from './nodeColors';
 import { ParameterSliders } from './ParameterControl';
 import type { SqrctlNodeData } from '../editor/graph';
-import { NODE_HEADER_HEIGHT, portRowHeights } from '../editor/layout';
+import { NODE_HEADER_HEIGHT, portRowHeights, positionLocked } from '../editor/layout';
 import { isPattern } from '../editor/patterns';
 import { PatternPreview } from './PatternPreview';
 import { Keyboard } from './Keyboard';
@@ -40,6 +42,11 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
         <span className="icon" style={{ background: category.color }} />
         <span className="name" title={name}>{name}</span>
         {name !== engineNode.type && <span className="kind" title={engineNode.type}>{engineNode.type}</span>}
+        {positionLocked(engineNode) && <button className="node-lock nodrag nopan" title="Unlock position"
+          aria-label={`Unlock position of ${name}`} onDoubleClick={e => e.stopPropagation()}
+          onClick={e => { e.stopPropagation(); void useEditor.getState().lockPositions([engineNode.id], false); }}>
+          <LockIcon />
+        </button>}
       </div>
 
       <div className="body">

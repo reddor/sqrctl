@@ -27,7 +27,7 @@ export function useWireRoutes(nodes: Node[], edges: Edge[], dragging: boolean) {
     const wires: Wire[] = [];
     for (const e of edges) {
       const source = point(e.source, e.sourceHandle, 'source'), target = point(e.target, e.targetHandle, 'target');
-      if (source && target) wires.push({ id: e.id, source, target });
+      if (source && target) wires.push({ id: e.id, source, target, feedback: !!e.data?.feedback });
     }
     return routeWires(wires, cards, last.current);
   }, [measurements, nodes, edges, dragging]);
