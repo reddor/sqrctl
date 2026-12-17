@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMove, canReplace, chainOperations, presetRole, signalChain } from '../src/editor/signalChain';
+import { canMove, canReplace, chainOperations, instrumentDeletion, presetRole, signalChain } from '../src/editor/signalChain';
 import { builtins, gainPreset } from '../src/presets/builtins';
 import type { EngineDocument, EngineEdge, EngineNode, NodeTypeDescriptor, PortDescriptor } from '../src/editor/types';
 
@@ -18,6 +18,7 @@ register('midi.transpose', [port('in', 'midi')], [port('out', 'midi')]);
 register('gain', [port('in'), port('gain')], [port('out')]);
 register('delay', [port('in'), port('seconds'), port('feedback')], [port('out')]);
 register('mixer.channel', [port('in'), port('gain')], [port('out')]);
+register('master', [port('audio')], []);
 function fixture(): EngineDocument {
   return {
     format: 1, revision: '1', nextId: '4', data: {},
@@ -29,6 +30,67 @@ function fixture(): EngineDocument {
   };
 }
 const chain = (doc: EngineDocument) => signalChain(doc, types, 'seq');
+
+function parallelFixture() {
+  const doc = fixture();
+  doc.nodes.push(node('second', 'instrument'), node('sound', 'group.output', 'second', { port: 'audio' }),
+    node('drive', 'gain'), node('echo', 'delay'), node('channel', 'mixer.channel'));
+  doc.connections[0].id = 'c-9';
+  doc.connections.unshift({ ...edge('seq', 'second', 'out', 'midi'), id: 'c-10' });
+  doc.connections.push(edge('second', 'drive', 'audio'), edge('drive', 'echo'), edge('echo', 'channel'));
+  return doc;
+}
+const secondary = (doc: EngineDocument) => signalChain(doc, types, 'seq', { instrument: 'second' });
+const removal = (doc: EngineDocument) => instrumentDeletion(doc, types, secondary(doc)).map(s => s.node.id);
+
+describe('parallel instrument deletion', () => {
+  it('protects the first path and deletes only the secondary instrument, its private effects and channel', () => {
+    const doc = parallelFixture(), primary = chain(doc);
+    expect(primary.instruments.map(n => n.id)).toEqual(['inst', 'second']);
+    expect(instrumentDeletion(doc, types, primary)).toEqual([]);
+    expect(() => chainOperations(doc, types, primary, { kind: 'deleteInstrument', count: 1 })).toThrow();
+    expect(chainOperations(doc, types, secondary(doc), { kind: 'deleteInstrument', count: 4 })).toEqual(
+      ['second', 'drive', 'echo', 'channel'].map(id => ({ op: 'node.delete', id })));
+  });
+
+  it('stops at a merge, fork, modulation input or the first group with sequencing nodes', () => {
+    for (const other of [edge('c', 'echo'), edge('echo', 'm'), edge('lfo', 'echo', 'out', 'seconds')]) {
+      const doc = parallelFixture();
+      doc.connections.push(other);
+      expect(removal(doc)).toEqual(['second', 'drive']);
+    }
+    const doc = parallelFixture();
+    doc.nodes.find(n => n.id === 'drive')!.type = 'group';
+    doc.nodes.push(node('in', 'group.input', 'drive', { port: 'in' }), node('out', 'group.output', 'drive', { port: 'out' }),
+      node('embedded', 'automation', 'drive'));
+    expect(removal(doc)).toEqual(['second']);
+  });
+
+  it('keeps a mixer channel with any other explicit wire or implicit mixer input', () => {
+    for (const other of [edge('c', 'channel'), edge('lfo', 'channel', 'out', 'gain'), edge('channel', 'a')]) {
+      const doc = parallelFixture();
+      doc.connections.push(other);
+      expect(removal(doc)).toEqual(['second', 'drive', 'echo']);
+    }
+    const doc = parallelFixture(), shown = secondary(doc);
+    doc.nodes.find(n => n.id === 'm')!.data.target = 'channel';
+    expect(removal(doc)).toEqual(['second', 'drive', 'echo']);
+    expect(() => chainOperations(doc, types, shown, { kind: 'deleteInstrument', count: 4 })).toThrow(/changed/);
+  });
+
+  it('never removes a master output, upstream MIDI processor or an instrument driven by multiple lanes', () => {
+    const doc = parallelFixture();
+    doc.nodes.push(node('master', 'master'), node('transpose', 'midi.transpose'), node('other', 'sequencer'));
+    doc.connections = doc.connections.filter(e => e.to !== 'second' && e.to !== 'channel');
+    doc.connections.push(edge('seq', 'transpose'), edge('transpose', 'second', 'out', 'midi'), edge('echo', 'master', 'out', 'audio'));
+    expect(removal(doc)).toEqual(['second', 'drive', 'echo']);
+    doc.connections.push(edge('other', 'transpose'));
+    expect(removal(doc)).toEqual([]);
+    doc.connections.pop();
+    doc.connections.push(edge('other', 'second', 'out', 'midi'));
+    expect(removal(doc)).toEqual([]);
+  });
+});
 
 describe('sequencer signal chain', () => {
   it('distinguishes a MIDI-controlled group from an effect, even behind a transposer', () => {

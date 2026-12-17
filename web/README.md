@@ -127,13 +127,18 @@ every pattern using those nodes.
   in use to match.
 - Click **+** on a cable to choose an effect node or preset. **+ Effect** uses
   the last cable before the output. Drag an effect header onto another effect
-  or a cable to reorder. The **⋯** menu also offers **Earlier**, **Later** and
-  **Remove & reconnect**. Each routing edit undoes in one step.
+  or a cable to reorder. Open the card’s **⋯** popup to move an effect
+  **Earlier** or **Later**. **Delete** removes it and reconnects its neighbors.
 - Use **⋯ → Parallel instrument** on an instrument feeding a mixer channel to
   add a second sound with the same MIDI source and mixer destination. Choose
   between instruments or audio branches using the selectors that appear on
   those paths. The mixer selector changes the displayed feed's destination
   within its group.
+- To remove a secondary instrument, select its path and choose **⋯ → Delete**.
+  The popup shows how many effects will also be deleted and whether the mixer
+  channel is included. Deletion stops at shared routing, including control
+  wires and channels receiving another mixer channel’s output. The first
+  instrument stays on the lane. Use **Undo** once to restore the deleted path.
 
 The strip follows MIDI connections to instruments and playable groups, then
 their main audio output through effects with signal **in** and **out** ports.
@@ -311,6 +316,12 @@ Activation removes only the previous release's cache.
 Runtime server configuration, APIs and server preset libraries are never cached.
 Remote sessions still require their server and do not install the offline cache.
 Development mode deliberately does not register a service worker.
+
+With sound enabled, SQRCTL requests a [playback audio session](https://developer.mozilla.org/en-US/docs/Web/API/AudioSession/type)
+so music can continue when you switch apps or lock your iPhone. This may pause
+music in other apps. Muting SQRCTL releases the request. iOS can still interrupt
+audio. When you return, SQRCTL tries to resume the same audio engine without
+changing the transport. If sound stays off, tap **Play**.
 
 Local patches are saved to localStorage on the same browser/device and origin,
 including imports and edits just before navigating away. Reload automatically

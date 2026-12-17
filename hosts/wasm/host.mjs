@@ -1,3 +1,24 @@
+// WebKit checks the page's audio session when entering the background.
+// A preview and a keyboard can share the page, each with its own context.
+let audibleHosts = 0;
+let playbackSession;
+function updatePlaybackSession(audible) {
+  audibleHosts += audible ? 1 : -1;
+  try {
+    if (audible && audibleHosts === 1) {
+      const session = navigator.audioSession;
+      if (session?.type === 'auto') {
+        session.type = 'playback';
+        playbackSession = session;
+      }
+    } else if (!audibleHosts) {
+      const session = playbackSession;
+      playbackSession = undefined;
+      if (session?.type === 'playback') session.type = 'auto';
+    }
+  } catch { /* Audio Session is optional and may be restricted by the browser. */ }
+}
+
 // Thin host binding. All node semantics and JSON command handling live in C++/WASM.
 export class SqrctlHost extends EventTarget {
   static async create({ context = new AudioContext(), channels = 2, inputChannels = 2, upstream } = {}) {
@@ -78,6 +99,7 @@ export class SqrctlHost extends EventTarget {
     }
   }
   fail(error) {
+    this.#endPlayback();
     this.failure = error;
     for (const pending of this.workletRequests.values()) pending.reject(error);
     for (const pending of this.requests.values()) pending.reject(error);
@@ -103,15 +125,50 @@ export class SqrctlHost extends EventTarget {
         beat: stats.beat, tempo: stats.tempo, playing: stats.playing };
     }) : response;
   }
+  #audible = false;
+  #startRequest = 0;
+  #recoverAudio = () => {
+    if (document.hidden) return;
+    // Wait out any intentional suspension for a structural edit.
+    this.transfers.then(() => {
+      const { state } = this.context;
+      if (this.#audible && !document.hidden && (state === 'interrupted' || state === 'suspended'))
+        return this.context.resume();
+    }).catch(() => { /* The next Play gesture can retry a blocked resume. */ });
+  };
+  #setPlayback(audible) {
+    if (this.#audible === audible) return;
+    this.#audible = audible;
+    updatePlaybackSession(audible);
+    if (audible) {
+      document.addEventListener('visibilitychange', this.#recoverAudio);
+      window.addEventListener('pageshow', this.#recoverAudio);
+    } else {
+      document.removeEventListener('visibilitychange', this.#recoverAudio);
+      window.removeEventListener('pageshow', this.#recoverAudio);
+    }
+  }
+  #endPlayback() {
+    ++this.#startRequest;
+    this.#setPlayback(false);
+  }
   async start({ audible = false } = {}) {
+    const request = ++this.#startRequest;
     // Request resume inside the user's gesture, before waiting for worker transfers.
     await Promise.all([this.context.resume(), this.transfers]);
+    // An autoplay request can settle long after a later mute, stop or close.
+    if (this.#startRequest !== request) return;
+    this.#setPlayback(audible);
     this.gain.gain.value = audible ? 1 : 0;
   }
-  async stop() { await this.context.suspend(); }
+  async stop() {
+    this.#endPlayback();
+    await this.context.suspend();
+  }
   stats() { return this.worklet({ type: 'stats' }); }
   async close() {
     if (this.closed) return;
+    this.#endPlayback();
     try {
       await this.transfers; await this.context.suspend(); await this.worklet({ type: 'close' });
     } finally {

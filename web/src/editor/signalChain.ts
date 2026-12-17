@@ -2,6 +2,7 @@ import { freshId, selectionClosure } from './actions';
 import { connectionError, nodeCreation, planConnectionInsertion } from './connections';
 import { defaultAddPosition } from './graph';
 import { layoutDocument } from './layout';
+import { mixerTarget } from './mixer';
 import { descriptorFor, isGroupType, supportsPorts } from './ports';
 import { presetCreation, presetDescriptor, replacePresetOperations } from './presets';
 import type { EngineDocument, EngineEdge, EngineNode, NodeTypeDescriptor, Operation, PortDescriptor } from './types';
@@ -30,6 +31,8 @@ const signal = (ports: PortDescriptor[], id: string) => ports.some(p => p.kind =
 export const isInlineEffect = (d: NodeTypeDescriptor) => signal(d.inputs, 'in') && signal(d.outputs, 'out');
 const instrumentOutput = (d: NodeTypeDescriptor) => d.outputs.find(p => p.kind === 'signal' && p.id === 'audio')
   ?? d.outputs.find(p => p.kind === 'signal' && p.id === 'out');
+// Snapshots sort IDs lexically. A new parallel path on c-10 must follow c-9.
+const wireOrder = (edge: EngineEdge) => /^c-\d+$/.test(edge.id) ? Number(edge.id.slice(2)) : 0;
 
 // Follow MIDI only until it reaches a playable node. Audio and modulation are both
 // 'signal' in the engine, so only follow explicit main audio ports from there.
@@ -53,9 +56,8 @@ export function signalChain(doc: EngineDocument, types: Types, lane: string, cho
       instruments.push(node);
       continue;
     }
-    for (const e of outgoing.get(id) ?? []) {
-      if (d.outputs.some(p => p.id === e.output && p.kind === 'midi')) midi.add(e.to);
-    }
+    const wires = (outgoing.get(id) ?? []).filter(e => d.outputs.some(p => p.id === e.output && p.kind === 'midi'));
+    for (const e of wires.sort((a, b) => wireOrder(a) - wireOrder(b))) midi.add(e.to);
   }
   const instrument = instruments.find(n => n.id === choice.instrument) ?? instruments[0];
   let id = instrument?.id;
@@ -104,9 +106,50 @@ export function canMove(steps: ChainStep[], from: number, to: number) {
     steps.slice(Math.min(from, to), Math.max(from, to) + 1).every(s => s.role === 'effect' && s.next && !s.shared);
 }
 
+function containsRouting(doc: EngineDocument, node: EngineNode) {
+  if (!isGroupType(node.type)) return false;
+  const inside = selectionClosure(doc, [node.id]);
+  return doc.nodes.some(n => inside.has(n.id) && (n.type.startsWith('mixer.') || n.type === 'sequencer' || n.type === 'automation'));
+}
+
+// Only the contiguous, private part of a secondary path belongs to this edit.
+// Stop at the first shared node, including modulation inputs and mixer bus feeds.
+export function instrumentDeletion(doc: EngineDocument, types: Types, { instruments, steps, lane }: SignalChain): ChainStep[] {
+  const instrument = steps[0]?.node;
+  if (!instrument || !instruments.slice(1).some(n => n.id === instrument.id)) return [];
+
+  // Two lanes can merge upstream of a single MIDI input, e.g. at a transposer.
+  const visited = new Set<string>();
+  let id = instrument.id;
+  while (id !== lane) {
+    const node = doc.nodes.find(n => n.id === id);
+    if (!node || visited.has(id) || node.type === 'sequencer') return [];
+    visited.add(id);
+    const inputs = descriptorFor(doc, node, types)?.inputs;
+    const incoming = doc.connections.filter(e => e.to === id);
+    const midi = incoming.filter(e => inputs?.some(p => p.kind === 'midi' && p.id === e.input));
+    if (midi.length !== 1 || (id === instrument.id && incoming.length !== 1)) return [];
+    id = midi[0].from;
+  }
+
+  const removal: ChainStep[] = [];
+  for (const step of steps) {
+    const { node, role, shared, next } = step;
+    if (shared || containsRouting(doc, node)) break;
+    if (role === 'output' && node.type !== 'mixer.channel') break;
+    const incoming = removal.at(-1)?.next;
+    if (doc.connections.some(e => (incoming && e.to === node.id && e.id !== incoming.id)
+      || (e.from === node.id && e.id !== next?.id))) break;
+    if (node.type === 'mixer.channel' && doc.nodes.some(n => n.type === 'mixer.channel' && mixerTarget(n) === node.id)) break;
+    removal.push(step);
+  }
+  return removal;
+}
+
 export type ChainEdit =
   | { kind: 'move'; from: number; to: number }
   | { kind: 'remove'; index: number }
+  | { kind: 'deleteInstrument'; count: number }
   | { kind: 'insert'; index: number; item: Preset | string }
   | { kind: 'replace'; index: number; preset: Preset }
   | { kind: 'parallel'; preset: Preset }
@@ -122,8 +165,9 @@ function reconnect(doc: EngineDocument, types: Types, before: EngineEdge, after:
 
 export function chainOperations(doc: EngineDocument, types: Types, shown: SignalChain, edit: ChainEdit, supported = true): Operation[] {
   // Recheck the displayed route when the transaction reaches the head of the queue.
-  const { steps } = signalChain(doc, types, shown.lane, { instrument: shown.steps[0]?.node.id,
+  const current = signalChain(doc, types, shown.lane, { instrument: shown.steps[0]?.node.id,
     branches: Object.fromEntries(shown.steps.filter(s => s.next).map(s => [s.node.id, s.next!.id])) });
+  const { steps } = current;
   if (!steps.length || steps.length !== shown.steps.length || steps.some(({ node, next, shared }, i) => {
     const old = shown.steps[i];
     return node.id !== old.node.id || node.incarnation !== old.node.incarnation || shared !== old.shared ||
@@ -131,6 +175,11 @@ export function chainOperations(doc: EngineDocument, types: Types, shown: Signal
   })) throw new Error('The signal path changed. Please retry the edit.');
 
   const parent = steps[0].node.parent, end = steps.at(-1)!;
+  if (edit.kind === 'deleteInstrument') {
+    const removal = instrumentDeletion(doc, types, current);
+    if (!removal.length || removal.length !== edit.count) throw new Error('The instrument routing changed. Check the path before deleting.');
+    return removal.map(({ node }) => ({ op: 'node.delete', id: node.id }));
+  }
   if (edit.kind === 'move') {
     if (!canMove(steps, edit.from, edit.to)) throw new Error('Reorder effects within one unbranched path.');
     const order = steps.map((_, i) => i);
@@ -179,12 +228,7 @@ export function chainOperations(doc: EngineDocument, types: Types, shown: Signal
     return planConnectionInsertion(doc, types, creation.operations, creation.rootId, edge.id, { input: 'in', output: 'out' }).operations;
   }
   if (step.shared || step.role === 'output') throw new Error('Edit shared routing in Patch.');
-  if (isGroupType(step.node.type)) {
-    const inside = selectionClosure(doc, [step.node.id]);
-    if (doc.nodes.some(n => inside.has(n.id) && (n.type.startsWith('mixer.') || n.type === 'sequencer' || n.type === 'automation'))) {
-      throw new Error('This group contains mixer or sequencing nodes. Edit it in Patch.');
-    }
-  }
+  if (containsRouting(doc, step.node)) throw new Error('This group contains mixer or sequencing nodes. Edit it in Patch.');
   if (edit.kind === 'replace') {
     if (!canReplace(step, edit.preset)) throw new Error('This preset is incompatible or would disconnect existing wires.');
     return replacePresetOperations(doc, edit.preset, step.node.id, types, supported, 'chain').operations;

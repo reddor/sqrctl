@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useEditor } from '../editor/store';
 import { usePresetLibrary } from '../presets/store';
 import { soundOptions, type SoundItem, type SoundOption, type SoundTarget } from './soundOptions';
+import { useSoundPopup } from './useSoundPopup';
 import './soundPicker.css';
 
 interface PickerProps {
@@ -21,7 +22,8 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
   const types = useEditor(s => s.types), supported = useEditor(s => s.presetsSupported), doc = useEditor(s => s.document);
   const [presets, setPresets] = useState(target.kind !== 'insert');
   const [query, setQuery] = useState(''), [category, setCategory] = useState('');
-  const panel = useRef<HTMLDivElement>(null), search = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
+  const panel = useSoundPopup(anchor, trigger, close);
+  const search = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
   const both = target.kind === 'insert' || target.kind === 'canvas' || target.kind === 'wire';
   const touch = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => { if (presets) void usePresetLibrary.getState().refresh(); }, [presets]);
@@ -41,39 +43,6 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
   const visible = active ? groups.get(active)!.length : count;
   useLayoutEffect(() => { if (list.current) list.current.scrollTop = 0; }, [query, active, presets]);
 
-  // Align with the clicked cable or button, leaving the strip free for drops.
-  useLayoutEffect(() => {
-    const el = panel.current!, viewport = window.visualViewport;
-    const position = () => {
-      const x = viewport?.offsetLeft ?? 0, y = viewport?.offsetTop ?? 0;
-      const width = viewport?.width ?? window.innerWidth, height = viewport?.height ?? window.innerHeight;
-      const strip = anchor instanceof HTMLElement;
-      const rect = strip ? anchor.getBoundingClientRect() : anchor;
-      el.style.maxWidth = (width - 16) + 'px';
-      el.style.maxHeight = Math.min(height - 16, strip ? Math.max(220, rect.top - y - 14) : height) + 'px';
-      const button = trigger?.getBoundingClientRect();
-      const left = button ? button.left + (button.width - el.offsetWidth) / 2 : rect.left;
-      const top = strip ? rect.top - el.offsetHeight - 6 : rect.top;
-      el.style.left = Math.max(x + 8, Math.min(left, x + width - el.offsetWidth - 8)) + 'px';
-      el.style.top = Math.max(y + 8, Math.min(top, y + height - el.offsetHeight - 8)) + 'px';
-    };
-    position();
-    window.addEventListener('resize', position);
-    viewport?.addEventListener('resize', position);
-    viewport?.addEventListener('scroll', position);
-    return () => {
-      window.removeEventListener('resize', position);
-      viewport?.removeEventListener('resize', position);
-      viewport?.removeEventListener('scroll', position);
-    };
-  }, [anchor, trigger]);
-  useEffect(() => {
-    const outside = (e: PointerEvent) => {
-      if (!panel.current?.contains(e.target as Node) && !trigger?.contains(e.target as Node)) close();
-    };
-    window.addEventListener('pointerdown', outside);
-    return () => window.removeEventListener('pointerdown', outside);
-  }, [close, trigger]);
   const changeTab = (next: boolean) => {
     setPresets(next); setCategory(''); setQuery('');
     if (!touch) search.current?.focus();

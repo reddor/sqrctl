@@ -58,6 +58,7 @@ const { WebSocketServer } = require('ws');
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
       const Audio = window.AudioContext;
+      Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'auto' } });
       window.__audioContexts = [];
       window.__resumeGestures = [];
       window.AudioContext = class extends Audio {
@@ -74,6 +75,7 @@ const { WebSocketServer } = require('ws');
     const dialog = page.getByRole('dialog', { name: 'Enable audio', exact: true });
     await dialog.waitFor();
     assert.equal(await page.evaluate(() => window.__audioContexts.at(-1).state), 'suspended');
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'auto');
     assert.equal(await page.evaluate(() => window.__editor.getState().audible), false);
     const before = await page.evaluate(() => window.__editor.getState().document);
     await page.screenshot({ path: path.join(root, 'build/audio-activation.png') });
@@ -88,15 +90,64 @@ const { WebSocketServer } = require('ws');
     assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
     assert.deepEqual(await page.evaluate(() => window.__editor.getState().document), before);
     assert.deepEqual(await page.evaluate(() => window.__resumeGestures), [false, true, true]);
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'playback');
+
+    // Simulate iOS backgrounding with a real suspended AudioContext. Returning
+    // should restore its clock without sending a transport Play command.
+    await page.evaluate(async () => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      await window.__audioContexts.at(-1).suspend();
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await page.evaluate(() => window.__resumeGestures.length), 3);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(() => window.__audioContexts.at(-1).state === 'running');
+    assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
+    assert.equal(await page.evaluate(() => window.__resumeGestures.length), 4);
+
+    // WebKit can also report "interrupted" on page restoration. Start well
+    // into the song so a restart at beat zero cannot pass the progress check.
+    await page.evaluate(() => window.__editor.getState().seek(64));
+    await page.waitForFunction(() => window.__editor.getState().engineStatus.beat === 64);
+    await page.evaluate(() => window.__editor.getState().play());
+    await page.waitForFunction(() => window.__editor.getState().engineStatus.beat > 64);
+    const interrupted = await page.evaluate(async () => {
+      const context = window.__audioContexts.at(-1);
+      await context.suspend();
+      const beat = window.__editor.getState().engineStatus.beat;
+      const resumes = window.__resumeGestures.length;
+      Object.defineProperty(context, 'state', { configurable: true, value: 'interrupted' });
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      return { beat, resumes };
+    });
+    await page.waitForFunction(count => window.__resumeGestures.length === count + 1, interrupted.resumes);
+    await page.evaluate(() => { delete window.__audioContexts.at(-1).state; });
+    await page.waitForFunction(beat => window.__editor.getState().engineStatus.beat > beat + 0.5, interrupted.beat, { timeout: 5000 });
+    await page.evaluate(() => window.__editor.getState().stop());
     await page.getByTitle('Toggle audible output').click();
     assert.equal(await dialog.count(), 0, 'Muting must not reopen activation');
     assert.equal(await page.evaluate(() => window.__editor.getState().audible), false);
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'auto');
+    await page.evaluate(async () => {
+      await window.__audioContexts.at(-1).suspend();
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await page.evaluate(() => window.__audioContexts.at(-1).state), 'suspended');
+    // A browser exposing a read-only session must still be able to play.
+    await page.evaluate(() => { Object.freeze(navigator.audioSession); });
+    await page.getByTitle('Toggle audible output').click();
+    await page.waitForFunction(() => window.__editor.getState().audible);
+    assert.equal(await page.evaluate(() => window.__audioContexts.at(-1).state), 'running');
 
     await page.reload();
     await require('./activate-audio.cjs')(page);
     await page.evaluate(() => window.__editor.getState().reconnect());
     assert.equal(await dialog.count(), 0, 'An unlocked page can reconnect without a second click');
     assert.equal(await page.evaluate(() => window.__editor.getState().audible), true);
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'playback');
 
     // A live server has no browser audio engine and must not show the overlay.
     const live = await page.evaluate(() => {
@@ -115,10 +166,11 @@ const { WebSocketServer } = require('ws');
     }));
     await page.evaluate(wsUrl => window.__editor.getState().connect('ws', { wsUrl }), endpoint);
     assert.equal(await page.evaluate(() => window.__editor.getState().localAudio), false);
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), 'auto');
     assert.equal(await page.evaluate(() => window.__audioContexts.length), count);
     assert.equal(await dialog.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('Audio activation: autoplay, suspended startup, click/resume/unmute, retry, mute, reload, reconnect, and live-server bypass passed.');
+    console.log('Audio activation, playback session, interruption recovery, mute, reload, reconnect and live-server bypass passed.');
   } finally {
     await browser?.close();
     if (liveServer) { for (const socket of liveServer.clients) socket.terminate(); await new Promise(resolve => liveServer.close(resolve)); }

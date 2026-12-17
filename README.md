@@ -315,7 +315,7 @@ JSON handling/compilation happens in the worker. The worklet receives a validate
 
 ## DSP and sequencing
 
-The current priority is complete-track synthesis: DSP quality, many-instrument performance, and sequencing. Sample playback remains secondary. [DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the algorithms, numerical checks, benchmark procedure, and remaining work.
+The current priority is complete-track synthesis: DSP quality, many-instrument performance, and sequencing. [The sample update](SAMPLES.md) proposes a monophonic sampler node, Wave lanes and portable song bundles for native and WASM playback. [DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the algorithms, numerical checks, benchmark procedure, and remaining work.
 
 Core node types include:
 

@@ -12,20 +12,19 @@
   font-size: 12px;
 }
 .sound-strip button, .sound-strip select { padding: 5px 8px; min-height: 29px; font-size: inherit; }
-.chain-heading, .chain-shelf, .chain-caption, .chain-switches {
+.chain-heading, .chain-caption, .chain-switches {
   display: flex;
   gap: 6px;
   align-items: center;
   min-width: 0;
 }
-.chain-heading, .chain-shelf {
+.chain-heading {
   padding: 6px 10px;
-  background: var(--bg-panel);
+  background: var(--bg-elevated);
   border-bottom: 1px solid var(--border);
 }
-.chain-heading { background: var(--bg-elevated); }
 .chain-heading button { background: var(--bg-panel); }
-.chain-heading strong, .chain-shelf strong, .chain-caption strong, .chain-input > span:first-child, .chain-linked {
+.chain-heading strong, .chain-menu .menu-caption, .chain-caption strong, .chain-input > span:first-child, .chain-linked {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -34,6 +33,10 @@
 .chain-heading small, .chain-linked { color: var(--text-dim); font-size: 11px; }
 .chain-heading select { min-width: 0; max-width: 240px; }
 .chain-space { flex: 1; }
+.graph-menu.chain-menu { position: fixed; width: 202px; overscroll-behavior: contain; }
+.chain-menu .delete-action { flex-direction: column; align-items: flex-start; gap: 3px; }
+.chain-menu .delete-action small { color: var(--text-dim); font-size: 11px; }
+.chain-menu .delete-action::before { content: ''; width: 100%; border-top: 1px solid var(--border); margin: -5px 0 4px; }
 .chain-heading .chain-chosen { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-color: var(--accent); }
 .chain-caption::before {
   display: inline-block;
@@ -154,9 +157,9 @@
 .chain-wire[data-intent]::after { content: attr(data-intent); top: 27%; padding: 4px; border-radius: 4px; }
 @media (max-width: 680px) {
   .chain-heading small { display: none; }
-  .chain-heading, .chain-shelf { padding: 5px; flex-wrap: wrap; gap: 4px; }
-  .chain-shelf > strong { max-width: 100px; }
+  .chain-heading { padding: 5px; flex-wrap: wrap; gap: 4px; }
   .chain-heading select { max-width: 140px; }
+  .chain-menu button { min-height: 38px; }
 }
 @media (max-height: 670px) {
   .sound-strip { --chain-height: 54px; }

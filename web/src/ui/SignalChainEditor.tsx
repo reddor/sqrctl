@@ -1,20 +1,39 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { mixerChannels, mixerName } from '../editor/mixer';
-import { canMove, canReplace, chainOperations, presetRole, signalChain,
+import { canMove, canReplace, chainOperations, instrumentDeletion, presetRole, signalChain,
   type ChainChoice, type ChainEdit, type ChainStep } from '../editor/signalChain';
 import { hasPendingRecording, useEditor } from '../editor/store';
 import type { EngineDocument, EngineNode } from '../editor/types';
 import { readPreset } from '../presets/model';
 import { ParameterSliders } from './ParameterControl';
 import { SoundPicker } from './SoundPicker';
+import { useSoundPopup } from './useSoundPopup';
 import type { SoundItem } from './soundOptions';
 import './signalChain.css';
 
 const PRESET = 'application/sqrctl-preset';
 const EFFECT = 'application/sqrctl-chain-effect';
 type Source = { item: SoundItem } | { effect: number };
-type Shelf = { kind: 'presets' | 'parallel' } | { kind: 'insert'; index: number } | { kind: 'actions'; index: number };
+type Popup = { kind: 'presets' | 'parallel' } | { kind: 'insert'; index: number } | { kind: 'actions'; index: number };
 const title = (node: EngineNode) => node.name || node.type;
+
+function ChainMenu({ trigger, close, children }: { trigger: HTMLElement; close: () => void; children: ReactNode }) {
+  const menu = useSoundPopup(trigger, trigger, close);
+  useEffect(() => { menu.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true }); }, [menu]);
+  return createPortal(<div role="menu" className="graph-menu chain-menu" ref={menu} aria-label={trigger.getAttribute('aria-label')!}
+    onKeyDown={e => {
+      e.stopPropagation();
+      if (e.key === 'Escape' || e.key === 'Tab') { close(); return; }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')];
+      const i = buttons.indexOf(e.target as HTMLButtonElement);
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 :
+        (i + (e.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length;
+      buttons[next]?.focus();
+    }}>{children}</div>, document.body);
+}
 
 function Parameters({ step }: { step: ChainStep }) {
   const { node, inputs, linked } = step;
@@ -53,7 +72,7 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
   const [choice, setChoice] = useState<ChainChoice>({});
   const chain = useMemo(() => signalChain(doc, types, lane, choice), [doc, types, lane, choice]);
   const { steps, instruments } = chain;
-  const [shelf, setShelf] = useState<(Shelf & { trigger: HTMLElement }) | null>(null);
+  const [popup, setPopup] = useState<(Popup & { trigger: HTMLElement }) | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -65,7 +84,7 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
   const last = steps.at(-1), append = steps.length - 2;
   const mixer = last?.node.type === 'mixer.channel';
   const pathKey = JSON.stringify(steps.map(s => [s.node.id, s.node.incarnation, s.next?.id]));
-  const clear = () => { setSource(null); setHover(null); setShelf(null); };
+  const clear = () => { setSource(null); setHover(null); setPopup(null); };
   useEffect(() => { clear(); }, [pathKey, locked]);
 
   const apply = async (edit: ChainEdit) => {
@@ -84,11 +103,15 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
       }
       if (edit.kind === 'move') reveal = steps[edit.from].node.id;
       return ops;
-    }, ({ insert: 'Insert effect', replace: 'Replace sound', move: 'Reorder effects', remove: 'Remove effect',
+    }, ({ insert: 'Insert effect', replace: 'Replace sound', move: 'Reorder effects', remove: 'Delete effect', deleteInstrument: 'Delete instrument',
       parallel: 'Add parallel instrument', route: 'Route instrument' })[edit.kind]);
     setPending(false);
     if (!ok) return;
     clear();
+    if (edit.kind === 'deleteInstrument') {
+      setChoice({ ...choice, instrument: instruments[0].id });
+      reveal = instruments[0].id;
+    }
     if (reveal && (edit.kind === 'parallel' || (edit.kind === 'replace' && !edit.index))) setChoice({ ...choice, instrument: reveal });
     // Wire IDs follow their destinations, so a change immediately after a fork
     // can otherwise switch the strip to a different branch.
@@ -105,35 +128,48 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
       card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   };
-  const open = (next: Shelf, trigger: HTMLElement) => {
-    if (trigger === shelf?.trigger && next.kind === shelf.kind) return clear();
-    setShelf({ ...next, trigger });
+  const open = (next: Popup, trigger: HTMLElement) => {
+    if (trigger === popup?.trigger && next.kind === popup.kind) return clear();
+    setPopup({ ...next, trigger });
     setSource(null);
   };
-  const closePicker = () => { shelf?.trigger.focus({ preventScroll: true }); clear(); };
+  const closePopup = () => { popup?.trigger.focus({ preventScroll: true }); clear(); };
   const choose = (item: SoundItem) => {
-    if (shelf?.kind === 'insert') void apply({ kind: 'insert', index: shelf.index, item });
-    else if (shelf?.kind === 'parallel' && typeof item !== 'string') void apply({ kind: 'parallel', preset: item });
+    if (popup?.kind === 'insert') void apply({ kind: 'insert', index: popup.index, item });
+    else if (popup?.kind === 'parallel' && typeof item !== 'string') void apply({ kind: 'parallel', preset: item });
     else {
-      setShelf(null);
+      setPopup(null);
       setSource({ item });
-      shelf?.trigger.focus({ preventScroll: true });
+      popup?.trigger.focus({ preventScroll: true });
     }
   };
   const actions = (index: number, trigger: HTMLElement) => {
     const step = steps[index];
     if (!step) return null;
-    return <>
-      <strong>{title(step.node)}</strong>
+    const secondary = step.role === 'instrument' && instruments[0].id !== step.node.id;
+    const removal = secondary ? instrumentDeletion(doc, types, chain) : [];
+    const effects = removal.filter(s => s.role === 'effect').length;
+    const extras = [effects && (effects === 1 ? '1 effect' : effects + ' effects'),
+      removal.at(-1)?.node.type === 'mixer.channel' && 'mixer channel'].filter(Boolean).join(' and ');
+    return <ChainMenu trigger={trigger} close={closePopup}>
+      <div className="menu-caption">{title(step.node)}</div>
       {step.role === 'instrument' && mixer && !step.shared &&
-        <button onClick={() => open({ kind: 'parallel' }, trigger)}>＋ Parallel instrument</button>}
+        <button role="menuitem" onClick={() => open({ kind: 'parallel' }, trigger)}>＋ Parallel instrument</button>}
       {step.role === 'effect' && !step.shared && <>
-        <button disabled={!canMove(steps, index, index - 1)} onClick={() => void apply({ kind: 'move', from: index, to: index - 1 })}>← Earlier</button>
-        <button disabled={!canMove(steps, index, index + 1)} onClick={() => void apply({ kind: 'move', from: index, to: index + 1 })}>Later →</button>
-        <button disabled={!step.next || !!step.linked.length} onClick={() => void apply({ kind: 'remove', index })}>Remove &amp; reconnect</button>
+        <button role="menuitem" disabled={!canMove(steps, index, index - 1)} onClick={() => void apply({ kind: 'move', from: index, to: index - 1 })}>← Earlier</button>
+        <button role="menuitem" disabled={!canMove(steps, index, index + 1)} onClick={() => void apply({ kind: 'move', from: index, to: index + 1 })}>Later →</button>
       </>}
-      <button onClick={() => revealInPatch(step.node)}>Show in Patch</button>
-    </>;
+      <button role="menuitem" onClick={() => revealInPatch(step.node)}>Show in Patch</button>
+      {step.role === 'effect' && !step.shared && <button role="menuitem" className="delete-action"
+        title="Delete the effect and reconnect its neighbors" disabled={!step.next || !!step.linked.length}
+        onClick={() => void apply({ kind: 'remove', index })}>Delete</button>}
+      {secondary && <button role="menuitem" className="delete-action" disabled={!removal.length} aria-label="Delete"
+        onClick={() => void apply({ kind: 'deleteInstrument', count: removal.length })}>
+        Delete
+        {extras && <small>Includes {extras}</small>}
+        {!removal.length && <small>Edit shared routing in Patch</small>}
+      </button>}
+    </ChainMenu>;
   };
   const revealInPatch = (node: EngineNode) => {
     const s = useEditor.getState();
@@ -178,23 +214,23 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
       <small>All patterns</small>
       <span className="chain-space" />
       {steps.length > 0 && <>
-        {!shelf && source && 'item' in source && <button className="chain-chosen" aria-label="Cancel preset" onClick={clear}>
+        {!popup && source && 'item' in source && <button className="chain-chosen" aria-label="Cancel preset" onClick={clear}>
           {typeof source.item === 'string' ? source.item : source.item.title} ×
         </button>}
-        <button disabled={disabled} aria-haspopup="dialog" aria-expanded={shelf?.kind === 'presets'}
+        <button disabled={disabled} aria-haspopup="dialog" aria-expanded={popup?.kind === 'presets'}
           onClick={e => open({ kind: 'presets' }, e.currentTarget)}>Presets</button>
         <button disabled={disabled || append < 0 || last?.role !== 'output'} title="Insert before the output" aria-haspopup="dialog"
           onClick={e => open({ kind: 'insert', index: append }, e.currentTarget)}>＋ Effect</button>
       </>}
       <button aria-label="Close signal chain" onClick={() => onSelectLane(null)}>⌄</button>
     </div>
-    {shelf && !disabled && steps.length > 0 && (shelf.kind !== 'insert' || steps[shelf.index]?.next) && (shelf.kind === 'actions' ?
-      <div className="chain-shelf">{actions(shelf.index, shelf.trigger)}<button onClick={clear}>Cancel</button></div> :
-      <SoundPicker key={shelf.kind} anchor={heading.current!} trigger={shelf.trigger} parent={steps[0].node.parent}
-        title={shelf.kind === 'insert' ? 'After ' + title(steps[shelf.index].node) : shelf.kind === 'parallel' ? 'Parallel instrument' : 'Presets'}
-        target={shelf.kind === 'presets' ? { kind: 'presets', steps } : { kind: shelf.kind }}
-        choose={choose} close={closePicker}
-        drag={shelf.kind === 'parallel' ? undefined : item => item ? setSource({ item }) : endDrag()} />)}
+    {popup && !disabled && steps.length > 0 && (popup.kind !== 'insert' || steps[popup.index]?.next) && (popup.kind === 'actions' ?
+      actions(popup.index, popup.trigger) :
+      <SoundPicker key={popup.kind} anchor={heading.current!} trigger={popup.trigger} parent={steps[0].node.parent}
+        title={popup.kind === 'insert' ? 'After ' + title(steps[popup.index].node) : popup.kind === 'parallel' ? 'Parallel instrument' : 'Presets'}
+        target={popup.kind === 'presets' ? { kind: 'presets', steps } : { kind: popup.kind }}
+        choose={choose} close={closePopup}
+        drag={popup.kind === 'parallel' ? undefined : item => item ? setSource({ item }) : endDrag()} />)}
     <div className="chain-track" ref={row}>
       {!steps.length && <div className="chain-empty">No instrument on this MIDI path. <button onClick={() => revealInPatch(laneNode)}>Show in Patch</button></div>}
       {steps.map((step, index) => {
@@ -214,7 +250,9 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
                 onChange={e => setChoice({ ...choice, branches: { ...choice.branches, [node.id]: e.target.value } })}>
                 {branches.map(e => <option key={e.id} value={e.id}>⑂ {title(doc.nodes.find(n => n.id === e.to)!)}</option>)}
               </select>}
-              {role !== 'output' && <button disabled={disabled} aria-label={`${title(node)} actions`} onClick={e => { e.stopPropagation(); open({ kind: 'actions', index }, e.currentTarget); }}>⋯</button>}
+              {role !== 'output' && <button disabled={disabled} aria-label={`${title(node)} actions`} aria-haspopup="menu"
+                aria-expanded={popup?.kind === 'actions' && popup.index === index}
+                onClick={e => { e.stopPropagation(); open({ kind: 'actions', index }, e.currentTarget); }}>⋯</button>}
             </div>
             <Parameters step={step} />
             {drop['data-intent'] && <button className="chain-replace">{drop['data-intent']}</button>}
