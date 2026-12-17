@@ -1,0 +1,172 @@
+.sound-strip {
+  --chain-height: clamp(68px, 10vh, 110px);
+  flex: none;
+  min-width: 0;
+  max-height: 48%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 2px solid var(--border);
+  overflow: auto;
+  background: var(--bg);
+  font-size: 12px;
+}
+.sound-strip button, .sound-strip select, .sound-strip input[type=search] { padding: 5px 8px; min-height: 29px; font-size: inherit; }
+.chain-heading, .chain-shelf, .chain-library, .chain-caption, .chain-switches, .chain-items {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.chain-heading, .chain-shelf {
+  padding: 6px 10px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+.chain-heading { background: var(--bg-elevated); }
+.chain-heading button { background: var(--bg-panel); }
+.chain-heading strong, .chain-shelf strong, .chain-caption strong, .chain-input > span:first-child, .chain-linked {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.chain-heading strong { font-size: 13px; }
+.chain-heading small, .chain-linked { color: var(--text-dim); font-size: 11px; }
+.chain-heading select { min-width: 0; max-width: 240px; }
+.chain-space { flex: 1; }
+.chain-library { flex: 1; }
+.chain-library input { width: clamp(105px, 14vw, 200px); }
+.chain-items { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.chain-items button { flex: none; white-space: nowrap; }
+.chain-items button[draggable=true] { cursor: grab; }
+.chain-items button::before, .chain-caption::before {
+  display: inline-block;
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--chain-color, var(--signal));
+  flex: none;
+}
+.chain-items button::before { margin-right: 5px; }
+.chain-items .instrument, .chain-instrument { --chain-color: var(--midi); }
+.chain-output { --chain-color: var(--accent); }
+.sound-strip button[aria-pressed=true] { color: var(--text); background: #314355; border-color: var(--accent); }
+.chain-track {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding: 10px;
+  background-image: radial-gradient(var(--border) .8px, transparent .9px);
+  background-size: 15px 15px;
+}
+.chain-empty { display:flex; align-items:center; gap:10px; color:var(--text-dim); }
+.chain-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 128px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-panel);
+}
+.chain-effect { --chain-color: var(--signal); }
+.chain-caption {
+  padding: 3px 6px 3px 9px;
+  background: color-mix(in srgb, var(--chain-color) 10%, var(--bg-panel));
+  border-radius: 6px 6px 0 0;
+  border-bottom: 1px solid var(--border);
+  min-height: 33px;
+}
+.chain-caption strong { flex: 1; max-width: 220px; }
+.chain-caption small { color: var(--warn); }
+.chain-caption[draggable=true] { cursor: grab; }
+.chain-caption button { padding: 0 5px; min-height: 25px; border: 0; background: transparent; font-size: 16px; }
+.chain-caption select { flex: 1; max-width: 155px; min-height: 25px; padding: 2px; }
+.chain-controls { display: flex; justify-content: space-evenly; align-items: stretch; flex: 1; padding: 7px 3px; }
+.chain-input { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+.chain-input > span:first-child { max-width: 96px; padding: 0 4px; }
+.chain-controls .parameter-sliders { flex-direction: row; }
+.chain-controls .slider-wrap { display: flex; flex-direction: column; align-items: center; width: 61px; gap: 3px; position: relative; }
+.chain-controls .chan { position: absolute; left: 3px; top: 0; color: var(--text-dim); }
+.chain-controls .value { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chain-controls .slider {
+  border: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 43px;
+  min-width: 43px;
+  padding: 0 19px;
+  flex: 1 0 var(--chain-height);
+  height: var(--chain-height);
+  background: linear-gradient(var(--chain-color), var(--chain-color)) bottom no-repeat var(--border);
+  background-clip: content-box;
+  background-origin: content-box;
+  border-radius: 3px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.chain-controls .slider:focus-visible { outline: 1px solid var(--accent); }
+.chain-controls .slider::-webkit-slider-thumb {
+  width: 21px;
+  height: 12px;
+  border: 1px solid var(--text-dim);
+  border-radius: 3px;
+  background: linear-gradient(var(--bg-elevated) 43%, var(--text) 43% 57%, var(--bg-elevated) 57%);
+}
+.chain-controls .slider::-moz-range-thumb { width: 21px; height: 12px; border-radius: 3px; background: var(--text); }
+.chain-switches { padding: 0 6px 5px; }
+.chain-switches button { flex: 1; padding: 2px; font-size: 11px; min-height: 22px; }
+.chain-output .slider { flex-basis: calc(var(--chain-height) - 27px); height: calc(var(--chain-height) - 27px); }
+.chain-linked { text-align: center; max-width: 200px; align-self: center; padding: 0 5px 5px; }
+.sound-strip .chain-wire {
+  flex: 0 0 40px;
+  padding: 0;
+  border: 0;
+  align-self: stretch;
+  position: relative;
+  background: linear-gradient(var(--signal), var(--signal)) center / 100% 2px no-repeat;
+}
+.chain-wire span {
+  display: grid;
+  place-content: center;
+  border: 1px solid var(--signal);
+  color: var(--signal);
+  background: var(--bg-panel);
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  margin: auto;
+  font-size: 16px;
+}
+.chain-wire:hover span { color: var(--bg); background: var(--signal); }
+.sound-strip [data-intent] { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.sound-strip [data-over=true] { outline: 2px solid var(--accent); outline-offset: -1px; background-color: #314355; }
+.chain-replace, .chain-wire[data-intent]::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  z-index: 1;
+}
+.chain-card[data-intent] .chain-controls, .chain-card[data-intent] .chain-caption { pointer-events: none; }
+.chain-wire[data-intent]::after { content: attr(data-intent); top: 27%; padding: 4px; border-radius: 4px; }
+@media (max-width: 680px) {
+  .chain-heading small { display: none; }
+  .chain-heading, .chain-shelf { padding: 5px; flex-wrap: wrap; gap: 4px; }
+  .chain-shelf > strong { max-width: 100px; }
+  .chain-library { flex-wrap: wrap; min-width: 180px; }
+  .chain-items { flex-basis: 100%; }
+  .chain-heading select { max-width: 140px; }
+}
+@media (max-height: 670px) {
+  .sound-strip { --chain-height: 54px; }
+  .chain-track { padding: 5px; }
+  .chain-heading { padding-block: 3px; }
+}

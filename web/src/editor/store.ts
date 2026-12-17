@@ -64,7 +64,7 @@ interface EditorState {
   recordSlot(nodeId: string, slot: number): Promise<void>;
   finishRecording(launch?: boolean): Promise<void>;
   discardRecording(): void;
-  sequenceEdit(operations: Operation[], label: string): Promise<boolean>;
+  sequenceEdit(operations: Operation[] | (() => Operation[]), label: string): Promise<boolean>;
   closePattern(): void;
   midiDevices: MidiDevice[];
   browserMidiEnabled: boolean;

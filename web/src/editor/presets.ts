@@ -8,22 +8,31 @@ import { descriptorFor, isGroupType } from './ports';
 import { presetError, readPreset, type Preset } from '../presets/model';
 import { planConnectionInsertion } from './connections';
 
-export function insertPresetOnConnectionOperations(doc: EngineDocument, value: Preset, position: [number, number], parent: string, edgeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
+function presetNodes(preset: Preset) {
+  return preset.graph.nodes.map(n => ({ ...n, incarnation: '', ...(n.id === preset.graph.root ? {
+    name: preset.title, metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(n), position: [0, 0] }, 'org.sqrctl.preset': { id: preset.id, revision: preset.revision } },
+  } : {}) }));
+}
+
+export function presetCreation(doc: EngineDocument, value: Preset, position: [number, number], parent: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
   const preset = readPreset(value);
   const reason = presetError(preset, doc, parent, types, supported);
   if (reason) throw new Error(reason);
-  const nodes = preset.graph.nodes.map(n => ({ ...n, incarnation: '', ...(n.id === preset.graph.root ? {
-    name: preset.title, metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(n), position: [0, 0] }, 'org.sqrctl.preset': { id: preset.id, revision: preset.revision } },
-  } : {}) }));
+  const nodes = presetNodes(preset);
   const insertion = pasteOperations(doc, { nodes, connections: preset.graph.connections, roots: [preset.graph.root] }, position, parent);
-  const rootId = insertion.ids[0];
+  return { rootId: insertion.ids[0], operations: insertion.operations };
+}
+
+export function insertPresetOnConnectionOperations(doc: EngineDocument, value: Preset, position: [number, number], parent: string, edgeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
+  const insertion = presetCreation(doc, value, position, parent, types, supported);
+  const rootId = insertion.rootId;
   return { rootId, ...planConnectionInsertion(doc, types, insertion.operations, rootId, edgeId) };
 }
 
-export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
+export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true, mode: 'patch' | 'chain' = 'patch') {
   const preset = readPreset(value), target = doc.nodes.find(n => n.id === nodeId);
   const root = preset.graph.nodes.find(n => n.id === preset.graph.root)!;
-  if (!target || target.id === 'root' || !isGroupType(target.type) || target.type !== root.type) {
+  if (!target || target.id === 'root' || (mode === 'patch' && (!isGroupType(target.type) || target.type !== root.type))) {
     throw new Error('Replace an instrument with an instrument preset, or a group with a group preset.');
   }
   const removed = selectionClosure(doc, [nodeId]);
@@ -31,9 +40,7 @@ export function replacePresetOperations(doc: EngineDocument, value: Preset, node
   const reason = presetError(preset, remaining, target.parent, types, supported);
   if (reason) throw new Error(reason);
   const position = layoutDocument(doc, types).get(nodeId)!;
-  const nodes = preset.graph.nodes.map(n => ({ ...structuredClone(n), incarnation: '', ...(n.id === root.id ? {
-    name: preset.title, metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(n), position: [0, 0] }, 'org.sqrctl.preset': { id: preset.id, revision: preset.revision } },
-  } : {}) }));
+  const nodes = presetNodes(preset);
   const insertion = pasteOperations(remaining, { nodes, connections: preset.graph.connections, roots: [root.id] }, [position.x, position.y], target.parent);
   const oldPorts = descriptorFor(doc, target, types)!;
   const newPorts = descriptorFor({ ...remaining, nodes }, nodes.find(n => n.id === root.id)!, types)!;
@@ -42,6 +49,9 @@ export function replacePresetOperations(doc: EngineDocument, value: Preset, node
   const wires = doc.connections.filter(e => (e.from === nodeId || e.to === nodeId)
     && (e.from === nodeId ? matches('outputs', e.output) : !removed.has(e.from))
     && (e.to === nodeId ? matches('inputs', e.input) : !removed.has(e.to)));
+  if (mode === 'chain' && wires.length !== doc.connections.filter(e => e.from === nodeId || e.to === nodeId).length) {
+    throw new Error('This preset would disconnect existing wires. Use Patch to change routing.');
+  }
   if (remaining.connections.length + preset.graph.connections.length + wires.length > 2048) throw new Error('This patch has insufficient graph capacity.');
   const operations: Operation[] = [{ op: 'node.delete', id: nodeId }, ...insertion.operations,
     ...wires.map(e => ({ ...e, op: 'connect' as const, from: e.from === nodeId ? rootId : e.from, to: e.to === nodeId ? rootId : e.to }))];

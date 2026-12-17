@@ -109,6 +109,38 @@ the same position. External wires survive only when the port ID, direction and
 signal/MIDI type match; other wires are removed. Undo restores the original
 subtree and all its connections.
 
+### Editing sounds in Arrange and Live
+
+Click a MIDI lane name to play it from the keyboard and open its signal chain
+below the selection bar. The strip stays open when switching between Arrange
+and Live. Selecting a clip or slot name follows its lane while the strip is
+open. Launching a scene or pattern leaves the strip alone. Sound edits affect
+every pattern using those nodes.
+
+- Drag a vertical fader to edit a free signal input. The same range, curve,
+  stereo gestures and undo behavior apply as in Patch. Linked controls are
+  listed on the card and keep their incoming wires.
+- Open **Presets** and drag a sound onto a compatible card to replace it, or
+  onto a cable to insert an effect. You can also select a preset and tap a
+  highlighted destination. Replacement requires all external ports in use to
+  match. The strip refuses a replacement that would discard a wire.
+- Click **+** on a cable to choose an effect node or preset. **+ Effect** uses
+  the last cable before the output. Drag an effect header onto another effect
+  or a cable to reorder. The **⋯** menu also offers **Earlier**, **Later** and
+  **Remove & reconnect**. Each routing edit undoes in one step.
+- Use **⋯ → Parallel instrument** on an instrument feeding a mixer channel to
+  add a second sound with the same MIDI source and mixer destination. Choose
+  between instruments or audio branches using the selectors that appear on
+  those paths. The mixer selector changes the displayed feed's destination
+  within its group.
+
+The strip follows MIDI connections to instruments and playable groups, then
+their main audio output through effects with signal **in** and **out** ports.
+Shared nodes stay in place when reordering. Use **Show in Patch** to edit
+custom connections, cross group boundaries or change a shared junction.
+
+### Sequencing
+
 In **Arrange**, search by pattern or lane name. Press Enter to select the first
 match or use **＋** beside a lane to create a pattern. **Place in next gap**
 finds the first snapped opening at or after the playhead that fits the entire
@@ -292,6 +324,7 @@ npm run test:ws     # WebSocket path: WsTransport -> bridge -> native engine
 npm run test:browser  # local engine path: real AudioWorklet in Chromium
 npm run test:menu     # menu, local files and configurable external services
 npm run test:insertion # wire tracing, insertion, stable positions, arrange and undo/redo
+npm run test:chain     # Arrange and Live signal chain editing with the WASM engine
 ```
 
 - **Unit** — request/response correlation, event routing, document/patch model,

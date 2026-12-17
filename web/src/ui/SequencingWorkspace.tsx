@@ -7,6 +7,7 @@ import { ArrangementTimeline, type ClipAction } from './ArrangementTimeline';
 import { ArrangementLibrary } from './ArrangementLibrary';
 import { LiveGrid, type Slot, type SlotAction } from './LiveGrid';
 import { DeletePatternDialog } from './DeletePatternDialog';
+import { SignalChainEditor } from './SignalChainEditor';
 import './sequencing.css';
 
 function NumberEdit({ label, value, change, min = 0, step = .25 }: { label: string; value: number; change: (value: number) => void; min?: number; step?: number }) {
@@ -50,7 +51,11 @@ export function SequencingWorkspace() {
   const [slot, setSlot] = useState<Slot | null>(null);
   const [transfer, setTransfer] = useState<SlotAction | null>(null);
   const [deleting, setDeleting] = useState<PatternDrag | null>(null);
-  const chooseSlot = (next: Slot | null) => { setSlot(next); setTransfer(null); };
+  const [soundLane, setSoundLane] = useState<string | null>(null);
+  const followSound = (id: string) => {
+    if (soundLane && document?.nodes.some(n => n.id === id && n.type === 'sequencer')) setSoundLane(id);
+  };
+  const chooseSlot = (next: Slot | null) => { setSlot(next); setTransfer(null); if (next) followSound(next.nodeId); };
   useEffect(() => { setTransfer(null); setDeleting(null); }, [view, document]);
   useEffect(() => {
     const element = stage.current;
@@ -156,8 +161,11 @@ export function SequencingWorkspace() {
     }
     const active = midiTarget === node.id;
     return <button className="lane-name" aria-label={`Select lane ${node.name || node.id}`} aria-pressed={active}
-      title={node.type === 'sequencer' ? `${name} · Select for master keyboard · Double-click to reveal in Patch` : 'Double-click to reveal in Patch'}
-      onClick={() => useEditor.getState().selectMidiTarget(node.id)} onDoubleClick={reveal}>
+      title={node.type === 'sequencer' ? `${name} · Select for keyboard and edit sound · Double-click to reveal in Patch` : 'Double-click to reveal in Patch'}
+      onClick={() => {
+        useEditor.getState().selectMidiTarget(node.id);
+        if (node.type === 'sequencer') setSoundLane(node.id);
+      }} onDoubleClick={reveal}>
       <span>{name}</span>{active && '♫'}
     </button>;
   };
@@ -202,9 +210,12 @@ export function SequencingWorkspace() {
         {libraryOpen && <div className="library-backdrop" onClick={closeLibrary} />}
         <ArrangementLibrary lanes={lanes} selected={arrangeSelection} disabled={locked} add={addPattern} startDrag={startDrag}
           open={libraryOpen} close={closeLibrary} select={pattern => {
-            setSelection(pattern); setClipSelection(null); setReveal({ nodeId: pattern.nodeId }); closeLibrary();
+            setSelection(pattern); followSound(pattern.nodeId); setClipSelection(null); setReveal({ nodeId: pattern.nodeId }); closeLibrary();
           }} />
-        <ArrangementTimeline reveal={reveal} document={document} lanes={lanes} beat={beat} beats={beats} zoom={zoom} setZoom={setZoom} setWidth={setTimelineWidth} snap={snap} recording={recording} quantization={quantization} selected={selectedClips} select={(clips, pattern) => { setClipSelections(clips); if (pattern) setSelection(pattern); }} editSelection={editClipSelection} dragRef={dragRef} renderLaneName={renderLaneName} />
+        <ArrangementTimeline reveal={reveal} document={document} lanes={lanes} beat={beat} beats={beats} zoom={zoom} setZoom={setZoom} setWidth={setTimelineWidth} snap={snap} recording={recording} quantization={quantization} selected={selectedClips} select={(clips, pattern) => {
+          setClipSelections(clips); if (pattern) setSelection(pattern);
+          if (clips.length === 1) followSound(clips[0].nodeId);
+        }} editSelection={editClipSelection} dragRef={dragRef} renderLaneName={renderLaneName} />
       </div>}
     </div>}
     {!!lanes.length && <fieldset className="sequence-selection" disabled={locked}>
@@ -259,6 +270,8 @@ export function SequencingWorkspace() {
       </> : <span className="muted">{view === 'live' ? '▶ Launch a pattern · Select a name to edit or move it · ＋ Create or reuse a pattern · ● Record MIDI' : 'Select a pattern to place it, or select a clip to edit it.'}</span>}
       {recording && <span className="recording-state">● Recording {status?.sequencing?.take?.mode === 'notes' ? 'MIDI input' : 'arrangement'}</span>}
     </fieldset>}
+    {soundLane && lanes.some(n => n.id === soundLane && n.type === 'sequencer') &&
+      <SignalChainEditor key={soundLane} lane={soundLane} locked={locked} onSelectLane={setSoundLane} />}
     {deleting && selectedNode && selectedPattern && deleting.nodeId === selectedNode.id && deleting.patternId === selectedPattern.id &&
       <DeletePatternDialog node={selectedNode} pattern={selectedPattern} disabled={locked} close={() => setDeleting(null)}
         remove={() => { setDeleting(null); void deletePattern(selectedNode, selectedPattern.id); }} />}

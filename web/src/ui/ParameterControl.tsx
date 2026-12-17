@@ -4,7 +4,7 @@ import { editSliderValues, sliderKeyValue, sliderPosition, sliderRange, sliderVa
 import type { EngineNode, PortDescriptor, SliderRange } from '../editor/types';
 import { mixerControlIsMono } from '../editor/mixer';
 
-export function ParameterSliders({ node, port }: { node: EngineNode; port: PortDescriptor }) {
+export function ParameterSliders({ node, port, vertical = false }: { node: EngineNode; port: PortDescriptor; vertical?: boolean }) {
   const setParameter = useEditor((s) => s.setParameter);
   const values = node.parameters[port.id] ?? port.default ?? [0];
   const [draft, setDraft] = useState<number[] | null>(null);
@@ -26,6 +26,8 @@ export function ParameterSliders({ node, port }: { node: EngineNode; port: PortD
     {current.map((value, channel) => <span className="slider-wrap" key={channel}>
       {current.length > 1 && <span className="chan">{!osc && current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}
       <input className="slider nodrag nopan" type="range" min={curved ? 0 : range.min} max={curved ? 1 : range.max} step={curved ? 'any' : range.step}
+        aria-orientation={vertical ? 'vertical' : undefined}
+        style={vertical ? { backgroundSize: `100% ${sliderPosition(value, range) * 100}%` } : undefined}
         aria-label={`${port.label ?? port.id}${current.length > 1 ? ` channel ${channel + 1}` : ''}`} aria-valuetext={String(Number(value.toPrecision(6)))} title={`${port.label ?? port.id}: ${value} (${range.min} to ${range.max}, ${range.scale ?? 'linear'}) · ${hint}`}
         value={curved ? sliderPosition(value, range) : Math.max(range.min, Math.min(range.max, value))}
         onPointerDown={(e) => {

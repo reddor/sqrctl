@@ -23,7 +23,7 @@ export function nodeCreation(doc: EngineDocument, id: string, type: string, posi
 
 // The preview and transaction use the same ports, connected height and free
 // space. Recheck against the latest document when the queued edit executes.
-export function planConnectionInsertion(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, creation: Operation[], nodeId: string, edgeId: string) {
+export function planConnectionInsertion(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, creation: Operation[], nodeId: string, edgeId: string, preferred?: { input: string; output: string }) {
   const edge = doc.connections.find(e => e.id === edgeId);
   if (!edge) throw new Error('The connection no longer exists.');
   const created: EngineNode[] = creation.flatMap(op => op.op === 'node.create' && op.id ? [{
@@ -42,8 +42,11 @@ export function planConnectionInsertion(doc: EngineDocument, types: Map<string, 
     const suitable = ports.filter(p => p.kind === kind);
     return preferred.map(id => suitable.find(p => p.id === id)).find(Boolean) ?? suitable[0];
   };
-  const input = pick(ports?.inputs ?? [], [edge.input, edge.output]);
-  const output = pick(ports?.outputs ?? [], [edge.output, edge.input]);
+  const input = pick(ports?.inputs ?? [], preferred ? [preferred.input] : [edge.input, edge.output]);
+  const output = pick(ports?.outputs ?? [], preferred ? [preferred.output] : [edge.output, edge.input]);
+  if (preferred && (input?.id !== preferred.input || output?.id !== preferred.output)) {
+    throw new Error('This effect does not expose the requested audio ports.');
+  }
   if (!input || !output) throw new Error('Insertion requires a compatible input and output. The connection was left unchanged.');
   const reason = connectionError(projected, types, edge.from, edge.output, nodeId, input.id)
     ?? connectionError(projected, types, nodeId, output.id, edge.to, edge.input, edgeId);
