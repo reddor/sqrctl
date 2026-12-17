@@ -26,8 +26,8 @@ import { positionLocked, resolvePositions, snap, type Rect } from './layout';
 import { autoLayout, type Spacing } from './autoLayout';
 import { editorMetadata, validRange } from './parameters';
 import { groupPath, survivingGroup } from './navigation';
-import { contentKey, documentOperations, EditHistory } from './history';
-import { readRecovery, recoveryKey, writeRecovery, type RecoveryDraft } from './recovery';
+import { documentOperations, EditHistory } from './history';
+import { RecoveryConflict, RecoverySlot, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
 import { insertPresetOnConnectionOperations, replacePresetOperations, starterInstrument } from './presets';
 import { connectionError, insertOnConnectionOperations, nodeCreation } from './connections';
@@ -97,7 +97,7 @@ interface EditorState {
   requestPresetSave(id: string | null): void;
   capturePreset(nodeId: string): Promise<PresetCapture>;
   insertPreset(preset: Preset, position: [number, number], parent?: string, edgeId?: string): Promise<void>;
-  replacePreset(preset: Preset, nodeId: string): Promise<void>;
+  replacePreset(preset: Preset, nodeId: string, mode?: 'patch' | 'compatible'): Promise<void>;
   connected: boolean;
   transportKind: TransportKind | null;
   wsUrl: string | null;
@@ -122,6 +122,7 @@ interface EditorState {
   recoveryDraft: RecoveryDraft | null;
   autosavedAt: string | null;
   recoveryError: string | null;
+  recoveryConflict: boolean;
   audioPeak: number | null;
   addStarterInstrument(): Promise<void>;
   sendNote(nodeId: string, note: number, on: boolean, incarnation?: string): Promise<void>;
@@ -129,10 +130,12 @@ interface EditorState {
   redo(): Promise<void>;
   beginGesture(): void;
   endGesture(): void;
-  flushRecovery(): void;
+  flushRecovery(mode?: 'overwrite'): void;
   restoreRecovery(): Promise<void>;
   discardRecovery(): void;
-  markSaved(): void;
+  hasPendingEdits(): boolean;
+  settledDocument(): Promise<EngineDocument>;
+  markSaved(document: EngineDocument): void;
   reportError(error: unknown): void;
 
   // lifecycle
@@ -219,6 +222,8 @@ export const useEditor = create<EditorState>((set, get) => {
   let clipboard: GraphClipboard | null = null;
   let pasteCount = 0;
   let transactionQueue = Promise.resolve();
+  let pendingEdits = 0;
+  let failedEdits = 0;
   const parameterVersions = new Map<string, number>();
   let parameterVersion = 0;
   const history = new EditHistory();
@@ -232,6 +237,8 @@ export const useEditor = create<EditorState>((set, get) => {
   let connectionOptions: ConnectOptions = {};
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let recoveryReadFailed = false;
+  let recoverySlot: RecoverySlot | undefined;
+  let autosavedDocument: EngineDocument | null = null;
   let midi: MidiDevices | undefined;
   let controllerQueue = Promise.resolve();
   let controllerPending = 0;
@@ -343,6 +350,7 @@ export const useEditor = create<EditorState>((set, get) => {
   // turn arrives, so moving a node cannot overwrite a just-edited slider range.
   const enqueue = (action: (target: SqrctlClient) => Promise<void>): Promise<boolean> => {
     const targetClient = client;
+    pendingEdits++;
     const task = transactionQueue.then(async () => {
       if (!targetClient || targetClient !== client || !get().connected) throw new Error('The engine connection changed. Please retry the edit.');
       writing = true;
@@ -351,11 +359,12 @@ export const useEditor = create<EditorState>((set, get) => {
       finally {
         writing = false;
         const expected = history.redo.at(-1)?.before ?? history.undo.at(-1)?.after;
-        if (expected && get().document && contentKey(expected) !== contentKey(get().document!)) clearHistory();
+        if (expected && get().document && history.key(expected) !== history.key(get().document!)) clearHistory();
       }
     });
-    transactionQueue = task.catch(() => {});
-    return task.then(() => true, (error) => { reportError(error); return false; });
+    const result = task.then(() => true, (error) => { failedEdits++; reportError(error); return false; });
+    transactionQueue = result.then(() => { pendingEdits--; });
+    return result;
   };
   const synchronize = async (target: SqrctlClient, revision?: string) => {
     if (!revision || get().document?.revision !== revision) {
@@ -384,7 +393,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const after = get().document!;
       if (after.revision === result.revision) history.record({ before, after, label, gesture: editGesture });
       else clearHistory(); // Another editor has already advanced the document.
-      historyKey = contentKey(after);
+      historyKey = history.key(after);
       historyState();
     });
   const travel = (direction: 'undo' | 'redo') => enqueue(async (target) => {
@@ -392,7 +401,7 @@ export const useEditor = create<EditorState>((set, get) => {
     if (!entry) return;
     const current = get().document!;
     const expected = direction === 'undo' ? entry.after : entry.before;
-    if (contentKey(current) !== contentKey(expected)) { clearHistory(); throw new Error('The patch changed in another editor. History has been cleared.'); }
+    if (history.key(current) !== history.key(expected)) { clearHistory(); throw new Error('The patch changed in another editor. History has been cleared.'); }
     const destination = direction === 'undo' ? entry.before : entry.after;
     const operations = documentOperations(current, destination);
     if (operations.length > 512) throw new Error('This history entry exceeds the engine transaction limit.');
@@ -403,7 +412,7 @@ export const useEditor = create<EditorState>((set, get) => {
     }
     history[direction].pop();
     history[direction === 'undo' ? 'redo' : 'undo'].push(entry);
-    historyKey = contentKey(get().document!);
+    historyKey = history.key(get().document!);
     historyState();
   });
 
@@ -466,7 +475,7 @@ export const useEditor = create<EditorState>((set, get) => {
     }
     if (document) midi?.reconcile(document);
     if (document) {
-      const key = contentKey(document);
+      const key = history.key(document);
       if (!writing && historyKey && key !== historyKey) clearHistory();
       historyKey = key;
       set({ dirty: !!savedKey && key !== savedKey });
@@ -581,14 +590,14 @@ export const useEditor = create<EditorState>((set, get) => {
         await synchronize(target);
         // MIDI output needs the local renderer's clock even when audio is muted.
         if (transport?.audio) await transport.audio.start({ audible: get().audible });
-        clearHistory(); historyKey = contentKey(get().document!);
+        clearHistory(); historyKey = history.key(get().document!);
       });
     },
     async releaseMidi(nodeId) {
       await enqueue(async (target) => {
         await midi?.release(nodeId);
         await synchronize(target);
-        clearHistory(); historyKey = contentKey(get().document!);
+        clearHistory(); historyKey = history.key(get().document!);
       });
     },
     presetsSupported: false, presetToSave: null,
@@ -620,15 +629,15 @@ export const useEditor = create<EditorState>((set, get) => {
         await synchronize(target, result.revision);
         const after = get().document!;
         if (after.revision === result.revision) history.record({ before, after, label: `Insert ${preset.title}` }); else clearHistory();
-        historyKey = contentKey(after); historyState();
+        historyKey = history.key(after); historyState();
         if (selection === selectionVersion && get().currentGroup === parent) get().select(result.rootId);
       });
     },
-    async replacePreset(preset, nodeId) {
+    async replacePreset(preset, nodeId, mode) {
       const selection = selectionVersion;
       let replacement: ReturnType<typeof replacePresetOperations> | undefined;
       const ok = await sendTransaction(() => {
-        replacement = replacePresetOperations(get().document!, preset, nodeId, get().types, get().presetsSupported);
+        replacement = replacePresetOperations(get().document!, preset, nodeId, get().types, get().presetsSupported, mode);
         return replacement.operations;
       }, `Replace with ${preset.title}`);
       if (ok && replacement && selection === selectionVersion && get().currentGroup === replacement.parent) get().select(replacement.rootId);
@@ -759,7 +768,7 @@ export const useEditor = create<EditorState>((set, get) => {
     playing: false,
     lastError: null,
     canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', dirty: false,
-    recoveryDraft: null, autosavedAt: null, recoveryError: null,
+    recoveryDraft: null, autosavedAt: null, recoveryError: null, recoveryConflict: false,
     audioPeak: null,
     async addStarterInstrument() {
       let instrumentId = '';
@@ -788,20 +797,46 @@ export const useEditor = create<EditorState>((set, get) => {
     async redo() { gesture = undefined; await travel('redo'); },
     beginGesture() { gesture = ++gestureCounter; },
     endGesture() { gesture = undefined; },
-    markSaved() { if (get().document) { get().flushRecovery(); savedKey = contentKey(get().document!); set({ dirty: false }); } },
-    flushRecovery() {
+    hasPendingEdits() { return pendingEdits > 0; },
+    async settledDocument() {
+      // Wait for edits requested before the save. An unrelated later edit
+      // shouldn't delay a download or be marked as part of that download.
+      const target = client, failures = failedEdits;
+      await transactionQueue;
+      const { document, lastError } = get();
+      if (client !== target || !document) throw new Error('The project changed. Please try again.');
+      if (failedEdits !== failures) throw new Error(lastError ?? 'An edit failed. Check the project and try again.');
+      return document;
+    },
+    markSaved(document) {
+      if (get().document !== document) return;
+      get().flushRecovery();
+      savedKey = history.key(document);
+      set({ dirty: false });
+    },
+    flushRecovery(mode) {
       clearTimeout(recoveryTimer);
-      if (get().transportKind !== 'local' || !get().connected || !get().document || get().recoveryDraft || recoveryReadFailed) return;
-      try { set({ autosavedAt: writeRecovery(endpoint, get().document!), recoveryError: null }); }
-      catch (error) { set({ recoveryError: `Autosave unavailable: ${error instanceof Error ? error.message : String(error)}` }); }
+      const { document, connected, transportKind, recoveryDraft } = get();
+      if (transportKind !== 'local' || !recoverySlot || !connected || !document || recoveryDraft || recoveryReadFailed) return;
+      if (!mode && document === autosavedDocument) return;
+      try {
+        const autosavedAt = recoverySlot.write(document, mode);
+        autosavedDocument = document;
+        set({ autosavedAt, recoveryError: null, recoveryConflict: false });
+      } catch (error) {
+        const recoveryConflict = error instanceof RecoveryConflict;
+        set({ recoveryConflict, recoveryError: recoveryConflict ? error.message : `Autosave unavailable: ${error instanceof Error ? error.message : String(error)}` });
+      }
     },
     async restoreRecovery() {
       const draft = get().recoveryDraft;
-      if (draft && await get().loadDocument(JSON.stringify(draft.document))) { set({ recoveryDraft: null, dirty: true }); savedKey = 'recovered'; get().flushRecovery(); }
+      if (draft && await get().loadDocument(JSON.stringify(draft.document))) { set({ dirty: true }); savedKey = 'recovered'; }
     },
     discardRecovery() {
-      try { localStorage.removeItem(recoveryKey(endpoint)); recoveryReadFailed = false; set({ recoveryDraft: null, recoveryError: null }); get().flushRecovery(); }
-      catch (error) { set({ recoveryError: String(error) }); }
+      // Replace in one write so a conflict or quota error preserves the old copy.
+      recoveryReadFailed = false;
+      set({ recoveryDraft: null });
+      get().flushRecovery();
     },
 
     async connect(kind, opts = {}) {
@@ -818,9 +853,11 @@ export const useEditor = create<EditorState>((set, get) => {
       clearHistory(); historyKey = ''; savedKey = ''; gesture = undefined;
       subscriptionId = undefined; subscriptionSequence = 0n; resynchronizing = false;
       recoveryReadFailed = false;
-      set({ transportKind: kind, wsUrl: kind === 'ws' ? endpoint : get().wsUrl, engineStatus: null, document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, audible: false, playing: false, audioPeak: null });
-      if (kind === 'local') {
-        try { set({ recoveryDraft: readRecovery(endpoint) }); }
+      autosavedDocument = null;
+      recoverySlot = kind === 'local' ? new RecoverySlot(endpoint) : undefined;
+      set({ transportKind: kind, wsUrl: kind === 'ws' ? endpoint : get().wsUrl, engineStatus: null, document: null, selected: null, selectedIds: [], currentGroup: 'root', dirty: false, recoveryDraft: null, autosavedAt: null, recoveryError: null, recoveryConflict: false, audible: false, playing: false, audioPeak: null });
+      if (recoverySlot) {
+        try { set({ recoveryDraft: recoverySlot.read() }); }
         catch (error) { recoveryReadFailed = true; set({ recoveryError: `Cannot read the saved patch: ${String(error)}. Open a patch file to replace it.` }); }
       }
 
@@ -877,7 +914,7 @@ export const useEditor = create<EditorState>((set, get) => {
         // Keep the transport display current, including playback from other clients.
         statusTimer = setInterval(() => void get().refreshStatus(), 100);
         await get().refreshStatus();
-        savedKey = get().document ? contentKey(get().document!) : '';
+        savedKey = get().document ? history.key(get().document!) : '';
         // The host suspends audio during setup even when autoplay is allowed.
         // A blocked resume can stay pending until a gesture, so bound the wait.
         const audio = thisTransport.audio;
@@ -891,6 +928,8 @@ export const useEditor = create<EditorState>((set, get) => {
           clearTimeout(timer);
         }
         if (transport !== thisTransport || thisTransport.status !== 'connected') return;
+        // Opening a second tab must not invalidate the first tab's autosave.
+        if (draft && !get().recoveryDraft) autosavedDocument = get().document;
         set({ dirty: false, connected: true });
         get().flushRecovery();
         await get().refreshMidiDevices();
@@ -1218,7 +1257,7 @@ export const useEditor = create<EditorState>((set, get) => {
             const result = await target.loadDocument(doc) as { revision: string };
             await synchronize(target, result.revision);
           } finally { replacingDocument = false; }
-          clearHistory(); historyKey = contentKey(get().document!);
+          clearHistory(); historyKey = history.key(get().document!);
           savedKey = historyKey; set({ dirty: false });
           recoveryReadFailed = false;
           set({ recoveryDraft: null });

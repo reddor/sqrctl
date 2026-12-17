@@ -52,15 +52,37 @@ export interface HistoryEntry { before: EngineDocument; after: EngineDocument; l
 export class EditHistory {
   undo: HistoryEntry[] = [];
   redo: HistoryEntry[] = [];
+  // The store publishes a fresh, immutable snapshot for each engine change.
+  // Adjacent history entries share one, and eviction must release its cache too.
+  private readonly snapshots = new WeakMap<EngineDocument, { key: string; size: number }>();
+  private snapshot(doc: EngineDocument) {
+    let cached = this.snapshots.get(doc);
+    if (!cached) {
+      cached = { key: contentKey(doc), size: JSON.stringify(doc).length };
+      this.snapshots.set(doc, cached);
+    }
+    return cached;
+  }
+  key(doc: EngineDocument) { return this.snapshot(doc).key; }
   clear() { this.undo = []; this.redo = []; }
   record(entry: HistoryEntry) {
-    if (contentKey(entry.before) === contentKey(entry.after)) return;
+    if (this.key(entry.before) === this.key(entry.after)) return;
     const last = this.undo.at(-1);
-    if (last && entry.gesture !== undefined && last.gesture === entry.gesture) last.after = entry.after;
-    else this.undo.push(entry);
+    if (last && entry.gesture !== undefined && last.gesture === entry.gesture) {
+      last.after = entry.after;
+      if (this.key(last.before) === this.key(last.after)) this.undo.pop();
+    } else this.undo.push(entry);
     this.redo = [];
-    // Bound memory for large patches as well as the number of edits.
-    while (this.undo.length > 1 && (this.undo.length > 60 || JSON.stringify(this.undo).length > 8_000_000)) this.undo.shift();
-    if (this.undo.at(-1) && contentKey(this.undo.at(-1)!.before) === contentKey(this.undo.at(-1)!.after)) this.undo.pop();
+    // Keep at least the newest edit. Count both snapshots as before, without
+    // serializing every past song again while a slider is moving.
+    let size = 0;
+    for (let i = this.undo.length - 1; i >= 0; --i) {
+      const { before, after, label } = this.undo[i];
+      size += this.snapshot(before).size + this.snapshot(after).size + label.length + 64;
+      if (this.undo.length - i > 60 || (size > 8_000_000 && i < this.undo.length - 1)) {
+        this.undo.splice(0, i + 1);
+        break;
+      }
+    }
   }
 }

@@ -12,6 +12,7 @@ export interface PresetRepository {
   save(preset: Preset, expectedRevision?: string): Promise<void>;
   remove(id: string, expectedRevision: string): Promise<void>;
 }
+export const presetCategories = ['Instruments', 'Percussion', 'MIDI', 'Delay', 'Reverb', 'Modulation', 'Distortion', 'Dynamics', 'Utilities', 'Effects', 'Groups'];
 export function presetCategory(preset: Preset): string {
   const tags = new Set(preset.tags.map(tag => tag.toLowerCase()));
   if (tags.has('percussion') || tags.has('drums')) return 'Percussion';

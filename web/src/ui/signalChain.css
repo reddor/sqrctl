@@ -11,8 +11,8 @@
   background: var(--bg);
   font-size: 12px;
 }
-.sound-strip button, .sound-strip select, .sound-strip input[type=search] { padding: 5px 8px; min-height: 29px; font-size: inherit; }
-.chain-heading, .chain-shelf, .chain-library, .chain-caption, .chain-switches, .chain-items {
+.sound-strip button, .sound-strip select { padding: 5px 8px; min-height: 29px; font-size: inherit; }
+.chain-heading, .chain-shelf, .chain-caption, .chain-switches {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -34,12 +34,8 @@
 .chain-heading small, .chain-linked { color: var(--text-dim); font-size: 11px; }
 .chain-heading select { min-width: 0; max-width: 240px; }
 .chain-space { flex: 1; }
-.chain-library { flex: 1; }
-.chain-library input { width: clamp(105px, 14vw, 200px); }
-.chain-items { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
-.chain-items button { flex: none; white-space: nowrap; }
-.chain-items button[draggable=true] { cursor: grab; }
-.chain-items button::before, .chain-caption::before {
+.chain-heading .chain-chosen { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-color: var(--accent); }
+.chain-caption::before {
   display: inline-block;
   content: '';
   width: 7px;
@@ -48,10 +44,9 @@
   background: var(--chain-color, var(--signal));
   flex: none;
 }
-.chain-items button::before { margin-right: 5px; }
-.chain-items .instrument, .chain-instrument { --chain-color: var(--midi); }
+.chain-instrument { --chain-color: var(--midi); }
 .chain-output { --chain-color: var(--accent); }
-.sound-strip button[aria-pressed=true] { color: var(--text); background: #314355; border-color: var(--accent); }
+.sound-strip button:is([aria-pressed=true], [aria-expanded=true]) { color: var(--text); background: #314355; border-color: var(--accent); }
 .chain-track {
   display: flex;
   align-items: stretch;
@@ -161,8 +156,6 @@
   .chain-heading small { display: none; }
   .chain-heading, .chain-shelf { padding: 5px; flex-wrap: wrap; gap: 4px; }
   .chain-shelf > strong { max-width: 100px; }
-  .chain-library { flex-wrap: wrap; min-width: 180px; }
-  .chain-items { flex-basis: 100%; }
   .chain-heading select { max-width: 140px; }
 }
 @media (max-height: 670px) {

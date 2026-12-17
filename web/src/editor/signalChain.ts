@@ -2,8 +2,8 @@ import { freshId, selectionClosure } from './actions';
 import { connectionError, nodeCreation, planConnectionInsertion } from './connections';
 import { defaultAddPosition } from './graph';
 import { layoutDocument } from './layout';
-import { descriptorFor, isGroupType } from './ports';
-import { presetCreation, replacePresetOperations } from './presets';
+import { descriptorFor, isGroupType, supportsPorts } from './ports';
+import { presetCreation, presetDescriptor, replacePresetOperations } from './presets';
 import type { EngineDocument, EngineEdge, EngineNode, NodeTypeDescriptor, Operation, PortDescriptor } from './types';
 import type { Preset } from '../presets/model';
 
@@ -87,24 +87,16 @@ export function signalChain(doc: EngineDocument, types: Types, lane: string, cho
   return { lane, instruments, steps };
 }
 
-export function presetRole(preset: Preset) {
-  const ports = preset.graph.nodes.filter(n => n.parent === preset.graph.root);
-  const port = (type: string, id: string) => ports.some(n => n.type === type && n.data.kind !== 'midi' && n.data.port === id);
-  if (preset.graph.nodes.some(n => n.id === preset.graph.root && n.type === 'instrument') ||
-    ports.some(n => n.type === 'group.input' && n.data.kind === 'midi')) {
-    if (port('group.output', 'audio') || port('group.output', 'out')) return 'instrument';
-  }
-  if (port('group.input', 'in') && port('group.output', 'out')) return 'effect';
+export function chainRole(ports: NodeTypeDescriptor) {
+  if (ports.inputs.some(p => p.kind === 'midi') && instrumentOutput(ports)) return 'instrument';
+  if (isInlineEffect(ports)) return 'effect';
 }
+export const presetRole = (preset: Preset) => chainRole(presetDescriptor(preset));
 
 export function canReplace(step: ChainStep, preset: Preset) {
-  if (step.shared || step.role === 'output' || step.node.type === 'vst3' || presetRole(preset) !== step.role) return false;
-  const { root, nodes } = preset.graph;
-  const matches = (type: string, port: PortDescriptor) => nodes.some(n =>
-    n.parent === root && n.type === type && n.data.port === port.id && (n.data.kind ?? 'signal') === port.kind);
-  const instrument = nodes.some(n => n.id === root && n.type === 'instrument');
-  return step.wiredInputs.every(p => (instrument && p.kind === 'midi' && p.id === 'midi') || matches('group.input', p))
-    && step.wiredOutputs.every(p => matches('group.output', p));
+  const ports = presetDescriptor(preset);
+  return !step.shared && step.role !== 'output' && step.node.type !== 'vst3' && chainRole(ports) === step.role
+    && supportsPorts(ports, step.wiredInputs, step.wiredOutputs);
 }
 
 export function canMove(steps: ChainStep[], from: number, to: number) {

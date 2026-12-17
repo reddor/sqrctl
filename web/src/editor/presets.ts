@@ -4,9 +4,13 @@ import { starterSynthPreset } from '../presets/builtins';
 import { initialBank } from './sequencing';
 import { layoutDocument } from './layout';
 import { editorMetadata } from './parameters';
-import { descriptorFor, isGroupType } from './ports';
+import { descriptorFor, groupDescriptor, isGroupType } from './ports';
 import { presetError, readPreset, type Preset } from '../presets/model';
 import { planConnectionInsertion } from './connections';
+
+export function presetDescriptor({ graph: { nodes, root } }: Preset) {
+  return groupDescriptor(nodes.find(n => n.id === root)!, nodes);
+}
 
 function presetNodes(preset: Preset) {
   return preset.graph.nodes.map(n => ({ ...n, incarnation: '', ...(n.id === preset.graph.root ? {
@@ -29,10 +33,10 @@ export function insertPresetOnConnectionOperations(doc: EngineDocument, value: P
   return { rootId, ...planConnectionInsertion(doc, types, insertion.operations, rootId, edgeId) };
 }
 
-export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true, mode: 'patch' | 'chain' = 'patch') {
+export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true, mode: 'patch' | 'chain' | 'compatible' = 'patch') {
   const preset = readPreset(value), target = doc.nodes.find(n => n.id === nodeId);
   const root = preset.graph.nodes.find(n => n.id === preset.graph.root)!;
-  if (!target || target.id === 'root' || (mode === 'patch' && (!isGroupType(target.type) || target.type !== root.type))) {
+  if (!target || target.id === 'root' || (mode !== 'chain' && (!isGroupType(target.type) || target.type !== root.type))) {
     throw new Error('Replace an instrument with an instrument preset, or a group with a group preset.');
   }
   const removed = selectionClosure(doc, [nodeId]);
@@ -43,13 +47,13 @@ export function replacePresetOperations(doc: EngineDocument, value: Preset, node
   const nodes = presetNodes(preset);
   const insertion = pasteOperations(remaining, { nodes, connections: preset.graph.connections, roots: [root.id] }, [position.x, position.y], target.parent);
   const oldPorts = descriptorFor(doc, target, types)!;
-  const newPorts = descriptorFor({ ...remaining, nodes }, nodes.find(n => n.id === root.id)!, types)!;
+  const newPorts = presetDescriptor(preset);
   const matches = (direction: 'inputs' | 'outputs', id: string) => oldPorts[direction].some(p => p.id === id && newPorts[direction].some(next => next.id === p.id && next.kind === p.kind));
   const rootId = insertion.ids[0];
   const wires = doc.connections.filter(e => (e.from === nodeId || e.to === nodeId)
     && (e.from === nodeId ? matches('outputs', e.output) : !removed.has(e.from))
     && (e.to === nodeId ? matches('inputs', e.input) : !removed.has(e.to)));
-  if (mode === 'chain' && wires.length !== doc.connections.filter(e => e.from === nodeId || e.to === nodeId).length) {
+  if (mode !== 'patch' && wires.length !== doc.connections.filter(e => e.from === nodeId || e.to === nodeId).length) {
     throw new Error('This preset would disconnect existing wires. Use Patch to change routing.');
   }
   if (remaining.connections.length + preset.graph.connections.length + wires.length > 2048) throw new Error('This patch has insufficient graph capacity.');

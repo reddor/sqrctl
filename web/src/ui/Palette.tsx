@@ -5,7 +5,7 @@ import { defaultAddPosition } from '../editor/graph';
 import type { NodeTypeDescriptor } from '../editor/types';
 import { usePresetLibrary } from '../presets/store';
 import { PresetLibrary } from './PresetLibrary';
-import { inInstrument } from '../editor/mixer';
+import { paletteTypes } from './soundOptions';
 import { LibraryGroup } from './LibraryGroup';
 
 // The node library. Grouped by category; drag an item onto the canvas or click
@@ -21,13 +21,9 @@ export function Palette({ insert, searchRef }: { insert: (action: Promise<void>)
   const list = useRef<HTMLDivElement>(null);
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const filtering = terms.length > 0;
-  const insideInstrument = document && inInstrument(document, currentGroup);
 
   const byCategory = new Map<string, NodeTypeDescriptor[]>();
-  for (const t of types.values()) {
-    if (t.type === 'master' || t.type === 'mixer.sum') continue;
-    if (currentGroup === 'root' && ['group.input', 'group.output'].includes(t.type)) continue;
-    if (insideInstrument && (t.type.startsWith('mixer.') || ['midi.note', 'midi.arpeggiator', 'vst3', 'osc.output'].includes(t.type))) continue;
+  for (const t of paletteTypes(types, document, currentGroup)) {
     const cat = categoryOf(t.type).name;
     if (!byCategory.has(cat)) byCategory.set(cat, []);
     const label = (cat + ' ' + t.type).toLowerCase();

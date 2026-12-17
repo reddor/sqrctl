@@ -120,10 +120,11 @@ every pattern using those nodes.
 - Drag a vertical fader to edit a free signal input. The same range, curve,
   stereo gestures and undo behavior apply as in Patch. Linked controls are
   listed on the card and keep their incoming wires.
-- Open **Presets** and drag a sound onto a compatible card to replace it, or
-  onto a cable to insert an effect. You can also select a preset and tap a
-  highlighted destination. Replacement requires all external ports in use to
-  match. The strip refuses a replacement that would discard a wire.
+- Open **Presets** to browse by category or search by name, description, tag
+  or library. Drag a sound onto a compatible card to replace it or onto a cable
+  to insert an effect. You can also select a preset, then tap a highlighted
+  destination or cancel with **×**. Replacement requires all external ports
+  in use to match.
 - Click **+** on a cable to choose an effect node or preset. **+ Effect** uses
   the last cable before the output. Drag an effect header onto another effect
   or a cable to reorder. The **⋯** menu also offers **Earlier**, **Later** and
@@ -277,6 +278,10 @@ of standalone C++ sources, with duration and sample-rate controls. See the
 [example configuration](sqrctl.config.example.json). Hosted storage, accounts,
 and share URL routing belong to the separate `sqrctl.de` application.
 
+Project downloads, cloud copies, shared snapshots and source exports wait for
+the engine to finish edits already in progress. If one fails, check the error
+and try again. A download only marks the exported version as saved.
+
 **Song info…** edits the song title, artist and description. These details use
 the project's `data.title`, `data.artist` and `data.description` fields, support
 undo/redo, and persist in local recovery and downloaded files. Other project
@@ -312,6 +317,18 @@ including imports and edits just before navigating away. Reload automatically
 loads that patch before editing is enabled, using existing recovery copies too.
 Without a saved patch or a configured project, the editor starts with an empty patch.
 Clearing site data removes it; **SQRCTL → Download project…** downloads a JSON copy.
+
+If another tab or app window has changed the same autosave, the editor pauses
+autosave in this tab when you try to save a change. Download this tab's project
+and reload to open the other version. To replace the other version instead,
+choose **Use this tab** and confirm. Opening or closing an unchanged tab leaves
+the existing autosave alone.
+
+The editor requests a browser warning before you leave with a pending edit,
+an unsynced pattern, an armed or unfinished recording, or unsaved changes after
+an autosave failure. Wait for pattern edits to sync and finish or discard
+recordings before closing the editor.
+
 Run `npm run test:pwa` for production installation, offline playback, automatic
 restoration, storage failure and update lifecycle coverage. App icons can be
 regenerated from `public/icons/icon.svg` with `node scripts/generate-icons.cjs`.
@@ -473,8 +490,12 @@ npm run test:chain     # Arrange and Live signal chain editing with the WASM eng
   Delete/Backspace deletes the selection in one edit. Ctrl/Cmd+A selects all nodes
   in the current level; Escape clears selection or closes the context menu.
   These shortcuts apply to the canvas and leave text editing alone.
-- **Right-click** a node, selection, or empty canvas for graph actions; right-click
-  a wire to disconnect it. Menus support arrow keys, Enter, and Escape.
+- **Right-click** empty space in Patch and choose **Add preset or node here…**
+  to browse and insert at that spot. Right-click a wire to insert a compatible
+  preset or node, or to disconnect it. On a group or instrument, **Replace with
+  preset…** shows same-type presets that keep all connected ports. The picker
+  shares categories and search with Arrange and Live. Use ↑ and ↓ to browse,
+  Enter to choose and Escape to close.
 - **Properties** (right): edit the selected node's name, signal parameters and
   `data`. Every signal input has **Min**, **Max**, and **Step** slider settings;
   **Range** shows the span. Use `any` for continuous movement, then **Apply range**.

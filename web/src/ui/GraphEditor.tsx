@@ -15,6 +15,8 @@ import SqrctlNode from './SqrctlNode';
 import GroupNode from './GroupNode';
 import { dragItem, useGraphWires, WireHighlight } from './useGraphWires';
 import { ConnectionEdge } from './ConnectionEdge';
+import { SoundPicker } from './SoundPicker';
+import type { PatchTarget, SoundItem } from './soundOptions';
 import { useGraphConnections } from '../editor/monitor';
 
 const nodeTypes = { sqrctlNode: SqrctlNode, groupNode: GroupNode };
@@ -22,7 +24,7 @@ const edgeTypes = { connection: ConnectionEdge };
 const isEditing = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, textarea, select, [contenteditable="true"], .layout-tools');
 const focusedWire = (target: EventTarget | null) => target instanceof Element ? target.closest('.react-flow__edge')?.getAttribute('data-id') ?? undefined : undefined;
 
-type Menu = { x: number; y: number; position: [number, number]; edgeId?: string; groupId?: string; choices?: string[]; insert?: (id: string) => void };
+type Menu = { x: number; y: number; position: [number, number]; canvas?: boolean; edgeId?: string; groupId?: string; choices?: string[]; insert?: (id: string) => void };
 type RevealProps = { reveal: string[]; onRevealed: () => void; layoutHost: HTMLDivElement | null };
 const frame = { padding: 0.2, maxZoom: 1.25 };
 const snapGrid: SnapGrid = [GRID, GRID];
@@ -59,6 +61,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
   const [nodes, setNodes] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [picker, setPicker] = useState<{ target: PatchTarget; anchor: DOMRect } | null>(null);
   const [presetDrop, setPresetDrop] = useState<{ id: string; valid: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const wires = useGraphWires(nodes, edges, groupId, dragging);
@@ -194,7 +197,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     const bounds = wrapper.current!.getBoundingClientRect();
     const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     setMenu({ x: Math.max(0, Math.min(event.clientX - bounds.left, bounds.width - 230)), y: Math.max(0, Math.min(event.clientY - bounds.top, bounds.height - 480)),
-      position: [p.x, p.y], edgeId: edge?.id,
+      position: [p.x, p.y], canvas: !node && !edge, edgeId: edge?.id,
       groupId: node?.type === 'groupNode' ? node.id : undefined,
     });
   };
@@ -266,6 +269,25 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     void setViewport(getViewportForBounds(bounds, width, height, .05, frame.maxZoom, frame.padding));
   };
   const run = (action: () => void) => { setMenu(null); action(); wrapper.current?.focus(); };
+  const openPicker = () => {
+    if (!menu || !menuRef.current) return;
+    const target: PatchTarget = menu.edgeId ? { kind: 'wire', id: menu.edgeId }
+      : menu.groupId ? { kind: 'replace', id: menu.groupId } : { kind: 'canvas', position: menu.position };
+    setPicker({ target, anchor: menuRef.current.getBoundingClientRect() });
+    setMenu(null);
+  };
+  const closePicker = () => { setPicker(null); wrapper.current?.focus({ preventScroll: true }); };
+  const choose = (item: SoundItem) => {
+    if (!picker || !connected) return;
+    const { target } = picker;
+    closePicker();
+    const state = useEditor.getState();
+    if (target.kind === 'wire') wires.insert(typeof item === 'string' ? { type: item } : { preset: item }, target.id);
+    else if (target.kind === 'canvas') {
+      if (typeof item === 'string') void state.createNode(item, target.position, groupId);
+      else void state.insertPreset(item, target.position, groupId);
+    } else if (typeof item !== 'string') void state.replacePreset(item, target.id, 'compatible');
+  };
   const groupError = document ? groupingError(document, selectedIds) : 'Not connected';
   const locked = graph.nodes.filter(n => !n.draggable);
   const lockedSelection = locked.filter(n => selectedIds.includes(n.id)).length;
@@ -276,7 +298,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     : presetDrop ? presetDrop.valid ? 'Drop to replace · Matching port IDs and types keep their wires' : 'Replace instrument ↔ instrument or group ↔ group only'
     : wires.active ? wires.labels.get(wires.active.id) : 'Drop on a connection center to insert · Double-click a group to open · Space-drag to pan';
 
-  return (
+  return (<>
     <div className={`graph-canvas${wires.paletteDrag ? ' palette-drag' : ''}`} ref={wrapper}
       onMouseMoveCapture={e => {
         if (wires.paletteDrag || dragging) return;
@@ -355,9 +377,14 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
           <div className="menu-caption">Choose a wire for insertion</div>
           {menu.choices.map(id => <button key={id} role="menuitem" onMouseMove={() => wires.setHover(id)} onMouseLeave={() => wires.setHover(undefined)}
             onFocus={() => wires.setFocus(id)} onClick={() => run(() => menu.insert?.(id))}>{wires.labels.get(id)} <kbd>{id}</kbd></button>)}
-        </> : menu.edgeId ? <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button> : <>
+        </> : menu.edgeId ? <>
+          <button role="menuitem" aria-haspopup="dialog" disabled={!connected} onClick={openPicker}>Insert preset or node…</button>
+          <button role="menuitem" onClick={() => run(() => void useEditor.getState().disconnectEdge(menu.edgeId!))}>Disconnect wire</button>
+        </> : <>
           <div className="menu-caption">{selectedIds.length ? `${selectedIds.length} selected` : 'Canvas'}</div>
+          {menu.canvas && <button role="menuitem" aria-haspopup="dialog" disabled={!connected} onClick={openPicker}>Add preset or node here…</button>}
           {menu.groupId && <button role="menuitem" onClick={() => run(() => navigate(menu.groupId!))}>Open {document?.nodes.find((n) => n.id === menu.groupId)?.type} <kbd>Enter</kbd></button>}
+          {menu.groupId && <button role="menuitem" aria-haspopup="dialog" disabled={!connected || !useEditor.getState().presetsSupported} onClick={openPicker}>Replace with preset…</button>}
           {menu.groupId && <button role="menuitem" disabled={!connected || !useEditor.getState().presetsSupported} onClick={() => run(() => useEditor.getState().requestPresetSave(menu.groupId!))}>Save as preset…</button>}
           {menu.groupId && document?.nodes.find((n) => n.id === menu.groupId)?.type === 'group' && <button role="menuitem" onClick={() => run(() => void useEditor.getState().ungroup(menu.groupId!))}>Ungroup</button>}
           <button role="menuitem" disabled={!selectedIds.some((id) => id !== 'master' && id !== 'mixer-sum')} onClick={() => run(() => useEditor.getState().copySelection(selectedIds))}>Copy <kbd>Ctrl/Cmd C</kbd></button>
@@ -376,7 +403,9 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
         </>}
       </div>}
     </div>
-  );
+    {picker && connected && <SoundPicker anchor={picker.anchor} target={picker.target} parent={groupId} choose={choose} close={closePicker}
+      title={picker.target.kind === 'wire' ? 'Insert on wire' : picker.target.kind === 'replace' ? 'Replace with preset' : 'Add to Patch'} />}
+  </>);
 }
 
 export function GraphEditor(props: RevealProps) {

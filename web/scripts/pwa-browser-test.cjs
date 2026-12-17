@@ -181,13 +181,50 @@ const shape = doc => ({ nodes: doc.nodes.map(({ incarnation, ...node }) => node)
     assert.equal(await page.evaluate(() => window.__editor.getState().document.nodes.find(node => node.id === 'master').name), 'Before update');
     checks.push('updates wait for open windows, retire the previous cache and preserve the patch');
 
+    const stored = () => page.evaluate(key => localStorage.getItem(key), storageKey);
+    const beforeOpen = await stored();
+    const second = await context.newPage();
+    await second.goto(url);
+    await activateAudio(second);
+    assert.equal(await stored(), beforeOpen);
+    await page.evaluate(async () => {
+      await window.__editor.getState().renameNode('master', 'Newer song');
+      window.__editor.getState().flushRecovery();
+    });
+    const newer = await stored();
+    assert.equal(JSON.parse(newer).document.nodes.find(n => n.id === 'master').name, 'Newer song');
+    await second.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    assert.equal(await stored(), newer);
+    await second.evaluate(async () => {
+      await window.__editor.getState().renameNode('master', 'Other version');
+      window.__editor.getState().flushRecovery();
+    });
+    const overwrite = second.getByRole('button', { name: 'Use this tab', exact: true });
+    await overwrite.waitFor();
+    assert.equal(await stored(), newer);
+    second.once('dialog', dialog => dialog.dismiss());
+    await overwrite.click();
+    assert.equal(await stored(), newer);
+    second.once('dialog', dialog => dialog.accept());
+    await overwrite.click();
+    await overwrite.waitFor({ state: 'detached' });
+    const chosen = await stored();
+    assert.equal(JSON.parse(chosen).document.nodes.find(n => n.id === 'master').name, 'Other version');
+    await second.close();
+    await page.reload();
+    await activateAudio(page);
+    assert.equal(await page.evaluate(() => window.__editor.getState().document.nodes.find(n => n.id === 'master').name), 'Other version');
+    checks.push('stale tabs cannot overwrite an autosave on exit or edit, and replacing it requires confirmation');
+
     const saved = await page.evaluate(() => window.__editor.getState().document);
-    await page.evaluate(key => {
+    await page.evaluate(async key => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = function(name, value) { if (name === key) throw new DOMException('Storage full', 'QuotaExceededError'); return original.call(this, name, value); };
+      await window.__editor.getState().renameNode('master', 'Unsaved');
       window.__editor.getState().flushRecovery();
     }, storageKey);
     assert.match(await page.evaluate(() => window.__editor.getState().recoveryError), /Autosave unavailable/);
+    assert.equal(await stored(), chosen);
     assert.equal(await page.evaluate(() => window.__editor.getState().connected), true);
     await context.close();
 

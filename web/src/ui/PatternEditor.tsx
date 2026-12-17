@@ -12,7 +12,7 @@ import { usePatternSync } from './usePatternSync';
 import { repeatPattern } from '../editor/pianoRoll';
 import type { PatternNote } from '../editor/patterns';
 
-export interface PatternEditorHandle { applyAndClose(): Promise<boolean>; apply(): Promise<boolean> }
+export interface PatternEditorHandle { applyAndClose(): Promise<boolean>; apply(): Promise<boolean>; unsynced: boolean }
 
 export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: EngineNode; patternId?: string | null }>(function PatternEditor({ initialNode, patternId }, ref) {
   const node = useEditor((s) => s.document?.nodes.find((n) => n.id === initialNode.id));
@@ -59,7 +59,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
     if (!await apply()) return false;
     useEditor.getState().closePattern(); return true;
   };
-  useImperativeHandle(ref, () => ({ applyAndClose, apply }));
+  useImperativeHandle(ref, () => ({ applyAndClose, apply, unsynced: dirty || pending }));
   const disabled = !node || !connected || recording || armed;
   const settings = <>
     {bank && <label>Name<input aria-label="Pattern name" value={String(data.name ?? '')} maxLength={128} onChange={e => setData({ ...data, name: e.target.value })} /></label>}

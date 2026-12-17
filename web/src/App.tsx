@@ -29,6 +29,7 @@ export function App() {
   const recording = useEditor(hasPendingRecording);
   const recovery = useEditor((s) => s.recoveryDraft);
   const recoveryError = useEditor((s) => s.recoveryError);
+  const recoveryConflict = useEditor((s) => s.recoveryConflict);
   const localRecovery = useEditor((s) => s.transportKind === 'local');
   const presetToSave = useEditor((s) => s.presetToSave);
   const patternNode = useEditor((s) => s.patternNode);
@@ -41,6 +42,9 @@ export function App() {
   };
   const applyUpdate = async () => {
     if (pattern && !await patternEditor.current?.apply()) return;
+    try { await useEditor.getState().settledDocument(); }
+    catch (error) { useEditor.getState().reportError(error); return; }
+    if (hasPendingRecording(useEditor.getState()) || useEditor.getState().hasPendingEdits()) return;
     useEditor.getState().flushRecovery();
     if (useEditor.getState().recoveryError || useEditor.getState().recoveryDraft) return;
     await reloadPwa(setUpdate);
@@ -83,7 +87,16 @@ export function App() {
 
   useEffect(() => {
     const flush = () => useEditor.getState().flushRecovery();
-    const unload = (event: BeforeUnloadEvent) => { flush(); if (useEditor.getState().dirty && useEditor.getState().recoveryError) { event.preventDefault(); event.returnValue = ''; } };
+    const unload = (event: BeforeUnloadEvent) => {
+      flush();
+      const state = useEditor.getState();
+      // Only committed edits can be written synchronously during unload.
+      if (state.hasPendingEdits() || patternEditor.current?.unsynced || hasPendingRecording(state)
+        || (state.dirty && state.recoveryError)) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', unload);
     const visibility = () => { if (globalThis.document.visibilityState === 'hidden') flush(); };
@@ -111,7 +124,13 @@ export function App() {
           <button disabled={!connected} onClick={() => void useEditor.getState().restoreRecovery()}>Restore recovery</button>
           <button onClick={() => useEditor.getState().discardRecovery()}>Discard recovery</button>
         </div>}
-        {localRecovery && recoveryError && <div className="recovery-banner prop-error" role="alert">{recoveryError}</div>}
+        {localRecovery && recoveryError && <div className="recovery-banner prop-error" role="alert">
+          <span>{recoveryError}</span>
+          {recoveryConflict && <button disabled={!connected || recording || !!pattern} onClick={() => {
+            if (window.confirm('Replace the browser autosave with this tab’s project? The other tab’s saved changes will be lost.'))
+              useEditor.getState().flushRecovery('overwrite');
+          }}>Use this tab</button>}
+        </div>}
       </div>
       <ErrorBoundary><Mixer open={pattern ? editorMixerOpen : mixerOpen} /></ErrorBoundary>
       <div className="workspace-content" hidden={!!pattern}>

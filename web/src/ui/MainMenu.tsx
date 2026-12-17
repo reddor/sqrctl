@@ -4,7 +4,7 @@ import type { SqrctlConfig } from '../core/config';
 import { createHostedDocument, type SavedDocument } from '../core/documentService';
 import { createSourceExport } from '../core/sourceExport';
 import { downloadDocument, emptyDocument } from '../editor/documents';
-import { useEditor } from '../editor/store';
+import { hasPendingRecording, useEditor } from '../editor/store';
 import { readSongInfo, songInfoFields, type SongInfo } from '../editor/songInfo';
 import packageInfo from '../../package.json';
 import './mainMenu.css';
@@ -13,7 +13,7 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
   const connected = useEditor(s => s.connected), hasDocument = useEditor(s => !!s.document);
   const remote = useEditor(s => s.transportKind === 'ws');
   const editing = useEditor(s => !!s.patternNode);
-  const recording = useEditor(s => s.recordArmed || s.sequenceBusy || ['pending', 'recording', 'finishing'].includes(s.engineStatus?.sequencing?.take?.state ?? '') || (s.engineStatus?.sequencing?.take?.state === 'ready' && s.engineStatus.sequencing.take.id !== s.committedTake));
+  const recording = useEditor(hasPendingRecording);
   const [open, setOpen] = useState(false), [about, setAbout] = useState(false);
   const [hosted, setHosted] = useState<'snapshots' | 'projects' | null>(null);
   const [songInfo, setSongInfo] = useState(false);
@@ -73,10 +73,15 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
       useEditor.getState().reportError(`Cannot load patch “${selected.name}”. ${cause instanceof Error ? cause.message : String(cause)}`);
     }
   };
-  const download = () => {
+  const download = async () => {
     close();
-    const document = useEditor.getState().document;
-    if (document) { downloadDocument(document); useEditor.getState().markSaved(); }
+    setPending(true);
+    try {
+      const document = await useEditor.getState().settledDocument();
+      downloadDocument(document);
+      useEditor.getState().markSaved(document);
+    } catch (cause) { useEditor.getState().reportError(cause); }
+    finally { setPending(false); }
   };
   const showHosted = (kind: 'snapshots' | 'projects') => {
     const title = readSongInfo(useEditor.getState().document?.data ?? {}).title;
@@ -84,16 +89,16 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
     close(); setResult(null); setError(''); setCopied(false); setHosted(kind);
   };
   const saveHosted = async () => {
-    let document = useEditor.getState().document;
     const endpoint = hosted && config.services?.[hosted];
-    if (!document || !endpoint || pending || blocked) return;
+    if (!hasDocument || !endpoint || blocked) return;
     setPending(true); setError('');
     try {
+      let document = await useEditor.getState().settledDocument();
       if (hosted === 'snapshots') {
         if (!await useEditor.getState().setSongInfo({ title: shareTitle }, { title: shareBaseTitle }))
           throw new Error(useEditor.getState().lastError ?? 'Could not save the song title.');
-        document = useEditor.getState().document;
-        if (!document || readSongInfo(document.data).title !== shareTitle.trim())
+        document = await useEditor.getState().settledDocument();
+        if (readSongInfo(document.data).title !== shareTitle.trim())
           throw new Error('Song info changed elsewhere. Reload it before sharing.');
         // Keep retries valid if the upload fails after the local edit succeeded.
         setShareTitle(shareTitle.trim()); setShareBaseTitle(shareTitle.trim());
@@ -106,12 +111,14 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
   const links = config.links;
   const closeExport = () => { exportController.current?.abort(); exportController.current = null; setPending(false); setSourceExport(false); };
   const exportSource = async () => {
-    const document = useEditor.getState().document, endpoint = config.services?.sourceExport;
-    if (!document || !endpoint || blocked || exportController.current) return;
+    const endpoint = config.services?.sourceExport;
+    if (!hasDocument || !endpoint || blocked || exportController.current) return;
     const controller = new AbortController(); exportController.current = controller;
     setPending(true); setError('');
     const timeout = setTimeout(() => controller.abort(new Error('Source export timed out. Try a shorter duration.')), 130000);
     try {
+      const document = await useEditor.getState().settledDocument();
+      controller.signal.throwIfAborted();
       const blob = await createSourceExport(endpoint, document, Number(seconds), sampleRate, controller.signal);
       if (controller.signal.aborted) return;
       const url = URL.createObjectURL(blob), link = window.document.createElement('a');
@@ -155,7 +162,7 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
         {config.menu?.newProject !== false && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={newProject}>{remote ? 'Clear shared project…' : 'New project…'}</button>}
         {config.menu?.openFile !== false && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={openFile}>{remote ? 'Load into shared engine…' : 'Open file…'}</button>}
         <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setSongInfo(true); }}>Song info…</button>
-        {config.menu?.download !== false && <button role="menuitem" tabIndex={-1} disabled={!hasDocument || editing || recording} onClick={download}>Download project…</button>}
+        {config.menu?.download !== false && <button role="menuitem" tabIndex={-1} disabled={!hasDocument || editing || recording || pending} onClick={download}>Download project…</button>}
         {config.services?.sourceExport && <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setError(''); setSourceExport(true); }}>Source export…</button>}
       </div>
       {(config.services?.snapshots || config.services?.projects || links?.projects || links?.collaboration || links?.account) && <div role="group" aria-label="Online services">

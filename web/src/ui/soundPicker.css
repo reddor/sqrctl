@@ -1,0 +1,63 @@
+.sound-picker {
+  position: fixed;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  width: 454px;
+  height: 424px;
+  overflow: hidden;
+  border: 1px solid #495265;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 12px 40px #0009;
+  font-size: 12px;
+}
+.sound-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 6px 13px;
+}
+.sound-heading strong, .sound-option span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.sound-heading strong { font-size: 13px; }
+.sound-heading .palette-tabs { margin: 0; }
+.sound-heading .palette-tabs button { padding: 5px 10px; }
+.sound-close { font-size: 18px; width: 28px; height: 28px; border: 0; background: transparent; padding: 0; color: var(--text-dim); }
+.sound-picker .node-search { margin: 0 10px 10px; }
+.sound-picker [role=alert] { color: var(--warn); padding: 0 12px 8px; overflow: auto; max-height: 60px; }
+.sound-browser { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--border); }
+.sound-categories, .sound-results { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 5px; }
+.sound-categories { flex: 0 0 132px; border-right: 1px solid var(--border); background: var(--bg); }
+.sound-results { flex: 1; min-width: 0; }
+.sound-browser button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+}
+.sound-browser button:is(:hover, :focus-visible) { background: var(--bg-elevated); }
+.sound-browser button:focus-visible { outline: 1px solid var(--accent); }
+.sound-browser button[aria-pressed=true] { background: #30425d; color: #b7d7ff; }
+.sound-browser small { font-size: 11px; color: var(--text-dim); margin-left: auto; font-variant-numeric: tabular-nums; }
+.sound-results h4 { margin: 0; padding: 6px 8px; color: #b2bbcb; font-size: 11px; }
+.sound-results section + section { margin-top: 6px; border-top: 1px solid var(--border); }
+.sound-option[draggable=true] { cursor: grab; }
+.sound-option .dot { width: 7px; height: 7px; border-radius: 50%; }
+.sound-hint, .sound-results p { color: var(--text-dim); padding: 8px 12px; }
+.sound-hint { border-top: 1px solid var(--border); font-size: 11px; }
+@media (max-width: 480px) {
+  .sound-categories { flex-basis: 114px; }
+  .sound-browser button { padding: 9px 5px; gap: 5px; }
+}
+@media (max-height: 440px) {
+  .sound-hint { display: none; }
+}

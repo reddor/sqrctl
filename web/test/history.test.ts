@@ -30,6 +30,40 @@ describe('history', () => {
     const a = fixture(), b = structuredClone(a); b.revision = '9'; b.nextId = '99'; b.nodes[1].incarnation = '999'; b.nodes.reverse();
     expect(contentKey(a)).toBe(contentKey(b)); b.nodes[1].name = 'changed'; expect(contentKey(a)).not.toBe(contentKey(b));
   });
+  it('does not re-read old song data when checking history or recording later edits', () => {
+    const h = new EditHistory(), before = fixture(), after = fixture();
+    let reads = 0;
+    before.data = { get title() { reads++; return 'Original'; } };
+    after.data = { title: 'Edited' };
+    h.record({ before, after, label: 'Rename' });
+    const first = reads;
+    expect(first).toBeGreaterThan(0);
+    expect(h.key(before)).not.toBe(h.key(after));
+    h.record({ before: after, after: fixture(), label: 'Clear title' });
+    expect(reads).toBe(first);
+  });
+  it('bounds history by edit count and song size, retaining an oversized latest edit', () => {
+    const h = new EditHistory();
+    let before = fixture();
+    for (let i = 0; i < 62; i++) {
+      const after = { ...before, data: { i } };
+      h.record({ before, after, label: String(i) });
+      before = after;
+    }
+    expect(h.undo).toHaveLength(60);
+    expect(h.undo[0].label).toBe('2');
+    const large = { ...before, data: { sample: 'x'.repeat(4_100_000) } };
+    h.record({ before, after: large, label: 'Import' });
+    h.record({ before: large, after: { ...large, data: { ...large.data, title: 'New' } }, label: 'Rename' });
+    expect(h.undo.map(e => e.label)).toEqual(['Rename']);
+  });
+  it('removes a gesture that returns to its starting value', () => {
+    const h = new EditHistory(), before = fixture(), after = fixture();
+    after.nodes[1].parameters.frequency = [330];
+    h.record({ before, after, gesture: 1, label: 'Tune' });
+    h.record({ before: after, after: fixture(), gesture: 1, label: 'Tune' });
+    expect(h.undo).toHaveLength(0);
+  });
 });
 describe('node factories', () => {
   it('supplies channel maps, sequences and independent automation signals', () => {

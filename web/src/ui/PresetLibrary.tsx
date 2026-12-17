@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../editor/store';
 import { usePresetLibrary, type LibraryEntry } from '../presets/store';
-import { presetCategory, presetError, presetPorts, readPreset, type Preset, type PresetCapture } from '../presets/model';
+import { presetCategories, presetCategory, presetError, presetPorts, readPreset, type Preset, type PresetCapture } from '../presets/model';
 import { defaultAddPosition } from '../editor/graph';
 import { freshId } from '../editor/actions';
 import { LibraryGroup } from './LibraryGroup';
@@ -31,7 +31,6 @@ export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) 
   const act = async (action: () => Promise<void>) => { setPending(true); setError(null); try { await action(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); } };
   const insert = (preset: Preset) => { if (doc) onInsert(useEditor.getState().insertPreset(preset, defaultAddPosition(doc, parent, types))); };
   const filtered = entries.filter((e) => (source === 'all' || e.source === source) && `${e.preset.title} ${e.preset.description} ${e.preset.tags.join(' ')} ${presetCategory(e.preset)}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const categories = ['Instruments', 'Percussion', 'MIDI', 'Delay', 'Reverb', 'Modulation', 'Distortion', 'Dynamics', 'Utilities', 'Effects', 'Groups'];
   const selectedReason = selected && (!connected ? 'Connect to an engine to insert.' : presetError(selected.preset, doc, parent, types, supported));
   return <div className="preset-library">
     <div className="preset-tools"><button className="tiny" onClick={() => file.current?.click()}>Import…</button><button className="tiny" disabled={pending} onClick={() => void usePresetLibrary.getState().refresh()}>Refresh</button></div>
@@ -44,7 +43,7 @@ export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) 
     {(error || libraryError) && <p className="prop-error" role="alert">{error || libraryError}</p>}
     {!filtered.length && <p className="muted">No presets found. Save a group from its properties or import a preset file.</p>}
     <div className="preset-groups">
-    {categories.map(category => {
+    {presetCategories.map(category => {
       const group = filtered.filter(entry => presetCategory(entry.preset) === category).sort((a, b) => a.preset.title.localeCompare(b.preset.title) || a.source.localeCompare(b.source));
       return group.length > 0 && <LibraryGroup key={category} title={category} count={group.length} reveal={!!search.trim()}>{group.map((entry) => {
       const { preset } = entry, reason = !connected ? 'Connect to an engine to insert.' : presetError(preset, doc, parent, types, supported);
