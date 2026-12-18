@@ -1,6 +1,6 @@
 # Tiny track export
 
-The offline exporter generates a self-contained `song.cpp`, `song.h`, and size
+The offline exporter generates `song.cpp`, `song.h`, and size
 metadata. The generated player exposes exactly two functions:
 
 ```c
@@ -9,8 +9,8 @@ void song_render(float* interleaved_stereo, unsigned frames);
 ```
 
 It contains one static instance, embedded song data, and statically sized work
-buffers. Its only permitted unresolved symbols are math functions actually used
-by the patch. It has no allocator, C++ runtime, filesystem, threads, audio device
+buffers. It imports the math functions used by the patch and, for songs that
+use samples, a host callback. It has no allocator, C++ runtime, filesystem, threads, audio device
 code, graph editor, runtime patch loader, or dependency on `sqrctl_core`.
 Compilation requires Clang/GCC and the compiler's integer/size headers; these
 are build requirements, not linked runtime dependencies. Windows x64 Clang and
@@ -46,7 +46,8 @@ GCC can use `-Os` instead of `-Oz`. Supply the referenced math operations from
 the intro's math implementation or system math library. There is no entry point
 or initialization shim to link. Inspect the object with `nm` to check that the
 only externally defined symbols are the two API functions and that unresolved
-symbols are math operations. The native integration tests automate this check.
+symbols are math operations or the optional `getSamplePtr` callback. The native
+integration tests automate this check.
 
 Alternatively, the `sqrctl_tiny` CMake object target generates and compiles an
 export without linking a player executable. Configure its patch, horizon and
@@ -68,6 +69,53 @@ horizon, including whatever tail the caller wants: the tool does not infer or
 fade tails. Playback follows the arrangement and its authored loops until that
 frame, then every subsequent output sample is zero. No seek, runtime controls,
 MIDI input, or destruction function is exposed.
+
+## External samples
+
+The editor supplies descriptors automatically for **Source export**. The CLI
+accepts the same data with `--samples descriptors.json` or the CMake setting
+`SQRCTL_TINY_SAMPLES`. Provide a JSON array with one record per project sample
+ID, including unplaced Wave patterns. Use the original sample rate and the
+frame count per channel. The optional name is a filename without a path.
+
+```json
+[
+  {
+    "id": "sha256:e4e8e75bedc3108f8c2f1b461043fe7597fa37ae174d191254abd5032926a085",
+    "name": "Kick 01.wav",
+    "sampleRate": 24000,
+    "channels": 2,
+    "frames": 2
+  }
+]
+```
+
+For songs that need audio buffers, the converter emits `samples.json` with
+zero-based indices and `samples.h` with matching constants and float counts.
+Unplaced Wave patterns and clips beyond the export duration need no buffers.
+Indices are local to this export. Match files to the manifest by content ID.
+No PCM is embedded. The callback has C linkage and is called once per unique
+index during each `song_init()`, never during rendering.
+
+```cpp
+#include "samples.h"
+
+// Two stereo frames matching the example descriptor.
+static const float kick[] = {0.5f, -1.0f, 0.0f, 0.25f};
+extern "C" const float* getSamplePtr(uint32_t index) {
+    return index == SAMPLE_KICK_01 ? kick : nullptr;
+}
+```
+
+Return immutable, interleaved float32 PCM, with left then right for stereo.
+Check the buffer length against `song_sample_float_counts[index]` before
+returning a pointer. The player cannot check its size. Keep it alive until
+the next initialization or the end of playback. A null pointer silences that
+sound. With `SONG_SAMPLE_COUNT == 0` no callback is needed.
+
+Sampler voices retain tuning, gate, loop and region settings. Wave playback
+uses the fixed-tempo arrangement, including clip offsets, trim, loops and cut
+fades. A MIDI generator driven by sample audio cannot be baked from descriptors.
 
 ## Minimal WebAssembly
 
@@ -91,7 +139,7 @@ cmake --build build/native --target sqrctl_tiny_wasm
 
 There are exactly two function exports, `song_init` and `song_render`, plus the
 module's linear `memory` for exchanging audio. Imports are restricted to math
-functions in `env`; the build script rejects every other import or export. It
+functions and optional `getSamplePtr` in `env`. The build script
 uses size optimization, LTO, section collection, stripped symbols, and compact
 relocations. The relevant linker options are documented by
 [LLVM's WebAssembly linker](https://lld.llvm.org/WebAssembly.html).
@@ -105,6 +153,11 @@ song.song_init();
 song.song_render(song.pointer, 1024);
 // song.buffer contains 1024 interleaved stereo frames.
 ```
+
+For sample songs, pass a third argument to `instantiate`, an array of
+interleaved `Float32Array` buffers indexed by the manifest. Use `null` for a
+silent sound. The helper copies the buffers into WASM memory and supplies the
+pointer callback. A custom host can return its own byte offsets in that memory.
 
 The helper supplies JavaScript `Math` operations and reserves output space by
 growing memory at its previous end. This avoids an exported allocator or buffer
@@ -132,7 +185,7 @@ implementation; they are convenient comparisons, not final intro packer sizes.
 - Unexposed manual parameters are frozen. Constant add/multiply expressions are
   folded; exact float constants are pooled and operand indices are compact.
 
-Live audio/MIDI dependencies, sample assets, changing tempo, and more than two
+Live audio/MIDI dependencies, changing tempo, and more than two
 root output channels are rejected with an explanation. For example,
 `examples/instrument.json` includes both a sequencer and a live keyboard input:
 remove the live input connection for this export profile. The exporter does not

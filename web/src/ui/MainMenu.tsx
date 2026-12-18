@@ -11,6 +11,8 @@ import './mainMenu.css';
 
 export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: SqrctlConfig; onOpenConnect: () => void; onProjectLoaded: () => void }) {
   const connected = useEditor(s => s.connected), hasDocument = useEditor(s => !!s.document);
+  const hasSamples = useEditor(s => s.document?.nodes.some(n => n.type === 'sample' || n.type === 'sequencer.wave'));
+  const sharingHint = hasSamples ? 'Sampler nodes and Wave lanes need audio files that sharing cannot include.' : undefined;
   const remote = useEditor(s => s.transportKind === 'ws');
   const editing = useEditor(s => !!s.patternNode);
   const recording = useEditor(hasPendingRecording);
@@ -119,7 +121,7 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
     try {
       const document = await useEditor.getState().settledDocument();
       controller.signal.throwIfAborted();
-      const blob = await createSourceExport(endpoint, document, Number(seconds), sampleRate, controller.signal);
+      const blob = await createSourceExport(endpoint, document, Number(seconds), sampleRate, controller.signal, useEditor.getState().samples);
       if (controller.signal.aborted) return;
       const url = URL.createObjectURL(blob), link = window.document.createElement('a');
       const title = typeof document.data.title === 'string' ? document.data.title : 'song';
@@ -166,8 +168,8 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
         {config.services?.sourceExport && <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setError(''); setSourceExport(true); }}>Source export…</button>}
       </div>
       {(config.services?.snapshots || config.services?.projects || links?.projects || links?.collaboration || links?.account) && <div role="group" aria-label="Online services">
-        {config.services?.snapshots && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={() => showHosted('snapshots')}>Share snapshot…</button>}
-        {config.services?.projects && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={() => showHosted('projects')}>Save a cloud copy…</button>}
+        {config.services?.snapshots && <button role="menuitem" tabIndex={-1} disabled={blocked || hasSamples} title={sharingHint} onClick={() => showHosted('snapshots')}>Share snapshot…</button>}
+        {config.services?.projects && <button role="menuitem" tabIndex={-1} disabled={blocked || hasSamples} title={sharingHint} onClick={() => showHosted('projects')}>Save a cloud copy…</button>}
         {link('My projects', links?.projects)}
         {link('Collaboration…', links?.collaboration)}
         {link('Account', links?.account)}
@@ -188,7 +190,8 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
     {songInfo && <SongInfoDialog blocked={blocked} remote={remote} returnFocus={trigger.current} onClose={() => setSongInfo(false)} />}
     {sourceExport && <MenuDialog title="Source export" returnFocus={trigger.current} onClose={closeExport}>
       <p>Download a ZIP with a standalone C++ song player, build files, a WAV rendering example, and this project.</p>
-      <p>Exports start at the beginning of the arrangement. Set the duration to include repetitions and any effect tails. Live inputs, sample assets, and changing tempo are not supported.</p>
+      <p>Exports start at the beginning of the arrangement. Include repeats and effect tails in the duration. Live inputs and tempo changes are unsupported.</p>
+      {hasSamples && <p>Sample names, IDs and audio format are sent with the project. WAV audio stays on your device. Supply the buffers through <code>getSamplePtr</code> using the included sample manifest.</p>}
       <p className="muted">This sends the current project to {new URL(config.services!.sourceExport!, location.href).host} for conversion.</p>
       <form onSubmit={event => { event.preventDefault(); void exportSource(); }}>
         <fieldset className="source-export-options" disabled={pending}>

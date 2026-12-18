@@ -816,14 +816,24 @@ break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_sample)
 case Kernel::sample:
-#ifdef SQRCTL_TINY
-/* Sample assets are rejected by the initial tiny export profile. */
-#else
 // The first operation owns the cursor and fills both outputs of a validated pair.
 if (op.value == 0) {
+#ifdef SQRCTL_TINY
+    const auto& region = sample_regions[op.arg];
+    const auto& sample = samples[region.sample];
+    const auto* pcm = sample.pcm;
+    if (!pcm) {
+        std::fill_n(out, sample.info.channels, 0.f);
+        break;
+    }
+    float* buffers[] = {out, out + 1};
+    constexpr uint32_t first = 0;
+#else
     const auto& region = active_->spec.sample_regions[op.arg];
     const auto& sample = active_->spec.samples[region.sample];
     const auto& pcm = *sample.pcm;
+    const auto first = i;
+#endif
     const auto width = sample.info.channels;
     const double ratio = (sample.info.rate ? double(sample.info.rate) / sr : 1.0) * region.tuning;
     const float release = 1.f / (.003f * sr);
@@ -850,7 +860,7 @@ if (op.value == 0) {
                 const float a = pcm[frame * width + c];
                 const float b = next < region.end ? pcm[next * width + c] : 0;
                 const float v = (a * (1 - frac) + b * frac) * region.gain * s.current;
-                buffers[i + c][j] = std::isfinite(v) ? v : 0;
+                buffers[first + c][j] = std::isfinite(v) ? v : 0;
             }
             const double pitch = in[2][j] > 0 ? double(in[2][j]) / region.root_hz : 1.0;
             s.phase += std::clamp(in[1][j], 0.0f, 16.0f) * ratio * pitch;
@@ -860,11 +870,10 @@ if (op.value == 0) {
                 s.current = 0;
         } else {
             s.current = 0;
-            for (uint32_t c = 0; c < width; ++c) buffers[i + c][j] = 0;
+            for (uint32_t c = 0; c < width; ++c) buffers[first + c][j] = 0;
         }
     }
 }
-#endif
 break;
 #endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_feedback_read)

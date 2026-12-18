@@ -5,6 +5,19 @@
 #include <fstream>
 #include <iostream>
 #include <vector>
+#if SONG_SAMPLE_COUNT
+#include "samples.h"
+#include "tiny_samples.hpp"
+#include <filesystem>
+static_assert(SONG_SAMPLE_COUNT == 2 && SAMPLE_DRUM_HIT == 0 && SAMPLE_DRUM_HIT_2 == 1);
+static const float* buffers[SONG_SAMPLE_COUNT];
+static unsigned calls[SONG_SAMPLE_COUNT];
+extern "C" const float* getSamplePtr(uint32_t index) {
+    if (index >= SONG_SAMPLE_COUNT) std::abort();
+    ++calls[index];
+    return buffers[index];
+}
+#endif
 
 int main(int argc, char** argv) {
     try {
@@ -18,7 +31,32 @@ int main(int argc, char** argv) {
             d = sqrctl::Document::from_json(j);
         else
             d.apply(j.at("operations"), "test");
-        auto plan = sqrctl::compile(d, SONG_SAMPLE_RATE);
+        sqrctl::Assets assets;
+#if SONG_SAMPLE_COUNT
+        sqrctl::Json manifest;
+        const auto directory = std::filesystem::absolute(argv[0]).parent_path();
+        const auto sample_dir = argc > 2 ? std::filesystem::path(argv[2]).parent_path() : directory / "tiny-tests/samples";
+        std::ifstream(sample_dir / "samples.json") >> manifest;
+        if (manifest.size() != SONG_SAMPLE_COUNT) throw std::runtime_error("Wrong manifest size");
+        song_init();
+        float silent[2048];
+        song_render(silent, 1024);
+        for (auto v : silent) if (v != 0) throw std::runtime_error("Null callback must silence readers");
+        for (unsigned i = 0; i < SONG_SAMPLE_COUNT; ++i) {
+            const auto& row = manifest.at(i);
+            auto sample = fixture_sound(row.at("channels").get<uint32_t>());
+            if (row.at("id") != sample.info.id || row.at("index") != i ||
+                row.at("sampleRate") != sample.info.rate || row.at("frames") != sample.info.frames)
+                throw std::runtime_error("Incorrect external sample metadata");
+            buffers[i] = sample.pcm->data();
+            assets.emplace(sample.info.id, sample);
+            if (argc > 2) {
+                std::ofstream out(std::string(argv[2]) + "." + std::to_string(i), std::ios::binary);
+                out.write(reinterpret_cast<const char*>(buffers[i]), sample.info.bytes());
+            }
+        }
+#endif
+        auto plan = sqrctl::compile(d, SONG_SAMPLE_RATE, true, assets);
         auto reference = std::make_unique<sqrctl::Renderer>(false, 1);
         reference->submit(std::make_unique<sqrctl::PreparedPlan>(plan, false));
         auto normal = std::make_unique<sqrctl::Renderer>(false);
@@ -82,6 +120,9 @@ int main(int argc, char** argv) {
         float end[32];
         std::fill_n(end, 32, 1.f);
         song_render(end, 16);
+#if SONG_SAMPLE_COUNT
+        for (auto count : calls) if (count != 3) throw std::runtime_error("Expected one lookup per initialization");
+#endif
         if (std::any_of(end, end + 32, [](float v) { return v != 0; }))
             throw std::runtime_error("Output past the export horizon is not silent");
         std::cout << sqrctl::Json({{"patch", argv[1]},

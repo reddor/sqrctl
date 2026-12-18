@@ -150,7 +150,7 @@ API traffic is outside the service worker's application asset cache.
 
 Version 1 supports self-contained synthesis documents. Engine sample assets
 are currently stored outside the JSON snapshot, so the client rejects projects
-containing `sample` nodes before uploading. A portable asset bundle/upload
+containing `sample` or `sequencer.wave` nodes before uploading. A portable asset bundle/upload
 contract must be added before those projects can be hosted without data loss.
 
 ## Source export API, version 1
@@ -172,8 +172,15 @@ duration, concurrency, time and resource limits. API responses must not be cache
 
 The sqrctl.de implementation uses the core's existing `sqrctl_export` CLI;
 the editor has no server executable paths or knowledge of that deployment.
+With Sampler nodes or Wave patterns, the request also includes a `samples`
+array of `{id, name, sampleRate, channels, frames}` descriptors, one per
+referenced audio ID. The browser sends the basename and omits the audio.
+The ZIP includes `samples.json` and `samples.h` when the player needs
+[external sample buffers](tiny-export.md#external-samples). Snapshot and
+cloud-copy uploads remain disabled for both node types.
+
 The fixed-tempo converter starts at arrangement time zero and rejects live
-inputs, sample assets and changing tempo. It does not export the current
+inputs, sample-driven MIDI generation and changing tempo. It does not export the current
 playhead or unsaved live-launch performance.
 
 ## Share URLs and project loading

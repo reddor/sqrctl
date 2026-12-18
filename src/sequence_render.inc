@@ -117,31 +117,12 @@ void Renderer::render_wave(uint32_t index, float* left, float* right, uint32_t f
         const bool cut_in = p->start > 0 || clip.offset > epsilon;
         const bool cut_out = p->end < sample.info.frames || (std::isfinite(duration) &&
             std::abs(std::remainder(duration + clip.offset, p->length)) > epsilon);
+        const WaveSpan span{p->start, p->end, p->length, clip.offset, duration, fade, clip.loop, cut_in, cut_out};
         for (uint32_t j = 0; j < frames; ++j) {
             const double elapsed = beat_ + j * step - clip.beat;
             if (elapsed < -epsilon) continue;
             if (elapsed + epsilon >= duration) break;
-            double phase = std::max(0., elapsed) + clip.offset;
-            if (clip.loop && phase + epsilon >= p->length) {
-                phase = std::fmod(phase, p->length);
-                if (phase + epsilon >= p->length) phase = 0;
-            }
-            const double pos = p->start + phase / p->length * (p->end - p->start);
-            const auto frame = std::min(uint32_t(pos), p->end - 1);
-            const auto next = frame + 1 == p->end && clip.loop ? p->start : frame + 1;
-            const auto fraction = float(pos - frame);
-            float gain = 1;
-            if (fade > step) {
-                if (cut_in && elapsed < fade) gain = float(std::max(0., elapsed) / fade);
-                if (cut_out && duration - elapsed < fade) gain = float((duration - elapsed) / fade);
-            }
-            const auto read = [&](uint32_t channel) {
-                const float a = pcm[frame * width + channel];
-                const float b = next < p->end ? pcm[next * width + channel] : 0;
-                return gain * (a + fraction * (b - a));
-            };
-            left[j] = read(0);
-            right[j] = width == 1 ? left[j] : read(1);
+            span.read(pcm.data(), width, elapsed, step, left[j], right[j]);
         }
     };
     if (player.mode == 1) {

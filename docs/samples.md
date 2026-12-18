@@ -43,8 +43,17 @@ one or more explicit roots and choose **Scan server** on its loopback editor.
 Server scanning is optional and works with or without `--live`. The server
 keeps its index in memory until shutdown. Each scan verifies new or modified
 WAVs on a background thread. Audition downloads the selected WAV to the
-browser. Song files still store IDs and edits only. Portable bundles are
-covered in the [sample update plan](../SAMPLES.md).
+browser. Song files store sample IDs and edits. Keep the original WAVs
+available when opening the song on another machine.
+
+## Source export and snapshots
+
+**Share snapshot** and **Save a cloud copy** are disabled for projects with
+Sampler nodes or Wave lanes. **Source export** sends the song and referenced
+sample descriptors, including filenames, to the converter. Audio stays local.
+The [generated player](tiny-export.md#external-samples) reads your buffers via
+`getSamplePtr`. See `samples.json` in the ZIP for the index, ID and format of
+each required sound. The included WAV example accepts raw float32 files.
 
 ## Play a WAV in Patch
 
@@ -122,10 +131,27 @@ The `sequencer.wave` node lives outside instruments. Each of up to 64 lanes
 holds 64 patterns, 128 slots and 256 placements. Each pattern names its
 `asset` by content ID, an inclusive `startFrame`, an exclusive `endFrame`,
 a beat `length` and an optional `loop` flag. The placement has its own loop
-flag and beat offset. [Example bank](../SAMPLES.md#wave-lane-in-arrange-and-live).
+flag and beat offset.
 Mono sources feed both channels. A seek resumes at the corresponding source
 frame. Short fades soften trimmed placement edges. Loop boundaries have no
 crossfade, so choose matching endpoints to avoid clicks.
+
+This bank repeats an eight-beat region for 32 beats starting at beat 16.
+The asset ID is abbreviated.
+
+```json
+{
+  "patterns": [{
+    "id": "break", "name": "Break", "asset": "sha256:…",
+    "startFrame": 0, "endFrame": 192000, "length": 8, "loop": true
+  }],
+  "slots": ["break", null],
+  "clips": [{
+    "id": "verse", "pattern": "break", "beat": 16,
+    "length": 32, "offset": 0, "loop": true
+  }]
+}
+```
 
 Wave patterns share the sampler's WAV cache, ID-only project format and
 memory limits. Patterns still reference their files after deleting their

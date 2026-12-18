@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { instantiate } from './tiny-wasm.mjs';
+import { audit, instantiate } from './tiny-wasm.mjs';
 
 const [wasm, reference] = process.argv.slice(2);
 if (!wasm || !reference) throw new Error('Usage: node scripts/test-tiny-wasm.mjs song.wasm reference.f32');
 const bytes = readFileSync(reference);
 if (!bytes.length || bytes.length % 8) throw new Error('Expected interleaved stereo float32 reference');
 const expected = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
-const song = instantiate(readFileSync(wasm));
+const binary = readFileSync(wasm);
+const samples = audit(binary).externalSamples ? [0, 1].map(index => {
+  const pcm = readFileSync(reference + '.' + index);
+  return new Float32Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 4);
+}) : [];
+const song = instantiate(binary, 1024, samples);
 let maxError = 0, squared = 0, energy = 0;
 const actual = new Float32Array(expected.length);
 song.song_init(); song.song_render(0, 0);

@@ -1,12 +1,12 @@
 # DSP, sequencing and performance
 
-The priority is complete-track synthesis with many instruments on native and WASM targets. Sample handling is secondary. The old engine's 32-sample operator execution and separate note/parameter sequencing informed this direction; the measurements below compare two versions of the **new** core, not the old engine.
+The benchmarks compare native and WebAssembly builds of the SQRCTL renderer.
 
 ## Render execution
 
 Operators run over blocks of up to 32 samples in preallocated planar buffers. The dispatcher splits a block at admitted MIDI events, scheduled parameter changes, and compiled note events. Audio-rate modulation remains sample based inside a kernel. A quantum of one provides a scheduling reference in tests; ordinary hosts use the default of 32. Feedback always delays by 32 samples, including with irregular host callbacks.
 
-Parameters now have one shared buffer per stable parameter/channel identity. Preparation binds every reader directly to that buffer and excludes parameter instructions from per-voice dispatch. Manual smoothing advances even when voices are idle, so a newly started voice inherits the current value. Timed manual changes use a sorted binding lookup instead of scanning every voice. Automation overwrites the shared output buffer while preserving the underlying manual state. Ordinary intermediate buffers are allocated only for instructions that still execute.
+Parameters now have one shared buffer per stable parameter/channel identity. Preparation binds every reader directly to that buffer and excludes parameter instructions from per-voice dispatch. Manual smoothing advances even when voices are idle, so a newly started voice inherits the current value. Timed manual changes use a sorted binding lookup instead of scanning every voice. Automation supplies a separate output signal and leaves stored parameter values unchanged. Ordinary intermediate buffers are allocated only for instructions that still execute.
 
 Preparation also classifies voice dependencies. Constants, shared parameters, incoming group/audio signals and stateless arithmetic derived entirely from them are computed once per instrument block. Each voice points directly to those buffers. Oscillators, noise, envelopes, samples, delays, feedback and filter integrators retain per-voice history, even with constant inputs.
 
@@ -41,9 +41,9 @@ Filter tests check DC and cutoff-frequency gain at 44.1, 48 and 96 kHz, plus a r
 
 Polyphonic patterns and clip placements compile on the control side into sorted note-on/off events with beat positions and note identities. The audio side advances cursors; it does not parse JSON, expand patterns, or allocate per note. Internal identities let overlapping identical pitches release the right voice. Durations remain in beats through tempo changes. Compensated beat-clock accumulation prevents callback subdivision from accumulating timing drift; a three-minute regression checks exact sample positions at 128 BPM. Stop/seek clear held notes; seek does not reconstruct notes already in progress.
 
-See [README.md](README.md#dsp-and-sequencing) for the JSON format and [examples/track.json](examples/track.json) for eight instruments arranged over 64 beats. Run `node scripts/generate-track.mjs` to regenerate that fixture. The fixture includes synthesis, polyphony, velocity, repeated patterns, shared modulation, implicit summing, stereo expansion and shared delay.
+The [sequencing guide](sequencing.md#musical-data) describes the pattern bank format.
 
-Persisted `automation` nodes now add linear or held-step curves to the beat timeline, including multichannel values and looping. Each enabled lane owns one mutable, unconnected parameter while transport plays. Stop restores the manual value; seeking evaluates the curve at the new position on playback. Changing a lane preserves held voices. Lanes compile into bounded curve data and parameter bindings, and evaluate without per-point callback allocation or MIDI/live-event queue traffic. See [the automation contract](README.md#parameter-automation) for ownership, validation and deletion rules.
+An `automation` node generates a linear or stepped signal on the beat timeline. Its compiled curve uses bounded storage and requires no per-point allocation in the audio callback. See [automation signals](engine.md#automation-signals) for the node format.
 
 The track fixture includes four lanes: a master fade, looping bass-filter cutoff, looping pulse width, and stepped echo levels. Regression coverage includes exact ramp/step endpoints, tempo changes, seek/stop/resume, channel widths, late voices, manual edits during automation, plan replacement, replication, dependent-lane deletion and malformed binary plans. A load-then-play regression also exposed and fixed panic queue draining that discarded a newly submitted play command.
 
@@ -129,13 +129,4 @@ Across those three 256-voice runs, native measured 38.76–39.28% realtime and W
 
 At that checkpoint, 46 behavior tests and the 32-instrument capacity check passed on native and WASM. The original arrangement, before automation was added, matched native/WASM audio within 5.96e-8 over 1,536,000 stereo frames.
 
-Raw local runs are in the ignored `out/benchmark-before.jsonl`, `out/benchmark-native-final.jsonl` and `out/benchmark-wasm-final.jsonl`; the benchmark executable regenerates current measurements. The README records the build and integration commands.
-
-## Next priorities
-
-1. Measure buffer liveness reuse, SIMD/fusion and live plan activation costs. Shared parameters, voice-invariant arithmetic and eligible filter coefficients are implemented.
-2. Automation clip placements, recording, reusable patterns and curved interpolation; improve note chasing and live pattern replacement.
-3. Extend spectral and transient tests across pitch/PWM/FM sweeps, then add better modulation and nonlinear DSP where measured quality needs it. Voice stealing still resets a voice and can click.
-4. Measure long-running device deadlines under MIDI and edit load, add sanitizer runs and broader host hardware coverage. WASM structural preparation still suspends the AudioContext.
-
-Sample decoding/streaming, frontend work and WebSockets remain behind these priorities. This pass establishes measurable DSP and sequencing behavior; it does not claim feature or performance parity with the old engine.
+Raw local runs are in the ignored `out/benchmark-before.jsonl`, `out/benchmark-native-final.jsonl` and `out/benchmark-wasm-final.jsonl`; the benchmark executable regenerates current measurements.

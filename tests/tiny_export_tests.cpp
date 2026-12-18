@@ -1,5 +1,6 @@
 #include "sqrctl/engine.hpp"
 #include "sqrctl/tiny_export.hpp"
+#include "tiny_samples.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -20,6 +21,32 @@ Document document(Json operations) {
     Document d;
     d.apply(operations, "test");
     return d;
+}
+Document sample_song() {
+    const auto stereo = fixture_sound(2).info.id, mono = fixture_sound(1).info.id;
+    const Json lane = {
+        {"patterns", {{{"id","left"}, {"length",.71}, {"asset",stereo}, {"startFrame",21}, {"endFrame",8032}},
+                      {{"id","right"}, {"length",.33}, {"asset",mono}, {"endFrame",8192}}}},
+        {"clips", {{{"id","a"}, {"pattern","left"}, {"beat",.01}, {"length",1.77}, {"offset",.16}, {"loop",true}},
+                   {{"id","b"}, {"pattern","right"}, {"beat",1.78}, {"length",.83}, {"loop",false}},
+                   {{"id","c"}, {"pattern","left"}, {"beat",3}, {"length",.23}, {"loop",false}}}}
+    };
+    return document(Json::array({
+        node("seq", "sequencer", Json::object(), "root",
+             {{"length", 2}, {"notes", {note(0, .74, 60), note(.12, .15, 67), note(1, .05, 54)}}, {"loop", true}}),
+        node("inst", "instrument", Json::object(), "root", {{"voices", 3}}),
+        node("note", "note", Json::object(), "inst"),
+        node("hit", "sample", Json::object(), "inst", {{"asset", mono}, {"mode","oneShot"}}),
+        node("loop", "sample", Json::object(), "inst", {{"asset",stereo}, {"startFrame",17}, {"endFrame",7600},
+            {"loopStart",333}, {"loopEnd",5281}, {"tuneCents",31}, {"gain",.55}, {"mode","loop"}}),
+        node("send", "group.output", Json::object(), "inst", {{"port","audio"}}),
+        wire("seq","out","inst","midi"), wire("note","gate","hit","gate"),
+        wire("note","gate","loop","gate"), wire("note","pitch","loop","pitch"),
+        wire("loop","out","send","in"), wire("hit","out","send","in"), wire("inst","audio","master","audio"),
+        node("wave", "sequencer.wave", Json::object(), "root", lane), wire("wave","out","master","audio"),
+        node("gated", "sample", {{"gate",{1}}}, "root", {{"asset",mono}, {"mode","gated"}}),
+        wire("gated","out","master","audio")
+    }));
 }
 Document bank() {
     const Json data = Json::parse(R"({
@@ -334,6 +361,45 @@ int main(int argc, char** argv) {
         overflow.events.clear(); overflow.loop = false;
         for (uint32_t i = 0; i < 257; ++i) overflow.events.push_back({0, i + 1, 0x643c90});
         rejects(changed, 100, "held-note/controller capacity");
+        Assets descriptors;
+        Json metadata = Json::array();
+        for (auto channels : {1u, 2u}) {
+            const auto info = fixture_sound(channels).info;
+            descriptors[info.id].info = info;
+            metadata.push_back({{"id", info.id}, {"channels", info.channels}, {"sampleRate", info.rate},
+                                {"frames", info.frames}, {"name", "Drum hit.wav"}});
+        }
+        const auto sampled = sample_song();
+        auto external = compile(sampled, 44100, true, descriptors);
+        const auto exported = export_tiny(external, 44100 * 4);
+        check(exported.samples.size() == 2 && exported.header.find("getSamplePtr") != std::string::npos,
+              "Missing or duplicate sample dependencies");
+        check(a.header.find("getSamplePtr") == std::string::npos, "Synth export needs a sample callback");
+        auto only_wave = document(Json::array({
+            node("wave", "sequencer.wave", Json::object(), "root", sampled.nodes.at("wave").data),
+            wire("wave", "out", "master", "audio")
+        }));
+        const auto wave_plan = compile(only_wave, 44100, true, descriptors);
+        check(export_tiny(wave_plan, 100).samples.empty(), "Wave after horizon requires a callback");
+        const auto early = export_tiny(wave_plan, 22050);
+        check(early.samples.size() == 1 && early.samples[0].channels == 2, "Unplayed Wave source exported");
+        auto no_clips = wave_plan;
+        no_clips.waves.at(0).clips.clear();
+        check(export_tiny(no_clips, 44100 * 4).samples.empty(), "Live-only Wave source exported");
+        MidiProcessor generator;
+        generator.kind = MidiProcessorKind::note;
+        generator.source = stable_key("test-generator");
+        generator.channel = 0;
+        generator.inputs.fill(external.bpm);
+        external.midi_processors.push_back(generator);
+        check(export_tiny(external, 100).samples.size() == 2, "Independent MIDI baking lost sample descriptors");
+        external.midi_processors.back().inputs[0] = int32_t(external.root.outputs[0]);
+        rejects(external, 100, "driven by sample audio");
+        if (argc == 2) {
+            std::filesystem::create_directories(argv[1]);
+            std::ofstream(std::filesystem::path(argv[1]) / "samples-meta.json") << metadata.dump(2);
+            std::ofstream(std::filesystem::path(argv[1]) / "samples.json") << sampled.json().dump(2);
+        }
         for (const auto& [name, d] :
              std::map<std::string, Document>{{"bank", bank()}, {"voices", v}, {"packed", dense},
                                              {"effects", effects()}, {"midi", m}, {"generators", generators()},

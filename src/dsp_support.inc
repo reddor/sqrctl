@@ -1,3 +1,38 @@
+#if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_wave)
+// One placed region. The block renderer and the exported scalar player
+// reconstruct the same phase from beats, even for an offset inside a loop.
+struct WaveSpan {
+    uint32_t start, end;
+    double length, offset, duration, fade;
+    bool loop, cut_in, cut_out;
+
+    void read(const float* pcm, uint32_t width, double elapsed, double step,
+              float& left, float& right) const noexcept {
+        constexpr double epsilon = 1e-10;
+        double phase = std::max(0., elapsed) + offset;
+        if (loop && phase + epsilon >= length) {
+            phase = std::fmod(phase, length);
+            if (phase + epsilon >= length) phase = 0;
+        }
+        const double pos = start + phase / length * (end - start);
+        const auto frame = std::min(uint32_t(pos), end - 1);
+        const auto next = frame + 1 == end && loop ? start : frame + 1;
+        const auto fraction = float(pos - frame);
+        float gain = 1;
+        if (fade > step) {
+            if (cut_in && elapsed < fade) gain = float(std::max(0., elapsed) / fade);
+            if (cut_out && duration - elapsed < fade) gain = float((duration - elapsed) / fade);
+        }
+        const auto channel = [&](uint32_t c) {
+            const float a = pcm[frame * width + c];
+            const float b = next < end ? pcm[next * width + c] : 0;
+            return gain * (a + fraction * (b - a));
+        };
+        left = channel(0);
+        right = width == 1 ? left : channel(1);
+    }
+};
+#endif
 #if !defined(SQRCTL_TINY) || defined(SQR_KERNEL_wavetable)
 constexpr uint32_t wavetable_stride = 2049, wavetable_bands = 6;
 // Generate six mip levels (32,16,8,4,2,1 harmonics) with no FFT or stored PCM.

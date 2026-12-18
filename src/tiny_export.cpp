@@ -172,6 +172,45 @@ struct Control {
     uint32_t frame, target;
     float value;
 };
+// Baking evaluates MIDI generators, not the audio output. Silence unavailable
+// readers only if their audio cannot affect the captured MIDI performance.
+void prepare_midi_capture(PlanSpec& capture) {
+    if (std::all_of(capture.samples.begin(), capture.samples.end(), [](const Sample& s) { return bool(s.pcm); }))
+        return;
+    std::vector<uint32_t> pending;
+    for (const auto& processor : capture.midi_processors)
+        for (auto input : processor.inputs)
+            if (input >= 0) pending.push_back(uint32_t(input));
+    std::set<uint32_t> visited;
+    for (; !pending.empty();) {
+        const auto i = pending.back();
+        pending.pop_back();
+        if (!visited.insert(i).second) continue;
+        const auto& op = capture.root.ops.at(i);
+        bool reader = op.kernel == Kernel::sample || op.kernel == Kernel::wave;
+        if (op.kernel == Kernel::instrument) {
+            const auto& instrument = capture.instruments.at(op.arg);
+            for (const auto& voice : instrument.program.ops) reader |= voice.kernel == Kernel::sample;
+            pending.insert(pending.end(), instrument.inputs.begin(), instrument.inputs.end());
+        }
+        require(!reader, "MIDI generator inputs driven by sample audio require PCM during export");
+        if (op.kernel == Kernel::feedback_read)
+            for (const auto& write : capture.root.ops)
+                if (write.kernel == Kernel::feedback_write && write.arg == i && write.in[0] >= 0)
+                    pending.push_back(uint32_t(write.in[0]));
+        for (auto source : op.in)
+            if (source >= 0) pending.push_back(uint32_t(source));
+    }
+    auto silence = [](Program& program) {
+        for (auto& op : program.ops)
+            if (op.kernel == Kernel::sample || op.kernel == Kernel::wave) op = Op{};
+    };
+    silence(capture.root);
+    for (auto& instrument : capture.instruments) silence(instrument.program);
+    capture.samples.clear();
+    capture.sample_regions.clear();
+    capture.waves.clear();
+}
 // MIDI processors may be driven by any root signal, including audio feedback.
 // Evaluate the finite arrangement with the real renderer, then retain only its
 // routed notes and changes to the converter buffers consumed by DSP.
@@ -179,6 +218,7 @@ void bake_midi(const PlanSpec& input, uint32_t frames, const std::map<uint64_t, 
                std::vector<Note>& notes, std::vector<Control>& controls) {
     auto capture = input;
     capture.probes.clear();
+    prepare_midi_capture(capture);
     for (size_t i = 0; i < capture.routes.size(); ++i) {
         auto& route = capture.routes[i];
         route.endpoint = route.instrument >= 0 && !route.capture && route.processor < 0 ? i + 1 : 0;
@@ -250,11 +290,12 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     require(frames > 0, "Tiny export needs a positive, finite frame count");
     // Apply the existing plan validator before generating trusted, unchecked data.
     {
-        PreparedPlan validate(input, false);
+        PreparedPlan validate(input, false, true);
     }
     require(!input.root.outputs.empty() && input.root.outputs.size() <= 2,
             "Tiny export requires mono or stereo output");
-    require(input.samples.empty() && input.waves.empty(), "Tiny export does not yet package sample assets");
+    for (const auto& sample : input.samples)
+        require(sample.info.valid(), "Tiny export requires content IDs for external sample assets");
     PlanSpec plan = input;
     plan.probes.clear();
     std::vector<Program*> programs{&plan.root};
@@ -285,6 +326,16 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     std::vector<WavetableSpec> wave_banks;
     TinyExport result;
     result.frames = frames;
+    // Drop Live-only patterns, placements outside the horizon and disconnected
+    // lanes. A shared buffer gets one index even across instruments and lanes.
+    const double horizon = double(frames) * plan.tempo / (60.0 * plan.sample_rate);
+    std::map<uint32_t, uint32_t> region_ids, lane_ids;
+    std::vector<uint32_t> regions, lanes;
+    auto remap = [](uint32_t arg, auto& ids, auto& ordered) {
+        const auto [it, added] = ids.emplace(arg, uint32_t(ordered.size()));
+        if (added) ordered.push_back(arg);
+        return it->second;
+    };
     uint64_t index_count = 0, voice_count = 0;
     uint32_t max_outputs = 1;
     for (size_t n = 0; n < programs.size(); ++n) {
@@ -304,7 +355,15 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
                 if (found == wave_banks.end()) wave_banks.push_back(bank);
             }
             require(op.kernel != Kernel::audio_input, "Tiny export cannot depend on live audio input");
-            require(op.kernel != Kernel::sample, "Tiny export does not yet package sample assets");
+            if (op.kernel == Kernel::sample)
+                op.arg = remap(op.arg, region_ids, regions);
+            if (op.kernel == Kernel::wave) {
+                const auto& clips = input.waves[op.arg].clips;
+                if (clips.empty() || clips.front().beat >= horizon) {
+                    op.kernel = Kernel::constant;
+                    op.value = 0;
+                } else op.arg = remap(op.arg, lane_ids, lanes);
+            }
             if (op.kernel == Kernel::parameter) {
                 if (targets.contains(op.key))
                     op.arg = targets.at(op.key);
@@ -459,6 +518,55 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
         control_events.integer(constant_index(control.value));
     }
     result.control_events = uint32_t(controls.size());
+    std::map<std::string, uint32_t> indices;
+    auto index_sample = [&](uint32_t source) {
+        require(source < input.samples.size(), "Missing Wave sample descriptor");
+        const auto& info = input.samples[source].info;
+        const auto [entry, added] = indices.emplace(info.id, uint32_t(result.samples.size()));
+        if (added) result.samples.push_back(info);
+        else require(result.samples[entry->second] == info, "Conflicting sample descriptors");
+        data.integer(entry->second);
+    };
+    for (auto index : regions) {
+        const auto& r = input.sample_regions[index];
+        index_sample(r.sample);
+        data.integer(r.start); data.integer(r.end);
+        data.integer(r.loop_start); data.integer(r.loop_end);
+        data.byte(uint8_t(r.mode));
+        constant(r.root_hz); constant(r.tuning); constant(r.gain);
+    }
+    uint32_t placements = 0;
+    for (auto index : lanes) {
+        const auto& lane = input.waves[index];
+        const auto end = std::lower_bound(lane.clips.begin(), lane.clips.end(), horizon,
+            [](const ClipPlacement& clip, double limit) { return clip.beat < limit; });
+        const auto count = uint32_t(end - lane.clips.begin());
+        data.integer(count);
+        placements += count;
+        std::map<uint64_t, const WavePattern*> patterns;
+        for (const auto& pattern : lane.patterns) patterns.emplace(pattern.key, &pattern);
+        for (auto it = lane.clips.begin(); it != end; ++it) {
+            const auto& clip = *it;
+            const auto& pattern = *patterns.at(clip.pattern);
+            index_sample(pattern.sample);
+            data.real(clip.beat);
+            data.integer(pattern.start); data.integer(pattern.end);
+            const auto duration = clip.loop ? clip.length : std::min(clip.length, pattern.length - clip.offset);
+            data.real(pattern.length); data.real(clip.offset); data.real(duration);
+            const bool cut_in = pattern.start > 0 || clip.offset > 1e-10;
+            const bool cut_out = pattern.end < input.samples[pattern.sample].info.frames ||
+                std::abs(std::remainder(duration + clip.offset, pattern.length)) > 1e-10;
+            data.byte(uint8_t(clip.loop | (cut_in << 1) | (cut_out << 2)));
+        }
+    }
+    if (!result.samples.empty()) {
+        Bytes descriptors;
+        for (const auto& info : result.samples) {
+            descriptors.integer(info.rate);
+            descriptors.byte(uint8_t(info.channels));
+        }
+        data.data.insert(data.data.begin(), descriptors.data.begin(), descriptors.data.end());
+    }
     bool seeds = false;
     for (size_t n = 0; n < programs.size(); ++n) {
         const auto& p = *programs[n];
@@ -594,6 +702,10 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     define("BANKS", banks);
     define("GRIDS", grids);
     define("WAVETABLES", wave_banks.size());
+    define("SAMPLE_COUNT", result.samples.size());
+    define("REGIONS", regions.size());
+    define("WAVES", lanes.size());
+    define("PLACEMENTS", placements);
     define("WAVE_SAMPLES", result.wavetable_table_bytes / sizeof(float));
     storage("OPS", result.operations);
     storage("INDICES", index_count);
@@ -643,7 +755,14 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
               "once\n";
     header << "#define SONG_SAMPLE_RATE " << literal(plan.sample_rate) << "\n#define SONG_FRAMES " << frames
            << "u\n";
-    header << "#ifdef __cplusplus\nextern \"C\" {\n#endif\nvoid song_init(void);\nvoid song_render(float* "
+    header << "#define SONG_SAMPLE_COUNT " << result.samples.size() << "u\n";
+    if (!result.samples.empty()) header << "#include <stdint.h>\n";
+    header << "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
+    if (!result.samples.empty())
+        header << "/* Called once per index by song_init. Return immutable interleaved float32 PCM\n"
+                  "   matching samples.json, valid until the next init, or NULL for silence. */\n"
+                  "const float* getSamplePtr(uint32_t index);\n";
+    header << "void song_init(void);\nvoid song_render(float* "
               "interleaved_stereo, unsigned frames);\n#ifdef __cplusplus\n}\n#endif\n";
     result.header = header.str();
     return result;

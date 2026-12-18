@@ -1,5 +1,5 @@
 // Generated SQRCTL track. Compile as freestanding C++17, optimizing for size.
-// Only song_init/song_render have external linkage; unresolved symbols are math.
+// Only song_init/song_render are exported. Sample songs also import getSamplePtr.
 #include <stdint.h>
 #include <stddef.h>
 static_assert(sizeof(float) == 4 && sizeof(double) == 8 && sizeof(unsigned) == 4);
@@ -102,6 +102,9 @@ struct Voice {
 };
 struct Instrument {
     Voice* voices; uint16_t count; bool has_tails, has_envelopes;
+#ifdef SQR_KERNEL_sample
+    bool has_samples;
+#endif
     uint32_t rendered_frame;
     float output[SONG_MAX_OUTPUTS];
 #if SONG_SPLIT_EVENTS
@@ -171,6 +174,45 @@ double real(const uint8_t*& p) {
     return value;
 }
 /*@SUPPORT@*/
+#if SONG_SAMPLE_COUNT
+extern "C" const float* getSamplePtr(uint32_t);
+struct Sample {
+    struct { uint32_t rate, channels; } info;
+    const float* pcm;
+};
+Sample samples[SONG_SAMPLE_COUNT];
+#endif
+#ifdef SQR_KERNEL_sample
+enum class SampleMode : uint8_t { one_shot, gated, loop };
+struct Region {
+    uint32_t sample, start, end, loop_start, loop_end;
+    SampleMode mode;
+    float root_hz, tuning, gain;
+};
+Region sample_regions[SONG_REGIONS];
+#endif
+#ifdef SQR_KERNEL_wave
+struct Placement { uint32_t sample; double beat; WaveSpan span; };
+struct WaveLane { uint32_t cursor, end; };
+Placement placements[SONG_PLACEMENTS];
+WaveLane wave_lanes[SONG_WAVES];
+void play_wave(WaveLane& lane, float* out) {
+    out[0] = out[1] = 0;
+    while (lane.cursor < lane.end) {
+        const auto& clip = placements[lane.cursor];
+        const double elapsed = beat - clip.beat;
+        if (elapsed < -1e-10) return;
+        if (elapsed + 1e-10 < clip.span.duration) {
+            const auto& sample = samples[clip.sample];
+            if (sample.pcm)
+                clip.span.read(sample.pcm, sample.info.channels, elapsed,
+                               double(SONG_TEMPO) / (60 * SONG_RATE), out[0], out[1]);
+            return;
+        }
+        ++lane.cursor;
+    }
+}
+#endif
 void run_instrument(uint32_t index);
 void run_program(const Program& program, State* states, float* values, Voice* voice) {
     constexpr uint32_t frames = 1;
@@ -186,6 +228,11 @@ void run_program(const Program& program, State* states, float* values, Voice* vo
             *out = dsp::isfinite(value) ? value : 0;
         };
         switch (op.kernel) {
+#ifdef SQR_KERNEL_wave
+        case Kernel::wave:
+            if (op.value == 0) play_wave(wave_lanes[op.arg], out);
+            break;
+#endif
 /*@CASES@*/
         default: break; // Only generated, validated instructions can reach here.
         }
@@ -200,7 +247,11 @@ void run_instrument(uint32_t index) {
     for (uint32_t v = 0; v < inst.count; ++v) {
         auto& voice = inst.voices[v];
         if (!voice.active) continue;
-        if (!voice.gate && !inst.has_tails && !inst.has_envelopes) { voice.active = false; continue; }
+        if (!voice.gate && !inst.has_tails && !inst.has_envelopes
+#ifdef SQR_KERNEL_sample
+            && !inst.has_samples
+#endif
+        ) { voice.active = false; continue; }
         run_program(program, voice.states, voice.values, &voice);
         for (uint32_t c = 0; c < program.outputs_count; ++c) {
             const auto value = voice.values[program.outputs[c]];
@@ -221,6 +272,14 @@ void run_instrument(uint32_t index) {
                 )
                     level = dsp::max(level, dsp::abs(voice.states[i].current));
             if (inst.has_tails) level = dsp::max(level, voice.released_frames < SONG_RATE * 2 ? 1.f : voice.tail_level);
+#ifdef SQR_KERNEL_sample
+            bool reading = false;
+            if (inst.has_samples)
+                for (uint32_t i = 0; i < program.count; ++i)
+                    if (program.ops[i].kernel == Kernel::sample && program.ops[i].value == 0 && voice.states[i].current > 0)
+                        reading = true;
+            if (reading) continue;
+#endif
             if (level < 1e-6f || voice.released_frames > SONG_RATE * (inst.has_tails ? 60 : 10)) voice.active = false;
         }
     }
@@ -316,6 +375,36 @@ extern "C" void song_init(void) {
     clear(voices, sizeof(voices)); clear(instruments, sizeof(instruments));
     frame = age = 0; beat = beat_error = 0;
     const uint8_t* p = song_data;
+#if SONG_SAMPLE_COUNT
+    for (uint32_t i = 0; i < SONG_SAMPLE_COUNT; ++i) {
+        samples[i].info.rate = integer(p);
+        samples[i].info.channels = *p++;
+        samples[i].pcm = getSamplePtr(i);
+    }
+#endif
+#ifdef SQR_KERNEL_sample
+    for (auto& r : sample_regions) {
+        r.sample = integer(p); r.start = integer(p); r.end = integer(p);
+        r.loop_start = integer(p); r.loop_end = integer(p); r.mode = SampleMode(*p++);
+        r.root_hz = constants[integer(p)]; r.tuning = constants[integer(p)]; r.gain = constants[integer(p)];
+    }
+#endif
+#ifdef SQR_KERNEL_wave
+    uint32_t placement = 0;
+    for (auto& lane : wave_lanes) {
+        lane.cursor = placement; lane.end = placement + integer(p);
+        while (placement < lane.end) {
+            auto& clip = placements[placement++];
+            clip.sample = integer(p); clip.beat = real(p);
+            auto& span = clip.span;
+            span.start = integer(p); span.end = integer(p);
+            span.length = real(p); span.offset = real(p); span.duration = real(p);
+            span.fade = dsp::min(dsp::min(span.duration, span.length) * .1, SONG_TEMPO / 60000.0);
+            const uint8_t flags = *p++;
+            span.loop = flags & 1; span.cut_in = flags & 2; span.cut_out = flags & 4;
+        }
+    }
+#endif
     uint32_t op_offset = 0, index_offset = 0, state_offset = 0;
 #if SONG_MEMORY
     uint32_t memory_offset = 0;
@@ -344,6 +433,9 @@ extern "C" void song_init(void) {
             inst.rendered_frame = UINT32_MAX;
             for (uint32_t i = 0; i < program.count; ++i) {
                 const auto k = program.ops[i].kernel;
+#ifdef SQR_KERNEL_sample
+                inst.has_samples |= k == Kernel::sample;
+#endif
                 inst.has_tails |= k == Kernel::string_resonator || k == Kernel::delay || k == Kernel::reverb;
 #ifdef SQR_KERNEL_modal_resonator
                 inst.has_tails |= k == Kernel::modal_resonator;
@@ -465,7 +557,7 @@ extern "C" void song_render(float* output, unsigned frames) {
             run_program(programs[0], state_store, root_values, nullptr);
             *output++ = root_values[programs[0].outputs[0]];
             *output++ = root_values[programs[0].outputs[programs[0].outputs_count > 1 ? 1 : 0]];
-#if SONG_LANE_COUNT || defined(SQR_KERNEL_transport_beats)
+#if SONG_LANE_COUNT || defined(SQR_KERNEL_transport_beats) || defined(SQR_KERNEL_wave)
             const double increment = double(SONG_TEMPO) / (60.0 * SONG_RATE) - beat_error;
             const double next = beat + increment;
             beat_error = (next - beat) - increment; beat = next;
