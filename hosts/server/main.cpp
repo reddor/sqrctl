@@ -59,6 +59,7 @@ int main(int argc, char** argv) {
         std::string oscBind = "127.0.0.1";
         bool oscBindSet = false;
         std::string bindAddress = "127.0.0.1", webroot;
+        std::vector<std::string> sampleRoots;
         bool live = false, capture = false, devices = false, mcp = false;
         std::vector<int> outputs, inputs;
         uint32_t sampleRate = 48000;
@@ -89,6 +90,8 @@ int main(int argc, char** argv) {
                 bindAddress = value();
             else if (argument == "--webroot")
                 webroot = value();
+            else if (argument == "--sample-root")
+                sampleRoots.push_back(value());
             else if (argument == "--live")
                 live = true;
             else if (argument == "--mcp")
@@ -115,6 +118,7 @@ int main(int argc, char** argv) {
                        "  [--sample-rate 48000] [--devices] [--run-seconds N] [--mcp]\n"
                        "  [--osc-port N [--osc-bind IPv4]] enables OSC UDP control (default 127.0.0.1).\n"
                        "--mcp enables a loopback-only Streamable HTTP endpoint at /mcp.\n"
+                       "--sample-root DIR enables a read-only WAV folder in the local editor (repeatable).\n"
                        "Audio indices may be repeated; -1 selects the system default.\n"
                        "The default listen address is 127.0.0.1; use --bind 0.0.0.0 for LAN access.\n";
                 return 0;
@@ -144,6 +148,7 @@ int main(int argc, char** argv) {
         HTTPServerSettings settings{webroot.empty() ? "" : std::filesystem::canonical(webroot).string(), mcp};
         EventLoop loop;
         SqrctlBridge bridge(live || capture, float(sampleRate));
+        for (const auto& root : sampleRoots) bridge.samples.add(root);
         if (!bridge.ready())
             throw std::runtime_error("Cannot create SQRCTL engine");
         ServerAudio audio(bridge.engineHandle(), float(sampleRate));

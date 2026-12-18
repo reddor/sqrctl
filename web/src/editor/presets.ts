@@ -7,6 +7,7 @@ import { editorMetadata } from './parameters';
 import { descriptorFor, groupDescriptor, isGroupType } from './ports';
 import { presetError, readPreset, type Preset } from '../presets/model';
 import { planConnectionInsertion } from './connections';
+import { positionOp } from './graph';
 
 export function presetDescriptor({ graph: { nodes, root } }: Preset) {
   return groupDescriptor(nodes.find(n => n.id === root)!, nodes);
@@ -60,6 +61,42 @@ export function replacePresetOperations(doc: EngineDocument, value: Preset, node
   const operations: Operation[] = [{ op: 'node.delete', id: nodeId }, ...insertion.operations,
     ...wires.map(e => ({ ...e, op: 'connect' as const, from: e.from === nodeId ? rootId : e.from, to: e.to === nodeId ? rootId : e.to }))];
   return { operations, rootId, parent: target.parent };
+}
+
+// Turn an unwired root sampler into a playable instrument in one history entry.
+// Move the existing node, preserving its identity, settings and sample reference.
+export function samplerInstrument(doc: EngineDocument, types: Map<string, NodeTypeDescriptor>, id: string, pitched: boolean) {
+  const sampler = doc.nodes.find(n => n.id === id && n.type === 'sample' && n.parent === 'root');
+  if (!sampler || doc.connections.some(c => c.from === id || c.to === id))
+    throw new Error('Choose an unwired sampler in Root.');
+  const layout = layoutDocument(doc, types);
+  const y = Math.max(0, ...doc.nodes.filter(n => n.parent === 'root' && n.id !== id).map(n => {
+    const r = layout.get(n.id)!;
+    return r.y + r.height;
+  })) + 64;
+  const ops: Operation[] = [];
+  const add = (type: string, x: number, y: number, name: string, parent = 'root', data = {}) => {
+    const id = freshId();
+    ops.push({ op: 'node.create', id, type, name, parent, data, metadata: { [EDITOR_METADATA_KEY]: { position: [x, y] } } });
+    return id;
+  };
+  const wire = (from: string, output: string, to: string, input: string) => ops.push({ op: 'connect', from, output, to, input });
+  const name = sampler.name || (pitched ? 'Pitched sampler' : 'Fixed sampler');
+  const keys = add('midi.input', 0, y, 'Keyboard');
+  const instrument = add('instrument', 400, y, name, 'root', { voices: 8 });
+  const channel = add('mixer.channel', 800, y, name, 'root', { target: 'mixer-sum' });
+  const note = add('note', 0, 0, 'Note', instrument);
+  const volume = add('gain', 800, 0, 'Velocity', instrument);
+  const output = add('group.output', 1200, 0, 'Output', instrument, { port: 'audio' });
+  ops.push({ op: 'node.move', id, parent: instrument }, positionOp(sampler, [400, 0]));
+  wire(keys, 'out', instrument, 'midi');
+  wire(note, 'gate', id, 'gate');
+  if (pitched) wire(note, 'pitch', id, 'pitch');
+  wire(id, 'out', volume, 'in');
+  wire(note, 'velocity', volume, 'gain');
+  wire(volume, 'out', output, 'in');
+  wire(instrument, 'audio', channel, 'in');
+  return { keys, ops };
 }
 
 export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()) {

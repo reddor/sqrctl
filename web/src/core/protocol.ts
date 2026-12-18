@@ -33,10 +33,12 @@ export type Method =
   | 'midi.note'
   | 'midi.control'
   | 'asset.put'
+  | 'sample.upload'
   | 'preset.capture'
   | 'preset.validate'
   | 'preset.instantiate'
   | 'library.list'
+  | 'library.samples'
   | 'library.save'
   | 'library.delete';
 

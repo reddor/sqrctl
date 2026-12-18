@@ -819,25 +819,51 @@ case Kernel::sample:
 #ifdef SQRCTL_TINY
 /* Sample assets are rejected by the initial tiny export profile. */
 #else
-each([&](uint32_t j) {
-    const float gate = in[0][j];
-    if (gate > 0 && s.aux <= 0) {
-        s.phase = 0;
-        s.current = 1;
+// The first operation owns the cursor and fills both outputs of a validated pair.
+if (op.value == 0) {
+    const auto& region = active_->spec.sample_regions[op.arg];
+    const auto& sample = active_->spec.samples[region.sample];
+    const auto& pcm = *sample.pcm;
+    const auto width = sample.info.channels;
+    const double ratio = (sample.info.rate ? double(sample.info.rate) / sr : 1.0) * region.tuning;
+    const float release = 1.f / (.003f * sr);
+    auto wrap = [&](double position) {
+        return region.loop_start + std::fmod(position - region.loop_end, region.loop_end - region.loop_start);
+    };
+    for (uint32_t j = 0; j < frames; ++j) {
+        const float gate = in[0][j];
+        if (gate > 0 && s.aux <= 0) {
+            s.phase = region.start;
+            s.current = 1;
+        }
+        s.aux = gate;
+        const bool held = gate > 0 && (!voice || voice->gate);
+        const bool looping = region.mode == SampleMode::loop && held;
+        // A live edit can move either boundary around a running cursor.
+        if (s.phase < region.start) s.phase = region.start;
+        if (looping && s.phase >= region.loop_end) s.phase = wrap(s.phase);
+        if (s.current > 0 && s.phase >= region.start && s.phase < region.end) {
+            const auto frame = size_t(s.phase);
+            const auto next = looping && frame + 1 == region.loop_end ? region.loop_start : frame + 1;
+            const float frac = float(s.phase - double(frame));
+            for (uint32_t c = 0; c < width; ++c) {
+                const float a = pcm[frame * width + c];
+                const float b = next < region.end ? pcm[next * width + c] : 0;
+                const float v = (a * (1 - frac) + b * frac) * region.gain * s.current;
+                buffers[i + c][j] = std::isfinite(v) ? v : 0;
+            }
+            const double pitch = in[2][j] > 0 ? double(in[2][j]) / region.root_hz : 1.0;
+            s.phase += std::clamp(in[1][j], 0.0f, 16.0f) * ratio * pitch;
+            if (looping && s.phase >= region.loop_end) s.phase = wrap(s.phase);
+            if (region.mode == SampleMode::gated && !held) s.current = std::max(0.f, s.current - release);
+            if (s.phase >= region.end || (voice && !voice->gate && in[1][j] <= 0))
+                s.current = 0;
+        } else {
+            s.current = 0;
+            for (uint32_t c = 0; c < width; ++c) buffers[i + c][j] = 0;
+        }
     }
-    s.aux = gate;
-    const auto& sample = active_->spec.samples[op.arg];
-    if (s.current > 0 && s.phase >= 0 && s.phase < double(sample.size())) {
-        const auto index = size_t(s.phase);
-        const float frac = float(s.phase - double(index));
-        const float value =
-            sample[index] * (1 - frac) + (index + 1 < sample.size() ? sample[index + 1] : 0) * frac;
-        s.phase += std::clamp(in[1][j], 0.0f, 16.0f);
-        return value;
-    }
-    s.current = 0;
-    return 0.0f;
-});
+}
 #endif
 break;
 #endif

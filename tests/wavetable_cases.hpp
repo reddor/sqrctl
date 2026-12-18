@@ -51,7 +51,7 @@ void wavetable_tests() {
         CHECK(prepared.wavetable_banks.size() == 1);
         CHECK(prepared.wavetable_banks[0].samples.size() * sizeof(float) == 393408);
         // v12 and earlier documents without banks remain readable.
-        PlanSpec empty; auto old = encode_plan(empty); old.resize(old.size() - 4); old[4] = 12;
+        PlanSpec empty; auto old = encode_plan(empty); old.resize(old.size() - 8); old[4] = 12;
         CHECK(decode_plan(old).wavetables.empty());
     });
     test("wavetable validation rejects malformed descriptions and plan references", [&] {

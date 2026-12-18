@@ -1,6 +1,47 @@
 import createModule from '../../build/wasm/sqrctl.mjs';
 let wasm, engine, performanceRecords;
 let follower = false, ready = false;
+let decoded;
+const chunkBytes = 256 * 1024;
+// One pending decode per host. Only transfer standalone chunks, never a heap view.
+async function sampleRequest(data) {
+  const { id, action } = data;
+  const reply = (result, transfer = []) => postMessage({ type: 'sample-result', id, result }, transfer);
+  try {
+    if (action === 'decode') {
+      const { file } = data;
+      if (decoded || !file.size || file.size > data.limit + 1024 * 1024) throw new Error('Empty or oversized WAV');
+      const ptr = wasm._malloc(file.size);
+      if (!ptr) throw new Error('Insufficient memory for WAV import');
+      try {
+        for (let offset = 0; offset < file.size; offset += chunkBytes) {
+          const bytes = await file.slice(offset, offset + chunkBytes).arrayBuffer();
+          wasm.HEAPU8.set(new Uint8Array(bytes), ptr + offset);
+        }
+        const result = wasm._sqr_sample_decode(engine, ptr, file.size);
+        if (!result) throw new Error('WAV decode failed');
+        const info = JSON.parse(wasm.UTF8ToString(result));
+        if (info.error) throw new Error(info.error);
+        decoded = info;
+        const { pointer, ...descriptor } = info;
+        reply(descriptor);
+      } finally { wasm._free(ptr); }
+    } else if (action === 'chunk') {
+      if (!decoded || !Number.isInteger(data.offset) || data.offset < 0 || data.offset >= decoded.bytes)
+        throw new Error('Invalid sample offset');
+      const start = decoded.pointer + data.offset;
+      const buffer = wasm.HEAPU8.slice(start, start + Math.min(chunkBytes, decoded.bytes - data.offset)).buffer;
+      reply(buffer, [buffer]);
+    } else if (action === 'finish') {
+      decoded = undefined;
+      if (!wasm._sqr_sample_finish(engine, data.keep ? 1 : 0)) throw new Error('Sample registration failed');
+      reply(true);
+      drainAll();
+    } else if (action === 'release') {
+      reply(!!withString(data.asset, p => wasm._sqr_sample_release(engine, p)));
+    }
+  } catch (error) { postMessage({ type: 'sample-result', id, error: error.message }); }
+}
 const sessions = new Set();
 function withString(text, fn) {
   const pointer = wasm._malloc(wasm.lengthBytesUTF8(text) + 1);
@@ -56,6 +97,8 @@ onmessage = async ({ data }) => {
       if (follower && !wasm._sqr_connect_upstream(engine)) throw new Error('Follower connection failed');
       drainAll();
       if (!follower) { ready = true; postMessage({ type: 'ready' }); }
+    } else if (data.type === 'sample') {
+      await sampleRequest(data);
     } else if (data.type === 'upstream') {
       if (!withString(JSON.stringify(data.message), pointer => wasm._sqr_receive_upstream(engine, pointer))) throw new Error('Follower synchronization failed');
       drainAll();

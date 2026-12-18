@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { WavePreview } from './WavePreview';
+import type { WaveTarget } from '../editor/waves';
 import { bankFor, dropSlotOperations, liveSceneRows, PATTERN_MIME, sceneActions, type LanePlayback, type PatternDrag } from '../editor/sequencing';
 import { useEditor } from '../editor/store';
 import type { EngineDocument, EngineNode } from '../editor/types';
@@ -7,18 +9,19 @@ const CHANNEL_WIDTH = 120;
 export type Slot = { nodeId: string; row: number };
 export type SlotAction = 'Move' | 'Copy';
 
-function LaneStatus({ playback, playing, beat, midi }: { playback?: LanePlayback; playing: boolean; beat: number; midi: boolean }) {
+function LaneStatus({ playback, playing, beat, kind }: { playback?: LanePlayback; playing: boolean; beat: number; kind: string }) {
   const queued = playback?.queued;
   const mode = playback?.mode;
   const state = mode === 1 ? playing ? 'Playing' : 'Paused' : mode === 2 ? 'Stopped' : 'Arrange';
   const action = queued?.mode === 1 ? 'Launch' : queued?.mode === 2 ? 'Stop' : 'Return';
   const remaining = queued?.start === undefined ? null : Math.max(0, Math.ceil(queued.start - beat));
   return <small className="lane-status" data-state={queued ? 'Queued' : state}>
-    {queued ? `${action} ${remaining === null ? 'queued' : 'in ' + remaining + (remaining === 1 ? ' beat' : ' beats')}` : `${state} · ${midi ? 'MIDI' : 'CV'}`}
+    {queued ? `${action} ${remaining === null ? 'queued' : 'in ' + remaining + (remaining === 1 ? ' beat' : ' beats')}` : `${state} · ${kind}`}
   </small>;
 }
 
-export function LiveGrid({ document, lanes, width, visibleRows, quantization, selected, choose, transfer, add, renderLaneName }: {
+export function LiveGrid({ document, lanes, width, visibleRows, quantization, selected, waveDrop, choose, transfer, add, renderLaneName }: {
+  waveDrop: WaveTarget | null;
   document: EngineDocument;
   lanes: EngineNode[];
   width: number;
@@ -74,9 +77,9 @@ export function LiveGrid({ document, lanes, width, visibleRows, quantization, se
             {channels.map(({ node, name }, i) => <option key={node.id} value={i}>{name}</option>)}
           </select>
         </th>
-        {channels.map(({ node, playback }) => <th key={node.id} className={node.type === 'automation' ? 'automation-lane' : ''}>
+        {channels.map(({ node, playback }) => <th key={node.id} className={node.type === 'automation' ? 'automation-lane' : node.type === 'sequencer.wave' ? 'wave-lane' : ''}>
           <div className="live-lane-heading">{renderLaneName(node)}</div>
-          <LaneStatus playback={playback} playing={playing} beat={beat} midi={node.type === 'sequencer'} />
+          <LaneStatus playback={playback} playing={playing} beat={beat} kind={node.type === 'sequencer' ? 'MIDI' : node.type === 'sequencer.wave' ? 'Wave' : 'CV'} />
         </th>)}
         {spareColumns.map(i => <th key={`spare-${i}`} className="live-spare" aria-label={i === 0 ? 'Add a channel' : 'Space for another channel'}>
           {i === 0 && <button className="add-live-channel" disabled={locked} title="Add an instrument with a sequencer channel" onClick={() => void useEditor.getState().addStarterInstrument()}>＋ Add channel</button>}
@@ -116,9 +119,11 @@ export function LiveGrid({ document, lanes, width, visibleRows, quantization, se
             const canReceive = source?.node.type === node.type && (node.type !== 'automation' ||
               (source.bank.patterns[0]?.points?.[0]?.values.length ?? source.bank.idle?.length ?? 1) === (bank.patterns[0]?.points?.[0]?.values.length ?? bank.idle?.length ?? 1));
             const classes = ['live-slot', node.type === 'automation' && 'automation-lane', pattern ? 'occupied' : 'vacant',
-              active && (playing ? 'playing' : 'paused'), queued && 'queued', matches(dropTarget) && 'drop-target', matches(selected) && 'selected'];
-            const select = () => { useEditor.getState().selectMidiTarget(node.id); choose(target); };
-            return <td key={node.id} className={classes.filter(Boolean).join(' ')}
+              active && (playing ? 'playing' : 'paused'), queued && 'queued', matches(dropTarget) && 'drop-target', matches(selected) && 'selected',
+              waveDrop?.nodeId === node.id && waveDrop.slot === row && 'drop-target'];
+            const select = () => { if (node.type === 'sequencer') useEditor.getState().selectMidiTarget(node.id); choose(target); };
+            const wave = node.type === 'sequencer.wave';
+            return <td key={node.id} data-row={row} data-wave-target={wave ? node.id : ''} className={classes.filter(Boolean).join(' ') + (wave ? ' wave-lane' : '')}
               onDragOver={e => {
                 if (locked || !e.dataTransfer.types.includes(PATTERN_MIME)) return;
                 e.preventDefault(); setDropTarget(target); e.dataTransfer.dropEffect = e.ctrlKey || e.metaKey ? 'copy' : 'move';
@@ -142,6 +147,7 @@ export function LiveGrid({ document, lanes, width, visibleRows, quantization, se
                   onClick={select} onDoubleClick={() => useEditor.getState().openPattern(node.id, pattern.id)}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); select(); useEditor.getState().openPattern(node.id, pattern.id); } }}>
                   <span>{pattern.name}</span>
+                  {wave && <WavePreview pattern={pattern} />}
                   <small>{queued ? 'Queued' : active ? playing ? 'Playing' : 'Paused' : `${Number((pattern.length / 4).toFixed(2))} bar${pattern.length === 4 ? '' : 's'}`}</small>
                 </button>
                 {active && <span className="clip-progress" style={{ width: `${Math.max(0, ((beat - (playback?.start ?? 0)) % pattern.length) / pattern.length) * 100}%` }} />}
@@ -158,7 +164,7 @@ export function LiveGrid({ document, lanes, width, visibleRows, quantization, se
               </div>}
             </td>;
           })}
-          {spareColumns.map(i => <td key={`spare-${i}`} className="live-spare live-spare-slot" />)}
+          {spareColumns.map(i => <td key={`spare-${i}`} data-row={row} data-wave-target="" className="live-spare live-spare-slot" />)}
         </tr>;
       })}</tbody>
       <tfoot><tr>

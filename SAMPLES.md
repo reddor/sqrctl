@@ -1,5 +1,17 @@
 # The sample update
 
+**Implementation status, 18 December 2026.** The shared infrastructure and
+[sampler editor](docs/samples.md) support WAV drops, audition, trim and loop
+points, pitched or fixed-pitch instruments, and browser caching. Native CLI
+storage is opt-in via `--sample-dir`. Loopback server imports stay in memory.
+[Wave lanes](docs/samples.md#wave-lanes) support WAV drops, repitched playback,
+linked source edits, non-destructive clipping, looping, splitting, Live scenes
+and arrangement capture. The [sample library](docs/samples.md#sample-library)
+indexes browser folders and optional loopback server folders, with audition,
+editable filename-based tags, favorites and drag and drop. The browser
+remembers its catalog locally. The server index lasts for the process.
+Managed server storage, loop crossfades and portable bundles remain planned.
+
 Design proposal for SQRCTL. Ship one-shots, pitched instruments and loops on
 **both native and WASM** in the first release. Use the same sample IDs,
 nodes, timing, audio reader and song bundles. The browser engine runs a
@@ -81,9 +93,9 @@ Panic clears every reader. A shared buffer never carries voice state.
 
 ### Wave lane in Arrange and Live
 
-Add a stereo source node, proposed type `sequencer.wave`, outside instrument
-groups. It feeds ordinary effects, sends and mixer channels. Follow the
-[pattern bank](docs/sequencing.md) used for notes and automation, with the
+The stereo source node `sequencer.wave` lives outside instrument
+groups. It feeds ordinary effects, sends and mixer channels. It uses the
+[pattern bank](docs/sequencing.md) shared with notes and automation, with the
 same slot, clip, quantization and non-overlap rules. A pattern describes one
 region of one asset. Multiple patterns can use different regions of that asset.
 
@@ -111,8 +123,7 @@ Keep three different edits distinct.
 | Change pattern length | Fit that region to a number of beats by changing playback speed and pitch together. |
 | Trim a placement | Reveal less or more of the pattern. Left trim advances the beat offset. Extending repeats only when loop is on. |
 
-Propose **Repitch** for the first Wave mode, as in the older SQRCTL sample
-lane. Default length comes from source duration at the insertion tempo, with
+Wave lanes use **Repitch**. Default length comes from source duration at the insertion tempo, with
 explicit beat choices for loops. At 48 kHz the example plays at original
 pitch at 120 BPM. At 90 BPM it still lasts eight beats and plays at 0.75×
 speed. For fixed-pitch hits use a sampler triggered by the note sequencer.
@@ -312,12 +323,12 @@ only 1.46 MiB of decoded audio.
    worklet acknowledges the complete candidate. Reuse resident audio across
    edits. No storage reads, growth or decoding during rendering.
 
-**Initial browser experiment.** Try an 8 MiB decoded-audio ceiling. At
-48 kHz that fits about 22 seconds of distinct stereo audio or 44 seconds of
-mono, regardless of how often the song repeats it. This is a measurement
-target. Test both heaps, transfer buffers, active plus pending plans, preview
-and callback timing on a busy synthesis project before setting the limit.
-Allocate on demand so sample-free songs retain their existing capacity.
+**Initial browser budget.** The [fixed-heap trials](docs/samples.md#how-much-sample-memory-fits-in-wasm)
+support 16 MiB of decoded PCM. At 48 kHz that fits about 44 seconds of
+distinct stereo audio or 87 seconds of mono, regardless of how often the song
+repeats it. The combined stress test with four Wave lanes and four samplers
+left 14.41 MiB above the renderer's allocator break at that budget.
+Waveform previews live outside the WASM heap. PCM is allocated on demand.
 
 Show required and available RAM before committing an import. If it won't
 fit, identify the largest sounds and offer to open the bundle on native.

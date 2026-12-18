@@ -7,6 +7,8 @@ import { DataEditor } from './DataEditor';
 import { GroupInterface, PortProperties, MoveSelection } from './GroupProperties';
 import { NodeSettings } from './NodeSettings';
 import { WavetableEditor } from './WavetableEditor';
+import { SamplerEditor } from './SamplerEditor';
+import { WaveProperties } from './WaveEditor';
 import { Vst3Properties } from './Vst3Properties';
 import { MidiProperties } from './MidiProperties';
 import { OscOutputProperties } from './OscOutputProperties';
@@ -76,7 +78,7 @@ export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
 
   return (
     <div key={node.id} className="panel properties">
-      <div className="properties-heading"><span className="category-dot" style={{ background: category.color }} /><div><h3>{node.name || node.type}</h3><span className="muted">{node.type}</span></div></div>
+      <div className="properties-heading"><span className="category-dot" style={{ background: category.color }} /><div><h3>{node.name || (node.type === 'sample' ? 'Sampler' : node.type)}</h3><span className="muted">{node.type}</span></div></div>
 
       {isGroupType(node.type) && <button className="open-group-property" onClick={() => useEditor.getState().navigateToGroup(node.id)}>
         Open {node.type} →
@@ -102,6 +104,8 @@ export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
       {isGroupType(node.type) && <GroupInterface node={node} />}
       {isGroupType(node.type) && node.id !== 'root' && <button className="open-group-property" disabled={!useEditor.getState().connected || !useEditor.getState().presetsSupported} onClick={() => useEditor.getState().requestPresetSave(node.id)}>Save as preset…</button>}
       <NodeSettings key={`settings-${node.id}`} node={node} />
+      {node.type === 'sample' && <SamplerEditor node={node} onLocate={onLocate} />}
+      {node.type === 'sequencer.wave' && <WaveProperties node={node} />}
       {node.type === 'vst3' && <Vst3Properties key={`vst3-${node.id}-${String(node.data.plugin ?? '')}`} node={node} />}
       {node.type === 'oscillator.wavetable' && <WavetableEditor key={`wavetable-${node.id}`} node={node} />}
       {node.type === 'adsr.curved' && <p className="muted">Each curve runs from −1 (fast initial movement) to +1 (slow initial movement). Zero is linear. Attack, decay and release keep their set durations.</p>}
@@ -116,7 +120,7 @@ export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
       {descriptor?.inputs.some((p) => p.kind === 'signal') && (
         <div className="prop-section">
           <div className="section-title">Parameters</div>
-          {node.type !== 'osc.output' && <p className="muted stereo-hint">Ctrl: left · Alt: right · Drag: both<br />Ctrl+Alt-click: mono (keeps left)</p>}
+          {!['osc.output', 'sample'].includes(node.type) && <p className="muted stereo-hint">Ctrl: left · Alt: right · Drag: both<br />Ctrl+Alt-click: mono (keeps left)</p>}
           {descriptor.inputs
             .filter((p) => p.kind === 'signal')
             .map((port) => {
@@ -127,7 +131,7 @@ export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
                     <select aria-label="OSC value arguments" title="Stored arguments; a connected signal supplies its own channel count" value={values.length}
                       onChange={event => void setParameter(node.id, port.id, Array.from({ length: Number(event.target.value) }, (_, i) => values[i] ?? 0))}>
                       {Array.from({ length: 32 }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i ? 'arguments' : 'argument'}</option>)}
-                    </select> : values.length <= 2 && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) && !(node.type === 'vst3' && port.id !== 'in') && node.type !== 'osc.output' ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
+                    </select> : values.length <= 2 && (node.type !== 'sample' || values.length === 2) && !(node.type === 'master' && port.id === 'bpm') && !mixerControlIsMono(node, port.id) && !(node.type === 'vst3' && port.id !== 'in') && node.type !== 'osc.output' ? <button className="tiny" title={values.length === 1 ? 'Duplicate mono value into left and right channels' : 'Return to mono, keeping the left value'} onClick={() => void setParameter(node.id, port.id, values.length === 1 ? [values[0], values[0]] : [values[0]])}>{values.length === 1 ? 'Mono → Stereo' : 'Stereo → Mono'}</button> : <span className="badge">{values.length} channels</span>}</div>
                   {document?.connections.some((e) => e.to === node.id && e.input === port.id)
                     ? <p className="muted">Connected · stored default below</p>
                     : <ParameterSliders node={node} port={port} />}

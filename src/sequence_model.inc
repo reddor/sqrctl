@@ -47,6 +47,44 @@ std::vector<ClipPlacement> bank_clips(const Json& data) {
     return result;
 }
 } // namespace
+WaveLane compile_wave_bank(const Node& node) {
+    WaveLane lane;
+    lane.key = stable_key(node.id + ":" + std::to_string(node.incarnation));
+    if (node.data.empty()) return lane;
+    validate_bank(node.data);
+    for (const auto& pattern : node.data.at("patterns")) {
+        require(SampleInfo::valid_id(pattern.at("asset").get<std::string>()), "Wave pattern needs a sample ID");
+        const auto start = pattern.value("startFrame", Json(0));
+        const auto& end = pattern.at("endFrame");
+        const auto length = pattern.at("length").get<double>();
+        require(start.is_number_integer() && end.is_number_integer() && start >= 0 && start < end &&
+                    end <= UINT32_MAX, "Invalid Wave source range");
+        require(std::isfinite(length) && length > 0 && length <= 1e6 && pattern.value("loop", Json(true)).is_boolean(),
+                "Invalid Wave pattern timing");
+        lane.patterns.push_back({stable_key(pattern.at("id").get<std::string>()), length,
+                                 start.get<uint32_t>(), end.get<uint32_t>()});
+    }
+    for (const auto& clip : bank_clips(node.data)) {
+        require(clip.transpose == 0, "Wave clips cannot transpose");
+        // A split creates two editable placements but no audible cut. Coalesce
+        // adjacent regions only if their phase and playback mode are continuous.
+        if (!lane.clips.empty()) {
+            auto& prev = lane.clips.back();
+            if (prev.pattern == clip.pattern && prev.loop == clip.loop &&
+                std::abs(prev.beat + prev.length - clip.beat) < 1e-10) {
+                const auto p = std::find_if(lane.patterns.begin(), lane.patterns.end(),
+                                            [&](const auto& pattern) { return pattern.key == clip.pattern; });
+                const double phase = prev.offset + prev.length - clip.offset;
+                if (std::abs(prev.loop ? std::remainder(phase, p->length) : phase) < 1e-10) {
+                    prev.length = clip.beat + clip.length - prev.beat;
+                    continue;
+                }
+            }
+        }
+        lane.clips.push_back(clip);
+    }
+    return lane;
+}
 Sequence compile_sequence_bank(const Node& node) {
     validate_bank(node.data);
     Sequence result;

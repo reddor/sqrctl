@@ -94,6 +94,64 @@ void Renderer::performance(PerformanceKind kind, uint64_t source, const ClipPlay
     if (!performance_->push(event))
         performance_overflow_.store(true, std::memory_order_release);
 }
+void Renderer::render_wave(uint32_t index, float* left, float* right, uint32_t frames) noexcept {
+    std::fill_n(left, frames, 0.f);
+    std::fill_n(right, frames, 0.f);
+    const auto& lane = active_->spec.waves[index];
+    const auto& player = active_->waves[index];
+    if (!playing_ || player.mode == 2) return;
+    const double step = double(tempo_) / (60 * active_->spec.sample_rate);
+    const double block_end = beat_ + frames * step;
+    constexpr double epsilon = 1e-10;
+    // Reconstruct source phase from transport time, including after seek and plan changes.
+    const auto play = [&](const ClipPlacement& clip) {
+        const auto p = std::find_if(lane.patterns.begin(), lane.patterns.end(),
+                                    [&](const auto& pattern) { return pattern.key == clip.pattern; });
+        if (p == lane.patterns.end() || p->sample == UINT32_MAX) return;
+        const auto& sample = active_->spec.samples[p->sample];
+        const auto& pcm = *sample.pcm;
+        const auto width = sample.info.channels;
+        const double duration = clip.loop ? clip.length : std::min(clip.length, p->length - clip.offset);
+        // Up to 1 ms at an exposed cut. Sub-frame fades would erase a short hit.
+        const double fade = std::min(std::min(duration, p->length) * .1, tempo_ / 60000.0);
+        const bool cut_in = p->start > 0 || clip.offset > epsilon;
+        const bool cut_out = p->end < sample.info.frames || (std::isfinite(duration) &&
+            std::abs(std::remainder(duration + clip.offset, p->length)) > epsilon);
+        for (uint32_t j = 0; j < frames; ++j) {
+            const double elapsed = beat_ + j * step - clip.beat;
+            if (elapsed < -epsilon) continue;
+            if (elapsed + epsilon >= duration) break;
+            double phase = std::max(0., elapsed) + clip.offset;
+            if (clip.loop && phase + epsilon >= p->length) {
+                phase = std::fmod(phase, p->length);
+                if (phase + epsilon >= p->length) phase = 0;
+            }
+            const double pos = p->start + phase / p->length * (p->end - p->start);
+            const auto frame = std::min(uint32_t(pos), p->end - 1);
+            const auto next = frame + 1 == p->end && clip.loop ? p->start : frame + 1;
+            const auto fraction = float(pos - frame);
+            float gain = 1;
+            if (fade > step) {
+                if (cut_in && elapsed < fade) gain = float(std::max(0., elapsed) / fade);
+                if (cut_out && duration - elapsed < fade) gain = float((duration - elapsed) / fade);
+            }
+            const auto read = [&](uint32_t channel) {
+                const float a = pcm[frame * width + channel];
+                const float b = next < p->end ? pcm[next * width + channel] : 0;
+                return gain * (a + fraction * (b - a));
+            };
+            left[j] = read(0);
+            right[j] = width == 1 ? left[j] : read(1);
+        }
+    };
+    if (player.mode == 1) {
+        play({player.pattern, player.start, INFINITY, 0, player.loop});
+        return;
+    }
+    auto clip = std::upper_bound(lane.clips.begin(), lane.clips.end(), beat_ + epsilon,
+                                 [](double beat, const auto& c) { return beat < c.beat + c.length; });
+    for (; clip != lane.clips.end() && clip->beat < block_end; ++clip) play(*clip);
+}
 void Renderer::reset_players(bool interrupted, bool preserve_live) noexcept {
     if (recording_ || record_pending_) {
         if (interrupted && recording_)
@@ -111,6 +169,8 @@ void Renderer::reset_players(bool interrupted, bool preserve_live) noexcept {
         }
         for (auto& lane : active_->automation)
             if (!preserve_live) lane.player = {};
+        if (!preserve_live)
+            for (auto& player : active_->waves) player = {};
     }
     if (!preserve_live) performance(PerformanceKind::reset);
 }
@@ -171,6 +231,9 @@ void Renderer::recording_boundary(uint32_t& count) noexcept {
         for (size_t i = 0; i < active_->automation.size(); ++i)
             if (active_->automation[i].player.mode)
                 performance(PerformanceKind::applied, active_->spec.automation[i].key, &active_->automation[i].player);
+        for (size_t i = 0; i < active_->waves.size(); ++i)
+            if (active_->waves[i].mode)
+                performance(PerformanceKind::applied, active_->spec.waves[i].key, &active_->waves[i]);
     }
 }
 void Renderer::clip_players(uint32_t& count) noexcept {
@@ -226,5 +289,9 @@ void Renderer::clip_players(uint32_t& count) noexcept {
         auto& state = active_->automation[i];
         const auto& spec = active_->spec.automation[i];
         update(spec.key, state.player, spec.patterns, [] {}, 0);
+    }
+    for (size_t i = 0; i < active_->waves.size(); ++i) {
+        const auto& lane = active_->spec.waves[i];
+        update(lane.key, active_->waves[i], lane.patterns, [] {}, 2);
     }
 }

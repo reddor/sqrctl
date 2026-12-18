@@ -5,6 +5,13 @@ node graph editor for building, wiring and controlling the SQRCTL patch/track
 document, with transport controls, a node library, per-node parameter editing and
 live status.
 
+Drop a WAV onto Patch to create a [sampler](../docs/samples.md). The editor
+can audition, trim and loop the sample, then wire a playable keyboard
+instrument. Drop a WAV in Arrange or Live to create a [Wave lane](../docs/samples.md#wave-lanes).
+Open [Samples](../docs/samples.md#sample-library) to index existing folders,
+audition individual sounds and drag them to any of these targets.
+Run `npm run test:sampler` after building WASM to check all three workflows.
+
 The engine is never reimplemented in JavaScript: the same compiled SQRCTL
 compiler, DSP and render runtime that ship as native and WebAssembly are used.
 The editor only speaks the SQRCTL JSON control protocol, so the exact same UI

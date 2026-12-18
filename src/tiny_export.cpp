@@ -34,8 +34,8 @@ constexpr const char* names[] = {"constant",      "parameter",
                                  "mixer_pan",     "mixer_level",
                                  "mixer_gate",    "mixer_solo",
                                  "mixer_send", "phase_oscillator", "morph_oscillator", "burst", "modal_resonator", "wavetable", "curved_adsr", "colored_noise", "dust", "percussion_envelope", "stiff_string",
-                                 "native_plugin", "transport_beats", "frac"};
-static_assert(std::size(names) == size_t(Kernel::frac) + 1 && std::size(names) < 64);
+                                 "native_plugin", "transport_beats", "frac", "wave"};
+static_assert(std::size(names) == size_t(Kernel::wave) + 1 && std::size(names) < 64);
 void require(bool value, const char* message) {
     if (!value)
         throw std::runtime_error(message);
@@ -254,7 +254,7 @@ TinyExport export_tiny(const PlanSpec& input, uint32_t frames) {
     }
     require(!input.root.outputs.empty() && input.root.outputs.size() <= 2,
             "Tiny export requires mono or stereo output");
-    require(input.samples.empty(), "Tiny export does not yet package sample assets");
+    require(input.samples.empty() && input.waves.empty(), "Tiny export does not yet package sample assets");
     PlanSpec plan = input;
     plan.probes.clear();
     std::vector<Program*> programs{&plan.root};

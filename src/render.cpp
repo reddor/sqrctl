@@ -62,13 +62,14 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
         s.stamps.resize(count);
     }
 }
-void validate_program(const Program& p, size_t instruments, size_t samples, size_t wavetables, uint64_t& ops, float sr, size_t plugins = 0) {
+void validate_program(const Program& p, size_t instruments, const PlanSpec& spec, uint64_t& ops, size_t plugins = 0) {
+    const auto sr = spec.sample_rate;
     ops += p.ops.size();
     if (p.ops.size() > max_operations || ops > 65536 || p.outputs.size() > max_channels)
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
-        if (uint32_t(op.kernel) > uint32_t(Kernel::frac) || !std::isfinite(op.value))
+        if (uint32_t(op.kernel) > uint32_t(Kernel::wave) || !std::isfinite(op.value))
             throw std::runtime_error("Invalid instruction");
         if (op.kernel == Kernel::parameter && !op.key)
             throw std::runtime_error("Missing parameter identity");
@@ -95,9 +96,24 @@ void validate_program(const Program& p, size_t instruments, size_t samples, size
             throw std::runtime_error("Invalid reverb layout");
         if (op.kernel == Kernel::instrument && (op.arg >= instruments || op.value < 0 || op.value >= 32))
             throw std::runtime_error("Invalid instrument reference");
-        if (op.kernel == Kernel::sample && op.arg >= samples)
-            throw std::runtime_error("Invalid sample reference");
-        if (op.kernel == Kernel::wavetable && op.arg >= wavetables)
+        if (op.kernel == Kernel::wave) {
+            const auto other = op.value == 0 ? i + 1 : i - 1;
+            if (&p != &spec.root || op.arg >= spec.waves.size() || (op.value != 0 && op.value != 1) ||
+                other >= p.ops.size() || p.ops[other].kernel != Kernel::wave ||
+                p.ops[other].arg != op.arg || p.ops[other].value != 1 - op.value)
+                throw std::runtime_error("Invalid Wave lane pair");
+        }
+        if (op.kernel == Kernel::sample) {
+            if (op.arg >= spec.sample_regions.size()) throw std::runtime_error("Invalid sample region");
+            if (spec.samples[spec.sample_regions[op.arg].sample].info.channels == 2) {
+                const auto other = op.value == 0 ? i + 1 : i - 1;
+                if ((op.value != 0 && op.value != 1) || other >= p.ops.size() ||
+                    p.ops[other].kernel != Kernel::sample || p.ops[other].arg != op.arg ||
+                    p.ops[other].value != 1 - op.value || p.ops[other].in != op.in)
+                    throw std::runtime_error("Invalid stereo sample pair");
+            } else if (op.value != 0) throw std::runtime_error("Invalid mono sample channel");
+        }
+        if (op.kernel == Kernel::wavetable && op.arg >= spec.wavetables.size())
             throw std::runtime_error("Invalid wavetable reference");
         if (op.kernel == Kernel::svf && op.arg > 3)
             throw std::runtime_error("Invalid filter mode");
@@ -120,7 +136,7 @@ uint64_t stable_key(std::string_view text) noexcept {
     }
     return hash ? hash : 1;
 }
-PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(input)) {
+PreparedPlan::PreparedPlan(PlanSpec input, bool share_work, bool descriptors_only) : spec(std::move(input)) {
     for (size_t i = 0; i < sine_table.size(); ++i)
         sine_table[i] = float(std::sin(double(i) * 2 * pi / 4096));
     if (!std::isfinite(spec.tempo) || spec.tempo < 1 || spec.tempo > 1000)
@@ -129,7 +145,7 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
         throw std::runtime_error("Invalid master BPM reference");
     if (!std::isfinite(spec.sample_rate) || spec.sample_rate < 8000 || spec.sample_rate > 192000 ||
         spec.instruments.size() > 32 || spec.routes.size() > 512 || spec.sequences.size() > 64 ||
-        spec.samples.size() > 128 || spec.wavetables.size() > 32)
+        spec.samples.size() > max_samples || spec.wavetables.size() > 32)
         throw std::runtime_error("Invalid plan limits");
     uint64_t operations = 0;
     size_t memory = 0;
@@ -151,14 +167,21 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
             if (buffer >= spec.root.ops.size()) throw std::runtime_error("Invalid OSC value buffer");
     }
     osc_outputs.resize(spec.osc_outputs.size());
-    validate_program(spec.root, spec.instruments.size(), spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate, spec.native_plugins.size());
+    for (const auto& r : spec.sample_regions) {
+        if (r.sample >= spec.samples.size() || r.end > spec.samples[r.sample].info.frames ||
+            r.start > r.loop_start || r.loop_start >= r.loop_end || r.loop_end > r.end ||
+            r.mode > SampleMode::loop || !(r.root_hz >= 8 && r.root_hz <= 13000) ||
+            !(r.tuning >= .5f && r.tuning <= 2) || !(r.gain >= 0 && r.gain <= 4))
+            throw std::runtime_error("Invalid sample playback settings");
+    }
+    validate_program(spec.root, spec.instruments.size(), spec, operations, spec.native_plugins.size());
     for (const auto& instrument : spec.instruments) {
         if (!instrument.voices || instrument.voices > max_voices)
             throw std::runtime_error("Invalid instrument capacity");
         if (!std::isfinite(instrument.pitch_bend_range) || instrument.pitch_bend_range < 0 ||
             instrument.pitch_bend_range > 96)
             throw std::runtime_error("Invalid instrument pitch bend range");
-        validate_program(instrument.program, 0, spec.samples.size(), spec.wavetables.size(), operations, spec.sample_rate);
+        validate_program(instrument.program, 0, spec, operations);
         operations += uint64_t(instrument.program.ops.size()) * (instrument.voices - 1);
         if (operations > 65536)
             throw std::runtime_error("Voice state capacity exceeded");
@@ -228,13 +251,24 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
     auto root_analysis = analyze_program(spec.root, false, 1, share_work);
     spec.root.calls = std::move(root_analysis.calls);
     bind_coefficients(root_analysis, coefficients);
+    uint64_t external_bytes = 0;
     for (const auto& sample : spec.samples) {
-        memory += sample.size();
-        if (memory > 8 * 1024 * 1024)
-            throw std::runtime_error("Sample capacity exceeded");
-        for (float x : sample)
-            if (!std::isfinite(x))
-                throw std::runtime_error("Invalid sample value");
+        const auto& info = sample.info;
+        if (info.id.empty()) {
+            if (info.channels != 1 || info.rate || !info.frames || !sample.pcm)
+                throw std::runtime_error("Invalid inline sample");
+            memory += info.frames;
+            if (memory > 8 * 1024 * 1024) throw std::runtime_error("Sample capacity exceeded");
+            for (float x : *sample.pcm)
+                if (!std::isfinite(x)) throw std::runtime_error("Invalid sample value");
+        } else {
+            if (!info.valid() || (!descriptors_only && !sample.pcm))
+                throw std::runtime_error("Unresolved sample descriptor");
+            external_bytes += info.bytes();
+            if (external_bytes > sample_budget) throw std::runtime_error("Sample budget exceeded");
+        }
+        if (sample.pcm && sample.pcm->size() != info.bytes() / sizeof(float))
+            throw std::runtime_error("Sample size mismatch");
     }
     init_states(spec.root, states, memory);
     values.resize(spec.root.calls.size() * render_quantum);
@@ -266,10 +300,13 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
             inst.shared_values.resize(inst.shared_calls.size() * render_quantum);
             bind_buffers(def.program, inst.shared_values, inst.shared_buffers, analysis.uniform);
         }
-        for (uint32_t op = 0; op < def.program.ops.size(); ++op)
+        for (uint32_t op = 0; op < def.program.ops.size(); ++op) {
+            if (def.program.ops[op].kernel == Kernel::sample && def.program.ops[op].value == 0)
+                inst.sample_readers.push_back(op);
             if (def.program.ops[op].kernel == Kernel::envelope || def.program.ops[op].kernel == Kernel::adsr ||
                 def.program.ops[op].kernel == Kernel::curved_adsr || def.program.ops[op].kernel == Kernel::percussion_envelope)
                 inst.envelopes.push_back(op);
+        }
         for (const auto& op : def.program.ops)
             inst.has_tails |= op.kernel == Kernel::string_resonator || op.kernel == Kernel::stiff_string || op.kernel == Kernel::percussion_envelope || op.kernel == Kernel::delay || op.kernel == Kernel::reverb || op.kernel == Kernel::modal_resonator || op.kernel == Kernel::burst;
         inst.voices.resize(def.voices);
@@ -344,6 +381,30 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work) : spec(std::move(inp
     for (size_t i = 0; i < visited.size(); ++i) visit_midi(i, 0);
     validate_sequences(spec.sequences);
     sequences.resize(spec.sequences.size());
+    if (spec.waves.size() > 64) throw std::runtime_error("Wave lane capacity exceeded");
+    std::set<uint64_t> wave_keys;
+    for (const auto& lane : spec.waves) {
+        if (!lane.key || !wave_keys.insert(lane.key).second || lane.patterns.size() > 64 || lane.clips.size() > 256)
+            throw std::runtime_error("Invalid Wave lane");
+        std::set<uint64_t> ids;
+        for (const auto& p : lane.patterns) {
+            if (!p.key || !ids.insert(p.key).second || !std::isfinite(p.length) || p.length <= 0 ||
+                p.length > 1e6 || p.start >= p.end || (p.sample != UINT32_MAX &&
+                (p.sample >= spec.samples.size() || p.end > spec.samples[p.sample].info.frames)))
+                throw std::runtime_error("Invalid Wave source");
+        }
+        double end = 0;
+        for (const auto& clip : lane.clips) {
+            const auto pattern = std::find_if(lane.patterns.begin(), lane.patterns.end(),
+                                              [&](const auto& p) { return p.key == clip.pattern; });
+            if (pattern == lane.patterns.end() || !std::isfinite(clip.beat) || clip.beat < end - 1e-10 ||
+                !std::isfinite(clip.length) || clip.length <= 0 || clip.beat + clip.length > 1e6 ||
+                !std::isfinite(clip.offset) || clip.offset < 0 || clip.offset >= pattern->length || clip.transpose)
+                throw std::runtime_error("Invalid Wave placement");
+            end = clip.beat + clip.length;
+        }
+    }
+    waves.resize(spec.waves.size());
     if (spec.automation.size() > 128)
         throw std::runtime_error("Automation lane capacity exceeded");
     std::set<uint64_t> bound;
@@ -475,6 +536,8 @@ void Renderer::submit_sequences(std::unique_ptr<SequenceUpdate> update) {
     delete pending_sequences_.exchange(update.release(), std::memory_order_acq_rel);
 }
 void Renderer::submit(std::unique_ptr<PreparedPlan> plan) {
+    for (const auto& sample : plan->spec.samples)
+        if (!sample.pcm) throw std::runtime_error("Unresolved sample");
     monitor_->prepare(plan->spec);
     collect();
     delete pending_.exchange(plan.release(), std::memory_order_acq_rel);
@@ -491,6 +554,10 @@ bool Renderer::enqueue(const Event& event) noexcept {
 void Renderer::all_notes_off(uint64_t source, uint64_t origin) noexcept {
     if (!active_)
         return;
+    if (!source)
+        for (auto op : active_->spec.root.calls)
+            if (active_->spec.root.ops[op].kernel == Kernel::sample)
+                active_->states[op].current = 0;
     // Include processor outputs so disconnected sources cannot leave sustained
     // voices or device controllers alive downstream of a chord/arp chain.
     std::array<uint64_t, 129> affected{};
@@ -713,6 +780,14 @@ void Renderer::activate() noexcept {
             if (found != next->spec.automation.end())
                 next->automation[size_t(found - next->spec.automation.begin())].player =
                     migrate_player(source.key, active_->automation[old].player, found->patterns);
+        }
+        for (size_t old = 0; old < active_->waves.size(); ++old) {
+            const auto& source = active_->spec.waves[old];
+            const auto found = std::find_if(next->spec.waves.begin(), next->spec.waves.end(),
+                                            [&](const auto& lane) { return lane.key == source.key; });
+            if (found != next->spec.waves.end())
+                next->waves[size_t(found - next->spec.waves.begin())] =
+                    migrate_player(source.key, active_->waves[old], found->patterns);
         }
         if (same_routes) {
             // Copy downstream state after releasing any changed sequence notes.
@@ -985,18 +1060,23 @@ void Renderer::dispatch(const Event& e) noexcept {
         playing_ = true;
         break;
     case EventKind::stop:
-        reset_players(false, true);
-        playing_ = false;
+    case EventKind::seek: {
+        const bool stop = e.kind == EventKind::stop;
+        reset_players(false, stop);
+        if (stop) playing_ = false;
+        else {
+            beat_ = std::max(0.0f, e.value);
+            beat_error_ = 0;
+        }
         all_notes_off();
-        scheduled_count_ = 0;
+        // Discard the old timeline, preserving commands submitted after the
+        // transport change (e.g. seek and play in the same audio callback).
+        auto end = std::remove_if(scheduled_.begin(), scheduled_.begin() + scheduled_count_,
+                                  [&](const Event& pending) { return pending.order < e.order; });
+        scheduled_count_ = uint32_t(end - scheduled_.begin());
+        std::make_heap(scheduled_.begin(), end, later);
         break;
-    case EventKind::seek:
-        reset_players();
-        beat_ = std::max(0.0f, e.value);
-        beat_error_ = 0;
-        all_notes_off();
-        scheduled_count_ = 0;
-        break;
+    }
     case EventKind::clip:
         if (active_) {
             auto stage = [&](ClipPlayer& p) {
@@ -1013,6 +1093,8 @@ void Renderer::dispatch(const Event& e) noexcept {
             for (size_t i = 0; i < active_->spec.automation.size(); ++i)
                 if (active_->spec.automation[i].key == e.source)
                     stage(active_->automation[i].player);
+            for (size_t i = 0; i < active_->waves.size(); ++i)
+                if (active_->spec.waves[i].key == e.source) stage(active_->waves[i]);
         }
         break;
     case EventKind::clip_commit:
@@ -1034,6 +1116,8 @@ void Renderer::dispatch(const Event& e) noexcept {
                 admit(active_->spec.sequences[i].source, active_->sequences[i].player);
             for (size_t i = 0; i < active_->spec.automation.size(); ++i)
                 admit(active_->spec.automation[i].key, active_->automation[i].player);
+            for (size_t i = 0; i < active_->waves.size(); ++i)
+                admit(active_->spec.waves[i].key, active_->waves[i]);
             playing_ = true;
         }
         break;
@@ -1193,6 +1277,9 @@ void Renderer::run_program(const Program& p, std::span<const uint32_t> calls, st
             }
         };
         switch (op.kernel) {
+        case Kernel::wave:
+            if (op.value == 0) render_wave(op.arg, out, buffers[i + 1], frames);
+            break;
         case Kernel::native_plugin: {
             auto& runtime = active_->native_plugins[op.arg];
             const auto& plugin = active_->spec.native_plugins[op.arg];
@@ -1227,7 +1314,7 @@ void Renderer::run_instrument(uint32_t index, const float* const* inputs, uint32
                 nullptr, inputs, input_channels, offset, frames, external.data());
     for (auto& voice : inst.voices)
         if (voice.active) {
-            if (!voice.gate && inst.envelopes.empty() && !inst.has_tails) {
+            if (!voice.gate && inst.envelopes.empty() && inst.sample_readers.empty() && !inst.has_tails) {
                 voice.active = false;
                 continue;
             }
@@ -1250,7 +1337,11 @@ void Renderer::run_instrument(uint32_t index, const float* const* inputs, uint32
                     level = std::max(level, std::abs(voice.states[env].current));
                 if (inst.has_tails)
                     level = std::max(level, voice.released_frames < active_->spec.sample_rate * 2 ? 1.0f : voice.tail_level);
-                if (level < 1e-6f || voice.released_frames > active_->spec.sample_rate * (inst.has_tails ? 60 : 10))
+                // A one-shot can contain silence and outlast the envelope timeout.
+                const bool reading = std::any_of(inst.sample_readers.begin(), inst.sample_readers.end(),
+                    [&](auto op) { return voice.states[op].current > 0; });
+                if (!reading && (level < 1e-6f ||
+                    voice.released_frames > active_->spec.sample_rate * (inst.has_tails ? 60 : 10)))
                     voice.active = false;
             }
         }

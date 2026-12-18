@@ -12,6 +12,9 @@ import { ServerEngineTransport } from '../core/serverEngine';
 import { guessWsUrl, type InitialDocument } from '../core/config';
 import type { Transport, ConnectionStatus } from '../core/transport';
 import { DocumentModel } from './model';
+import { assignSample, SampleSession, type SampleTarget, type SampleFile } from './samples';
+import type { ServerSamples } from './sampleCatalog';
+import { waveImport, waveTempo, type WaveTarget, type WaveSelection } from './waves';
 import {
   type EngineDocument,
   type NodeTypeDescriptor,
@@ -29,7 +32,7 @@ import { groupPath, survivingGroup } from './navigation';
 import { documentOperations, EditHistory } from './history';
 import { RecoveryConflict, RecoverySlot, type RecoveryDraft } from './recovery';
 import { editPortOperations, exposeOperations, ungroupOperations, moveOperations } from './groupEditing';
-import { insertPresetOnConnectionOperations, replacePresetOperations, starterInstrument } from './presets';
+import { insertPresetOnConnectionOperations, replacePresetOperations, samplerInstrument, starterInstrument } from './presets';
 import { connectionError, insertOnConnectionOperations, nodeCreation } from './connections';
 import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
@@ -125,6 +128,7 @@ interface EditorState {
   recoveryConflict: boolean;
   audioPeak: number | null;
   addStarterInstrument(): Promise<void>;
+  wrapSampler(id: string, pitched: boolean): Promise<string | null>;
   sendNote(nodeId: string, note: number, on: boolean, incarnation?: string): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
@@ -151,6 +155,15 @@ interface EditorState {
 
   // edits — each sends a transaction and waits for the engine's canonical state
   createNode(type: string, position: [number, number], parent?: string, portKind?: 'signal' | 'midi', edgeId?: string): Promise<void>;
+  samples: Map<string, SampleFile>;
+  importingSample: boolean;
+  serverSamples: ServerSamples | null;
+  samplerDialog: string | null;
+  waveDialog: { nodeId: string; patternId: string } | null;
+  importWave(file: File | null, target: WaveTarget): Promise<WaveSelection | null>;
+  stopAudition: (() => void) | null;
+  openSampler(id: string | null): void;
+  importSample(file: File, target: SampleTarget): Promise<void>;
   deleteNode(id: string): Promise<void>;
   deleteSelection(ids: string[], edgeIds?: string[]): Promise<void>;
   groupSelection(ids: string[]): Promise<void>;
@@ -214,6 +227,7 @@ export function hasPendingRecording(state: EditorState) {
 
 export const useEditor = create<EditorState>((set, get) => {
   let transport: Transport | null = null;
+  let samples: SampleSession;
   let client: SqrctlClient | null = null;
   const model = new DocumentModel();
   let statusTimer: ReturnType<typeof setInterval> | null = null;
@@ -373,9 +387,13 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!get().document || BigInt(snapshot.revision) >= BigInt(get().document!.revision)) { model.set(snapshot); publishDocument(); }
     }
   };
-  const sendTransaction = (build: Operation[] | (() => Operation[]), label = 'Edit patch', editGesture?: number, importing = false): Promise<boolean> => enqueue(async (targetClient) => {
+  const sendTransaction = (build: Operation[] | (() => Operation[] | Promise<Operation[]>), label = 'Edit patch', editGesture?: number, importing = false): Promise<boolean> => enqueue(async (targetClient) => {
       const before = get().document!;
-      const operations = typeof build === 'function' ? build() : build;
+      const prepared = typeof build === 'function' ? build() : build;
+      const operations = Array.isArray(prepared) ? prepared : await prepared;
+      const inputs = operations.flatMap(op => op.op === 'node.create' && (op.type === 'sample' || op.type === 'sequencer.wave') && op.data
+        ? [{ type: op.type, data: op.data }] : []);
+      if (inputs.length) await samples.restore(inputs, before.nodes);
       if (!operations.length) return;
       if (operations.length > 512) throw new Error('This edit exceeds the engine limit of 512 operations. Select fewer nodes.');
       // Share a legacy canvas's initial layout with late joiners on its first
@@ -403,6 +421,7 @@ export const useEditor = create<EditorState>((set, get) => {
     const expected = direction === 'undo' ? entry.after : entry.before;
     if (history.key(current) !== history.key(expected)) { clearHistory(); throw new Error('The patch changed in another editor. History has been cleared.'); }
     const destination = direction === 'undo' ? entry.before : entry.after;
+    await samples.restore(destination.nodes, current.nodes);
     const operations = documentOperations(current, destination);
     if (operations.length > 512) throw new Error('This history entry exceeds the engine transaction limit.');
     if (operations.length) {
@@ -668,10 +687,14 @@ export const useEditor = create<EditorState>((set, get) => {
     sequenceEdit(operations, label) { return sendTransaction(operations, label); },
     openPattern(id, patternId) {
       const node = get().document?.nodes.find(n => n.id === id);
-      if (!node || !['automation', 'sequencer'].includes(node.type)) return;
+      if (!node || !['automation', 'sequencer', 'sequencer.wave'].includes(node.type)) return;
       get().select(id);
       if (node.type === 'sequencer') get().selectMidiTarget(id);
       const bank = bankFor(node);
+      if (node.type === 'sequencer.wave' && bank.patterns.length) {
+        set({ waveDialog: { nodeId: id, patternId: patternId ?? bank.patterns[0].id } });
+        return;
+      }
       if (!bank.patterns.length) { set({ workspace: 'live', patternNode: null, patternId: null }); return; }
       set({ patternNode: id, patternId: patternId ?? (Array.isArray(node.data.patterns) ? bank.patterns[0].id : null) });
     },
@@ -770,6 +793,15 @@ export const useEditor = create<EditorState>((set, get) => {
     canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', dirty: false,
     recoveryDraft: null, autosavedAt: null, recoveryError: null, recoveryConflict: false,
     audioPeak: null,
+    async wrapSampler(id, pitched) {
+      let keys = '';
+      const ok = await sendTransaction(() => {
+        const starter = samplerInstrument(get().document!, get().types, id, pitched);
+        keys = starter.keys;
+        return starter.ops;
+      }, 'Make sampler instrument');
+      return ok ? keys : null;
+    },
     async addStarterInstrument() {
       let instrumentId = '';
       if (await sendTransaction(() => { const result = starterInstrument(get().document!, get().types); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
@@ -862,6 +894,9 @@ export const useEditor = create<EditorState>((set, get) => {
       }
 
       transport = kind === 'local' ? new LocalEngineTransport(opts.audioContext) : ServerEngineTransport.websocket(endpoint, opts.audioContext);
+      set({ samples: new Map(), importingSample: false, samplerDialog: null, waveDialog: null, serverSamples: null });
+      const session = new SampleSession(transport, files => { if (samples === session) set({ samples: files }); });
+      samples = session;
       const thisTransport = transport;
       transport.onStatus((s) => { if (transport === thisTransport) { if (s === 'closed' || s === 'error') midi?.close(); set({ connectionStatus: s, ...(s !== 'connected' ? { connected: false } : {}) }); } });
       transport.onEvent((event) => { if (transport === thisTransport) applyEvent(event); });
@@ -870,7 +905,10 @@ export const useEditor = create<EditorState>((set, get) => {
 
       try {
         await client.connect();
-        const capabilities = await client.hello() as { presetFormats?: number[]; library?: { id: string; name: string }; midi?: { native: boolean; reason?: string }; plugins?: { vst3Editor?: boolean }; osc?: { output?: boolean } };
+        const capabilities = await client.hello() as { sampleLibrary?: boolean; presetFormats?: number[]; library?: { id: string; name: string }; midi?: { native: boolean; reason?: string }; plugins?: { vst3Editor?: boolean }; osc?: { output?: boolean } };
+        const host = client;
+        if (kind === 'ws' && capabilities.sampleLibrary)
+          set({ serverSamples: <T>(params: Record<string, unknown>) => host.request<T>('library.samples', params) });
         set({ nativeOscOutputAvailable: !!capabilities.osc?.output });
         set({ nativeVst3EditorAvailable: !!capabilities.plugins?.vst3Editor });
         set({ nativeMidiAvailable: !!capabilities.midi?.native, nativeMidiReason: capabilities.midi?.reason ?? 'Native MIDI is not available on this engine.' });
@@ -891,6 +929,7 @@ export const useEditor = create<EditorState>((set, get) => {
         const draft = kind === 'local' ? get().recoveryDraft : null;
         if (draft) {
           try {
+            await samples.restore(draft.document.nodes);
             await client.loadDocument(draft.document);
             set({ recoveryDraft: null, autosavedAt: draft.savedAt });
           } catch (error) {
@@ -899,7 +938,9 @@ export const useEditor = create<EditorState>((set, get) => {
         } else if (kind === 'local' && !recoveryReadFailed && opts.document) {
           const response = await fetch(opts.document.url, { cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(15000) });
           if (!response.ok) throw new Error('This project could not be loaded. Your local project has been kept.');
-          await client.loadDocument(await response.json());
+          const project = await response.json();
+          await samples.restore(project.nodes);
+          await client.loadDocument(project);
         }
         // Subscribe to the whole document; the engine sends a snapshot first.
         await client.subscribe({ kind: 'document', id: 'root' }, { recursive: true });
@@ -911,6 +952,7 @@ export const useEditor = create<EditorState>((set, get) => {
         } catch {
           /* subscription snapshot will populate the document */
         }
+        if (kind === 'ws') await samples.restore(get().document?.nodes ?? []).catch(reportError);
         // Keep the transport display current, including playback from other clients.
         statusTimer = setInterval(() => void get().refreshStatus(), 100);
         await get().refreshStatus();
@@ -944,6 +986,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     async disconnect() {
+      get().stopAudition?.();
       get().flushRecovery();
       midi?.close(); midi = undefined;
       if (statusTimer) clearInterval(statusTimer);
@@ -973,6 +1016,48 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
+    samples: new Map(), importingSample: false, samplerDialog: null, stopAudition: null, serverSamples: null,
+    waveDialog: null,
+    async importWave(file, target) {
+      const session = samples;
+      let selection: WaveSelection | null = null;
+      const ok = await sendTransaction(async () => {
+        const doc = get().document!;
+        set({ importingSample: true });
+        try {
+          const tempo = waveTempo(doc, get().engineStatus?.tempo);
+          const source = file ? { info: await session.import(file, doc.nodes), name: file.name, tempo } : undefined;
+          const result = waveImport(doc, get().types, target, source);
+          selection = result.selection;
+          return result.operations;
+        } finally { if (session === samples) set({ importingSample: false }); }
+      }, file ? 'Import Wave pattern' : 'Add Wave lane');
+      return ok ? selection : null;
+    },
+    openSampler(id) {
+      if (id) get().select(id);
+      set({ samplerDialog: id });
+    },
+    async importSample(file, target) {
+      const selection = selectionVersion;
+      const id = 'id' in target ? target.id : freshId();
+      const session = samples;
+      const ok = await sendTransaction(async () => {
+        const doc = get().document!;
+        const previous = doc.nodes.find(n => n.id === id);
+        if ('id' in target && previous?.type !== 'sample') throw new Error('Sampler no longer exists.');
+        set({ importingSample: true });
+        try {
+          const info = await session.import(file, doc.nodes);
+          const data = assignSample(previous?.data ?? {}, info);
+          if ('id' in target) return [{ op: 'node.data', id, data }];
+          const creation = nodeCreation(doc, id, 'sample', target.position, target.parent);
+          return [{ ...creation, data }];
+        } finally { if (session === samples) set({ importingSample: false }); }
+      }, 'id' in target ? 'Load WAV into sampler' : 'Add sampler');
+      if (ok && selectionVersion === selection && get().document?.nodes.some(n => n.id === id && n.parent === get().currentGroup))
+        get().select(id);
+    },
     async createNode(type, position, parent = get().currentGroup, portKind = 'signal', edgeId) {
       const id = freshId();
       const selection = selectionVersion;
@@ -1193,7 +1278,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const selected = get().document?.nodes.find(n => n.id === unique.at(-1));
       if (selected && ['sequencer', 'midi.input'].includes(selected.type)) get().selectMidiTarget(selected.id);
       selectionVersion++;
-      set({ selectedIds: unique, selected: unique.at(-1) ?? null });
+      set({ selectedIds: unique, selected: unique.at(-1) ?? null, samplerDialog: null });
     },
 
     navigateToGroup(id) {
@@ -1206,6 +1291,7 @@ export const useEditor = create<EditorState>((set, get) => {
       try { if (client && get().connected) { await transport?.audio?.start({ audible: get().audible }); await client.transport_('play'); set({ playing: true }); await get().refreshStatus(); } } catch (error) { reportError(error); }
     },
     async stop() {
+      get().stopAudition?.();
       if (get().sequenceBusy) return;
       set({ sequenceBusy: true });
       try {
@@ -1220,6 +1306,7 @@ export const useEditor = create<EditorState>((set, get) => {
       finally { set({ sequenceBusy: false }); }
     },
     async panic() {
+      get().stopAudition?.();
       try { if (client) await client.transport_('panic'); } catch (error) { reportError(error); }
     },
     async seek(beat) {
@@ -1234,6 +1321,7 @@ export const useEditor = create<EditorState>((set, get) => {
       await sendTransaction([{ op: 'parameter.set', nodeId: 'master', portId: 'bpm', values: [bpm] }]);
     },
     async setAudible(value) {
+      if (!value) get().stopAudition?.();
       try {
         const target = transport;
         if (!target?.audio || !get().connected) return;
@@ -1254,6 +1342,7 @@ export const useEditor = create<EditorState>((set, get) => {
         return enqueue(async (target) => {
           replacingDocument = true;
           try {
+            await samples.restore(doc.nodes, get().document?.nodes);
             const result = await target.loadDocument(doc) as { revision: string };
             await synchronize(target, result.revision);
           } finally { replacingDocument = false; }

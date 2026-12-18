@@ -42,6 +42,29 @@ master BPM are shared; playback, seek, panic, MIDI performance and meters are
 local to each browser. With `--live`, the native server handles playback.
 Browser audio requires localhost or HTTPS, and starts from a user gesture.
 
+The [sampler editor](../../docs/samples.md) can import WAVs on loopback.
+The WebSocket handshake determines the `hello.sampleUpload` capability using
+the peer, Host and Origin checks also used by MCP. The editor sends
+`sample.upload` with a byte `offset`, lowercase `hex` and boolean `final`.
+One session can upload at a time, in chunks of up to 128 KiB before encoding.
+The server discards unfinished transfers on disconnect or after 30 seconds
+of inactivity. The final response contains the verified sample descriptor.
+Imports remain in memory for the server process. The shared document carries
+the ID, so browser followers need their own copy of the WAV.
+
+Pass `--sample-root "D:\Samples"` once per directory to enable **Samples →
+Scan server** in the [sample library](../../docs/samples.md#sample-library).
+The server advertises `hello.sampleLibrary` only with configured roots and
+the same loopback checks as uploads. The `library.samples` request accepts
+`scan`, `cancel`, `list` and `read` actions. Scanning recursively indexes
+WAVs on a background thread, skips symlinks and reuses unchanged entries.
+The process keeps a shared in-memory index. Poll `list` until `scanning` is
+false, then page through results by item `offset` (up to 64 per response).
+For `read`, supply the returned `generation`, `index`, `id` and a byte
+`offset`. The server returns up to 128 KiB as hex and rejects stale entries.
+Clients cannot supply filesystem paths. Browsing does not register samples
+with the renderer.
+
 Add `--osc-port 9000` for [OSC UDP control](../../docs/osc.md) of parameters,
 tempo and native transport. The OSC listener defaults to localhost independently
 of HTTP `--bind`; `--osc-bind 0.0.0.0` explicitly permits trusted LAN controllers.

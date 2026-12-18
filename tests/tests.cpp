@@ -169,9 +169,11 @@ void test(const char* name, const std::function<void()>& run) {
 #include "mixer_cases.hpp"
 #include "midi_processor_cases.hpp"
 #include "osc_output_cases.hpp"
+#include "sample_cases.hpp"
 // clang-format on
 int main() {
     try {
+        sample_tests();
         midi_processor_tests();
         osc_output_tests();
         sequencing_tests();

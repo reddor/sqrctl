@@ -39,12 +39,14 @@ def frame(data, opcode=1, fin=True, masked=True):
 
 
 class Client:
-    def __init__(self, port, initial=None):
+    def __init__(self, port, initial=None, origin=None):
         self.socket = socket.create_connection(("127.0.0.1", port), timeout=5)
         self.buffer = b""
         self.events = []
         key = base64.b64encode(os.urandom(16)).decode()
+        origin_header = f"Origin: {origin}\r\n" if origin else ""
         handshake = (f"GET /sqrctl HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                     f"{origin_header}"
                      f"Upgrade: websocket\r\nConnection: Upgrade\r\n"
                      f"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {key}\r\n\r\n").encode()
         self.socket.sendall(handshake + (frame(json.dumps(initial)) if initial else b""))
@@ -111,7 +113,10 @@ def run(executable):
             symlinks = True
         except OSError:
             pass  # Windows may require Developer Mode for symlink creation.
-        process = subprocess.Popen([executable, "--port", "0", "--webroot", str(www), "--run-seconds", "12"],
+        pack = root / "Drums" / "Kicks"
+        pack.mkdir(parents=True)
+        process = subprocess.Popen([executable, "--port", "0", "--webroot", str(www), "--sample-root",
+                                    str(pack.parent), "--run-seconds", "12"],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         clients = []
         try:
@@ -161,6 +166,54 @@ def run(executable):
             assert first.response(unavailable["requestId"])["error"]["code"] == "unavailable"
             second = Client(port)
             clients.append(second)
+            assert hello["result"]["sampleUpload"] is True
+            foreign = Client(port, origin="https://example.invalid")
+            clients.append(foreign)
+            assert foreign.call("hello")["sampleUpload"] is False
+            wav = struct.pack("<4sI8sIHHIIHH4sIh", b"RIFF", 38, b"WAVEfmt ", 16,
+                              1, 1, 48000, 96000, 2, 16, b"data", 2, 16384)
+            assert hello["result"]["sampleLibrary"] and not foreign.call("hello")["sampleLibrary"]
+            foreign.call("library.samples", {"action": "scan"}, ok=False)
+            (root / "outside.wav").write_bytes(wav)
+            if symlinks:
+                (pack / "link.wav").symlink_to(root / "outside.wav")
+            hit = pack / "Big Kick.WAV"
+            hit.write_bytes(wav)
+            (pack / "bad.wav").write_bytes(b"bad")
+
+            def scan_samples():
+                first.call("library.samples", {"action": "scan"})
+                for _ in range(50):
+                    page = first.call("library.samples", {"action": "list"})
+                    if not page["scanning"]:
+                        assert page["total"] == 1 and page["skipped"] == 1
+                        return page["items"][0]
+                    time.sleep(.01)
+                raise AssertionError("Scan timed out")
+
+            found = scan_samples()
+            assert found["path"] == "Drums/Kicks/Big Kick.WAV" and found["frames"] == 1
+            read = {**found, "action": "read", "offset": 0}
+            assert first.call("library.samples", read)["hex"] == wav.hex()
+            first.call("library.samples", {**read, "index": 200}, ok=False)
+            foreign.call("library.samples", read, ok=False)
+            hit.rename(pack / "renamed.wav")
+            first.call("library.samples", read, ok=False)
+            assert scan_samples()["id"] == found["id"]
+            first.call("library.samples", read, ok=False)
+            begin = {"offset": 0, "hex": wav[:32].hex(), "final": False}
+            finish = {"offset": 32, "hex": wav[32:].hex(), "final": True}
+            foreign.call("sample.upload", begin, ok=False)
+            first.call("sample.upload", {**begin, "offset": 0.1}, ok=False)
+            first.call("sample.upload", {**begin, "hex": "gg"}, ok=False)
+            assert first.call("sample.upload", begin) == {"received": 32}
+            second.call("sample.upload", finish, ok=False)
+            second.call("sample.upload", begin, ok=False)
+            sound = first.call("sample.upload", finish)
+            assert sound["id"] == found["id"]
+            assert set(sound) == {"id", "frames", "channels", "rate", "bytes"}
+            assert sound["frames"] == 1 and sound["bytes"] == 4 and sound["id"].startswith("sha256:")
+            first.call("sample.upload", finish, ok=False)
             second.call("subscribe", {"target": {"kind": "document", "id": "root"}, "recursive": True})
             # Coalesced messages must both be dispatched, including identical
             # request IDs on independent sessions.

@@ -14,7 +14,8 @@ export function initialNodeData(type: string, doc: EngineDocument, parent: strin
   if (type === 'mixer.channel') return { target: 'mixer-sum' };
   if (type === 'mixer.sendto') return {};
   if (type === 'channel.map') return { channels: [0] };
-  if (type === 'sequencer' || type === 'automation') return initialBank(type);
+  if (type === 'sequencer.wave' && inInstrument(doc, parent)) throw new Error('Add Wave lanes outside instruments.');
+  if (type === 'sequencer' || type === 'automation' || type === 'sequencer.wave') return initialBank(type);
   if (type === 'group.input' || type === 'group.output') {
     if (parent === 'root') throw new Error('Open a group or instrument before adding a group port.');
     const prefix = `${portKind === 'midi' ? 'midi-' : ''}${type === 'group.input' ? 'input' : 'output'}`;

@@ -3,6 +3,7 @@ import { connectionError, nodeCreation, planConnectionInsertion } from './connec
 import { defaultAddPosition } from './graph';
 import { layoutDocument } from './layout';
 import { mixerTarget } from './mixer';
+import { isSequencingNode } from './sequencing';
 import { descriptorFor, isGroupType, supportsPorts } from './ports';
 import { presetCreation, presetDescriptor, replacePresetOperations } from './presets';
 import type { EngineDocument, EngineEdge, EngineNode, NodeTypeDescriptor, Operation, PortDescriptor } from './types';
@@ -109,7 +110,7 @@ export function canMove(steps: ChainStep[], from: number, to: number) {
 function containsRouting(doc: EngineDocument, node: EngineNode) {
   if (!isGroupType(node.type)) return false;
   const inside = selectionClosure(doc, [node.id]);
-  return doc.nodes.some(n => inside.has(n.id) && (n.type.startsWith('mixer.') || n.type === 'sequencer' || n.type === 'automation'));
+  return doc.nodes.some(n => inside.has(n.id) && (n.type.startsWith('mixer.') || isSequencingNode(n)));
 }
 
 // Only the contiguous, private part of a secondary path belongs to this edit.

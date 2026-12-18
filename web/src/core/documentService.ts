@@ -9,7 +9,7 @@ export async function createHostedDocument(endpoint: string, document: EngineDoc
   const url = webUrl(endpoint);
   if (!url) throw new Error('The document service URL is invalid.');
   // Engine sample assets are out-of-band and have no portable export API yet.
-  if (document.nodes.some(node => node.type === 'sample'))
+  if (document.nodes.some(node => node.type === 'sample' || node.type === 'sequencer.wave'))
     throw new Error('Projects with sample nodes cannot be shared or saved to the cloud yet. Sample assets are not included in project files.');
   const response = await fetch(url, {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',

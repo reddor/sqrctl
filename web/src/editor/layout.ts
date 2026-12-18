@@ -22,6 +22,7 @@ export function cardHeight(doc: EngineDocument, n: EngineNode, types: Map<string
   let height = NODE_HEADER_HEIGHT + 2 + portRowHeights(n, desc?.inputs ?? [], desc?.outputs ?? [], connected).reduce((sum, h) => sum + h, 0);
   if (n.type === 'midi.input' || n.type === 'midi.output' || n.type === 'osc.output') height += 32;
   if (n.type === 'midi.input') height += 164;
+  if (n.type === 'sample' || n.type === 'sequencer.wave') height += 38;
   if (n.type === 'mixer.channel' || n.type === 'mixer.sendto') height += 28;
   if (isPattern(n.type)) height += 144;
   if (isGroupType(n.type)) height += 30;

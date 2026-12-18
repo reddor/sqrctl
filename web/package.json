@@ -23,6 +23,7 @@
     "test:controllers": "node scripts/controller-browser-test.cjs",
     "test:midi-nodes": "node scripts/midi-nodes-browser-test.cjs",
     "test:audio": "node scripts/audio-browser-test.cjs",
+    "test:sampler": "node scripts/sampler-browser-test.cjs",
     "test:signals": "node scripts/signals-browser-test.cjs",
     "test:monitor": "node scripts/monitor-browser-test.cjs",
     "test:insertion": "node scripts/connection-insertion-browser-test.cjs",

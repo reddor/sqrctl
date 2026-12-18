@@ -25,7 +25,7 @@ struct Descriptor {
 };
 const std::map<std::string, Descriptor>& registry();
 inline uint32_t node_type_version(const std::string& type) {
-    return type == "sequencer" || type == "automation" ? 2 : 1;
+    return type == "sequencer" || type == "automation" || type == "sample" ? 2 : 1;
 }
 struct Node {
     std::string id, type, parent;
@@ -39,6 +39,7 @@ struct Edge {
     std::string id, from, output, to, input;
 };
 Sequence compile_sequence(const Node&);
+WaveLane compile_wave_bank(const Node&);
 struct Document {
     std::map<std::string, Node> nodes;
     std::map<std::string, Edge> edges;
@@ -48,6 +49,7 @@ struct Document {
     Document();
     Json json() const;
     static Document from_json(const Json&);
+    std::set<std::string> sample_dependencies() const;
     std::vector<Port> inputs(const Node&) const;
     std::vector<Port> outputs(const Node&) const;
     bool descendant(const std::string& id, const std::string& ancestor) const;
@@ -55,7 +57,6 @@ struct Document {
     std::vector<float> values(const Node&, const Port&) const;
     Json apply(const Json& operations, const std::string& session);
 };
-using Assets = std::map<std::string, std::vector<float>>;
 uint64_t osc_output_key(const Node&);
 class OscOutputHost {
   public:
@@ -66,7 +67,8 @@ class OscOutputHost {
 // Native C++ host adapter for an engine created with sqr_create().
 void attach_osc_output(void* handle, std::unique_ptr<OscOutputHost> host);
 Automation compile_automation(const Node&);
-PlanSpec compile(const Document&, float sample_rate = 48000, bool optimize = true, const Assets& assets = {});
+PlanSpec compile(const Document&, float sample_rate = 48000, bool optimize = true, const Assets& assets = {},
+                 bool allow_missing_samples = false);
 Json describe_plan(const PlanSpec&, bool share_work = true);
 Json monitor_read(Renderer*, const Json&, const std::string& session);
 uint64_t parameter_key(const Node&, std::string_view port, uint32_t channel);
@@ -135,6 +137,7 @@ class Engine {
     void publish();
     Json projection(const Subscription&) const;
     void prepare();
+    void retry_assets();
     void prepare_plugins(PlanSpec&, const Document&);
     void runtime_event(Event);
 
@@ -146,6 +149,9 @@ class Engine {
     bool poll(const std::string& session, Json&);
     void disconnect(const std::string& session);
     void service();
+    // Control thread only. External renderers receive descriptors in the plan.
+    void register_sample(Sample sample);
+    bool release_sample(const std::string& id);
     void attach_osc_output(std::unique_ptr<OscOutputHost> host); // Before audio starts.
     // Host-only return path for a renderer on another thread/process (e.g. WASM).
     void midi_output(uint64_t source, uint64_t frame, uint32_t data);

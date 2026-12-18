@@ -7,6 +7,17 @@
 namespace sqrctl {
 namespace {
 using Signal = std::vector<uint32_t>;
+uint32_t reference_sample(PlanSpec& plan, const Sample& sample) {
+    auto found = std::find_if(plan.samples.begin(), plan.samples.end(), [&](const Sample& s) {
+        return sample.info.id.empty() ? s.pcm == sample.pcm : s.info.id == sample.info.id;
+    });
+    const auto index = uint32_t(found - plan.samples.begin());
+    if (found == plan.samples.end()) {
+        if (index >= max_samples) throw Error("capacity", "Too many distinct samples");
+        plan.samples.push_back(sample);
+    }
+    return index;
+}
 // Lower patch-wide mixer destinations locally. These edges never enter the document.
 Document mixer_graph(const Document& source) {
     Document d = source;
@@ -175,7 +186,9 @@ class Builder {
                 op.kernel = n.data.value("immutable", false) ? Kernel::constant : Kernel::parameter;
                 op.value = values[c];
                 op.key = parameter_key(n, port, c);
-                if (n.type == "osc.output") op.arg = 1;
+                // Gate needs a real falling edge. Zero pitch selects the root,
+                // which a smoothed parameter would only approach asymptotically.
+                if (n.type == "osc.output" || (n.type == "sample" && port != "rate")) op.arg = 1;
                 result.push_back(emit(op));
             }
         } else {
@@ -328,6 +341,18 @@ class Builder {
             op.kernel = Kernel::parameter;
             op.key = parameter_key(n, "output", 0);
             result.push_back(emit(op));
+        } else if (n.type == "sequencer.wave") {
+            const auto key = stable_key(n.id + ":" + std::to_string(n.incarnation));
+            const auto lane = std::find_if(plan.waves.begin(), plan.waves.end(),
+                                           [&](const auto& wave) { return wave.key == key; });
+            for (uint32_t c = 0; c < 2; ++c) {
+                Op op;
+                op.kernel = Kernel::wave;
+                op.arg = uint32_t(lane - plan.waves.begin());
+                op.key = parameter_key(n, "wave", c);
+                op.value = float(c);
+                result.push_back(emit(op));
+            }
         } else if (n.type == "automation") {
             const auto lane = compile_automation(n);
             for (uint32_t c = 0; c < lane.targets.size(); ++c) {
@@ -404,6 +429,46 @@ class Builder {
             for (size_t i = 1; i < s.size(); ++i)
                 v = add(v, s[i]);
             result = {v};
+        } else if (n.type == "sample" && !n.data.contains("asset")) {
+            Op silence;
+            silence.kernel = Kernel::constant;
+            result = {emit(silence)};
+        } else if (n.type == "sample") {
+            const std::string id = n.data.at("asset");
+            auto it = assets.find(id);
+            if (it == assets.end()) throw Error("missing_asset", "Missing sample asset: " + id);
+            const auto& sample = it->second;
+            const auto index = reference_sample(plan, sample);
+            auto gate = input(n, "gate"), rate = input(n, "rate"), pitch = input(n, "pitch");
+            // Legacy mono samples allowed independent gate/rate channels.
+            if (pitch.size() != 1 || (!sample.info.id.empty() && (gate.size() != 1 || rate.size() != 1)))
+                throw Error("invalid_channel", "Sampler gate, rate and pitch must be mono");
+            SampleRegion region;
+            region.sample = index;
+            region.start = n.data.value("startFrame", 0u);
+            region.end = n.data.value("endFrame", sample.info.frames);
+            region.loop_start = n.data.value("loopStart", region.start);
+            region.loop_end = n.data.value("loopEnd", region.end);
+            const auto mode = n.data.value("mode", std::string("oneShot"));
+            if (mode == "gated") region.mode = SampleMode::gated;
+            if (mode == "loop") region.mode = SampleMode::loop;
+            region.root_hz = 440.f * std::exp2((n.data.value("rootNote", 60.f) - 69) / 12);
+            region.tuning = std::exp2(n.data.value("tuneCents", 0.f) / 1200);
+            region.gain = n.data.value("gain", 1.f);
+            const auto region_index = uint32_t(plan.sample_regions.size());
+            plan.sample_regions.push_back(region);
+            const auto width = std::max({gate.size(), rate.size(), size_t(sample.info.channels)});
+            for (size_t c = 0; c < width; ++c) {
+                Op op;
+                op.kernel = Kernel::sample;
+                op.arg = region_index;
+                op.key = parameter_key(n, "sample/" + id, uint32_t(c));
+                op.in[0] = gate[c % gate.size()];
+                op.in[1] = rate[c % rate.size()];
+                op.in[2] = pitch.front();
+                if (sample.info.channels == 2) op.value = float(c);
+                result.push_back(emit(op));
+            }
         } else if (n.type == "feedback") {
             const uint32_t width = n.data.value("channels", 1u);
             if (!width || width > max_channels)
@@ -529,14 +594,6 @@ class Builder {
                     op.kernel = port == "pitch"  ? Kernel::note_pitch
                                 : port == "gate" ? Kernel::note_gate
                                                  : Kernel::note_velocity;
-                } else if (n.type == "sample") {
-                    const std::string asset = n.data.at("asset");
-                    auto it = assets.find(asset);
-                    if (it == assets.end())
-                        throw Error("missing_asset", "Missing sample asset: " + asset);
-                    op.kernel = Kernel::sample;
-                    op.arg = uint32_t(plan.samples.size());
-                    plan.samples.push_back(it->second);
                 } else
                     throw Error("unsupported_node", "Cannot render node " + n.id + " of type " + n.type);
                 result.push_back(emit(op));
@@ -621,9 +678,16 @@ void trace_midi(const Document& d, const std::string& id, const std::string& por
             trace_midi(d, e.from, e.output, route, path, out);
 }
 } // namespace
-PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& assets) {
+PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& assets, bool allow_missing_samples) {
     source.validate();
-    const auto d = mixer_graph(source);
+    auto d = mixer_graph(source);
+    // A follower may receive the graph before the files. Silence just those
+    // readers until register_sample rebuilds the plan, retaining the shared IDs.
+    if (allow_missing_samples) {
+        for (auto& [id, n] : d.nodes)
+            if (n.type == "sample" && n.data.contains("asset") && !assets.contains(n.data.at("asset").get<std::string>()))
+                n.data.erase("asset");
+    }
     if (!std::isfinite(sr) || sr < 8000 || sr > 192000)
         throw Error("invalid_rate", "Sample rate must be 8000..192000");
     // Reject cycles even in currently inaudible portions of the document.
@@ -646,13 +710,41 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
         path.pop_back();
         done.insert(id);
     };
-    for (const auto& [id, n] : d.nodes)
+    for (const auto& [id, n] : d.nodes) {
+        if (n.type == "sample" && n.data.contains("asset")) {
+            auto it = assets.find(n.data.at("asset").get<std::string>());
+            if (it != assets.end()) {
+                const auto frames = it->second.info.frames;
+                if (n.data.value("endFrame", frames) > frames || n.data.value("loopEnd", frames) > frames ||
+                    n.data.value("loopStart", n.data.value("startFrame", 0u)) >= frames)
+                    throw Error("invalid_asset", "Sample region exceeds the source length");
+            }
+        }
         visit(id);
+    }
     PlanSpec p;
     p.sample_rate = sr;
     const auto& master = d.nodes.at("master");
     p.tempo = d.values(master, Port{"bpm", "signal", {120}})[0];
     p.revision = d.revision;
+    // Include Live-only and unplaced patterns. The renderer never needs to
+    // allocate, decode or consult the asset store at a launch boundary.
+    for (const auto& [id, node] : d.nodes) {
+        if (node.type != "sequencer.wave") continue;
+        auto lane = compile_wave_bank(node);
+        for (size_t i = 0; i < lane.patterns.size(); ++i) {
+            const std::string asset = node.data.at("patterns").at(i).at("asset");
+            auto it = assets.find(asset);
+            if (it == assets.end()) {
+                if (allow_missing_samples) continue;
+                throw Error("missing_asset", "Missing Wave sample: " + asset);
+            }
+            if (lane.patterns[i].end > it->second.info.frames)
+                throw Error("invalid_asset", "Wave region exceeds the source length");
+            lane.patterns[i].sample = reference_sample(p, it->second);
+        }
+        p.waves.push_back(std::move(lane));
+    }
     std::map<std::string, uint32_t> instruments;
     Builder b(d, p, assets, optimize, instruments);
     std::map<std::string, uint32_t> midi_processors;
@@ -780,6 +872,8 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
     return p;
 }
 Json describe_plan(const PlanSpec& p, bool share_work) {
+    uint64_t sample_bytes = 0;
+    for (const auto& sample : p.samples) sample_bytes += sample.info.bytes();
     size_t shared = 0, expanded = 0, calls = 0, shared_calls = 0, coefficients = 0;
     auto count = [&](const Program& program, uint32_t voices, bool instrument) {
         const auto analysis = analyze_program(program, instrument, voices, share_work);
@@ -798,12 +892,15 @@ Json describe_plan(const PlanSpec& p, bool share_work) {
     return {{"revision", std::to_string(p.revision)},
             {"operators", p.root.ops.size()},
             {"channels", p.root.outputs.size()},
+            {"sampleCount", p.samples.size()},
+            {"sampleBytes", sample_bytes},
             {"implicitAdds", p.implicit_adds},
             {"instruments", p.instruments.size()},
             {"nativePlugins", p.native_plugins.size()},
             {"oscOutputs", p.osc_outputs.size()},
             {"midiRoutes", p.routes.size()},
             {"automationLanes", p.automation.size()},
+            {"waveLanes", p.waves.size()},
             {"sharedParameters", shared},
             {"sharedVoiceOperators", shared_calls},
             {"sharedCoefficientSets", coefficients},

@@ -71,7 +71,51 @@ try {
   if (track.frames === 0 || !Number.isFinite(track.peak) || track.peak < .005 || track.peak > 1)
     throw new Error(`Track rendering failed: ${JSON.stringify(track)}`);
   await trackHost.close();
-  window.testResult = { status: 'passed', initial, muted, resumed, automated, manual, track, metadataSuspensions, nodes: snapshot.nodes.length };
+  window.testResult.stage = 'sample import and capacity';
+  const sampler = await SqrctlHost.create();
+  const wav = (bytes, value) => {
+    const header = new DataView(new ArrayBuffer(44));
+    const tag = (offset, text) => [...text].forEach((ch, i) => header.setUint8(offset + i, ch.charCodeAt(0)));
+    tag(0, 'RIFF'); header.setUint32(4, bytes + 36, true); tag(8, 'WAVEfmt ');
+    header.setUint32(16, 16, true); header.setUint16(20, 3, true); header.setUint16(22, 2, true);
+    header.setUint32(24, 48000, true); header.setUint32(28, 384000, true);
+    header.setUint16(32, 8, true); header.setUint16(34, 32, true);
+    tag(36, 'data'); header.setUint32(40, bytes, true);
+    return new Blob([header, new Float32Array(bytes / 4).fill(value)]);
+  };
+  const limit = (await sampler.stats()).sampleBudget;
+  const file = wav(limit, .125);
+  const start = performance.now();
+  const info = await sampler.importSample(file);
+  const importMs = Math.round(performance.now() - start);
+  if ((await sampler.importSample(file)).id !== info.id) throw new Error('Sample identity changed');
+  await sampler.request('transaction', { operations: [
+    { op: 'node.create', id: 'hit', type: 'sample', parameters: {gate: [1]}, data: {asset: info.id} },
+    { op: 'connect', id: 'audio', from: 'hit', output: 'out', to: 'master', input: 'audio' }
+  ] });
+  await sampler.start();
+  await new Promise(resolve => setTimeout(resolve, 120));
+  const before = await sampler.stats();
+  if (before.sampleCount !== 1 || before.sampleBytes !== limit || before.peak !== .125)
+    throw new Error('Wrong resident sample or peak: ' + JSON.stringify(before));
+  if (await sampler.releaseSample(info.id)) throw new Error('Released active sample');
+  for (const bad of [wav(80, .25), new Blob(['not a WAV'])]) {
+    let failed = false;
+    try { await sampler.importSample(bad); } catch { failed = true; }
+    if (!failed) throw new Error('Rejected sample unexpectedly loaded');
+  }
+  await sampler.request('transaction', { operations: [{op: 'node.create', type: 'constant', id: 'edit'}] });
+  await new Promise(resolve => setTimeout(resolve, 80));
+  const after = await sampler.stats();
+  if (after.frames <= before.frames || after.peak !== .125 || after.sampleBytes !== limit || after.droppedEvents)
+    throw new Error('Playback interrupted by rejected sample or graph replacement');
+  await sampler.request('transaction', { operations: [{op: 'node.delete', id: 'hit'}] });
+  if (!await sampler.releaseSample(info.id) || (await sampler.stats()).sampleBytes)
+    throw new Error('Retired sample remained pinned');
+  await sampler.importSample(wav(80, .25));
+  await sampler.close();
+  window.testResult = { status: 'passed', initial, muted, resumed, automated, manual, track, metadataSuspensions,
+    samples: { limit, importMs, before, after }, nodes: snapshot.nodes.length };
 } catch (error) { window.testResult = { status: 'failed', error: String(error), stack: error.stack }; }
 document.querySelector('#result').textContent = JSON.stringify(window.testResult, null, 2);
 </script>

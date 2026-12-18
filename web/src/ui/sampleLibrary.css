@@ -1,0 +1,58 @@
+.workspace-content[data-samples=true] { grid-template-columns:clamp(280px,22vw,350px) minmax(0,1fr); }
+.workspace-content[data-samples=true] > :is(.patch-workspace,.sequencing-workspace) { grid-column:2; grid-row:1; }
+@media (min-width:1081px) {
+  .workspace-content[data-samples=true] .patch-workspace { grid-template-columns:0 minmax(0,1fr) min(26vw,340px); }
+  .workspace-content[data-samples=true] #patch-library { display:none; }
+}
+#sample-library {
+  grid-area:1/1; position:relative; min-width:0; min-height:0; display:flex; flex-direction:column;
+  background:var(--bg-panel); color:var(--text); border-right:1px solid var(--border); font-size:12px;
+}
+#sample-library[hidden], #sample-library [hidden] { display:none; }
+#sample-library header, .sample-filters > div, .library-playback, .sound-tags {
+  display:flex; align-items:center; gap:5px; min-width:0;
+}
+#sample-library header { padding:9px 10px; border-bottom:1px solid var(--border); }
+#sample-library header strong { margin-right:auto; font-size:14px; }
+#sample-library button { padding:5px 7px; font-size:12px; white-space:nowrap; }
+#sample-library button[aria-pressed=true] { color:#ffd27c; border-color:#806443; }
+#sample-library :is(input, select) { min-width:0; font-size:12px; padding:6px; }
+#sample-library select, .library-playback input, .sound-tags input { flex:1; }
+#sample-library input[type=range] { accent-color:#72d9c2; margin:0; padding:0; }
+.sample-filters { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; padding:10px 10px 5px; }
+.sample-count { font-size:11px; color:var(--text-dim); min-height:20px; justify-content:space-between; }
+.sample-count span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sample-count span:first-child { flex:none; }
+.sound-results { min-height:66px; overflow:auto; flex:1; border-block:1px solid var(--border); background:var(--bg); }
+.sound-results:focus-visible { outline:1px solid var(--accent); outline-offset:-1px; }
+.sound-result { position:absolute; inset-inline:0; display:flex; border-bottom:1px solid #ffffff0a; }
+#sample-library .sound-result button { padding:0 10px; background:transparent; border:0; border-radius:0; }
+#sample-library .sound-result button:first-child { flex:1; min-width:0; display:flex; align-items:center; gap:9px; text-align:left; }
+#sample-library .sound-result button[draggable=true] { cursor:grab; }
+#sample-library .sound-result button:last-child { font-size:16px; }
+.sound-result:hover { background:#252e36; }
+.sound-result[data-active=true] { background:#203c3b; box-shadow:inset 3px 0 #72d9c2; }
+.sound-play { color:#72d9c2; font-size:10px; }
+.sound-result button span:last-child { min-width:0; }
+.sound-result b, .sound-result small, .sound-details strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sound-result b { font-weight:500; margin-bottom:3px; }
+#sample-library small, #sample-library footer, .sound-empty p { font-size:11px; line-height:1.4; color:var(--text-dim); }
+.sound-empty { padding:32px 18px; text-align:center; }
+#sample-library footer { padding:11px; }
+.sound-details { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:10px; overflow:auto; }
+.sound-wave { height:68px; position:relative; background:#0f151c; border-radius:4px; overflow:hidden; }
+.sound-wave canvas { width:100%; height:100%; display:block; }
+.sound-wave div { position:absolute; inset-block:0; width:1px; background:white; }
+.sound-drop { position:absolute; inset:6px; border:1px dashed #72d9c2; color:#b5ffe9; background:#172e31ed; display:grid; place-content:center; pointer-events:none; }
+@media (max-width:760px) {
+  .workspace-content[data-samples=true] { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,45%); }
+  .workspace-content[data-samples=true] > :is(.patch-workspace,.sequencing-workspace) { grid-area:1/1; }
+  #sample-library { grid-area:2/1; border-block:1px solid var(--border); overflow:auto; }
+  #sample-library header { padding:4px 8px; }
+  .sample-filters { padding:4px 8px; grid-template-columns:1fr 1fr; gap:4px; }
+  .sample-filters > div:first-child { grid-column:1/-1; }
+  .sample-count { grid-column:1/-1; }
+  .sound-details { gap:3px; padding:4px 8px; max-height:105px; }
+  .sound-wave { height:32px; }
+  #sample-library footer { padding:4px; }
+}

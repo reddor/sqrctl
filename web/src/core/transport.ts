@@ -1,6 +1,7 @@
 import type { Request, Response, Event } from './protocol';
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'closed';
+export interface SampleInfo { id: string; channels: number; frames: number; rate: number; bytes: number }
 
 // Optional browser audio control, including a WebSocket-connected follower. A live remote
 // WebSocket server renders audio on the server side, so this is absent there.
@@ -29,4 +30,7 @@ export interface Transport {
   onStatus(handler: (status: ConnectionStatus) => void): () => void;
   close(): Promise<void>;
   audio?: AudioControl;
+  importSample?(file: Blob): Promise<SampleInfo>;
+  restoreSample?(file: Blob): Promise<SampleInfo | undefined>;
+  releaseSample?(id: string): Promise<boolean>;
 }

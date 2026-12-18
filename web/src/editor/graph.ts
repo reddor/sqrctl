@@ -74,7 +74,7 @@ export function toGraph(
         childCount: isGroup ? doc.nodes.filter((child) => child.parent === n.id).length : 0,
         connectedInputs: connectedIn.get(n.id) ?? new Set(),
         connectedOutputs: connectedOut.get(n.id) ?? new Set(),
-        displayName: n.type.startsWith('mixer.') ? mixerName(doc, n) : n.name ||
+        displayName: n.type.startsWith('mixer.') ? mixerName(doc, n) : n.name || (n.type === 'sample' ? 'Sampler' : '') ||
           (n.type === 'group.input' || n.type === 'group.output' ? String(n.data.port ?? n.type) : n.type),
         ...(n.type === 'mixer.channel' ? { mixerDestination: mixerTarget(n) ? mixerName(doc, doc.nodes.find((p) => p.id === mixerTarget(n)) ?? n) : 'None' } : {}),
         ...(n.type === 'mixer.sendto' ? { mixerDestination: 'Aux sum · graph output' } : {}),

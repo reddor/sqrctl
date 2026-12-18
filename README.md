@@ -144,6 +144,8 @@ Additional integration checks:
 ```sh
 node scripts/parity-test.mjs
 node scripts/parity-test.mjs examples/track.json 32
+node scripts/sample-parity.mjs
+node scripts/sample-memory.mjs
 npm install
 npx playwright install chromium
 npm run test:browser
@@ -315,7 +317,19 @@ JSON handling/compilation happens in the worker. The worklet receives a validate
 
 ## DSP and sequencing
 
-The current priority is complete-track synthesis: DSP quality, many-instrument performance, and sequencing. [The sample update](SAMPLES.md) proposes a monophonic sampler node, Wave lanes and portable song bundles for native and WASM playback. [DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the algorithms, numerical checks, benchmark procedure, and remaining work.
+[Sampler](docs/samples.md) loads mono and stereo WAVs by content ID. Drop a
+WAV in Patch, audition it and drag the waveform handles to trim or loop it.
+Each `sample` node has one cursor per voice. Use **Make instrument** on a
+new root sampler to play it from a keyboard.
+Drop a WAV into [Arrange or Live](docs/samples.md#wave-lanes) to create a
+Wave lane with a mixer channel. Trim and loop placements in Arrange, or
+edit the source range and beat length shared by linked clips. Playback
+follows tempo by changing speed and pitch together.
+Open [Samples](docs/samples.md#sample-library) to scan WAV folders, search by
+tag, audition and drag sounds into Patch, Arrange or Live. The
+[sample update plan](SAMPLES.md) covers portable song bundles.
+[DSP_PERFORMANCE.md](DSP_PERFORMANCE.md) records the
+synthesis algorithms, numerical checks and benchmark procedure.
 
 Core node types include:
 
@@ -327,7 +341,7 @@ Core node types include:
 | Voice control | `note` (pitch/gate/velocity), `envelope` (exponential AR), `adsr` (linear stages) |
 | Channels and I/O | `channel.map`, `channel.merge`, `channel.sum`, `audio.input`, `audio.output` |
 | External control | `osc.output` (native UDP; continuous or triggered, 1–32 arguments) |
-| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `automation`, `transport.beats` |
+| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `sequencer.wave`, `automation`, `transport.beats` |
 
 ### Frequency crossover
 
@@ -438,11 +452,13 @@ The compiler follows output dependencies, eliminates group/routing wrappers, exp
 
 Preparation binds parameter inputs to shared buffers and removes parameter instructions from per-voice execution. Manual smoothing and automation run once per parameter/channel per block, then all voices read those buffers. The `plan` response includes `sharedParameters`, `expandedOperators`, `renderCalls` and `automationLanes` for diagnosing the resulting workload. Timed manual updates find their parameter by stable key rather than scanning every voice.
 
-Default limits: 512 document nodes, 2048 connections, 32 channels, 2048 instructions per program, 32 instrument instances, 32 voices per instrument, 65,536 expanded voice instructions, 512 MIDI routes, 4096 scheduled live events, and 32 MiB of prepared sample/delay storage. Each of up to 64 sequencers permits 1024 source notes/steps, 256 placements and 16,384 expanded note events; the plan permits 65,536 sequence events in total. Compiled note events do not consume the live-event queue. Runtime ingestion is capped per callback. Compiler/resource failures preserve the prior master document and plan. A slave with an unsupported local plan still advances its shared tree and reports local execution failure.
+Default limits include 512 document nodes, 2048 connections, 32 channels, 2048 instructions per program, 32 instrument instances, 32 voices per instrument, 65,536 expanded voice instructions, 512 MIDI routes, 4096 scheduled live events, and 32 MiB of prepared DSP state and legacy inline samples. Imported WAVs use a separate budget of 16 MiB in WASM or 256 MiB on native, with up to 128 distinct assets per plan.
+
+Each of up to 64 sequencers permits 1024 source notes/steps, 256 placements and 16,384 expanded note events; the plan permits 65,536 sequence events in total. Compiled note events do not consume the live-event queue. Runtime ingestion is capped per callback. Compiler/resource failures preserve the prior master document and plan. A slave with an unsupported local plan still advances its shared tree and reports local execution failure.
 
 Automation is bounded to 128 lanes, 4096 points per lane, 16,384 points and 262,144 scalar values in total. These limits also apply when decoding and preparing a transferred render plan. There are no per-point allocations in the audio callback.
 
-The internal binary render-plan format is now version 5 (including dynamics, modulation and physical-model kernels); rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
+The internal binary render-plan format is version 17 with external sample descriptors, per-node playback regions and Wave banks. Rebuild the worker and renderer together. Document and JSON protocol versions remain 1. Render plans are local execution artifacts and are never the replication format.
 
 Current boundaries: no nested instruments, zero-delay feedback, SysEx/UMP, third-party plugin hosting, automatic clock synchronization, automatic physical-device rebinding, remote audio streaming, or asset transfer protocol. The web editor and native HTTP/WebSocket server are included. Physical MIDI is Windows-only in the CLI host adapter. Broader DSP coverage, tighter CPU budgets, and more optimizer passes remain extensions.
 

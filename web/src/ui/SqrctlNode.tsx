@@ -11,6 +11,8 @@ import { isPattern } from '../editor/patterns';
 import { PatternPreview } from './PatternPreview';
 import { Keyboard } from './Keyboard';
 import { OscOutputBadge } from './OscOutputProperties';
+import { SampleBadge } from './SamplerEditor';
+import { WaveBadge } from './WaveEditor';
 
 // Shared row geometry keeps ports aligned when a parameter expands to stereo.
 
@@ -88,6 +90,8 @@ const SqrctlNode = (props: NodeProps & { footer?: ReactNode }) => {
       </div>
       {['midi.input', 'midi.output'].includes(engineNode.type) && <div className="node-device-status" title="Select this node to choose its MIDI device"><span className={`device-dot ${engineNode.data.available ? 'online' : ''}`} />{String(engineNode.data.deviceName ?? 'Choose MIDI device')}{engineNode.data.provider === 'native' && <span className="badge">Server</span>}</div>}
       {isPattern(engineNode.type) && <PatternPreview node={engineNode} />}
+      {engineNode.type === 'sample' && <SampleBadge node={engineNode} />}
+      {engineNode.type === 'sequencer.wave' && <WaveBadge node={engineNode} />}
       {engineNode.type === 'osc.output' && <OscOutputBadge node={engineNode} />}
       {engineNode.type === 'midi.input' && <Keyboard node={engineNode} />}
       {footer}

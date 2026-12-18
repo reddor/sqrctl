@@ -21,7 +21,7 @@ export function paletteTypes(types: Types, doc: EngineDocument | null, parent: s
   return [...types.values()].filter(({ type }) => {
     if (type === 'master' || type === 'mixer.sum') return false;
     if (parent === 'root' && ['group.input', 'group.output'].includes(type)) return false;
-    return !inside || !(type.startsWith('mixer.') || ['midi.note', 'midi.arpeggiator', 'vst3', 'osc.output'].includes(type));
+    return !inside || !(type.startsWith('mixer.') || ['midi.note', 'midi.arpeggiator', 'vst3', 'osc.output', 'sequencer.wave'].includes(type));
   });
 }
 

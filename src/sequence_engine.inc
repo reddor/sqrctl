@@ -10,9 +10,9 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
     if (method == "sequencer.launch") {
         const auto& actions = params.at("actions");
         const double quantum = params.value("quantization", 4.0);
-        if (!actions.is_array() || actions.empty() || actions.size() > 192 || !std::isfinite(quantum) ||
+        if (!actions.is_array() || actions.empty() || actions.size() > 256 || !std::isfinite(quantum) ||
             quantum < 0 || quantum > 64)
-            throw Error("invalid_launch", "Expected 1..192 lane actions and 0..64 beat quantization");
+            throw Error("invalid_launch", "Expected 1..256 lane actions and 0..64 beat quantization");
         std::vector<Event> events;
         std::set<std::string> lanes;
         const uint64_t batch = ++performance_counter_;
@@ -20,12 +20,13 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             const auto id = action.at("nodeId").get<std::string>();
             const auto found = document_.nodes.find(id);
             if (found == document_.nodes.end() || !lanes.insert(id).second ||
-                (found->second.type != "sequencer" && found->second.type != "automation") ||
+                (found->second.type != "sequencer" && found->second.type != "automation" &&
+                 found->second.type != "sequencer.wave") ||
                 !found->second.data.contains("patterns"))
                 throw Error("invalid_launch", "Each action must name a different pattern-bank node");
             const auto& node = found->second;
             if (!node.data.value("enabled", true))
-                throw Error("invalid_launch", "Enable the automation lane before launching");
+                throw Error("invalid_launch", "Enable the lane before launching");
             const auto kind = action.value("action", std::string("launch"));
             Event e;
             e.kind = EventKind::clip;
@@ -36,11 +37,13 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             if (kind == "launch") {
                 const auto pattern = action.at("patternId").get<std::string>();
                 const auto& patterns = node.data.at("patterns");
-                if (std::none_of(patterns.begin(), patterns.end(),
-                                 [&](const auto& p) { return p.at("id") == pattern; }))
+                const auto selected = std::find_if(patterns.begin(), patterns.end(),
+                                                   [&](const auto& p) { return p.at("id") == pattern; });
+                if (selected == patterns.end())
                     throw Error("not_found", "Pattern no longer exists");
                 e.key = stable_key(pattern);
-                e.data = 1 | (action.value("loop", true) ? 0 : 4);
+                const bool loop = node.type != "sequencer.wave" || selected->value("loop", true);
+                e.data = 1 | (action.value("loop", loop) ? 0 : 4);
             } else if (kind == "stop")
                 e.data = 2;
             else if (kind == "return")
@@ -324,7 +327,7 @@ Json Engine::take_operations() const {
                     const double phase = clip.value("offset", 0.0) + end - a;
                     if (clip.value("loop", true))
                         right["offset"] = std::fmod(phase, pattern_length);
-                    else if (phase >= pattern_length && document_.nodes.at(id).type == "sequencer")
+                    else if (phase >= pattern_length && document_.nodes.at(id).type != "automation")
                         continue;
                     else
                         right["offset"] = std::min(phase, std::nextafter(pattern_length, 0.0));

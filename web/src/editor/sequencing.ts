@@ -3,7 +3,7 @@ import { patternDraft, type CurvePoint, type PatternNote } from './patterns';
 
 export const BEATS_PER_BAR = 4;
 
-export interface MusicalPattern extends Record<string, unknown> { id: string; name: string; length: number; loop?: boolean; notes?: PatternNote[]; points?: CurvePoint[]; interpolation?: string }
+export interface MusicalPattern extends Record<string, unknown> { id: string; name: string; length: number; loop?: boolean; notes?: PatternNote[]; points?: CurvePoint[]; interpolation?: string; asset?: string; startFrame?: number; endFrame?: number }
 export interface ArrangementClip { id: string; pattern: string; beat: number; length: number; offset?: number; loop?: boolean; transpose?: number }
 export interface PatternBank extends Record<string, unknown> { patterns: MusicalPattern[]; slots: (string | null)[]; clips: ArrangementClip[]; idle?: number[] }
 export interface LaneAction { nodeId: string; action?: 'launch' | 'stop' | 'return'; patternId?: string; loop?: boolean }
@@ -42,9 +42,10 @@ export interface ClipSelection { nodeId: string; clipId: string }
 export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string; grabBeat?: number; clips?: ClipSelection[] }
 export const PATTERN_MIME = 'application/x-sqrctl-pattern';
 export const musicalId = () => crypto.randomUUID();
-export const isSequencingNode = (node: EngineNode) => node.type === 'sequencer' || node.type === 'automation';
+export const isSequencingNode = (node: EngineNode) => node.type === 'sequencer' || node.type === 'automation' || node.type === 'sequencer.wave';
 export function bankFor(node: EngineNode): PatternBank {
   if (Array.isArray(node.data.patterns)) return { ...node.data, patterns: node.data.patterns as MusicalPattern[], slots: (node.data.slots ?? []) as (string | null)[], clips: (node.data.clips ?? []) as ArrangementClip[] };
+  if (node.type === 'sequencer.wave') return initialBank(node.type);
   const pattern = { ...patternDraft(node.type, node.data), id: 'pattern-1', name: 'Pattern 1' } as MusicalPattern;
   delete pattern.clips; delete pattern.songLength;
   return { patterns: [pattern], slots: [pattern.id], clips: [], ...(node.type === 'automation' ? { idle: pattern.points?.[0]?.values ?? [0] } : {}) };
@@ -55,6 +56,7 @@ export function newPattern(type: string, number = 1, width = 1): MusicalPattern 
     : { id: musicalId(), name: `Pattern ${number}`, length: 4, loop: true, notes: [] };
 }
 export function initialBank(type: string): PatternBank {
+  if (type === 'sequencer.wave') return { patterns: [], slots: [], clips: [] };
   const pattern = newPattern(type);
   if (type === 'sequencer') pattern.notes = [60, 64, 67, 72].map((note, i) => ({ beat: i, duration: .7, note, velocity: 100, channel: 0 }));
   return { patterns: [pattern], slots: [pattern.id], clips: [], ...(type === 'automation' ? { idle: [0] } : {}) };
@@ -97,7 +99,7 @@ export function clipDropBeat(cursorBeat: number, grabBeat = 0, snap = 1): number
   const beat = cursorBeat - grabBeat;
   return Math.max(0, snap > 0 ? Math.round(beat / snap) * snap : beat);
 }
-function validateClip(clip: ArrangementClip, others: ArrangementClip[], patternLength: number) {
+export function validateClip(clip: ArrangementClip, others: ArrangementClip[], patternLength: number) {
   if (![clip.beat, clip.length, clip.offset ?? 0, clip.transpose ?? 0].every(Number.isFinite) || clip.beat < 0 || clip.length <= 0 || clip.beat + clip.length > 1e6) throw new Error('Enter a valid clip position and length (within 1,000,000 beats).');
   if ((clip.offset ?? 0) < 0 || (clip.offset ?? 0) >= patternLength) throw new Error('Offset must be within the source pattern.');
   if (!Number.isInteger(clip.transpose ?? 0) || Math.abs(clip.transpose ?? 0) > 127) throw new Error('Transpose must be a whole number between -127 and 127.');

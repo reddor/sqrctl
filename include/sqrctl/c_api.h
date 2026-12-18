@@ -7,6 +7,14 @@ extern "C" {
 // remain valid until the next call on their handle. Stop processing before destruction.
 void* sqr_create(float sample_rate, int render, int follower);
 void sqr_destroy(void* engine);
+// Decode one WAV on the control thread. Returns JSON {id,rate,channels,frames,bytes,pointer}
+// or {error}. Read-only interleaved float PCM lives until finish or the next decode.
+// Finish with keep=1 after external upload to register the descriptor (or PCM for a local renderer).
+const char* sqr_sample_decode(void* engine, const uint8_t* wav, uint32_t bytes);
+int sqr_sample_finish(void* engine, int keep);
+int sqr_sample_release(void* engine, const char* id);
+// WASM linear-memory break (includes stack, static data and reusable heap blocks).
+uint32_t sqr_heap_break(void);
 int sqr_submit(void* engine, const char* session, const char* json);
 const char* sqr_poll(void* engine, const char* session);
 int sqr_connect_upstream(void* engine);
@@ -21,6 +29,11 @@ const uint8_t* sqr_export_plan(void* engine);
 uint32_t sqr_plan_size(void* engine);
 void* sqr_render_create(int external_midi_output);
 void sqr_render_destroy(void* renderer);
+// Suspended external renderer only. Fill the returned interleaved PCM buffer
+// before finish. Its pointer expires on finish, including on hash mismatch.
+float* sqr_render_sample_reserve(void* renderer, const char* id, uint32_t rate, uint32_t channels, uint32_t frames);
+int sqr_render_sample_finish(void* renderer, int keep);
+int sqr_render_sample_release(void* renderer, const char* id);
 // Non-real-time: decode and prepare only before playback or while the host is suspended.
 int sqr_render_install(void* renderer, const uint8_t* plan, uint32_t bytes);
 const uint8_t* sqr_export_sequences(void* engine);

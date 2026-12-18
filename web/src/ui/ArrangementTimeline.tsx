@@ -3,6 +3,8 @@ import { useEditor } from '../editor/store';
 import { bankFor, clipDropBeat, clipDropPreview, PATTERN_MIME, placeClipOperations, placeClipSelection, trimClip, updateClipOperations, type ArrangementClip, type ClipSelection, type MusicalPattern, type PatternDrag } from '../editor/sequencing';
 import { laneLabelWidth, timelineZoom, zoomTimelineAt } from '../editor/timeline';
 import { InlineAutomationEditor } from './InlineAutomationEditor';
+import { WavePreview } from './WavePreview';
+import type { WaveTarget } from '../editor/waves';
 import { PatternMenu } from './PatternMenu';
 import type { EngineDocument, EngineNode } from '../editor/types';
 
@@ -14,6 +16,7 @@ type DropPreview = { nodeId: string; beat: number; length: number; error?: strin
 type Trim = { nodeId: string; original: ArrangementClip; next: ArrangementClip; edge: 'start' | 'end'; x: number };
 
 const ClipPreview = memo(function ClipPreview({ pattern, clip }: { pattern: MusicalPattern; clip: ArrangementClip }) {
+  if (pattern.asset) return <WavePreview pattern={pattern} clip={clip} />;
   const offset = clip.offset ?? 0, length = pattern.length;
   const origin = clip.loop === false ? -offset : -(offset % length);
   const cycles = clip.loop === false ? 1 : Math.min(32, Math.ceil((clip.length - origin) / length));
@@ -41,7 +44,9 @@ const ClipPreview = memo(function ClipPreview({ pattern, clip }: { pattern: Musi
   </svg>;
 });
 
-export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoom, setWidth, snap, recording, quantization, selected, select, editSelection, dragRef, renderLaneName, reveal }: {
+export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoom, setWidth, snap, recording, quantization, selected, select, editSelection, dragRef, renderLaneName, reveal, chooseWave, waveDrop }: {
+  waveDrop: WaveTarget | null;
+  chooseWave: (target: WaveTarget) => void;
   reveal: { nodeId?: string; beat?: number } | null;
   document: EngineDocument; lanes: EngineNode[]; beat: number; beats: number; zoom: number; setZoom: (zoom: number) => void; setWidth: (width: number) => void; snap: number; recording: boolean; quantization: number;
   selected: ClipSelection[]; select: (selection: ClipSelection[], pattern?: PatternDrag) => void;
@@ -162,20 +167,21 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
             <strong>Select</strong>
             <p>Drag on empty space to select clips. Shift-click or Ctrl/Cmd-click to toggle a clip. Ctrl/Cmd A selects all.</p>
             <strong>Edit</strong>
-            <p>Drag clips to move them or Ctrl/Cmd-drag to copy. Drag an edge to trim. Double-click to edit notes or expand automation.</p>
+            <p>Drag clips to move them or Ctrl/Cmd-drag to copy. Drag an edge to trim. Drop a WAV to add audio. Double-click to edit the source pattern.</p>
             <p>← / → &nbsp; Nudge by the snap interval<br />Ctrl/Cmd D &nbsp; Duplicate<br />Delete &nbsp; Remove clips<br />Ctrl/Cmd Z &nbsp; Undo</p>
           </div>
         </PatternMenu>
       </div><div style={{ width: beats * zoom }}>{Array.from({ length: Math.ceil(beats / rulerStride) }, (_, i) => <button key={i} style={{ left: i * rulerStride * zoom, width: zoom * rulerStride }} aria-label={`Seek to bar ${i * rulerStride / 4 + 1}`} onClick={() => void useEditor.getState().seek(i * rulerStride)}>{i * rulerStride / 4 + 1}</button>)}</div></div>
       {lanes.map(node => {
         const data = bankFor(node), live = status?.sequencing?.lanes[node.id]?.mode;
-        return <Fragment key={node.id}><div className={`arrangement-row ${node.type === 'automation' ? 'automation-lane' : ''}`}>
-          <div className="arrangement-label">
+        const wave = node.type === 'sequencer.wave';
+        return <Fragment key={node.id}><div className={`arrangement-row ${node.type === 'automation' ? 'automation-lane' : wave ? 'wave-lane' : ''}`}>
+          <div className="arrangement-label" data-wave-target={wave ? node.id : undefined}>
             {renderLaneName(node)}
             {node.type === 'automation' && data.patterns.length > 0 && <button className="automation-expand" aria-label={`${expanded[node.id] ? 'Collapse' : 'Expand'} automation lane ${node.name || node.id}`} aria-expanded={!!expanded[node.id]} onClick={() => editPattern(node, expanded[node.id] ?? data.clips.find(c => selected.some(s => s.nodeId === node.id && s.clipId === c.id))?.pattern ?? data.clips[0]?.pattern ?? data.patterns[0].id)}>{expanded[node.id] ? '▴' : '▾'}</button>}
             {!!live && <button aria-label={`Return ${node.name || node.id} to arrangement`} onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'return' }], quantization)}>{live === 1 ? 'Live' : 'Stopped'} ↩</button>}
           </div>
-          <div className={`arrangement-track ${live ? 'overridden' : ''}`} data-lane={node.id} style={{ width: beats * zoom, backgroundSize: `${zoom * rulerStride}px 100%, ${zoom >= 6 ? zoom : zoom * rulerStride}px 100%` }}
+          <div className={`arrangement-track ${live ? 'overridden' : ''}`} data-lane={node.id} data-wave-target={wave ? node.id : ''} style={{ width: beats * zoom, backgroundSize: `${zoom * rulerStride}px 100%, ${zoom >= 6 ? zoom : zoom * rulerStride}px 100%` }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPreview([]); }}
             onDragOver={e => {
               if (locked || !e.dataTransfer.types.includes(PATTERN_MIME)) return;
@@ -200,6 +206,8 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
               });
               dragRef.current = null;
             }}>
+            {wave && !data.clips.length && <button disabled={locked} className="wave-choose" onClick={() => chooseWave({ nodeId: node.id, beat: 0 })}>Drop a WAV or choose a file</button>}
+            {waveDrop?.beat !== undefined && waveDrop.nodeId === node.id && <span className="wave-insert" style={{ left: waveDrop.beat * zoom }} />}
             {data.clips.map(original => {
               const clip = trim?.nodeId === node.id && trim.original.id === original.id ? trim.next : original;
               const pattern = data.patterns.find(p => p.id === clip.pattern), target = { nodeId: node.id, clipId: clip.id }, isSelected = selected.some(s => same(s, target));
@@ -239,6 +247,13 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
           </div>;
         })}</Fragment>;
       })}
+      <div className="arrangement-row wave-destination">
+        <div className="arrangement-label">＋ Wave</div>
+        <div className="arrangement-track" data-wave-target="" style={{ width: beats * zoom }}>
+          <button className="wave-choose" disabled={locked} onClick={() => chooseWave({ beat: 0 })}>Drop a WAV or choose a file to create a lane</button>
+          {waveDrop?.beat !== undefined && !waveDrop.nodeId && <span className="wave-insert" style={{ left: waveDrop.beat * zoom }} />}
+        </div>
+      </div>
     </div>
     {box && <div className="arrangement-marquee" style={{ left: Math.min(box.origin.x, box.at.x), top: Math.min(box.origin.y, box.at.y), width: Math.abs(box.at.x - box.origin.x), height: Math.abs(box.at.y - box.origin.y) }} />}
   </div>;

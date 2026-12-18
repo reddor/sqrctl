@@ -1,4 +1,5 @@
 #pragma once
+#include "sample.hpp"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -45,7 +46,7 @@ enum class Kernel : uint32_t {
     lfo, sample_hold, random_smooth, crossfade, allpass, reverb,
     mixer_pan, mixer_level, mixer_gate, mixer_solo, mixer_send,
     phase_oscillator, morph_oscillator, burst, modal_resonator, wavetable, curved_adsr,
-    colored_noise, dust, percussion_envelope, stiff_string, native_plugin, transport_beats, frac
+    colored_noise, dust, percussion_envelope, stiff_string, native_plugin, transport_beats, frac, wave
 };
 struct Op {
     Kernel kernel{};
@@ -142,6 +143,16 @@ struct ClipPlayer {
     uint64_t pattern{}, pending_pattern{}, pending_batch{};
     double start{}, pending_beat{};
     bool loop{true}, pending_loop{true}, pending{};
+};
+struct WavePattern {
+    uint64_t key{};
+    double length{}; // Beats spanned by the half-open source frame range.
+    uint32_t start{}, end{}, sample{UINT32_MAX}; // Unresolved on a follower.
+};
+struct WaveLane {
+    uint64_t key{};
+    std::vector<WavePattern> patterns;
+    std::vector<ClipPlacement> clips;
 };
 struct HeldSequenceNote {
     uint64_t key{};
@@ -245,6 +256,14 @@ struct OscOutputEvent {
     uint32_t count{};
     std::array<float, max_channels> values{};
 };
+enum class SampleMode : uint32_t { one_shot, gated, loop };
+// Half-open source-frame intervals. Each node has a region, every voice has
+// its own cursor, and all regions of an asset use the same immutable PCM.
+struct SampleRegion {
+    uint32_t sample{}, start{}, end{}, loop_start{}, loop_end{};
+    SampleMode mode{};
+    float root_hz{261.625565f}, tuning{1}, gain{1};
+};
 struct PlanSpec {
     uint64_t revision{};
     float sample_rate{48000};
@@ -256,7 +275,9 @@ struct PlanSpec {
     std::vector<Sequence> sequences;
     std::vector<MidiProcessor> midi_processors;
     std::vector<Automation> automation;
-    std::vector<std::vector<float>> samples;
+    std::vector<WaveLane> waves;
+    std::vector<Sample> samples;
+    std::vector<SampleRegion> sample_regions; // Indexed by Kernel::sample's arg.
     std::vector<WavetableSpec> wavetables;
     std::vector<ProbeSpec> probes;
     std::vector<NativePluginSpec> native_plugins; // Never serialized to WASM/tiny plans.
@@ -383,7 +404,7 @@ struct Voice {
 struct InstrumentRuntime {
     std::vector<Voice> voices;
     std::array<float, max_channels * render_quantum> output{};
-    std::vector<uint32_t> envelopes;
+    std::vector<uint32_t> envelopes, sample_readers;
     bool has_tails{};
     std::vector<uint32_t> shared_calls;
     std::vector<State> shared_states;
@@ -419,6 +440,7 @@ struct PreparedPlan {
     std::vector<StateLocation> locations;
     std::vector<SequenceRuntime> sequences;
     std::vector<AutomationRuntime> automation;
+    std::vector<ClipPlayer> waves;
     std::vector<MidiProcessorRuntime> midi_processors;
     bool midi_clocked{};
     CoefficientBank coefficients;
@@ -426,7 +448,7 @@ struct PreparedPlan {
     std::vector<WavetableRuntime> wavetable_banks;
     std::vector<NativePluginRuntime> native_plugins;
     std::vector<OscOutputRuntime> osc_outputs;
-    explicit PreparedPlan(PlanSpec input, bool share_work = true);
+    explicit PreparedPlan(PlanSpec input, bool share_work = true, bool descriptors_only = false);
     PreparedPlan(const PreparedPlan&) = delete;
     PreparedPlan& operator=(const PreparedPlan&) = delete;
 };
@@ -489,6 +511,7 @@ class Renderer {
     void release_sequence(uint64_t, SequenceRuntime&) noexcept;
     void performance(PerformanceKind, uint64_t source = 0, const ClipPlayer* player = nullptr) noexcept;
     void clip_players(uint32_t&) noexcept;
+    void render_wave(uint32_t index, float* left, float* right, uint32_t frames) noexcept;
     void recording_boundary(uint32_t&) noexcept;
     void reset_players(bool interrupted = false, bool preserve_live = false) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,

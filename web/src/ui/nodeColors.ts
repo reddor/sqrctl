@@ -40,7 +40,7 @@ export const categoryOf = (type: string): Category => {
     return CATEGORIES.io;
   if (type.startsWith('midi.'))
     return CATEGORIES.midi;
-  if (['sequencer', 'automation', 'transport.beats'].includes(type)) return CATEGORIES.sequence;
+  if (['sequencer', 'sequencer.wave', 'automation', 'transport.beats'].includes(type)) return CATEGORIES.sequence;
   return CATEGORIES.structure;
 };
 

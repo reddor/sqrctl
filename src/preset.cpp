@@ -57,7 +57,7 @@ Definition definition(const Json& preset) {
         require(n.id != "root" && !result.graph.nodes.contains(n.id), "Duplicate or reserved preset node ID");
         require(!hardware(n.type),
                 "Move hardware endpoints outside the preset and connect them through group ports");
-        require(n.type != "sample", "Sample-backed presets require asset transfer support");
+        require(n.type != "sample" && n.type != "sequencer.wave", "Sample-backed presets require asset transfer support");
         require(!value.contains("incarnation"), "Presets cannot contain runtime incarnations");
         require(!n.data.contains("owner") && !n.data.contains("deviceKey") && !n.data.contains("available"),
                 "Presets cannot contain device bindings");

@@ -93,7 +93,7 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     if (!p.native_plugins.empty()) throw std::runtime_error("VST3 requires native Windows rendering; portable plan export is unavailable");
     Writer w;
     w.u32(0x53515250);
-    w.u32(14);
+    w.u32(17);
     w.u64(p.revision);
     w.f32(p.sample_rate);
     w.f32(p.tempo);
@@ -190,9 +190,32 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
     }
     w.u32(uint32_t(p.samples.size()));
     for (const auto& s : p.samples) {
-        w.u32(uint32_t(s.size()));
-        for (float x : s)
-            w.f32(x);
+        if (s.info.id.empty()) {
+            if (!s.pcm) throw std::runtime_error("Missing inline PCM");
+            w.u32(uint32_t(s.pcm->size()));
+            for (float x : *s.pcm) w.f32(x);
+        } else {
+            if (!s.info.valid()) throw std::runtime_error("Invalid sample descriptor");
+            w.u32(UINT32_MAX);
+            w.u32(s.info.rate);
+            w.u32(s.info.channels);
+            w.u32(s.info.frames);
+            w.bytes.insert(w.bytes.end(), s.info.id.begin(), s.info.id.end());
+        }
+    }
+    if (!p.samples.empty()) {
+        w.u32(uint32_t(p.sample_regions.size()));
+        for (const auto& r : p.sample_regions) {
+            w.u32(r.sample);
+            w.u32(r.start);
+            w.u32(r.end);
+            w.u32(r.loop_start);
+            w.u32(r.loop_end);
+            w.u32(uint32_t(r.mode));
+            w.f32(r.root_hz);
+            w.f32(r.tuning);
+            w.f32(r.gain);
+        }
     }
     w.u32(uint32_t(p.probes.size()));
     for (const auto& probe : p.probes) {
@@ -229,6 +252,26 @@ std::vector<uint8_t> encode_plan(const PlanSpec& p) {
         for (const auto& frame : bank.frames)
             for (auto harmonic : frame) w.u16(uint16_t(harmonic));
     }
+    w.u32(uint32_t(p.waves.size()));
+    for (const auto& lane : p.waves) {
+        w.u64(lane.key);
+        w.u32(uint32_t(lane.patterns.size()));
+        for (const auto& pattern : lane.patterns) {
+            w.u64(pattern.key);
+            w.f64(pattern.length);
+            w.u32(pattern.start);
+            w.u32(pattern.end);
+            w.u32(pattern.sample);
+        }
+        w.u32(uint32_t(lane.clips.size()));
+        for (const auto& clip : lane.clips) {
+            w.u64(clip.pattern);
+            w.f64(clip.beat);
+            w.f64(clip.length);
+            w.f64(clip.offset);
+            w.u32(clip.loop);
+        }
+    }
     return std::move(w.bytes);
 }
 PlanSpec decode_plan(std::span<const uint8_t> bytes) {
@@ -236,7 +279,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         throw std::runtime_error("Render plan too large");
     Reader r{bytes};
     const auto magic = r.u32(), version = r.u32();
-    if (magic != 0x53515250 || version < 9 || version > 14)
+    if (magic != 0x53515250 || version < 9 || version > 17)
         throw std::runtime_error("Unknown render plan ABI");
     PlanSpec p;
     p.revision = r.u64();
@@ -349,10 +392,23 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
             lane.idle.push_back(r.f32());
         p.automation.push_back(std::move(lane));
     }
-    count = r.count(128);
+    count = r.count(max_samples);
     size_t total = 0;
     for (uint32_t j = 0; j < count; ++j) {
-        auto n = r.count(8 * 1024 * 1024);
+        auto n = r.u32();
+        if (version >= 15 && n == UINT32_MAX) {
+            Sample s;
+            s.info.rate = r.u32();
+            s.info.channels = r.u32();
+            s.info.frames = r.u32();
+            if (r.bytes.size() - r.pos < 71) throw std::runtime_error("Truncated sample ID");
+            s.info.id.assign(reinterpret_cast<const char*>(r.bytes.data() + r.pos), 71);
+            r.pos += 71;
+            if (!s.info.valid()) throw std::runtime_error("Invalid sample descriptor");
+            p.samples.push_back(std::move(s));
+            continue;
+        }
+        if (!n || n > (r.bytes.size() - r.pos) / 4) throw std::runtime_error("Invalid inline sample");
         total += n;
         if (total > 8 * 1024 * 1024)
             throw std::runtime_error("Sample capacity exceeded");
@@ -361,6 +417,18 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         for (uint32_t k = 0; k < n; ++k)
             s.push_back(r.f32());
         p.samples.push_back(std::move(s));
+    }
+    if (version < 16) {
+        // Old sample instructions indexed the whole asset directly.
+        for (uint32_t i = 0; i < p.samples.size(); ++i) {
+            const auto frames = p.samples[i].info.frames;
+            p.sample_regions.push_back({i, 0, frames, 0, frames});
+        }
+    } else if (!p.samples.empty()) {
+        const auto regions = r.count(65536);
+        for (uint32_t i = 0; i < regions; ++i)
+            p.sample_regions.push_back({r.u32(), r.u32(), r.u32(), r.u32(), r.u32(),
+                                        SampleMode(r.u32()), r.f32(), r.f32(), r.f32()});
     }
     count = r.count(3072);
     size_t probe_routes = 0;
@@ -411,6 +479,18 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
                     harmonic = int16_t(v < 32768 ? int(v) : int(v) - 65536);
                 }
             p.wavetables.push_back(std::move(bank));
+        }
+    }
+    if (version >= 17) {
+        p.waves.resize(r.count(64));
+        for (auto& lane : p.waves) {
+            lane.key = r.u64();
+            lane.patterns.resize(r.count(64));
+            for (auto& pattern : lane.patterns)
+                pattern = {r.u64(), r.f64(), r.u32(), r.u32(), r.u32()};
+            lane.clips.resize(r.count(256));
+            for (auto& clip : lane.clips)
+                clip = {r.u64(), r.f64(), r.f64(), r.f64(), r.count(1) != 0, 0};
         }
     }
     if (r.pos != bytes.size())

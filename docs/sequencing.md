@@ -4,6 +4,10 @@ Implemented September 2026 in the shared C++ engine and React editor. The patter
 
 ## Quick start
 
+For audio tracks, drop a WAV onto **Arrange** or into a **Live** slot.
+[Wave lanes](samples.md#wave-lanes) support waveform editing, source trims,
+clip offsets, looping, splits and arrangement recording.
+
 1. Open **Live**, then **Add instrument**. The starter wires Keyboard → Sequencer MIDI input → Instrument and supplies a pattern plus an arrangement clip.
 2. Click a pattern's play button to launch it. Launch timing defaults to one bar and offers Now, one beat, one bar, or two bars. The shared ruler currently uses 4/4.
 3. Double-click the pattern name to edit in the full-workspace piano roll. **Preview pattern** starts playback at the next bar boundary; **Stop preview** uses the same boundary. Edits sync live, including to linked clips, while keeping the current playback position.
@@ -13,7 +17,7 @@ Implemented September 2026 in the shared C++ engine and React editor. The patter
 
 Select a pattern name and choose **Move slot** or **Copy slot**, then pick a highlighted empty slot. Copies are independent. Select **＋** in an empty slot to create a pattern or reuse an existing one from that lane. Reusing links the slot to the original pattern. The grid fills the available width and height, with at least two empty rows beyond the last occupied scene (up to the 128-scene limit). Drop a pattern into an empty row to build a scene; Ctrl/Cmd-drag copies it. Selecting/editing a pattern is separate from launching it. Scenes launch populated slots and stop empty lanes together at the selected launch boundary. Launching an entirely empty scene stops all lanes. Choosing another view does not change playback. Each scene shows the numbers of channels that will play and stop. Use the channel picker to jump across a wide session. Lane headers distinguish playback modes and show the beats remaining before a queued launch, stop or return. Headers, scene labels and lane controls stay visible while scrolling.
 
-**Stop all channels** submits one quantized stop for every note and automation lane. The transport keeps running, note lanes stay silent and automation holds its idle value until another launch or **Return all to arrangement**. Transport Stop pauses playback and preserves Live selections, stopped lanes and queued launches for resuming.
+**Stop all channels** submits one quantized stop for every note, Wave and automation lane. The transport keeps running, note and Wave lanes stay silent and automation holds its idle value until another launch or **Return all to arrangement**. Transport Stop pauses playback and preserves Live selections, stopped lanes and queued launches for resuming.
 
 Select a pattern name, then choose **Delete pattern…** or press Delete/Backspace. Review how many slots and arrangement clips will be removed before choosing **Delete everywhere**. Escape cancels. The last pattern can also be deleted, leaving an empty bank; automation retains its idle values and output width. **Clear slot** removes only that placement. All these edits support undo/redo.
 
@@ -124,7 +128,7 @@ These are local performance operations, including on followers. The resulting tr
 
 | Method | Parameters/result |
 | --- | --- |
-| `sequencer.launch` | `{actions: [{nodeId, action: "launch", patternId, loop}], quantization}`. Action also accepts `"stop"` and `"return"`. Quantization is 0–64 beats, default 4. Loop defaults true. Up to 192 different lanes per batch. |
+| `sequencer.launch` | `{actions: [{nodeId, action: "launch", patternId, loop}], quantization}`. Action also accepts `"stop"` and `"return"`. Quantization is 0–64 beats, default 4. Loop defaults to the Wave pattern's setting or true. Up to 256 different lanes per batch. |
 | `sequencer.record` | `{action: "start" or "stop", nodeId?, patternId?, stopLane?, quantization?}`. Start quantization is 0–64 beats, default 4; stop finishes or cancels immediately. Omit nodeId for arrangement capture; provide a sequencer ID for MIDI capture. Optional patternId starts that pattern in sync with recording; stopLane stops the lane at the recording boundary for a new take. The engine command starts transport; UI arming sends no start command until Play or launch. |
 | `midi.control` | `{nodeId, incarnation, events: [{data}]}` sends 1–128 packed MIDI channel messages through a sequencer or MIDI input node. No device registration or graph edit is required. `{nodeId, incarnation, release: true}` releases this session's controls. Notes, sustain and bend are isolated from other sessions, onscreen piano notes, device bindings and sequencer playback. |
 | `sequencer.take` | Returns latest take: id, state, mode, start/end beats, spans/notes and incomplete flag. When ready, includes transaction `operations`. Apply those once to insert the take. |

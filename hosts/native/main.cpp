@@ -1,5 +1,6 @@
 #include "audio.hpp"
 #include "osc.hpp"
+#include "sample_store.hpp"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -76,6 +77,8 @@ void render_file(Engine& engine, const std::string& path, double seconds, uint32
 int main(int argc, char** argv) {
     try {
         std::string patch, render;
+        std::vector<std::string> sample_files;
+        std::string sample_dir;
         int osc_port = -1;
         std::string osc_bind = "127.0.0.1";
         bool osc_bind_set = false;
@@ -93,6 +96,10 @@ int main(int argc, char** argv) {
             };
             if (arg == "--patch")
                 patch = next();
+            else if (arg == "--sample")
+                sample_files.push_back(next());
+            else if (arg == "--sample-dir")
+                sample_dir = next();
             else if (arg == "--osc-port")
                 osc_port = osc::parse_port(next());
             else if (arg == "--osc-bind") {
@@ -129,11 +136,13 @@ int main(int argc, char** argv) {
                 list_vst3 = true;
             else if (arg == "--help") {
                 std::cout
-                    << "sqrctl [--patch file.json] [--render out.wav --seconds N --sample-rate 48000 "
+                    << "sqrctl [--sample audio.wav] [--patch file.json] [--render out.wav --seconds N --sample-rate 48000 "
                        "--channels 2]\n       [--live [--capture] [--audio-in N] [--audio-out N] "
                        "[--midi-in N] [--midi-out N] "
                        "[--run-seconds N]] [--devices] [--vst3-list] [--dump]\nWithout --render/--dump, "
                        "accept one JSON request per stdin line; emit JSON responses/events.\n"
+                       "  --sample loads one WAV by content ID before the patch (repeatable, IDs on stderr).\n"
+                       "  --sample-dir DIR stores imported WAVs and resolves patch references on load.\n"
                        "  [--osc-port N [--osc-bind IPv4]] enables OSC UDP control (default 127.0.0.1).\n";
                 return 0;
             } else
@@ -161,11 +170,29 @@ int main(int argc, char** argv) {
             std::cout << ask(engine, "vst3.list", Json::object()).dump(2) << '\n';
             return 0;
         }
+        SampleStore store(sample_dir);
+        std::set<std::string> imported;
+        for (const auto& path : sample_files) {
+            auto sample = read_sample_file(path);
+            const auto info = sample.info;
+            if (!sample_dir.empty() && imported.insert(info.id).second) store.store(sample);
+            engine.register_sample(std::move(sample));
+            std::cerr << Json{{"id", info.id}, {"rate", info.rate}, {"channels", info.channels},
+                              {"frames", info.frames}, {"bytes", info.bytes()}}.dump() << '\n';
+        }
         if (!patch.empty()) {
             std::ifstream file(patch);
             if (!file)
                 throw std::runtime_error("Cannot open patch");
             Json content = Json::parse(file);
+            if (!sample_dir.empty()) {
+                Document candidate;
+                if (content.contains("format")) candidate = Document::from_json(content);
+                else candidate.apply(content.at("operations"), "cli");
+                for (const auto& id : candidate.sample_dependencies())
+                    if (SampleInfo::valid_id(id) && !imported.contains(id))
+                        engine.register_sample(store.resolve(id));
+            }
             if (content.contains("format"))
                 ask(engine, "document.load", {{"document", content}});
             else

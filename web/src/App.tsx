@@ -9,6 +9,8 @@ import { ConnectDialog } from './ui/ConnectDialog';
 import { resolveConfig, type SqrctlConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
 import { PatternEditor, type PatternEditorHandle } from './ui/PatternEditor';
+import { WaveEditor } from './ui/WaveEditor';
+import { SampleLibrary } from './ui/SampleLibrary';
 import { AudioActivation } from './ui/AudioActivation';
 import { Mixer } from './ui/Mixer';
 import { SequencingWorkspace } from './ui/SequencingWorkspace';
@@ -20,6 +22,7 @@ export function App() {
   const [update, setUpdate] = useState<UpdateStatus>();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState<boolean>();
   const [editorMixerOpen, setEditorMixerOpen] = useState(false);
   const [projectKey, setProjectKey] = useState(0);
   const connect = useEditor((s) => s.connect);
@@ -108,6 +111,7 @@ export function App() {
     <div className="app">
       <div>
         <Toolbar config={config} onOpenConnect={() => setDialogOpen(true)} onProjectLoaded={() => setProjectKey(key => key + 1)}
+          samplesOpen={!!libraryOpen && !pattern} onToggleSamples={() => setLibraryOpen(!libraryOpen)}
           onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen}
           onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
         {update && <div className="recovery-banner" role="status">
@@ -133,10 +137,12 @@ export function App() {
         </div>}
       </div>
       <ErrorBoundary><Mixer open={pattern ? editorMixerOpen : mixerOpen} /></ErrorBoundary>
-      <div className="workspace-content" hidden={!!pattern}>
+      <div className="workspace-content" data-samples={!!libraryOpen} hidden={!!pattern}>
+      {libraryOpen !== undefined && <ErrorBoundary><SampleLibrary open={libraryOpen && !pattern} close={() => setLibraryOpen(false)} /></ErrorBoundary>}
       {workspace === 'patch' ? <PatchWorkspace key={projectKey} /> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       </div>
       {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId + ':' + Array.isArray(pattern.data.patterns)} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
+      <ErrorBoundary><WaveEditor /></ErrorBoundary>
       <StatusBar />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}

@@ -44,6 +44,36 @@ class SqrctlProcessor extends AudioWorkletProcessor {
             this.inputViews[n] = Array.from({ length: this.inputChannels }, (_, c) => this.wasm.HEAPF32.subarray(this.input / 4 + c * n, this.input / 4 + (c + 1) * n));
           }
           this.ready = true;
+        } else if (data.type === 'sample-begin' || data.type === 'sample-release') {
+          const { id, rate, channels, frames, bytes } = data.sample;
+          if (!/^sha256:[0-9a-f]{64}$/.test(id)) throw new Error('Invalid sample ID');
+          const p = this.wasm._malloc(72);
+          if (!p) throw new Error('No memory for sample ID');
+          try {
+            this.wasm.stringToUTF8(id, p, 72);
+            if (data.type === 'sample-release') {
+              if (!this.wasm._sqr_render_sample_release(this.renderer, p)) throw new Error('Sample still in use');
+            } else {
+              if (!Number.isInteger(frames) || frames < 1 || frames > 0xffffffff ||
+                  (channels !== 1 && channels !== 2) || bytes !== frames * channels * 4 || this.upload)
+                throw new Error('Invalid sample upload');
+              const pointer = this.wasm._sqr_render_sample_reserve(this.renderer, p, rate, channels, frames);
+              if (!pointer) throw new Error('Insufficient sample memory');
+              this.upload = { pointer, bytes, offset: 0 };
+            }
+          } finally { this.wasm._free(p); }
+        } else if (data.type === 'sample-chunk') {
+          const u = this.upload;
+          if (!u || u.offset !== data.offset || u.offset + data.buffer.byteLength > u.bytes)
+            throw new Error('Invalid sample chunk');
+          this.wasm.HEAPU8.set(new Uint8Array(data.buffer), u.pointer + u.offset);
+          u.offset += data.buffer.byteLength;
+        } else if (data.type === 'sample-finish') {
+          const u = this.upload;
+          this.upload = null;
+          const complete = u && u.bytes === u.offset;
+          const ok = this.wasm._sqr_render_sample_finish(this.renderer, data.keep && complete ? 1 : 0);
+          if (data.keep && (!complete || !ok)) throw new Error('Sample verification failed');
         } else if (data.type === 'plan') {
           // Host contract: the AudioContext is suspended while allocating/preparing plans.
           const bytes = new Uint8Array(data.buffer);

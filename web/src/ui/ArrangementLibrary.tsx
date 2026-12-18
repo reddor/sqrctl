@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { WavePreview } from './WavePreview';
 import { bankFor, type PatternDrag } from '../editor/sequencing';
 import type { EngineNode } from '../editor/types';
 import { useEditor } from '../editor/store';
@@ -42,7 +43,7 @@ export function ArrangementLibrary({ lanes, selected, disabled, select, add, sta
       <button className="library-close" aria-label="Close patterns" onClick={close}>×</button>
     </div>
     {!groups.length && <p className="muted" role="status">No matching patterns or lanes.</p>}
-    {groups.map(({ node, name, patterns }) => <section key={node.id} className={node.type === 'automation' ? 'automation-lane' : ''}>
+    {groups.map(({ node, name, patterns }) => <section key={node.id} data-wave-target={node.type === 'sequencer.wave' ? node.id : undefined} className={node.type === 'automation' ? 'automation-lane' : node.type === 'sequencer.wave' ? 'wave-lane' : ''}>
       <h3><span title={name}>{name}</span>
         <button disabled={disabled} onClick={() => add(node)} title={`New pattern on ${name}`} aria-label={`Add pattern to ${name}`}>＋</button>
       </h3>
@@ -53,6 +54,7 @@ export function ArrangementLibrary({ lanes, selected, disabled, select, add, sta
           draggable={!disabled} onDragStart={e => startDrag(e, drag)} onClick={() => select(drag)}
           onDoubleClick={() => useEditor.getState().openPattern(node.id, pattern.id)}>
           <span>{pattern.name}</span><small>{Number(pattern.length.toPrecision(4))} b</small>
+          {node.type === 'sequencer.wave' && <WavePreview pattern={pattern} />}
         </button>;
       })}
     </section>)}

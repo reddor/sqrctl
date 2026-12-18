@@ -93,7 +93,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("channel.map", {signal("in")}, {signal("out")});
         add("channel.merge", {signal("a"), signal("b")}, {signal("out")});
         add("channel.sum", {signal("in")}, {signal("out")});
-        add("sample", {signal("gate"), signal("rate", {1})}, {signal("out")});
+        add("sample", {signal("gate"), signal("rate", {1}), signal("pitch")}, {signal("out")});
         add("midi.input", {}, {midi_port("out")});
         add("midi.output", {midi_port("in")}, {});
         add("midi.transpose", {midi_port("in")}, {midi_port("out")});
@@ -104,6 +104,7 @@ const std::map<std::string, Descriptor>& registry() {
         add("midi.chord", {midi_port("in")}, {midi_port("out")});
         add("midi.arpeggiator", {midi_port("in"), signal("rate", {.25f}), signal("gate", {.5f})}, {midi_port("out")});
         add("sequencer", {midi_port("in")}, {midi_port("out")});
+        add("sequencer.wave", {}, {signal("out")});
         add("transport.beats", {}, {signal("out"), signal("phase")});
         add("frac", {signal("in")}, {signal("out")});
         add("automation", {}, {signal("out")});
@@ -265,6 +266,18 @@ Json Document::json() const {
             {"connections", es},
             {"data", data}};
 }
+std::set<std::string> Document::sample_dependencies() const {
+    std::set<std::string> ids;
+    for (const auto& [key, node] : nodes) {
+        if (node.type == "sample" && node.data.contains("asset") && node.data.at("asset").is_string())
+            ids.insert(node.data.at("asset").get<std::string>());
+        if (node.type == "sequencer.wave" && node.data.contains("patterns"))
+            for (const auto& pattern : node.data.at("patterns"))
+                if (pattern.contains("asset") && pattern.at("asset").is_string())
+                    ids.insert(pattern.at("asset").get<std::string>());
+    }
+    return ids;
+}
 Document Document::from_json(const Json& j) {
     require(j.is_object() && j.at("format") == 1, "Unsupported document format");
     require(j.at("nodes").is_array() && j.at("connections").is_array(),
@@ -364,7 +377,7 @@ void Document::validate(bool allow_unknown) const {
             "Missing root Mixer Sum node");
     require(data.is_object(), "Document data must be an object");
     std::set<uint64_t> incarnations;
-    size_t automation_lanes = 0, automation_points = 0, automation_values = 0;
+    size_t automation_lanes = 0, automation_points = 0, automation_values = 0, wave_lanes = 0;
     for (const auto& [id, n] : nodes) {
         require(valid_id(id) && id == n.id, "Invalid node identity");
         require(n.parameters.is_object() && n.data.is_object(), "Node values must be objects");
@@ -376,6 +389,27 @@ void Document::validate(bool allow_unknown) const {
         }
         require(incarnations.insert(n.incarnation).second, "Duplicate node incarnation");
         require(allow_unknown || registry().contains(n.type), "Unknown node type: " + n.type);
+        if (n.type == "sample") {
+            if (n.data.contains("asset")) {
+                const auto& id = n.data.at("asset");
+                require(id.is_string() && !id.get_ref<const std::string&>().empty() &&
+                            id.get_ref<const std::string&>().size() <= 128, "Invalid sample ID");
+            }
+            const auto mode = n.data.value("mode", std::string("oneShot"));
+            require(mode == "oneShot" || mode == "gated" || mode == "loop", "Invalid sampler mode");
+            auto integer = [&](const char* key, uint32_t fallback) {
+                const auto value = n.data.value(key, Json(fallback));
+                require(value.is_number_integer() && value.get<double>() >= 0 && value.get<double>() <= UINT32_MAX,
+                        std::string("Expected a non-negative integer for ") + key);
+                return value.get<uint32_t>();
+            };
+            const auto start = integer("startFrame", 0), end = integer("endFrame", UINT32_MAX);
+            const auto a = integer("loopStart", start), b = integer("loopEnd", end);
+            require(start <= a && a < b && b <= end, "Loop must lie inside a non-empty sample region");
+            require(integer("rootNote", 60) <= 127, "Sample root note must be 0..127");
+            const auto cents = n.data.value("tuneCents", 0.0), gain = n.data.value("gain", 1.0);
+            require(cents >= -1200 && cents <= 1200 && gain >= 0 && gain <= 4, "Invalid sample tuning or gain");
+        }
         if (n.type == "vst3") {
             require(n.data.value("plugin", Json("")).is_string(), "VST3 plugin must be a catalog ID");
             require(n.data.value("plugin", std::string()).size() <= 4096, "VST3 plugin ID too long");
@@ -624,6 +658,12 @@ void Document::validate(bool allow_unknown) const {
         }
         if (n.type == "sequencer")
             (void)compile_sequence(n);
+        if (n.type == "sequencer.wave") {
+            require(++wave_lanes <= 64, "Wave lane capacity exceeded");
+            for (auto p = n.parent; !p.empty(); p = nodes.at(p).parent)
+                require(nodes.at(p).type != "instrument", "Wave lanes cannot be inside an instrument");
+            (void)compile_wave_bank(n);
+        }
         if (n.type == "automation") {
             const auto lane = compile_automation(n);
             require(++automation_lanes <= 128, "Automation lane capacity exceeded");

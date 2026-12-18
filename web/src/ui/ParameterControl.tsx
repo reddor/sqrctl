@@ -15,13 +15,15 @@ export function ParameterSliders({ node, port, vertical = false }: { node: Engin
   const range = sliderRange(node, port);
   const curved = !!range.scale && range.scale !== 'linear';
   const osc = node.type === 'osc.output';
-  const mono = (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id) || (node.type === 'vst3' && port.id !== 'in') || (node.type === 'osc.output' && port.id === 'trigger');
+  const mono = node.type === 'sample' || (node.type === 'master' && port.id === 'bpm') || mixerControlIsMono(node, port.id) || (node.type === 'vst3' && port.id !== 'in') || (node.type === 'osc.output' && port.id === 'trigger');
   const change = (next: number[]) => {
     immediate.current = next; setDraft(next);
     const version = ++latest.current;
     void setParameter(node.id, port.id, next).then(() => { if (version === latest.current) { immediate.current = null; setDraft(null); } });
   };
-  const hint = osc ? port.id === 'trigger' ? 'A rising edge above zero sends an OSC message' : 'Each channel is one OSC argument' : mono ? node.type === 'master' ? 'Master tempo in beats per minute' : 'Shared channel control' : 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
+  const hint = node.type === 'sample'
+    ? port.id === 'pitch' ? 'Frequency in Hz · 0 plays the root note' : port.id === 'rate' ? 'Speed multiplier' : 'Raise to trigger, lower to release'
+    : osc ? port.id === 'trigger' ? 'A rising edge above zero sends an OSC message' : 'Each channel is one OSC argument' : mono ? node.type === 'master' ? 'Master tempo in beats per minute' : 'Shared channel control' : 'Ctrl: left · Alt: right · Drag: both · Ctrl+Alt-click: mono (keep left)';
   return <span className="parameter-sliders nodrag nopan nowheel" title={hint} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
     {current.map((value, channel) => <span className="slider-wrap" key={channel}>
       {current.length > 1 && <span className="chan">{!osc && current.length === 2 ? channel === 0 ? 'L' : 'R' : channel + 1}</span>}

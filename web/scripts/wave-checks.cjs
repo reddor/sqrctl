@@ -1,0 +1,108 @@
+const assert = require('node:assert/strict');
+
+module.exports = async function waveChecks(page) {
+  const view = workspace => page.evaluate(w => window.__editor.getState().setWorkspace(w), workspace);
+  const settled = async () => {
+    await page.waitForFunction(() => !window.__editor.getState().hasPendingEdits());
+    assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
+  };
+  const drop = async (target, name, frames, dx = 0) => {
+    const dataTransfer = await page.evaluateHandle(([name, frames]) => window.wavFile(name, frames), [name, frames]);
+    const box = await target.boundingBox();
+    for (const event of ['dragover', 'drop']) await target.dispatchEvent(event, {
+      dataTransfer, clientX: box.x + dx, clientY: box.y + 10,
+    });
+    await settled();
+  };
+  const lane = () => page.evaluate(() => window.__editor.getState().document.nodes.find(n => n.type === 'sequencer.wave'));
+  const field = async (label, value) => {
+    const input = page.getByLabel(label, { exact: true });
+    await input.fill(String(value)); await input.press('Enter'); await settled();
+  };
+  await view('arrange');
+  await drop(page.locator('.sequencing-workspace'), 'Pulse.wav', 96000);
+  const wave = await lane();
+  assert.equal(wave.data.patterns[0].length, 4);
+  assert.equal(wave.data.clips[0].beat, 0);
+  assert.equal(wave.data.slots[0], wave.data.patterns[0].id);
+  const clip = page.locator('.wave-lane .arrangement-clip').first();
+  const drawn = () => page.waitForFunction(() => {
+    const c = document.querySelector('.arrangement-clip canvas.wave-thumbnail');
+    return c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(x => x);
+  });
+  await drawn();
+  await page.evaluate(() => window.__editor.getState().undo());
+  assert.equal(await lane(), undefined);
+  await page.evaluate(() => window.__editor.getState().redo());
+  await drawn();
+  await clip.dblclick();
+  const dialog = page.getByRole('dialog', { name: 'Wave editor' });
+  await dialog.locator('.sample-display canvas').waitFor();
+  const marker = dialog.getByRole('slider', { name: 'Start marker', exact: true }).locator('span');
+  const handle = await marker.boundingBox(), canvas = await dialog.locator('.sample-display canvas').boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + canvas.width / 4, handle.y + 5, { steps: 4 });
+  await page.mouse.up();
+  await settled();
+  assert(Math.abs((await lane()).data.patterns[0].startFrame - 24000) < 400);
+  await field('Start frame', 12000);
+  await field('End frame', 84000);
+  await dialog.getByText('Use natural length').click(); await settled();
+  assert.equal((await lane()).data.patterns[0].length, 3);
+  assert.equal((await lane()).data.clips[0].length, 4);
+  await dialog.getByText('▶ Audition').click();
+  await page.waitForFunction(() => window.previewSource?.loop && window.previewSource.loopStart === .25 && window.previewSource.loopEnd === 1.75);
+  if (process.env.SQRCTL_SAMPLER_SHOTS) await page.screenshot({ path: 'wave-editor.png' });
+  await dialog.getByLabel('Loop in Live').click(); await settled();
+  assert.equal((await lane()).data.patterns[0].loop, false);
+  await dialog.getByText('Done').click();
+  await page.waitForFunction(() => window.previewSource.context.state === 'closed');
+  const trim = async (edge, dx) => {
+    const box = await clip.locator('.clip-trim-' + edge).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + 10, { steps: 5 });
+    await page.mouse.up();
+    await settled();
+  };
+  await trim('end', 96);
+  await trim('start', 24);
+  const placement = (await lane()).data.clips[0];
+  assert.equal(placement.offset, 1);
+  assert.equal(placement.length, 7);
+  await page.getByLabel('Loop', { exact: true }).click(); await settled();
+  assert.equal((await lane()).data.clips[0].loop, false);
+  await page.getByLabel('Loop', { exact: true }).click(); await settled();
+  await page.getByRole('button', { name: 'Seek to bar 2', exact: true }).click();
+  await page.waitForFunction(() => window.__editor.getState().engineStatus?.beat === 4);
+  await page.getByRole('button', { name: 'Split', exact: true }).click(); await settled();
+  assert.deepEqual((await lane()).data.clips.map(c => [c.beat, c.length, c.offset]), [[1, 3, 1], [4, 4, 1]]);
+  await page.evaluate(() => window.__editor.getState().undo());
+  const track = page.locator('.wave-lane .arrangement-track');
+  await drop(track, 'Chime.wav', 48000, 240);
+  assert.equal((await lane()).data.clips[1].beat, 10);
+  if (process.env.SQRCTL_SAMPLER_SHOTS) await page.screenshot({ path: 'wave-arrange.png' });
+  await page.evaluate(async () => { const s = window.__editor.getState(); await s.seek(1); await s.play(); });
+  await page.waitForFunction(() => window.__editor.getState().audioPeak > .005);
+  await page.evaluate(() => window.__editor.getState().stop());
+  await view('live');
+  const target = page.locator('.wave-lane[data-row="3"]');
+  await drop(target, 'Scene loop.wav', 24000);
+  const data = (await lane()).data;
+  assert.equal(data.slots[3], data.patterns[2].id);
+  assert.equal(data.clips.length, 2);
+  await target.locator('.wave-thumbnail').waitFor();
+  await page.getByLabel('Launch quantization').selectOption('0');
+  await target.locator('.clip-launch').click();
+  await page.waitForFunction(id => window.__editor.getState().engineStatus?.sequencing?.lanes[id]?.mode === 1, wave.id);
+  if (process.env.SQRCTL_SAMPLER_SHOTS) await page.screenshot({ path: 'wave-live.png' });
+  await page.evaluate(() => window.__editor.getState().stop());
+  await page.evaluate(() => window.__editor.getState().flushRecovery());
+  await page.reload();
+  await require('./activate-audio.cjs')(page);
+  await view('arrange');
+  await drawn();
+  assert.deepEqual((await lane()).data, data);
+  console.log('Wave lanes: WAV imports, linked source edits, trimming, loops, Arrange audio, Live launch and recovery passed');
+};

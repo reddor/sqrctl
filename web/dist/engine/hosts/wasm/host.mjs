@@ -58,6 +58,13 @@ export class SqrctlHost extends EventTarget {
       host.worker.onmessageerror = () => { const error = new Error('Control worker message failed'); host.fail(error); reject(error); };
       host.worker.onmessage = ({ data }) => {
         if (data.type === 'ready') { clearTimeout(timer); resolve(); }
+        else if (data.type === 'sample-result') {
+          const pending = host.requests.get(data.id);
+          if (!pending) return;
+          host.requests.delete(data.id);
+          if (data.error) pending.reject(new Error(data.error));
+          else pending.resolve(data.result);
+        }
         else if (data.type === 'upstream') {
           upstream.request(data.message).then(message => {
             if (!message.ok && data.message.method === 'subscribe') throw new Error(message.error?.message || 'Follower subscription failed');
@@ -111,6 +118,82 @@ export class SqrctlHost extends EventTarget {
     const id = `w-${++this.counter}`;
     return new Promise((resolve, reject) => { this.workletRequests.set(id, { resolve, reject }); this.node.port.postMessage({ ...message, id }, transfer); });
   }
+  #samples = new Map();
+  #sampleQueue = Promise.resolve();
+  #sampleRequest(action, params = {}) {
+    if (this.closed || this.failure) return Promise.reject(this.failure || new Error('Host closed'));
+    const id = 'sample-' + ++this.counter;
+    return new Promise((resolve, reject) => {
+      this.requests.set(id, { resolve, reject });
+      this.worker.postMessage({ type: 'sample', action, id, ...params });
+    });
+  }
+  #sampleTask(task) {
+    const result = this.#sampleQueue.then(task);
+    this.#sampleQueue = result.catch(() => {});
+    return result;
+  }
+  #withSuspendedRenderer(task) {
+    const result = this.transfers.then(async () => {
+      const resume = this.context.state === 'running', generation = this.#startRequest;
+      if (resume) await this.context.suspend();
+      try { return await task(); }
+      finally {
+        if (resume && this.#startRequest === generation && !this.closed) await this.context.resume();
+      }
+    });
+    // A rejected import leaves the existing graph usable.
+    this.transfers = result.catch(() => {});
+    return result;
+  }
+  // Host-local WAV import. No file data crosses the JSON protocol.
+  importSample(file) {
+    return this.#sampleTask(async () => {
+      if (!(file instanceof Blob)) throw new TypeError('Expected a WAV File or Blob');
+      const { sampleBudget, sampleBytes } = await this.stats();
+      const sample = Object.freeze(await this.#sampleRequest('decode', { file, limit: sampleBudget }));
+      let registered = false;
+      try {
+        if (this.#samples.has(sample.id)) return sample;
+        if (sample.bytes > sampleBudget - sampleBytes)
+          throw new Error(`Sample requires ${sample.bytes} bytes, ${sampleBudget - sampleBytes} available`);
+        await this.#withSuspendedRenderer(async () => {
+          await this.worklet({ type: 'sample-begin', sample });
+          let uploaded = false;
+          try {
+            for (let offset = 0; offset < sample.bytes;) {
+              const buffer = await this.#sampleRequest('chunk', { offset });
+              const count = buffer.byteLength;
+              await this.worklet({ type: 'sample-chunk', offset, buffer }, [buffer]);
+              offset += count;
+            }
+            await this.worklet({ type: 'sample-finish', keep: true });
+            uploaded = true;
+            await this.#sampleRequest('finish', { keep: true });
+            registered = true;
+            this.#samples.set(sample.id, sample);
+          } catch (error) {
+            if (uploaded) await this.worklet({ type: 'sample-release', sample });
+            else await this.worklet({ type: 'sample-finish', keep: false });
+            throw error;
+          }
+        });
+        return sample;
+      } finally {
+        if (!registered) await this.#sampleRequest('finish', { keep: false }).catch(() => {});
+      }
+    });
+  }
+  releaseSample(id) {
+    return this.#sampleTask(async () => {
+      const sample = this.#samples.get(id);
+      if (!sample) return false;
+      if (!await this.#sampleRequest('release', { asset: id })) return false;
+      await this.#withSuspendedRenderer(() => this.worklet({ type: 'sample-release', sample }));
+      this.#samples.delete(id);
+      return true;
+    });
+  }
   request(method, params = {}, session = 'client') {
     if (this.failure || this.closed) return Promise.reject(this.failure || new Error('Host is closed'));
     if (method === 'monitor.read') return this.transfers.then(() => this.worklet({ type: 'monitor', params, session })).then((data) => data.result);
@@ -122,7 +205,8 @@ export class SqrctlHost extends EventTarget {
     return method === 'status' ? response.then(async result => {
       const stats = await this.stats();
       return { ...result, frame: stats.frame, activeRevision: stats.activeRevision, droppedEvents: stats.droppedEvents,
-        beat: stats.beat, tempo: stats.tempo, playing: stats.playing };
+        beat: stats.beat, tempo: stats.tempo, playing: stats.playing,
+        sampleCount: stats.sampleCount, sampleBytes: stats.sampleBytes, sampleBudget: stats.sampleBudget };
     }) : response;
   }
   #audible = false;

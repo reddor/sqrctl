@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { controlMidiNode, useEditor } from '../editor/store';
+import { splitWave, type WaveTarget } from '../editor/waves';
+import { droppedSound, isSoundDrag } from '../editor/sampleDrag';
+import { clipDropBeat } from '../editor/sequencing';
 import { bankFor, deleteClipSelection, deletePatternOperations, dropSlotOperations, isSequencingNode, musicalId, newPattern, PATTERN_MIME, placeClipOperations, placeClipSelection, updateClipOperations, type ArrangementClip, type ClipSelection, type PatternDrag } from '../editor/sequencing';
 import { fitTimeline, nextClipGap, timelineZoom } from '../editor/timeline';
 import type { EngineNode, Operation } from '../editor/types';
@@ -23,6 +26,9 @@ export function SequencingWorkspace() {
   const busy = useEditor(s => s.sequenceBusy);
   const midiTarget = useEditor(s => controlMidiNode(s)?.id);
   const dragRef = useRef<PatternDrag | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null), pendingWave = useRef<WaveTarget>({});
+  const importing = useEditor(s => s.importingSample);
+  const [waveDrop, setWaveDrop] = useState<WaveTarget | null>(null);
   const startDrag = (event: React.DragEvent, value: PatternDrag) => { dragRef.current = value; dragPattern(event, value); };
   const [quantization, setQuantization] = useState(4), [snap, setSnap] = useState(1), [preferredZoom, setZoom] = useState<number | null>(24);
   const [libraryOpen, setLibraryOpen] = useState(false), [moreTools, setMoreTools] = useState(false);
@@ -91,7 +97,44 @@ export function SequencingWorkspace() {
   const edit = (operations: Operation[], label: string) => { void useEditor.getState().sequenceEdit(operations, label); };
   const put = (node: EngineNode, data: Record<string, unknown>, label: string) => edit([{ op: 'node.data', id: node.id, data }], label);
   const report = (fn: () => void) => { try { fn(); } catch (error) { useEditor.getState().reportError(error); } };
-  const locked = !connected || recording || busy;
+  const locked = !connected || recording || busy || importing;
+  const importWave = async (file: File | null, target: WaveTarget) => {
+    if (locked) return;
+    const result = await useEditor.getState().importWave(file, target);
+    if (!result) return;
+    const { nodeId, patternId, slot, clipId } = result;
+    closeLibrary();
+    if (view === 'live') chooseSlot({ nodeId, row: slot ?? 0 });
+    else {
+      setSelection(patternId ? { nodeId, patternId } : null);
+      setClipSelection(clipId ? { nodeId, clipId } : null);
+      setReveal({ nodeId, beat: target.beat });
+    }
+  };
+  const chooseWave = (target: WaveTarget) => {
+    pendingWave.current = target;
+    fileInput.current?.click();
+  };
+  const fileDrag = (e: React.DragEvent) => {
+    if (!isSoundDrag(e.dataTransfer)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (locked) { e.dataTransfer.dropEffect = 'none'; return; }
+    const element = e.target as Element;
+    const cell = element.closest<HTMLElement>('[data-wave-target]') ??
+      element.closest('.timeline-scroll')?.querySelector<HTMLElement>('.wave-destination .arrangement-track');
+    const nodeId = cell?.dataset.waveTarget || undefined;
+    const target: WaveTarget = view === 'live' ? { nodeId, slot: Number(cell?.dataset.row ?? 0) }
+      : cell?.closest('.arrange-library') && nodeId ? { nodeId }
+      : { nodeId, beat: cell?.classList.contains('arrangement-track')
+        ? clipDropBeat((e.clientX - cell.getBoundingClientRect().left) / zoom, 0, snap) : 0 };
+    if (e.type === 'dragover') {
+      e.dataTransfer.dropEffect = 'copy';
+      setWaveDrop(target);
+    } else {
+      setWaveDrop(null);
+      void droppedSound(e.dataTransfer).then(file => importWave(file, target)).catch(useEditor.getState().reportError);
+    }
+  };
   const placePattern = (inGap: boolean) => {
     if (locked || !selectedNode || !selectedPattern) return;
     report(() => {
@@ -117,6 +160,7 @@ export function SequencingWorkspace() {
     });
   };
   const addPattern = async (node: EngineNode, slot?: number) => {
+    if (node.type === 'sequencer.wave') { chooseWave({ nodeId: node.id, slot }); return; }
     const data = structuredClone(bankFor(node)), pattern = newPattern(node.type, data.patterns.length + 1, data.patterns[0]?.points?.[0]?.values.length ?? data.idle?.length ?? 1);
     if (data.patterns.length >= 64) { useEditor.getState().reportError('This lane already has 64 patterns. Delete a pattern first.'); return; }
     data.patterns.push(pattern);
@@ -156,7 +200,7 @@ export function SequencingWorkspace() {
       editor.setWorkspace('patch');
     };
     const name = node.name || node.type;
-    if (node.type === 'automation' && view === 'arrange') {
+    if (node.type === 'sequencer.wave' || (node.type === 'automation' && view === 'arrange')) {
       return <button onClick={reveal} title="Reveal in Patch">{name}</button>;
     }
     const active = midiTarget === node.id;
@@ -181,7 +225,16 @@ export function SequencingWorkspace() {
     if ((e.target as Element).closest('input, textarea, select, [contenteditable="true"]') || recording) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); void (e.shiftKey ? useEditor.getState().redo() : useEditor.getState().undo()); }
     if (view === 'live' && ['Delete', 'Backspace'].includes(e.key) && selectedNode && selectedPattern) { e.preventDefault(); requestDelete(); }
-  }} aria-label={view === 'live' ? 'Live sequencer' : 'Arrangement sequencer'}>
+  }} aria-label={view === 'live' ? 'Live sequencer' : 'Arrangement sequencer'}
+    onDragOverCapture={fileDrag} onDropCapture={fileDrag}
+    onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWaveDrop(null); }}>
+    <input type="file" hidden accept=".wav,audio/wav" aria-label="Import Wave file" ref={fileInput} onChange={e => {
+      const file = e.target.files?.[0]; e.target.value = '';
+      if (file) void importWave(file, pendingWave.current);
+    }} />
+    {(waveDrop || importing) && <div className="wave-drop-hint" role="status">{importing ? 'Loading WAV…' :
+      (lanes.find(n => n.id === waveDrop?.nodeId)?.name || (waveDrop?.nodeId ? 'Wave' : 'New Wave lane')) +
+      (waveDrop?.slot !== undefined ? ' · Scene ' + (waveDrop.slot + 1) : waveDrop?.beat === undefined ? ' · Add pattern' : ' · Beat ' + Number(waveDrop.beat.toFixed(3)))}</div>}
     <div className={`sequence-tools${moreTools ? ' expanded' : ''}`}>
       {view === 'arrange' && !!lanes.length && <button className="patterns-toggle" ref={libraryButton} aria-controls="pattern-library" aria-expanded={libraryOpen}
         onClick={() => libraryOpen ? closeLibrary() : setLibraryOpen(true)}>Patterns</button>}
@@ -194,6 +247,7 @@ export function SequencingWorkspace() {
       <div className="sequence-add">
       <button disabled={locked} onClick={() => void useEditor.getState().addStarterInstrument()}>Add instrument</button>
       <button disabled={locked} onClick={() => void useEditor.getState().createNode('automation', [100, 100], 'root')}>Add automation</button>
+      <button disabled={locked} title="Add a stereo Wave lane and mixer channel, or drop a WAV directly" onClick={() => void importWave(null, {})}>Add Wave</button>
       </div>
       <div className="sequence-global-actions">
         <button className="stop-all" aria-label="Stop all channels" disabled={!lanes.length || !connected || busy} title="Stop every sequencer and automation lane at the launch boundary, keeping the transport running" onClick={() => void useEditor.getState().launchPatterns(lanes.map(n => ({ nodeId: n.id, action: 'stop' })), quantization)}>■ Stop all<span> channels</span></button>
@@ -204,15 +258,16 @@ export function SequencingWorkspace() {
       <h2>{view === 'live' ? 'Start a scene' : 'Start an arrangement'}</h2>
       <p>{view === 'live' ? 'Add an instrument to get your first pattern. Launch it with ▶ or select its name to edit the notes.' : 'Add an instrument, then select a pattern and place it in the timeline. Add automation to shape the sound over time.'}</p>
       <button className="primary" disabled={locked} onClick={() => void useEditor.getState().addStarterInstrument()}>＋ Start with an instrument</button>
+      <button disabled={locked} onClick={() => chooseWave(view === 'live' ? { slot: 0 } : { beat: 0 })}>Drop a WAV here or choose a file</button>
     </div> : <div className="sequence-stage" ref={stage}>
       {view === 'live' ? <LiveGrid document={document} lanes={lanes} width={stageWidth} visibleRows={visibleRows} quantization={quantization}
-        selected={liveSlot} choose={chooseSlot} transfer={transfer} add={addPattern} renderLaneName={renderLaneName} /> : <div className="arrange-layout" data-open={libraryOpen}>
+        selected={liveSlot} waveDrop={waveDrop} choose={chooseSlot} transfer={transfer} add={addPattern} renderLaneName={renderLaneName} /> : <div className="arrange-layout" data-open={libraryOpen}>
         {libraryOpen && <div className="library-backdrop" onClick={closeLibrary} />}
         <ArrangementLibrary lanes={lanes} selected={arrangeSelection} disabled={locked} add={addPattern} startDrag={startDrag}
           open={libraryOpen} close={closeLibrary} select={pattern => {
             setSelection(pattern); followSound(pattern.nodeId); setClipSelection(null); setReveal({ nodeId: pattern.nodeId }); closeLibrary();
           }} />
-        <ArrangementTimeline reveal={reveal} document={document} lanes={lanes} beat={beat} beats={beats} zoom={zoom} setZoom={setZoom} setWidth={setTimelineWidth} snap={snap} recording={recording} quantization={quantization} selected={selectedClips} select={(clips, pattern) => {
+        <ArrangementTimeline reveal={reveal} chooseWave={chooseWave} waveDrop={waveDrop} document={document} lanes={lanes} beat={beat} beats={beats} zoom={zoom} setZoom={setZoom} setWidth={setTimelineWidth} snap={snap} recording={recording} quantization={quantization} selected={selectedClips} select={(clips, pattern) => {
           setClipSelections(clips); if (pattern) setSelection(pattern);
           if (clips.length === 1) followSound(clips[0].nodeId);
         }} editSelection={editClipSelection} dragRef={dragRef} renderLaneName={renderLaneName} />
@@ -221,7 +276,7 @@ export function SequencingWorkspace() {
     {!!lanes.length && <fieldset className="sequence-selection" disabled={locked}>
       {liveSlot && selectedNode && selectedBank && !selectedPattern ? <>
         <strong>{selectedNode.name || selectedNode.id} · Scene {liveSlot.row + 1}</strong>
-        <button className="primary" onClick={() => void addPattern(selectedNode, liveSlot.row)}>New pattern</button>
+        <button className="primary" onClick={() => void addPattern(selectedNode, liveSlot.row)}>{selectedNode.type === 'sequencer.wave' ? 'Choose WAV' : 'New pattern'}</button>
         {!!selectedBank.patterns.length && <label>Use existing
           <select aria-label="Assign existing pattern" value="" onChange={e => assignSlot(e.target.value)}>
             <option value="" disabled>Choose pattern…</option>
@@ -247,12 +302,14 @@ export function SequencingWorkspace() {
         <NumberEdit label="Offset" value={selectedClip.offset ?? 0} change={offset => changeClip({ offset })} />
         {clipNode.type === 'sequencer' && <NumberEdit label="Transpose" value={selectedClip.transpose ?? 0} min={-127} step={1} change={transpose => changeClip({ transpose })} />}
         <label className="sequence-check"><input type="checkbox" checked={selectedClip.loop !== false} onChange={e => changeClip({ loop: e.target.checked })} />Loop</label>
+        {clipNode.type === 'sequencer.wave' && <button title="Split at the playhead using the snap grid" onClick={() =>
+          report(() => put(clipNode, splitWave(bankFor(clipNode), selectedClip, clipDropBeat(beat, 0, snap)), 'Split Wave clip'))}>Split</button>}
         <button disabled={!connected || recording} onClick={() => report(() => edit(placeClipOperations(document, { nodeId: clipNode.id, patternId: selectedClip.pattern, clipId: selectedClip.id }, clipNode.id, selectedClip.beat + selectedClip.length, true), 'Duplicate clip'))}>Duplicate</button>
         <button disabled={!connected || recording} onClick={() => { const data = structuredClone(bankFor(clipNode)), pattern = data.patterns.find(p => p.id === selectedClip.pattern); if (!pattern) return; const unique = { ...pattern, id: musicalId(), name: `${pattern.name} variation` }; data.patterns.push(unique); data.clips = data.clips.map(c => c.id === selectedClip.id ? { ...c, pattern: unique.id } : c); put(clipNode, data, 'Make clip unique'); }}>Make unique</button>
         <button disabled={!connected || recording} onClick={() => { const data = bankFor(clipNode); put(clipNode, { ...data, clips: data.clips.filter(c => c.id !== selectedClip.id) }, 'Delete clip'); setClipSelection(null); }}>Delete clip</button>
       </> : selectedNode && selectedPattern ? <>
         <strong title={selectedPattern.name}>{selectedPattern.name}</strong>
-        <span>{selectedNode.name || selectedNode.type}{liveSlot && ` · Scene ${liveSlot.row + 1}`} · {selectedPattern.length} beats</span>
+        <span>{selectedNode.name || selectedNode.type}{liveSlot && ` · Scene ${liveSlot.row + 1}`} · {Number(selectedPattern.length.toFixed(5))} beats</span>
         <button className="edit-pattern" onClick={() => useEditor.getState().openPattern(selectedNode.id, selectedPattern.id)}>Edit</button>
         {liveSlot && <>
           <button onClick={() => setTransfer('Move')}>Move slot</button>

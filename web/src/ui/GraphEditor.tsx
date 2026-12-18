@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { droppedSound, isSoundDrag } from '../editor/sampleDrag';
 import {
   ReactFlow, Background, Controls, ControlButton, MiniMap, ReactFlowProvider, ViewportPortal, getViewportForBounds,
   useNodesState, useEdgesState, useReactFlow, useNodesInitialized, useStore, applyNodeChanges, SelectionMode,
@@ -7,7 +8,7 @@ import {
 } from '@xyflow/react';
 import { useEditor } from '../editor/store';
 import { toGraph, isGroupType } from '../editor/graph';
-import { GRID, type Rect } from '../editor/layout';
+import { freePosition, GRID, NODE_WIDTH, cardHeight, type Rect } from '../editor/layout';
 import { LayoutControls, useLayoutSettings } from './LayoutControls';
 import { groupingError } from '../editor/actions';
 import { connectionError } from '../editor/connections';
@@ -135,12 +136,31 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     if (changes.some((c) => c.type === 'select')) useEditor.getState().selectMany(next.filter((n) => n.selected).map((n) => n.id));
   }, [setNodes]);
 
-  const onDrop = (event: React.DragEvent) => {
+  const onDrop = async (event: React.DragEvent) => {
     event.preventDefault();
+    setSampleDrop(null);
     setPresetDrop(null);
     wires.setDrop(undefined);
     if (!connected) return;
     try {
+      if (isSoundDrag(event.dataTransfer)) {
+        event.stopPropagation();
+        const id = (event.target as Element).closest('.react-flow__node')?.getAttribute('data-id');
+        const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        const replace = id && document?.nodes.some(n => n.id === id && n.type === 'sample');
+        const file = await droppedSound(event.dataTransfer);
+        if (id && document?.nodes.some(n => n.id === id && n.type === 'sequencer.wave'))
+          void useEditor.getState().importWave(file, { nodeId: id });
+        else if (replace) void useEditor.getState().importSample(file, { id });
+        else if (document) {
+          const height = cardHeight(document, { type: 'sample', id: '', incarnation: '', name: '', parent: groupId,
+            parameters: {}, data: {}, metadata: {} }, types, new Set());
+          const pos = freePosition({ x: p.x, y: p.y, width: NODE_WIDTH, height },
+            graph.nodes.map(n => ({ ...n.position, width: NODE_WIDTH, height: Number(n.data.cardHeight) })));
+          void useEditor.getState().importSample(file, { parent: groupId, position: [pos.x, pos.y] });
+        }
+        return;
+      }
       const item = dragItem(event.dataTransfer);
       if (!item) return;
       const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -235,7 +255,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     else if (e.key === 'Enter' && !menu && state.selectedIds.length === 1) {
       const node = document?.nodes.find((n) => n.id === state.selectedIds[0]);
       if (node && isGroupType(node.type)) navigate(node.id);
-      else if (node && ['sequencer', 'automation'].includes(node.type)) state.openPattern(node.id);
+      else if (node && ['sequencer', 'automation', 'sequencer.wave'].includes(node.type)) state.openPattern(node.id);
       else return;
     }
     else if (e.key === 'Delete' || e.key === 'Backspace') remove();
@@ -293,7 +313,11 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
   const lockedSelection = locked.filter(n => selectedIds.includes(n.id)).length;
   const toggleLock = (lock: boolean) => run(() => void useEditor.getState().lockPositions(selectedIds, lock));
 
-  const hint = connectionDrop
+  const [sampleDrop, setSampleDrop] = useState<'add' | 'replace' | 'wave' | null>(null);
+  const importing = useEditor(s => s.importingSample);
+  const hint = importing ? 'Preparing WAV…'
+    : sampleDrop ? sampleDrop === 'wave' ? 'Add WAV to the Wave pattern bank' : sampleDrop === 'add' ? 'Drop WAV to add a sampler' : 'Replace sound · Keep wiring and tuning · Reset trim and loop'
+    : connectionDrop
     ? <>{wires.ambiguous ? 'Drop to choose a connection' : preview?.error ?? 'Drop to insert into connection'} · {wires.labels.get(connectionDrop)}</>
     : presetDrop ? presetDrop.valid ? 'Drop to replace · Matching port IDs and types keep their wires' : 'Replace instrument ↔ instrument or group ↔ group only'
     : wires.active ? wires.labels.get(wires.active.id) : 'Drop on a connection center to insert · Double-click a group to open · Space-drag to pan';
@@ -309,10 +333,18 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
       onFocusCapture={e => { wires.setHover(undefined); wires.setFocus(focusedWire(e.target)); }} onBlurCapture={() => wires.setFocus(undefined)}
       onKeyDownCapture={nudge} tabIndex={0} aria-label="Node graph editor" onKeyDown={onKeyDown}
       onMouseDownCapture={(e) => { if (!isEditing(e.target) && !(e.target as HTMLElement).closest('button')) wrapper.current?.focus({ preventScroll: true }); }}
-      onDrop={onDrop} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) { setPresetDrop(null); wires.setDrop(undefined); } }}
+      onDrop={onDrop} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) { setSampleDrop(null); setPresetDrop(null); wires.setDrop(undefined); } }}
       onDragEnter={e => { if (e.dataTransfer.types.some(t => t.startsWith('application/sqrctl-'))) e.preventDefault(); }}
       onDragOver={e => {
         if (!connected) return;
+        if (isSoundDrag(e.dataTransfer)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          const id = (e.target as Element).closest('.react-flow__node')?.getAttribute('data-id');
+          const type = document?.nodes.find(n => n.id === id)?.type;
+          setSampleDrop(type === 'sequencer.wave' ? 'wave' : type === 'sample' ? 'replace' : 'add');
+          return;
+        }
         const preset = e.dataTransfer.types.includes('application/sqrctl-preset');
         if (!preset && !e.dataTransfer.types.includes('application/sqrctl-node')) return;
         e.preventDefault();
@@ -339,7 +371,12 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
           onReconnectStart={(_, edge) => { reconnecting.current = edge.id; }}
           onReconnectEnd={() => { reconnecting.current = undefined; }}
           onReconnect={(edge, c) => { if (c.sourceHandle && c.targetHandle) void useEditor.getState().reconnectEdge(edge.id, c.source, c.sourceHandle, c.target, c.targetHandle); }}
-          onNodeDoubleClick={(e, node) => { if (!isEditing(e.target)) { if (node.type === 'groupNode') { e.preventDefault(); navigate(node.id); } else useEditor.getState().openPattern(node.id); } }}
+          onNodeDoubleClick={(e, node) => {
+            if (isEditing(e.target)) return;
+            if (node.type === 'groupNode') { e.preventDefault(); navigate(node.id); }
+            else if (document?.nodes.some(n => n.id === node.id && n.type === 'sample')) useEditor.getState().openSampler(node.id);
+            else useEditor.getState().openPattern(node.id);
+          }}
           onNodeDragStart={beginDrag} onNodeDrag={moveDrag} onNodeDragStop={endDrag}
           onSelectionDragStart={(e, ns) => ns[0] && beginDrag(e, ns[0])}
           onSelectionDrag={(e, ns) => ns[0] && moveDrag(e, ns[0])}
@@ -369,7 +406,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
             <MiniMap pannable zoomable nodeColor={n => n.selected ? '#98caff' : '#4f779f'} maskColor="rgba(20,22,28,0.7)" style={{ background: '#1b1d24', width: 144, height: 96 }} />}
         </ReactFlow>
       </WireHighlight.Provider>
-      <div className={`canvas-hint ${presetDrop || connectionDrop ? 'preset-drop-hint' : wires.active ? 'wire-hint' : ''}`}
+      <div className={`canvas-hint ${sampleDrop || importing || presetDrop || connectionDrop ? 'preset-drop-hint' : wires.active ? 'wire-hint' : ''}`}
         role={presetDrop || connectionDrop ? 'status' : undefined}>{hint}</div>
       {document && !nodes.length && <div className="canvas-empty">{groupId === 'root' ? 'The graph is empty.' : 'This group is empty.'}<span>Add a node from the palette to get started.</span></div>}
       {menu && <div ref={menuRef} role="menu" aria-label="Graph actions" className="graph-menu" style={{ left: menu.x, top: menu.y, maxHeight: height - menu.y }}>

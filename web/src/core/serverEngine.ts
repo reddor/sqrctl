@@ -1,5 +1,5 @@
 import type { Event, Request, Response } from './protocol';
-import type { ConnectionStatus, Transport } from './transport';
+import type { ConnectionStatus, SampleInfo, Transport } from './transport';
 import { LocalEngineTransport } from './localEngine';
 import { WsTransport } from './wsTransport';
 
@@ -62,6 +62,32 @@ export class ServerEngineTransport implements Transport {
       this.setStatus('error');
       throw error;
     }
+  }
+
+  private uploadSequence = 0;
+  async restoreSample(file: Blob) { return this.local?.restoreSample?.(file); }
+  async releaseSample(id: string) { return this.local?.releaseSample?.(id) ?? false; }
+  async importSample(file: Blob): Promise<SampleInfo> {
+    if (!this.capabilities.sampleUpload) throw new Error('Open the editor on the local server to import WAV files.');
+    if (!file.size || file.size > 257 * 1024 * 1024) throw new Error('Empty or oversized WAV.');
+    // Validate the follower budget first. Only an explicit file drop/pick can
+    // send bytes to the server. Never resolve a remote ID by uploading a cache entry.
+    const local = await this.local?.importSample?.(file);
+    const digits = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+    const size = 128 * 1024;
+    for (let offset = 0; offset < file.size; offset += size) {
+      const bytes = new Uint8Array(await file.slice(offset, offset + size).arrayBuffer());
+      const final = offset + bytes.length === file.size;
+      const response = await this.remote.request({ v: 1, kind: 'request', method: 'sample.upload',
+        requestId: 'upload-' + ++this.uploadSequence, params: { offset, final, hex: Array.from(bytes, b => digits[b]).join('') } });
+      if (!response.ok) throw new Error(response.error?.message ?? 'WAV upload failed.');
+      if (final) {
+        const info = response.result as SampleInfo;
+        if (local && local.id !== info.id) throw new Error('Server and browser decoded different samples.');
+        return info;
+      }
+    }
+    throw new Error('Incomplete WAV upload.');
   }
 
   async request(request: Request): Promise<Response> {

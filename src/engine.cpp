@@ -185,10 +185,46 @@ void Engine::runtime_event(Event e) {
     if (!renderer_)
         send("@runtime", {{"v", 1}, {"kind", "event"}, {"event", "runtime.event"}, {"data", event_json(e)}});
 }
+void Engine::register_sample(Sample sample) {
+    const auto& info = sample.info;
+    if (!info.valid() || (renderer_ && !sample.pcm) ||
+        (sample.pcm && sample.pcm->size() != info.bytes() / sizeof(float)))
+        throw Error("invalid_asset", "Invalid sample descriptor or data");
+    if (auto existing = assets_.find(info.id); existing != assets_.end()) {
+        if (existing->second.info != info) throw Error("conflict", "Asset IDs are immutable");
+        return;
+    }
+    uint64_t bytes = info.bytes();
+    size_t count = 1;
+    for (const auto& [id, s] : assets_)
+        if (!s.info.id.empty()) { bytes += s.info.bytes(); ++count; }
+    if (bytes > sample_budget || count > max_samples) throw Error("capacity", "Sample store full");
+    const auto id = info.id;
+    assets_.emplace(id, std::move(sample));
+    retry_assets();
+}
+bool Engine::release_sample(const std::string& id) {
+    auto it = assets_.find(id);
+    if (it == assets_.end() || it->second.info.id.empty()) return false;
+    if (document_.sample_dependencies().contains(id)) return false;
+    if (renderer_) renderer_->collect();
+    if (it->second.pcm.use_count() > 1) return false;
+    assets_.erase(it);
+    return true;
+}
+void Engine::retry_assets() {
+    if (!config_.follower || !synchronized_) return;
+    try {
+        prepare();
+    } catch (const std::exception& error) {
+        send("@runtime", {{"v", 1}, {"kind", "event"}, {"event", "runtime.error"},
+                          {"message", error.what()}, {"revision", std::to_string(document_.revision)}});
+    }
+}
 void Engine::prepare() {
-    auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_);
+    auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_, config_.follower);
     prepare_plugins(spec, document_);
-    auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
+    auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize, !renderer_);
     last_plan_ = describe_plan(spec, config_.optimize);
     plan_bytes_ = spec.native_plugins.empty() ? encode_plan(spec) : std::vector<uint8_t>{};
     plan_dirty_ = false;
@@ -206,7 +242,7 @@ const std::vector<uint8_t>& Engine::plan_bytes() {
         if (node.type == "vst3" && !node.data.value("plugin", std::string()).empty())
             throw Error("unavailable", "VST3 cannot be exported to a portable render plan");
     if (plan_dirty_) {
-        auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_);
+        auto spec = compile(document_, config_.sample_rate, config_.optimize, assets_, config_.follower);
         plan_bytes_ = encode_plan(spec);
         plan_dirty_ = false;
     }
@@ -245,7 +281,7 @@ void Engine::commit(Document candidate) {
     }
     auto spec = compile(candidate, config_.sample_rate, config_.optimize, assets_);
     prepare_plugins(spec, candidate);
-    auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize);
+    auto prepared = std::make_unique<PreparedPlan>(spec, config_.optimize, !renderer_);
     auto bytes = spec.native_plugins.empty() ? encode_plan(spec) : std::vector<uint8_t>{};
     auto info = describe_plan(spec, config_.optimize);
     document_ = std::move(candidate);
@@ -382,6 +418,7 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 {"role", config_.follower ? "slave" : "master"},
                 {"epoch", config_.follower ? upstream_epoch_ : epoch_},
                 {"revision", std::to_string(document_.revision)},
+                {"samples", {{"bytes", sample_budget}, {"count", max_samples}}},
                 {"limits",
                  {{"nodes", 512}, {"connections", 2048}, {"channels", 32}, {"operators", max_operations}}}};
     if (m == "preset.capture")
@@ -589,32 +626,22 @@ Json Engine::execute(const std::string& session, const Json& request) {
     if (m == "asset.put") {
         std::string id = p.at("id");
         auto samples = p.at("samples").get<std::vector<float>>();
-        if (id.empty() || id.size() > 128 || samples.empty() || samples.size() > 1024 * 1024)
+        if (id.empty() || SampleInfo::valid_id(id) || id.size() > 128 || samples.empty() || samples.size() > 1024 * 1024)
             throw Error("invalid_asset", "Invalid asset ID or sample length");
         for (float s : samples)
             if (!std::isfinite(s))
                 throw Error("invalid_asset", "Non-finite sample");
-        if (assets_.contains(id) && assets_.at(id) != samples)
+        if (assets_.contains(id) && *assets_.at(id).pcm != samples)
             throw Error("conflict", "Asset IDs are immutable");
         size_t total = samples.size();
         for (const auto& [name, values] : assets_)
-            if (name != id)
-                total += values.size();
+            if (name != id && values.info.id.empty())
+                total += values.info.frames;
         if (total > 8 * 1024 * 1024)
             throw Error("capacity", "Asset store full");
-        assets_[id] = std::move(samples);
-        if (config_.follower && synchronized_) {
-            try {
-                prepare();
-            } catch (const std::exception& error) {
-                send("@runtime", {{"v", 1},
-                                  {"kind", "event"},
-                                  {"event", "runtime.error"},
-                                  {"message", error.what()},
-                                  {"revision", std::to_string(document_.revision)}});
-            }
-        }
-        return {{"id", id}, {"samples", assets_.at(id).size()}};
+        assets_.try_emplace(id, std::move(samples));
+        retry_assets();
+        return {{"id", id}, {"samples", assets_.at(id).info.frames}};
     }
     if (m == "device.register") {
         const std::string key = p.at("deviceKey"), direction = p.at("direction");

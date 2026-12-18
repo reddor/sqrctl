@@ -36,9 +36,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             node web/scripts/native-server-browser-test.cjs "$PWD/build/native/Release/sqrctl_webserver.exe" "$PWD/build/native/web"
             node web/scripts/follower-browser-test.cjs "$PWD/build/native/Release/sqrctl_webserver.exe" "$PWD/build/native/web"
+            node web/scripts/sampler-browser-test.cjs "$PWD/build/native/Release/sqrctl_webserver.exe" "$PWD/build/native/web"
           else
             node web/scripts/native-server-browser-test.cjs "$PWD/build/native/sqrctl_webserver" "$PWD/build/native/web"
             node web/scripts/follower-browser-test.cjs "$PWD/build/native/sqrctl_webserver" "$PWD/build/native/web"
+            node web/scripts/sampler-browser-test.cjs "$PWD/build/native/sqrctl_webserver" "$PWD/build/native/web"
           fi
   wasm:
     runs-on: ubuntu-latest
@@ -65,9 +67,12 @@ jobs:
       - run: node scripts/parity-test.mjs
       - run: node scripts/parity-test.mjs examples/track.json 4
       - run: node scripts/parity-test.mjs examples/feedback-delay.json 8
+      - run: node scripts/sample-parity.mjs
+      - run: node scripts/sample-memory.mjs
       - run: npm install && npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm ci --prefix web && npx --prefix web playwright install --with-deps chromium
       - run: npm --prefix web run typecheck && npm --prefix web test
       - run: npm --prefix web run test:pwa
+      - run: npm --prefix web run test:sampler
       - run: npm --prefix web run test:browser && npm --prefix web run test:midi && npm --prefix web run test:signals
