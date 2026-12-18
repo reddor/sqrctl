@@ -106,7 +106,8 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
     if (reveal.beat !== undefined) element.scrollLeft = reveal.beat * zoom - (width - labelWidth) * .25;
   }, [reveal]);
   wheel.current = event => {
-    if ((event.target as Element).closest('.inline-automation, .arrangement-label, .pattern-menu') || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if ((!event.ctrlKey && !event.metaKey) || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if ((event.target as Element).closest('.inline-automation, .arrangement-label, .pattern-menu')) return;
     event.preventDefault();
     if (trimRef.current || boxRef.current || dragRef.current) return;
     const element = scroll.current!, unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
@@ -163,7 +164,7 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
         <PatternMenu label="Timeline shortcuts" title="?">
           <div className="piano-help">
             <strong>Navigate</strong>
-            <p>Scroll to zoom at the pointer. Shift-scroll or swipe to pan. Select a bar to seek, or use Locate to find the playhead.</p>
+            <p>Scroll through lanes. Ctrl/Cmd-scroll to zoom at the pointer. Shift-scroll or swipe to pan. Select a bar to seek, or use Locate to find the playhead.</p>
             <strong>Select</strong>
             <p>Drag on empty space to select clips. Shift-click or Ctrl/Cmd-click to toggle a clip. Ctrl/Cmd A selects all.</p>
             <strong>Edit</strong>

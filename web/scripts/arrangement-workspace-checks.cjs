@@ -94,12 +94,22 @@ module.exports = async (page, artifacts) => {
   await undo(); await waitBeats('lead-a', [8, 16, 20, 28]);
   await timeline.focus(); await page.keyboard.press('Escape');
 
-  // Ordinary wheel zoom is anchored under the pointer. Shift-wheel pans.
+  // Give the three lanes less room so the wheel can scroll over a clip and the ruler.
   await setZoom(48);
-  await timeline.evaluate(el => { el.scrollLeft = 200; });
+  await timeline.evaluate(el => { el.style.maxHeight = '150px'; el.scrollLeft = 200; });
   const bounds = await timeline.boundingBox(), cursor = 500;
   const beforeZoom = await zoom(), beforeScroll = await timeline.evaluate(el => el.scrollLeft);
+  await clip('a0').hover(); await page.mouse.wheel(0, 120);
+  await page.waitForFunction(() => document.querySelector('.timeline-scroll').scrollTop > 0);
+  assert.equal(await zoom(), beforeZoom);
   await page.mouse.move(bounds.x + cursor, bounds.y + 12); await page.mouse.wheel(0, -120);
+  await page.waitForFunction(() => document.querySelector('.timeline-scroll').scrollTop === 0);
+  assert.equal(await zoom(), beforeZoom);
+  assert.equal(await timeline.evaluate(el => el.scrollLeft), beforeScroll);
+  await timeline.evaluate(el => { el.style.maxHeight = ''; });
+
+  // Ctrl-wheel zooms around the pointer. Shift-wheel pans.
+  await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control');
   await page.waitForFunction(old => 2 ** Number(document.querySelector('[aria-label="Timeline zoom"]').value) > old, beforeZoom);
   const afterZoom = await zoom(), afterScroll = await timeline.evaluate(el => el.scrollLeft);
   assert.ok(Math.abs((beforeScroll + cursor - 150) / beforeZoom - (afterScroll + cursor - 150) / afterZoom) < .03);
@@ -158,7 +168,8 @@ module.exports = async (page, artifacts) => {
   await page.waitForFunction(() => { const el = document.querySelector('.timeline-scroll'); return el.scrollWidth <= el.clientWidth + 1; });
   assert.ok(await zoom() < .001);
   const fitted = await zoom(), timelineBox = await timeline.boundingBox();
-  await page.mouse.move(timelineBox.x + 200, timelineBox.y + 12); await page.mouse.wheel(0, 120);
+  await page.mouse.move(timelineBox.x + 200, timelineBox.y + 12);
+  await page.keyboard.down('Control'); await page.mouse.wheel(0, 120); await page.keyboard.up('Control');
   await page.waitForFunction(old => 2 ** Number(document.querySelector('[aria-label="Timeline zoom"]').value) < old, fitted);
   const far = await clip('far').boundingBox();
   assert.ok(far.x + far.width <= timelineBox.x + timelineBox.width + 1);

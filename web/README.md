@@ -160,7 +160,9 @@ finds the first snapped opening at or after the playhead that fits the entire
 pattern. **Place at playhead** uses the next bar boundary, including the current
 one if already on a bar. Select a clip and choose **Edit pattern** to edit its
 source. On small screens, **Patterns** opens the library and **More** reveals
-extra controls. Swipe the timeline to pan or use **Locate** to show the playhead.
+extra controls. Scroll through lanes, **Shift-scroll** to pan through time, or
+**Ctrl/Cmd-scroll** to zoom around the pointer. Swipe the timeline to pan or
+use **Locate** to show the playhead.
 Open **?** beside the bar ruler for timeline shortcuts.
 
 Live fills the workspace with scrollable scene rows and sticky lane controls.
