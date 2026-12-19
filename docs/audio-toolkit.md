@@ -1,6 +1,6 @@
 # Audio toolkit and factory presets
 
-The built-in preset browser includes 126 portable factory presets. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The song presets start at revision 1. Existing presets keep their IDs and revisions.
+The built-in preset browser includes 128 portable factory presets. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The song presets start at revision 1. Existing presets keep their IDs and revisions.
 
 ## Sounds from the example tracks
 
@@ -24,6 +24,33 @@ The nine return effects use `in` and `out` and start fully wet for use on a send
 For an insert, lower `mix` to bring back the dry signal. Echo times are in
 seconds at the original tempo. Edit the left and right times independently
 when changing tempo.
+
+## 808 and 909 drum machines
+
+Choose **Presets → Percussion → 808 drum machine** or **909 drum machine**.
+Connect a sequencer or keyboard to `midi` and send `audio` to a mixer channel.
+Both synthesized kits use the same note map on every MIDI channel. Switch
+between them to compare the 808's long sine kick and metallic hats with the
+909's tighter kick and brighter snare.
+
+| MIDI note | Sound |
+| --- | --- |
+| 35, 36 | Short kick, main kick |
+| 37, 38, 39, 40 | Rimshot, snare, clap, electric snare |
+| 41, 43, 45, 47, 48, 50 | Toms from low to high |
+| 42, 44, 46 | Closed, pedal and open hi-hat |
+| 49, 51 | Crash, ride |
+| 56, 70, 75 | Cowbell, maracas, claves |
+
+Try 36 and 42 together, then 38 and 39. Velocity controls each hit's level.
+Short notes let the sound decay fully. Each new hat stroke cuts off the
+previous one. Unlisted notes are silent.
+
+The eight controls set kick, snare, clap, hat, tom, cymbal, percussion and
+overall levels. Open the group to edit the instruments or the numbered
+`midi.filter` nodes. For a single pad, set **Lowest note** and **Highest
+note** to the same number. Toms use note pitch for tuning and hats use it
+for decay, so remapping those pads also changes their sound.
 
 ## Electro packs and factory showcase
 
@@ -144,6 +171,7 @@ not allocate. See [measured player sizes](tiny-export.md#wavetables-and-curved-e
 | New generators | Phase metal, Morph reed, Wooden modes, Struck alloy |
 | Wavetables | Spectral drift, Drawbar glass, Vowel current, Prism pluck |
 | Percussion | Deep kick, Noise snare, Crisp hi-hat, Punch kick, Brush snare, Dust shaker |
+| Drum machines | [808 drum machine, 909 drum machine](#808-and-909-drum-machines) |
 | Richer strings | Dispersive wire, Double course, Rosin wash |
 | Delay/modulation | Feedback delay, Rubber echo, Stereo echo, Stereo ensemble, Rubber flanger, Silk phaser, Touch wah |
 | Reverb | Small room, Soft hall |
@@ -172,7 +200,7 @@ Antiderivative shaping reduces aliasing; it is not alias-free processing and doe
 ## Regeneration and checks
 
 - `node scripts/generate-presets.mjs` regenerates the library, showcases, electro packs and MIDI examples. The song presets read the three example JSON documents above. After editing a song generator, regenerate its example before rebuilding the library. [The catalog](../scripts/presets/song-catalog.mjs) sets tags, playing tips, output levels and control choices. [The extractor](../scripts/presets/song-presets.mjs) reads the synthesis graphs and effects directly from each track.
-- `node scripts/test-factory-presets.mjs --ranges` validates all 126 packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), compares song voices and wavetable banks with their sources, checks stereo output and renders every exposed audio control at both endpoints. It also renders all six showcases, feedback-delay and three MIDI examples. Add `--electro` to focus on the twelve electro voices and two grooves, including short-trigger tail checks. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale. Endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
+- `node scripts/test-factory-presets.mjs --ranges` validates all 128 packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), compares song voices and wavetable banks with their sources, checks stereo output and renders every exposed audio control at both endpoints. It checks every drum pad, unmapped notes, velocity and hi-hat choking. It also renders all six showcases, feedback-delay and three MIDI examples. Add `--electro` to focus on the twelve electro voices and two grooves, including short-trigger tail checks. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale. Endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
 - [Amber Hour](../examples/amber-hour.md) demonstrates the electric-piano collection in a complete 64-bar song. `node scripts/generate-amber-hour.mjs --render` writes its patch, portable suitcase preset and a metered 48 kHz stereo WAV; `node web/scripts/song-browser-test.cjs amber-hour` checks every section in WASM and verifies pattern/clip save-load.
 - `npm --prefix web run test:factory` tests insertion, undo, slider metadata and example playback/save/load using WASM. Pass a native server executable after `--` to test WebSocket mode; `SQRCTL_WEBROOT` overrides the default `build/native/web` bundle.
 - Native/WASM behavior tests cover harmonic synthesis, pitch filtering, frame interpolation, curved envelope timing, fractional timing, pitch bending, callback splitting, dynamics calibration, linked limiting, RMS, DC rejection, anti-aliasing, reverb decay, string tuning and state migration. Render callbacks use preallocated storage throughout.

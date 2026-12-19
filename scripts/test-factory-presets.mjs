@@ -46,6 +46,19 @@ function insert(p, prefix = '') {
     ...p.graph.connections.map(e => ({ op: 'connect', ...e, id: prefix + e.id, from: prefix + e.from, to: prefix + e.to }))];
 }
 const starter = presets.find(p => p.id === 'sqrctl.starter-synth');
+// Play the same two bars on both kits, including stacked hits and a tom fill.
+function drumPattern() {
+  const notes = [];
+  function hits(note, velocity, beats) {
+    for (const beat of beats) notes.push({ note, beat, duration: .02, velocity });
+  }
+  hits(36, 119, [0, 1.75, 2.5, 4, 4.75, 6]);
+  hits(38, 108, [1, 3, 5, 7]); hits(39, 101, [3, 7]);
+  hits(42, 87, [0, 1, 2, 3, 4, 5, 6, 7]); hits(42, 63, [.5, 1.5, 2.5, 4.5, 5.5]);
+  hits(46, 88, [3.5, 6.5]); hits(37, 76, [1.25, 5.25]);
+  hits(56, 70, [4.25, 5.75]); hits(50, 93, [7.25]); hits(45, 98, [7.5]); hits(41, 104, [7.75]);
+  return notes.sort((a, b) => a.beat - b.beat);
+}
 function fixture(p, stress = false) {
   const ops = insert(p), rootNode = p.graph.nodes.find(n => n.id === p.graph.root);
   const instrument = rootNode.type === 'instrument' || p.tags.includes('instrument'), midi = p.tags.includes('midi');
@@ -57,9 +70,11 @@ function fixture(p, stress = false) {
     add('test-source', 'oscillator', { frequency: [220, 331], amplitude: [.3, .15] }); wire('test-source', rootNode.id); wire(rootNode.id, 'test-output');
     return ops;
   }
-  const notes = stress ? [36, 43, 48, 55, 60, 64, 67, 72].map(note => ({ beat: 0, duration: 2.5, note, velocity: 127 }))
-    : [{ beat: 0, duration: 1.5, note: 48, velocity: 100 }, { beat: 2, duration: .8, note: 67, velocity: 75 }, { beat: 3, duration: 1, note: 60, velocity: 95 }];
-  add('test-source', 'sequencer', {}, { length: 4, loop: false, notes });
+  const kit = p.tags.includes('drum machine');
+  const chord = kit ? [36, 38, 39, 42, 45, 48, 49, 56] : [36, 43, 48, 55, 60, 64, 67, 72];
+  const notes = stress ? chord.map(note => ({ beat: 0, duration: 2.5, note, velocity: 127 }))
+    : kit ? drumPattern() : [{ beat: 0, duration: 1.5, note: 48, velocity: 100 }, { beat: 2, duration: .8, note: 67, velocity: 75 }, { beat: 3, duration: 1, note: 60, velocity: 95 }];
+  add('test-source', 'sequencer', {}, { length: kit ? 8 : 4, loop: false, notes });
   if (instrument) { wire('test-source', rootNode.id, 'midi'); wire(rootNode.id, 'test-output', 'in', 'audio'); return ops; }
   const inputs = p.graph.nodes.filter(n => n.type === 'group.input' && n.data.kind === 'midi');
   for (const n of inputs) wire('test-source', rootNode.id, n.data.port);
@@ -107,7 +122,29 @@ for (const p of selected) {
   if (p.tags.includes('stereo') || ['wide-pad', 'pwm-strings', 'morph-reed'].includes(slug)) assert(measured.stereoDifference > 1, `${slug}: collapsed stereo image`);
   summary.push(measured);
   if (p.graph.nodes.some(n => n.type === 'instrument')) summary.push(render(`${slug}-eight-voices`, fixture(p, true)));
-  if (p.tags.includes('percussion') && p.tags.includes('electro')) {
+  if (p.tags.includes('drum machine')) {
+    const pad = (note, beat = 0, velocity = 110) => ({ beat, duration: .02, note, velocity, channel: note % 16 });
+    const check = (name, notes, audible = true) => {
+      const operations = fixture(p);
+      operations.find(op => op.id === 'test-source').data.notes = notes;
+      const result = render(`${slug}-${name}`, operations, .75, audible);
+      summary.push(result);
+      return result;
+    };
+    const pads = new Map();
+    for (const filter of p.graph.nodes.filter(n => n.type === 'midi.filter')) {
+      const note = filter.data.low;
+      pads.set(note, check(`note-${note}`, [pad(note)]));
+    }
+    assert.equal(check('unmapped', [pad(34), pad(52), pad(60), pad(76)], false).peak, 0);
+    assert(check('soft-kick', [pad(36, 0, 55)]).rms < pads.get(36).rms * .6, `${slug}: velocity ignored`);
+    assert(pads.get(46).rms > 2 * pads.get(42).rms, `${slug}: missing open hat tail`);
+    for (const note of [42, 44]) {
+      const choked = check(`choke-${note}`, [pad(46), pad(note, .1, 1)]);
+      assert(choked.rms < .85 * pads.get(46).rms, `${slug}: ${note} did not choke the open hat`);
+    }
+  }
+  if (p.tags.includes('percussion') && (p.tags.includes('electro') || p.tags.includes('drum machine'))) {
     // A 10 ms trigger must retain the same complete hit as a held key.
     const oneHit = duration => {
       const operations = fixture(p);

@@ -3,6 +3,7 @@ import { builtins, gainPreset, starterSynthPreset } from '../src/presets/builtin
 import { readPreset, presetError, presetCategory } from '../src/presets/model';
 import { editorMetadata, validRange, sliderPosition, sliderValue } from '../src/editor/parameters';
 import { replacePresetOperations, starterInstrument } from '../src/editor/presets';
+import { presetRole } from '../src/editor/signalChain';
 import { replacementPorts } from '../src/editor/ports';
 import { soundOptions } from '../src/ui/soundOptions';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from '../src/editor/types';
@@ -115,6 +116,31 @@ describe('portable presets', () => {
       expect(presetError(p, doc, 'root', registry)).toBeNull();
       if (p.graph.nodes.some(n => ['midi.note', 'midi.arpeggiator'].includes(n.type))) expect(presetError(p, doc, 'synth', registry)).toMatch(/MIDI generators/);
     }
+  });
+  it.each(['808', '909'])('routes individual notes to the %s kit through one playable MIDI input', model => {
+    const kit = builtins.find(p => p.id === `sqrctl.drum-machine-${model}`)!;
+    expect(presetCategory(kit)).toBe('Percussion');
+    expect(presetRole(kit)).toBe('instrument');
+    const { nodes, connections, root } = kit.graph;
+    const inputs = nodes.filter(n => n.parent === root && n.type === 'group.input' && n.data.kind === 'midi');
+    expect(inputs.map(n => n.data.port)).toEqual(['midi']);
+    const destinations = new Map<number, string>();
+    for (const filter of nodes.filter(n => n.type === 'midi.filter')) {
+      const note = Number(filter.data.low);
+      expect(filter.data).toEqual({ channel: -1, low: note, high: note });
+      expect(destinations.has(note)).toBe(false);
+      expect(connections.filter(e => e.to === filter.id).map(e => e.from)).toEqual([inputs[0].id]);
+      const routes = connections.filter(e => e.from === filter.id);
+      expect(routes).toHaveLength(1);
+      const voice = nodes.find(n => n.id === routes[0].to)!;
+      expect(voice.type).toBe('instrument');
+      destinations.set(note, voice.name);
+    }
+    expect(Object.fromEntries(destinations)).toEqual({
+      35: 'Short kick', 36: 'Kick', 37: 'Rimshot', 38: 'Snare', 39: 'Clap', 40: 'Electric snare',
+      41: 'Toms', 42: 'Hi-hats', 43: 'Toms', 44: 'Hi-hats', 45: 'Toms', 46: 'Hi-hats',
+      47: 'Toms', 48: 'Toms', 49: 'Crash', 50: 'Toms', 51: 'Ride', 56: 'Cowbell', 70: 'Maracas', 75: 'Claves',
+    });
   });
   it('creates the complete current starter preset with independent IDs and slider metadata', () => {
     const { operations, ids } = starterInstrument(doc);
