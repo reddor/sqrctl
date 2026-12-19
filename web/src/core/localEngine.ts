@@ -1,10 +1,11 @@
 import type { Request, Response, Event } from './protocol';
-import type { Transport, ConnectionStatus, AudioControl, SampleInfo } from './transport';
+import type { Transport, ConnectionStatus, AudioControl, SampleInfo, SoundPreview } from './transport';
 
 // Minimal shape of the compiled host module (hosts/wasm/host.mjs). We load it
 // as a plain module from the served /engine/ tree so its own relative imports
 // resolve; it is intentionally not part of the app bundle.
 interface SqrctlHost {
+  preview(action: SoundPreview): Promise<void>;
   importSample(file: Blob): Promise<SampleInfo>;
   releaseSample(id: string): Promise<boolean>;
   request(method: string, params?: unknown, session?: string): Promise<unknown>;
@@ -105,6 +106,7 @@ export class LocalEngineTransport implements Transport {
 
   get audio(): AudioControl {
     return {
+      preview: action => this.host?.preview(action) ?? Promise.reject(new Error('Engine disconnected.')),
       start: (opts) => this.host?.start(opts) ?? Promise.resolve(),
       stop: () => this.host?.stop() ?? Promise.resolve(),
       // The host keeps audio muted until start({ audible: true }); approximate

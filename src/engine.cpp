@@ -248,6 +248,42 @@ const std::vector<uint8_t>& Engine::plan_bytes() {
     }
     return plan_bytes_;
 }
+std::vector<uint8_t> Engine::preview_plan(uint64_t revision, const Json& operations) const {
+    if (revision != document_.revision || (config_.follower && !synchronized_))
+        throw Error("conflict", "The patch changed. Choose a preset again.");
+    Document candidate = document_;
+    if (!operations.empty()) {
+        candidate.apply(operations, "@preview");
+        candidate.validate();
+    }
+    auto spec = compile(candidate, config_.sample_rate, config_.optimize, assets_, config_.follower);
+    // Let the renderer migrate held notes across a one-for-one voice change.
+    // Only the voice owner is shared. The preset's DSP has its own state,
+    // and the renderer still checks that MIDI routing is identical.
+    if (!operations.empty()) {
+        const auto changed_voice = [](const Document& a, const Document& b) -> const Node* {
+            const Node* found = nullptr;
+            for (const auto& [id, n] : a.nodes) {
+                if (n.type != "instrument" || b.nodes.contains(id)) continue;
+                if (found) return nullptr;
+                found = &n;
+            }
+            return found;
+        };
+        const auto* old = changed_voice(document_, candidate);
+        const auto* fresh = changed_voice(candidate, document_);
+        if (old && fresh) {
+            const auto key = stable_key(fresh->id + ":" + std::to_string(fresh->incarnation));
+            for (auto& instrument : spec.instruments)
+                if (instrument.key == key)
+                    instrument.key = stable_key(old->id + ":" + std::to_string(old->incarnation));
+        }
+    }
+    // Parameter and note edits can advance the document without replacing the
+    // graph. Subsequent sequence updates still target its original barrier.
+    spec.revision = structure_revision_;
+    return encode_plan(spec);
+}
 bool Engine::update_sequences(const Document& candidate) {
     if (!only_sequences_changed(document_, candidate)) return false;
     auto update = std::make_unique<SequenceUpdate>();

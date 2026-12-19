@@ -1,3 +1,4 @@
+import { selectionClosure } from '../editor/actions';
 import { inInstrument } from '../editor/mixer';
 import { descriptorFor, instrumentInput, replacementKind, supportsPorts } from '../editor/ports';
 import { presetDescriptor } from '../editor/presets';
@@ -9,11 +10,28 @@ import { categoryOf } from './nodeColors';
 
 type Types = Map<string, NodeTypeDescriptor>;
 export type PatchTarget = { kind: 'canvas'; position: [number, number] } | { kind: 'wire' | 'replace'; id: string };
-export type SoundTarget = PatchTarget | { kind: 'presets'; steps: ChainStep[] } | { kind: 'parallel' | 'insert' };
+export type SoundTarget = PatchTarget | { kind: 'presets'; steps: ChainStep[] } | { kind: 'parallel' | 'insert' }
+  | { kind: 'audition'; step: ChainStep };
 export type SoundItem = string | Preset;
 export interface SoundOption {
   key: string; item: SoundItem; name: string; category: string; color: string; detail: string; hint: string;
   source?: LibraryEntry['source'];
+}
+
+export interface SoundFilter { query: string; category: string }
+export function filterSounds(options: SoundOption[], { query, category }: SoundFilter) {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const groups = new Map<string, SoundOption[]>();
+  const matches: SoundOption[] = [];
+  for (const option of options) {
+    const text = [option.name, option.category, option.source, option.hint].join(' ').toLowerCase();
+    const match = terms.every(t => text.includes(t));
+    if (!match && option.category !== category) continue;
+    if (!groups.has(option.category)) groups.set(option.category, []);
+    if (match) { groups.get(option.category)!.push(option); matches.push(option); }
+  }
+  const active = groups.has(category) ? category : '';
+  return { groups, active, count: matches.length, visible: groups.get(active) ?? matches };
 }
 
 export function paletteTypes(types: Types, doc: EngineDocument | null, parent: string) {
@@ -54,11 +72,19 @@ export function soundOptions(target: SoundTarget, parent: string, doc: EngineDoc
   const current = node && descriptorFor(doc, node, types);
   const inputs = current ? current.inputs.filter(p => doc.connections.some(e => e.to === node.id && e.input === p.id)) : [];
   const outputs = current ? current.outputs.filter(p => doc.connections.some(e => e.from === node.id && e.output === p.id)) : [];
+  let capacity = doc;
+  if (target.kind === 'audition') {
+    const removed = selectionClosure(doc, [target.step.node.id]);
+    // Keep external wires in the count, since every one must be reconnected.
+    capacity = { ...doc, nodes: doc.nodes.filter(n => !removed.has(n.id)),
+      connections: doc.connections.filter(e => !removed.has(e.from) || !removed.has(e.to)) };
+  }
   return entries.flatMap(({ preset, source }): SoundOption[] => {
-    const reason = presetError(preset, doc, parent, types, supported);
+    const reason = presetError(preset, capacity, parent, types, supported);
     // Replacement frees the old subgraph before checking capacity.
     if (reason && !(reason.includes('capacity') && (target.kind === 'presets' || target.kind === 'replace'))) return [];
     const ports = presetDescriptor(preset), role = chainRole(ports);
+    if (target.kind === 'audition' && !canReplace(target.step, preset)) return [];
     if (target.kind === 'presets') {
       const insert = role === 'effect' && !reason && target.steps.some(s => s.next);
       if (!insert && !target.steps.some(step => step.role === role && canReplace(step, preset))) return [];

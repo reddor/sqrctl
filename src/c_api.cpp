@@ -9,6 +9,7 @@ namespace {
 struct Handle {
     sqrctl::Engine engine;
     sqrctl::Sample decoded;
+    std::vector<uint8_t> preview;
     std::string response;
     explicit Handle(sqrctl::EngineConfig config) : engine(config) {}
 };
@@ -208,6 +209,24 @@ uint32_t sqr_plan_size(void* engine) {
         return uint32_t(static_cast<Handle*>(engine)->engine.plan_bytes().size());
     } catch (...) {
         return 0;
+    }
+}
+const char* sqr_preview_plan(void* engine, const char* json) {
+    if (!engine) return nullptr;
+    auto& h = *static_cast<Handle*>(engine);
+    std::vector<uint8_t>().swap(h.preview);
+    if (!json) return nullptr;
+    try {
+        const auto request = sqrctl::Json::parse(json);
+        h.preview = h.engine.preview_plan(std::stoull(request.at("revision").get<std::string>()),
+                                          request.at("operations"));
+        h.response = sqrctl::Json{{"pointer", uintptr_t(h.preview.data())}, {"bytes", h.preview.size()}}.dump();
+        return h.response.c_str();
+    } catch (const std::exception& e) {
+        try {
+            h.response = sqrctl::Json{{"error", e.what()}}.dump();
+            return h.response.c_str();
+        } catch (...) { return nullptr; }
     }
 }
 void* sqr_render_create(int output) {

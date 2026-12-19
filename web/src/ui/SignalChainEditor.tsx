@@ -4,10 +4,12 @@ import { channelName, mixerChannels, mixerName } from '../editor/mixer';
 import { canMove, canReplace, chainOperations, instrumentDeletion, presetRole, signalChain,
   type ChainChoice, type ChainEdit, type ChainStep } from '../editor/signalChain';
 import { hasPendingRecording, useEditor } from '../editor/store';
-import type { EngineDocument, EngineNode } from '../editor/types';
+import type { EngineDocument, EngineNode, Operation } from '../editor/types';
 import { readPreset } from '../presets/model';
 import { ParameterSliders } from './ParameterControl';
 import { SoundPicker } from './SoundPicker';
+import { AuditionControls, PresetArrows } from './AuditionControls';
+import { useInstrumentAudition } from './useInstrumentAudition';
 import { useSoundPopup } from './useSoundPopup';
 import type { SoundItem } from './soundOptions';
 import './signalChain.css';
@@ -77,6 +79,10 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
   const [hover, setHover] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const recording = useEditor(hasPendingRecording);
+  // Stop briefly locks edits while acknowledging the transport command. Keep
+  // the audition open through that pause, but end it when recording starts.
+  const interrupt = useEditor(s => !s.connected || s.importingSample || s.recordArmed ||
+    (hasPendingRecording(s) && !s.sequenceBusy));
   const disabled = pending || locked || recording;
   const row = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLDivElement>(null);
@@ -84,10 +90,22 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
   const last = steps.at(-1), append = steps.length - 2;
   const mixer = last?.node.type === 'mixer.channel';
   const pathKey = JSON.stringify(steps.map(s => [s.node.id, s.node.incarnation, s.next?.id]));
-  const clear = () => { setSource(null); setHover(null); setPopup(null); };
-  useEffect(() => { clear(); }, [pathKey, locked]);
+  const audition = useInstrumentAudition(chain, interrupt, candidate =>
+    apply({ kind: 'replace', index: 0, preset: candidate.preset }, candidate.operations));
+  const clear = () => { audition.cancel(); setSource(null); setHover(null); setPopup(null); };
+  useEffect(() => { clear(); }, [pathKey, interrupt]);
+  useEffect(() => {
+    if (!audition.enabled) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault(); event.stopPropagation();
+      closePopup();
+    };
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, [audition.enabled, popup]);
 
-  const apply = async (edit: ChainEdit) => {
+  const apply = async (edit: ChainEdit, preview?: Operation[]) => {
     if (disabled) return;
     setPending(true);
     let reveal: string | undefined;
@@ -95,7 +113,8 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
     const ok = await useEditor.getState().sequenceEdit(() => {
       const s = useEditor.getState();
       if (hasPendingRecording(s)) throw new Error('Finish recording before editing routing.');
-      const ops = chainOperations(s.document!, s.types, chain, edit, s.presetsSupported);
+      if (preview && s.document?.revision !== doc.revision) throw new Error('The patch changed. Choose a preset again.');
+      const ops = preview ?? chainOperations(s.document!, s.types, chain, edit, s.presetsSupported);
       // The copied preset may have many children. Only its root is on this canvas.
       for (const op of ops) {
         if (op.op === 'node.create' && op.parent === steps[0].node.parent) reveal = op.id;
@@ -130,6 +149,7 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
   };
   const open = (next: Popup, trigger: HTMLElement) => {
     if (trigger === popup?.trigger && next.kind === popup.kind) return clear();
+    if (next.kind !== 'presets') audition.cancel();
     setPopup({ ...next, trigger });
     setSource(null);
   };
@@ -224,10 +244,12 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
       </>}
       <button aria-label="Close signal chain" onClick={() => onSelectLane(null)}>⌄</button>
     </div>
-    {popup && !disabled && steps.length > 0 && (popup.kind !== 'insert' || steps[popup.index]?.next) && (popup.kind === 'actions' ?
+    {popup && (!disabled || (audition.enabled && !pending && !interrupt)) && steps.length > 0 && (popup.kind !== 'insert' || steps[popup.index]?.next) && (popup.kind === 'actions' ?
       actions(popup.index, popup.trigger) :
       <SoundPicker key={popup.kind} anchor={heading.current!} trigger={popup.trigger} parent={steps[0].node.parent}
-        title={popup.kind === 'insert' ? 'After ' + title(steps[popup.index].node) : popup.kind === 'parallel' ? 'Parallel instrument' : 'Presets'}
+        title={popup.kind === 'insert' ? 'After ' + title(steps[popup.index].node) : popup.kind === 'parallel' ? 'Parallel instrument'
+          : audition.enabled ? 'Auditioning · ' + (channelName(doc, laneNode) || title(steps[0].node)) : 'Presets'}
+        audition={popup.kind === 'presets' && audition.available ? audition : undefined}
         target={popup.kind === 'presets' ? { kind: 'presets', steps } : { kind: popup.kind }}
         choose={choose} close={closePopup}
         drag={popup.kind === 'parallel' ? undefined : item => item ? setSource({ item }) : endDrag()} />)}
@@ -236,6 +258,7 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
       {steps.map((step, index) => {
         const { node, role, next, branches } = step;
         const move = role === 'effect' && !disabled && !!next && !step.shared;
+        const preview = !index && audition.candidate;
         const drop = target(index, false);
         return <Fragment key={node.id}>
           <section className={`chain-card chain-${role}`} data-chain-node={node.id} aria-label={title(node)} {...drop}>
@@ -246,6 +269,7 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
               {node.type === 'mixer.channel' ? <ChannelPicker doc={doc} node={node} disabled={disabled} change={channel => void apply({ kind: 'route', channel })} /> :
                 <strong title={title(node)}>{title(node)}</strong>}
               {step.shared && <small>Shared</small>}
+              {!index && audition.available && <PresetArrows audition={audition} quick disabled={disabled || !!source} />}
               {branches.length > 1 && <select aria-label={`Output path of ${title(node)}`} value={next?.id}
                 onChange={e => setChoice({ ...choice, branches: { ...choice.branches, [node.id]: e.target.value } })}>
                 {branches.map(e => <option key={e.id} value={e.id}>⑂ {title(doc.nodes.find(n => n.id === e.to)!)}</option>)}
@@ -255,6 +279,12 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
                 onClick={e => { e.stopPropagation(); open({ kind: 'actions', index }, e.currentTarget); }}>⋯</button>}
             </div>
             <Parameters step={step} />
+            {preview && <div className="chain-audition">
+              <small>{audition.original ? 'Original' : 'Auditioning'}</small>
+              <strong role="status" title={preview.preset.title}>{audition.original ? title(node) : preview.preset.title}</strong>
+              {popup?.kind === 'presets' ? <small>Hold Original in Presets to compare</small> :
+                <AuditionControls audition={audition} cancel={clear} />}
+            </div>}
             {drop['data-intent'] && <button className="chain-replace">{drop['data-intent']}</button>}
           </section>
           {next && <button className="chain-wire" aria-haspopup="dialog" aria-label={`Insert effect after ${title(node)}`} disabled={disabled}

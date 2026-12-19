@@ -164,6 +164,8 @@ class Engine {
         return renderer_.get();
     }
     const std::vector<uint8_t>& plan_bytes();
+    // Compile for a private external renderer without publishing an edit.
+    std::vector<uint8_t> preview_plan(uint64_t revision, const Json& operations) const;
     const std::vector<uint8_t>& sequence_bytes() const { return sequence_bytes_; }
     void connect_upstream();
     void disconnect_upstream();

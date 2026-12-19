@@ -27,6 +27,9 @@ void sqr_process_io(void* engine, const float* planar_input, uint32_t input_chan
                     uint32_t output_channels, uint32_t frames);
 const uint8_t* sqr_export_plan(void* engine);
 uint32_t sqr_plan_size(void* engine);
+// Private external renderer only. {revision,operations} -> {pointer,bytes} or {error}.
+// Empty operations compile the current sound. Pass null to free the scratch plan.
+const char* sqr_preview_plan(void* engine, const char* json);
 void* sqr_render_create(int external_midi_output);
 void sqr_render_destroy(void* renderer);
 // Suspended external renderer only. Fill the returned interleaved PCM buffer

@@ -55,6 +55,25 @@ const { chromium } = require('playwright');
     await second.evaluate(() => window.__editor.getState().setAudible(false));
     await first.evaluate(() => window.__editor.getState().play());
     await first.waitForFunction(() => window.__editor.getState().audioPeak > .001);
+    // Audition on a running follower. The other editor must see neither an
+    // edit nor an attempted transaction, even if it changes the patch itself.
+    const shared = await second.evaluate(() => window.__editor.getState().saveDocument());
+    await first.getByRole('button', { name: 'Arrange', exact: true }).click();
+    await first.getByRole('button', { name: 'Select lane Instrument 1' }).click();
+    const firstEdit = await first.evaluate(() => window.__upstream.length);
+    await first.getByRole('button', { name: 'Next preset' }).click();
+    await first.locator('.chain-audition .primary:enabled').waitFor();
+    await first.waitForFunction(() => window.__editor.getState().playing && window.__editor.getState().audioPeak > .001);
+    assert.equal(await first.evaluate(() => window.__editor.getState().saveDocument()), shared);
+    assert.equal(await second.evaluate(() => window.__editor.getState().saveDocument()), shared);
+    assert(!await first.evaluate(i => window.__upstream.slice(i).some(r =>
+      ['transaction', 'document.load'].includes(r.params?.request?.method ?? r.method)), firstEdit));
+    await second.evaluate(() => window.__editor.getState().setTempo(132));
+    await first.locator('.chain-audition').waitFor({ state: 'detached' });
+    // The audio thread smooths parameter changes over successive samples.
+    await first.waitForFunction(() => Math.abs(window.__editor.getState().engineStatus?.tempo - 132) < .01);
+    assert.equal(await first.evaluate(() => window.__editor.getState().document.nodes.find(n => n.id === 'master').parameters.bpm[0]), 132);
+    await first.getByRole('button', { name: 'Patch', exact: true }).click();
     assert.equal(await second.evaluate(() => window.__editor.getState().playing), false);
     await second.evaluate(() => window.__editor.getState().refreshStatus());
     assert.equal(await second.evaluate(() => window.__editor.getState().audioPeak), 0);

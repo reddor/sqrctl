@@ -58,6 +58,15 @@ export class SqrctlHost extends EventTarget {
       host.worker.onmessageerror = () => { const error = new Error('Control worker message failed'); host.fail(error); reject(error); };
       host.worker.onmessage = ({ data }) => {
         if (data.type === 'ready') { clearTimeout(timer); resolve(); }
+        else if (data.type === 'preview-result') {
+          const pending = host.requests.get(data.id);
+          if (!pending) return;
+          host.requests.delete(data.id);
+          if (data.error) pending.reject(new Error(data.error));
+          else if (!data.buffer) host.transfers.then(pending.resolve, pending.reject);
+          else host.#withSuspendedRenderer(() => host.worklet({ type: 'plan', buffer: data.buffer }, [data.buffer]))
+            .then(pending.resolve, pending.reject);
+        }
         else if (data.type === 'sample-result') {
           const pending = host.requests.get(data.id);
           if (!pending) return;
@@ -192,6 +201,14 @@ export class SqrctlHost extends EventTarget {
       await this.#withSuspendedRenderer(() => this.worklet({ type: 'sample-release', sample }));
       this.#samples.delete(id);
       return true;
+    });
+  }
+  preview(action) {
+    if (this.closed || this.failure) return Promise.reject(this.failure || new Error('Host closed'));
+    const id = 'preview-' + ++this.counter;
+    return new Promise((resolve, reject) => {
+      this.requests.set(id, { resolve, reject });
+      this.worker.postMessage({ type: 'preview', id, action });
     });
   }
   request(method, params = {}, session = 'client') {

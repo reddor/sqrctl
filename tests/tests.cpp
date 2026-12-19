@@ -662,6 +662,62 @@ int main() {
             for (float sample : silent[0])
                 CHECK(sample == 0);
         });
+        test("audition renders a copy and preserves the document and graph barrier", [] {
+            Engine e({48000, false});
+            edit(e, basic());
+            const auto barrier = e.document().revision;
+            edit(e, Json::array({{{"op", "parameter.set"}, {"nodeId", "osc"}, {"portId", "amplitude"}, {"values", {0.1}}}}));
+            const auto before = e.document().json();
+            const auto published = e.plan_bytes();
+            auto original = e.preview_plan(e.document().revision, Json::array());
+            auto silent = e.preview_plan(e.document().revision, Json::array({{{"op", "node.delete"}, {"id", "osc"}}}));
+            CHECK(decode_plan(original).revision == barrier);
+            CHECK(decode_plan(silent).revision == barrier);
+            CHECK(e.document().json() == before && e.plan_bytes() == published);
+            bool stale = false;
+            try { e.preview_plan(barrier, Json::array()); }
+            catch (const Error&) { stale = true; }
+            CHECK(stale);
+            auto* r = sqr_render_create(0);
+            for (auto* plan : {&original, &silent, &original}) {
+                CHECK(sqr_render_install(r, plan->data(), uint32_t(plan->size())));
+                float audio[128]{};
+                sqr_render_process(r, audio, 1, 128);
+                CHECK((std::abs(audio[20]) > 0.01f) == (plan == &original));
+                sqr_render_collect(r);
+            }
+            sqr_render_destroy(r);
+        });
+        test("a held note plays through both sides of an instrument comparison", [] {
+            Engine e({48000, false});
+            edit(e, instrument());
+            auto r = renderer(e.document());
+            Event note;
+            note.source = source(e.document(), "keyboard");
+            note.data = 0x90 | (69 << 8) | (100 << 16);
+            r->enqueue(note);
+            CHECK(std::abs(render(*r, 128, 1)[0][20]) > 0.01);
+            auto replacement = Json::array({{{"op", "node.delete"}, {"id", "synth"}}});
+            auto ops = instrument();
+            for (auto& op : ops) {
+                if (op.at("id") == "keyboard" || op.at("id") == "out") continue;
+                for (auto field : {"id", "parent", "from", "to"})
+                    if (op.contains(field) && op.at(field) == "synth") op[field] = "preview";
+                if (op.at("id") == "osc") op["parameters"]["amplitude"] = {0.25};
+                replacement.push_back(op);
+            }
+            for (const auto& changes : {replacement, Json::array()}) {
+                const auto bytes = e.preview_plan(e.document().revision, changes);
+                r->submit(std::make_unique<PreparedPlan>(decode_plan(bytes)));
+                const auto audio = render(*r, 128, 1)[0];
+                const auto peak = *std::max_element(audio.begin(), audio.end());
+                CHECK(changes.empty() ? (peak > 0.08 && peak < 0.11) : peak > 0.2);
+                r->collect();
+            }
+            note.data = 0x80 | (69 << 8);
+            r->enqueue(note);
+            CHECK(std::abs(render(*r, 2048, 1)[0].back()) < 1e-8);
+        });
         test("C ABI control, plan installation and rendering", [] {
             auto* handle = sqr_create(48000, 0, 0);
             CHECK(handle);

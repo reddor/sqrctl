@@ -136,6 +136,19 @@ every pattern using those nodes.
   to insert an effect. You can also select a preset, then tap a highlighted
   destination or cancel with **×**. Replacement requires all external ports
   in use to match.
+- Turn on **Presets → Audition** to try compatible sounds on the selected
+  instrument. Click a preset or use **↑ / ↓** while playing notes or running
+  the arrangement. The picker stays open. The **‹ / ›** buttons on the
+  instrument card also preview sounds using the last search and category.
+- Hold **Original** to hear your starting sound, including any edits you made
+  to it. Release to hear the selected preset again. With the button focused
+  you can also hold **Space** or **Enter**. **Keep** makes one undoable edit.
+  **Cancel**, **Esc**, closing the picker or changing lanes ends the preview.
+  Editing the project during a preview also ends it.
+- Audition uses browser audio, including when connected to a control-only
+  server. Other editors, saved patches and autosaves keep the original until
+  you choose **Keep**. Live servers that render audio for everyone and shared
+  instrument paths keep the standard preset workflow.
 - Click **+** on a cable to choose an effect node or preset. **+ Effect** uses
   the last cable before the output. Drag an effect header onto another effect
   or a cable to reorder. Open the card’s **⋯** popup to move an effect

@@ -10,7 +10,7 @@ import { controllerParameters, controllerParameterValues } from './controllerPar
 import { LocalEngineTransport } from '../core/localEngine';
 import { ServerEngineTransport } from '../core/serverEngine';
 import { guessWsUrl, type InitialDocument } from '../core/config';
-import type { Transport, ConnectionStatus } from '../core/transport';
+import type { Transport, ConnectionStatus, SoundPreview } from '../core/transport';
 import { DocumentModel } from './model';
 import { assignSample, SampleSession, type SampleTarget, type SampleFile } from './samples';
 import type { ServerSamples } from './sampleCatalog';
@@ -68,6 +68,7 @@ interface EditorState {
   finishRecording(launch?: boolean): Promise<void>;
   discardRecording(): void;
   sequenceEdit(operations: Operation[] | (() => Operation[]), label: string): Promise<boolean>;
+  previewSound(action: SoundPreview): Promise<void>;
   closePattern(): void;
   midiDevices: MidiDevice[];
   browserMidiEnabled: boolean;
@@ -685,6 +686,14 @@ export const useEditor = create<EditorState>((set, get) => {
     recordingTarget: null,
     committedTake: null,
     sequenceEdit(operations, label) { return sendTransaction(operations, label); },
+    async previewSound(action) {
+      const audio = transport?.audio;
+      if (!audio || !get().connected) {
+        if (action.kind === 'cancel') return;
+        throw new Error('Audition requires browser audio.');
+      }
+      await audio.preview(action);
+    },
     openPattern(id, patternId) {
       const node = get().document?.nodes.find(n => n.id === id);
       if (!node || !['automation', 'sequencer', 'sequencer.wave'].includes(node.type)) return;

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 // Both the picker and the card menu render outside the scrolling strip.
-export function useSoundPopup(anchor: HTMLElement | DOMRect, trigger: HTMLElement | undefined, close: () => void) {
+export function useSoundPopup(anchor: HTMLElement | DOMRect, trigger: HTMLElement | undefined, close: () => void, pinned = false) {
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = panel.current!, viewport = window.visualViewport;
@@ -31,11 +31,12 @@ export function useSoundPopup(anchor: HTMLElement | DOMRect, trigger: HTMLElemen
     };
   }, [anchor, trigger]);
   useEffect(() => {
+    if (pinned) return;
     const outside = (e: PointerEvent) => {
       if (!panel.current?.contains(e.target as Node) && !trigger?.contains(e.target as Node)) close();
     };
     window.addEventListener('pointerdown', outside);
     return () => window.removeEventListener('pointerdown', outside);
-  }, [close, trigger]);
+  }, [close, trigger, pinned]);
   return panel;
 }

@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditor } from '../editor/store';
+import { presetRole } from '../editor/signalChain';
 import { usePresetLibrary } from '../presets/store';
-import { soundOptions, type SoundItem, type SoundOption, type SoundTarget } from './soundOptions';
+import { filterSounds, soundOptions, type SoundItem, type SoundTarget } from './soundOptions';
+import { AuditionControls, PresetArrows } from './AuditionControls';
+import type { InstrumentAudition } from './useInstrumentAudition';
 import { useSoundPopup } from './useSoundPopup';
 import './soundPicker.css';
 
@@ -15,42 +18,49 @@ interface PickerProps {
   choose: (item: SoundItem) => void;
   close: () => void;
   drag?: (item: SoundItem | null) => void;
+  audition?: InstrumentAudition;
 }
 
-export function SoundPicker({ title, target, parent, anchor, trigger, choose, close, drag }: PickerProps) {
+export function SoundPicker({ title, target, parent, anchor, trigger, choose, close, drag, audition }: PickerProps) {
   const entries = usePresetLibrary(s => s.entries), error = usePresetLibrary(s => s.error), loading = usePresetLibrary(s => s.loading);
   const types = useEditor(s => s.types), supported = useEditor(s => s.presetsSupported), doc = useEditor(s => s.document);
   const [presets, setPresets] = useState(target.kind !== 'insert');
-  const [query, setQuery] = useState(''), [category, setCategory] = useState('');
-  const panel = useSoundPopup(anchor, trigger, close);
+  const [filter, setFilter] = useState({ query: '', category: '' });
+  const session = audition?.enabled ? audition : undefined;
+  const { query, category } = session?.filter ?? filter;
+  const setQuery = (query: string) => (session?.setFilter ?? setFilter)({ query, category });
+  const setCategory = (category: string) => (session?.setFilter ?? setFilter)({ query, category });
+  const panel = useSoundPopup(anchor, trigger, close, !!session);
   const search = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
   const both = target.kind === 'insert' || target.kind === 'canvas' || target.kind === 'wire';
   const touch = window.matchMedia('(pointer: coarse)').matches;
   useEffect(() => { if (presets) void usePresetLibrary.getState().refresh(); }, [presets]);
-  const options = useMemo(() => doc ? soundOptions(target, parent, doc, types, entries, supported, presets) : [],
-    [target, parent, doc, types, entries, supported, presets]);
-  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const groups = new Map<string, SoundOption[]>();
-  let count = 0;
-  for (const option of options) {
-    const text = [option.name, option.category, option.source, option.hint].join(' ').toLowerCase();
-    const match = terms.every(t => text.includes(t));
-    if (!match && option.category !== category) continue;
-    if (!groups.has(option.category)) groups.set(option.category, []);
-    if (match) { groups.get(option.category)!.push(option); count++; }
-  }
-  const active = groups.has(category) ? category : '';
-  const visible = active ? groups.get(active)!.length : count;
-  useLayoutEffect(() => { if (list.current) list.current.scrollTop = 0; }, [query, active, presets]);
+  const options = useMemo(() => !session && doc ? soundOptions(target, parent, doc, types, entries, supported, presets) : [],
+    [!!session, target, parent, doc, types, entries, supported, presets]);
+  const { groups, active, count, visible } = session?.results ?? filterSounds(options, filter);
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+  }, [query, active, presets, !!session]);
+  useLayoutEffect(() => {
+    list.current?.querySelector('.sound-option[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+  }, [session?.candidate, query, active]);
 
   const changeTab = (next: boolean) => {
-    setPresets(next); setCategory(''); setQuery('');
+    setPresets(next); setFilter({ query: '', category: '' });
     if (!touch) search.current?.focus();
+  };
+  const remember = (item: SoundItem) => {
+    if (audition && typeof item !== 'string' && presetRole(item) === 'instrument') audition.setFilter(filter);
   };
   const navigate = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (session && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      session.cycle(e.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
     const fromSearch = e.target === search.current;
     if (!fromSearch && !(e.target as Element).matches('.sound-option')) return;
     const items = [...list.current!.querySelectorAll<HTMLButtonElement>('.sound-option')];
@@ -67,6 +77,14 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
   return createPortal(<div className="sound-picker" ref={panel} role="dialog" aria-label={title} onKeyDown={navigate}>
     <div className="sound-heading">
       <strong title={title}>{title}</strong>
+      {audition && <button className="audition-toggle" aria-pressed={!!session}
+        title="Try instrument presets without changing the patch" onClick={() => {
+          if (session) session.cancel();
+          else {
+            if (query || category) audition.setFilter(filter);
+            audition.begin();
+          }
+        }}>Audition</button>}
       {both && <div className="palette-tabs">
         <button aria-pressed={presets} onClick={() => changeTab(true)}>Presets</button>
         <button aria-pressed={!presets} onClick={() => changeTab(false)}>Nodes</button>
@@ -87,14 +105,19 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
           onClick={() => setCategory(name)}>{name || 'All'}<small>{name ? groups.get(name)!.length : count}</small></button>)}
       </div>
       <div className="sound-results" ref={list}>
-        {!visible && <p role="status">{presets && loading ? 'Loading presets…' : terms.length ? 'No matches' : 'No compatible sounds'}</p>}
+        {!visible.length && <p role="status">{presets && loading ? 'Loading presets…' : query.trim() ? 'No matches' : 'No compatible sounds'}</p>}
         {[...groups].map(([name, options]) => !!options.length && (!active || active === name) &&
           <section aria-label={name} key={name}>
             <h4>{name}</h4>
             {options.map(o => <button key={o.key} className="sound-option" aria-label={o.name}
-              title={o.name + '\n' + o.hint} onClick={() => choose(o.item)} draggable={!!drag}
+              aria-pressed={session ? o.key === session.candidate?.key : undefined}
+              title={o.name + '\n' + o.hint} onClick={() => {
+                if (session) session.choose(o);
+                else { remember(o.item); choose(o.item); }
+              }} draggable={!!drag && !session}
               onDragStart={e => {
-                if (!drag) return;
+                if (!drag || session) return;
+                remember(o.item);
                 if (typeof o.item === 'string') e.dataTransfer.setData('application/sqrctl-node', o.item);
                 else e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(o.item));
                 e.dataTransfer.effectAllowed = 'copy'; drag(o.item);
@@ -104,7 +127,14 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
           </section>)}
       </div>
     </div>
-    <div className="sound-hint">{target.kind === 'presets' ? 'Drag to a card or cable, or choose a sound and tap a target.' :
-      target.kind === 'replace' ? 'Only presets that keep all connected ports are shown.' : '↑ ↓  Browse  ·  Enter  Choose  ·  Esc  Close'}</div>
+    {session ? <div className="sound-audition">
+      <div className="audition-selection">
+        <PresetArrows audition={session} />
+        <strong role="status">{session.original ? 'Original' : session.candidate?.preset.title ?? 'Choose an instrument'}</strong>
+      </div>
+      <AuditionControls audition={session} cancel={close} />
+      <small>↑ ↓ Browse · Hold Original to compare · Esc Cancel</small>
+    </div> : <div className="sound-hint">{target.kind === 'presets' ? 'Drag to a card or cable, or choose a sound and tap a target.' :
+      target.kind === 'replace' ? 'Only presets that keep all connected ports are shown.' : '↑ ↓  Browse  ·  Enter  Choose  ·  Esc  Close'}</div>}
   </div>, document.body);
 }

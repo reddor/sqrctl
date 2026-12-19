@@ -48,6 +48,22 @@
   flex: none;
 }
 .chain-instrument { --chain-color: var(--midi); }
+.chain-instrument:has(.preset-arrows) { min-width: 228px; }
+.chain-instrument:has(.chain-audition) { border-color: var(--midi); min-height: 132px; }
+.chain-instrument:has(.chain-audition) :is(.chain-controls, .chain-linked) { visibility: hidden; }
+.chain-audition {
+  position: absolute;
+  inset: 34px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px;
+}
+.chain-audition strong { max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.chain-audition small { font-size: 11px; color: var(--text-dim); }
+.chain-audition small:first-child { color: var(--midi); }
 .chain-output { --chain-color: var(--accent); }
 .sound-strip button:is([aria-pressed=true], [aria-expanded=true]) { color: var(--text); background: #314355; border-color: var(--accent); }
 .chain-track {

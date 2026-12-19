@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canMove, canReplace, chainOperations, instrumentDeletion, presetRole, signalChain } from '../src/editor/signalChain';
+import { canAudition, canMove, canReplace, chainOperations, instrumentDeletion, presetRole, signalChain } from '../src/editor/signalChain';
+import { filterSounds, soundOptions } from '../src/ui/soundOptions';
 import { builtins, gainPreset } from '../src/presets/builtins';
 import type { EngineDocument, EngineEdge, EngineNode, NodeTypeDescriptor, PortDescriptor } from '../src/editor/types';
 
@@ -93,6 +94,27 @@ describe('parallel instrument deletion', () => {
 });
 
 describe('sequencer signal chain', () => {
+  it('auditions compatible groups and instruments in browser order, accounting for the replaced graph', () => {
+    const doc = fixture(), step = chain(doc).steps[0];
+    const library = ['Glass key', 'Glass bell', 'Small room'].map(name =>
+      ({ preset: builtins.find(p => p.title === name)!, source: 'builtin' as const }));
+    const registry = new Map(types);
+    for (const { preset } of library) for (const [type, version] of Object.entries(preset.requirements.nodeTypes))
+      registry.set(type, { type, version, inputs: [], outputs: [] });
+    const options = () => soundOptions({ kind: 'audition', step }, 'root', doc, registry, library, true, true);
+    expect(canAudition(doc, step)).toBe(true);
+    expect(filterSounds(options(), { query: 'glass', category: 'Instruments' }).visible.map(o => o.name))
+      .toEqual(['Glass bell', 'Glass key']);
+    expect(options().some(o => o.name === 'Small room')).toBe(false);
+    while (doc.nodes.length < 512 - library[0].preset.graph.nodes.length + 2)
+      doc.nodes.push(node('extra-' + doc.nodes.length, 'constant'));
+    expect(options().some(o => o.name === 'Glass key')).toBe(true);
+    doc.nodes.push(node('extra', 'constant'));
+    expect(options().some(o => o.name === 'Glass key')).toBe(false);
+    doc.connections.push(edge('inst', 'extra', 'audio'));
+    expect(canAudition(doc, chain(doc).steps[0])).toBe(false);
+  });
+
   it('distinguishes a MIDI-controlled group from an effect, even behind a transposer', () => {
     const doc = fixture();
     doc.nodes.push(node('octave', 'midi.transpose'), node('keys', 'group'),

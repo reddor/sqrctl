@@ -12,7 +12,7 @@ function transport(live: boolean, audio = false) {
       result: request.method === 'hello' ? { audio: { live }, role: audio ? 'slave' : 'master', library: { id: 'shared' } } : {} })),
     onEvent(handler: (event: Event) => void) { events.add(handler); return () => events.delete(handler); },
     onStatus(handler: (status: ConnectionStatus) => void) { statuses.add(handler); return () => statuses.delete(handler); },
-    audio: audio ? { start: vi.fn(async () => {}), stop: vi.fn(async () => {}), setAudible: vi.fn(async () => {}), stats: vi.fn(async () => ({ frames: 0, peak: 0, ready: true })) } : undefined,
+    audio: audio ? { preview: vi.fn(async () => {}), start: vi.fn(async () => {}), stop: vi.fn(async () => {}), setAudible: vi.fn(async () => {}), stats: vi.fn(async () => ({ frames: 0, peak: 0, ready: true })) } : undefined,
     emit(event: Event) { events.forEach(handler => handler(event)); },
     disconnect() { statuses.forEach(handler => handler('closed')); },
   };

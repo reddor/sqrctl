@@ -210,10 +210,13 @@ const fixture = { operations: [
     checks.push('Ctrl+G creates MIDI group inputs/outputs accepted by the engine');
 
     // Nested groups also retain their hierarchy through a real engine paste.
+    // The document event can arrive before the transaction selects its group.
+    await waitSelected([midiGroup]);
     await page.locator('.graph-canvas').press('Control+g');
     await page.waitForFunction((id) => window.__editor.getState().document.nodes.find((n) => n.id === id).parent !== 'root', midiGroup);
     const nested = await doc();
     const outer = nested.nodes.find((n) => n.id === midiGroup).parent;
+    await waitSelected([outer]);
     await page.locator('.graph-canvas').press('Control+c');
     await page.locator('.graph-canvas').press('Control+v');
     await page.waitForFunction((id) => window.__editor.getState().selectedIds[0] !== id, outer);

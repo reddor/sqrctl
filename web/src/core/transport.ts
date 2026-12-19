@@ -2,10 +2,13 @@ import type { Request, Response, Event } from './protocol';
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'closed';
 export interface SampleInfo { id: string; channels: number; frames: number; rate: number; bytes: number }
+export type SoundPreview = { kind: 'load'; revision: string; operations: unknown[] }
+  | { kind: 'original' | 'candidate' | 'cancel' };
 
 // Optional browser audio control, including a WebSocket-connected follower. A live remote
 // WebSocket server renders audio on the server side, so this is absent there.
 export interface AudioControl {
+  preview(action: SoundPreview): Promise<void>;
   start(opts?: { audible?: boolean }): Promise<void>;
   stop(): Promise<void>;
   setAudible(value: boolean): Promise<void>;

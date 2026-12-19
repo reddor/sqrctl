@@ -112,6 +112,10 @@ function containsRouting(doc: EngineDocument, node: EngineNode) {
   return doc.nodes.some(n => inside.has(n.id) && (n.type.startsWith('mixer.') || isSequencingNode(n)));
 }
 
+export function canAudition(doc: EngineDocument, step: ChainStep | undefined) {
+  return step?.role === 'instrument' && !step.shared && step.node.type !== 'vst3' && !containsRouting(doc, step.node);
+}
+
 // Only the contiguous, private part of a secondary path belongs to this edit.
 // Stop at the first shared node, including modulation inputs and mixer bus feeds.
 export function instrumentDeletion(doc: EngineDocument, types: Types, { instruments, steps, lane }: SignalChain): ChainStep[] {

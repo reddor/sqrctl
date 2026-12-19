@@ -27,6 +27,36 @@
 .sound-heading strong { font-size: 13px; }
 .sound-heading .palette-tabs { margin: 0; }
 .sound-heading .palette-tabs button { padding: 5px 10px; }
+.audition-toggle { display: flex; align-items: center; gap: 7px; padding: 5px 9px; }
+.audition-toggle::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
+.audition-toggle[aria-pressed=true]::before { background: var(--midi); }
+.audition-toggle[aria-pressed=true], .compare-original[aria-pressed=true] { border-color: var(--accent); background: #30425d; }
+.sound-audition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  border-top: 1px solid var(--border);
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+}
+.audition-selection, .audition-actions, .preset-arrows { display: flex; align-items: center; gap: 5px; }
+.audition-selection { flex: 1 1 158px; min-width: 0; gap: 9px; }
+.audition-selection strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sound-audition small { width: 100%; color: var(--text-dim); font-size: 11px; }
+.audition-actions button { min-height: 29px; padding: 5px 9px; font-size: 12px; }
+.compare-original { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.preset-arrows { gap: 2px; }
+.preset-arrows button, .chain-caption .preset-arrows button {
+  padding: 0;
+  width: 27px;
+  height: 27px;
+  font-size: 21px;
+  line-height: 1;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+.preset-arrows button:hover { color: var(--accent); border-color: var(--accent); }
 .sound-close { font-size: 18px; width: 28px; height: 28px; border: 0; background: transparent; padding: 0; color: var(--text-dim); }
 .sound-picker .node-search { margin: 0 10px 10px; }
 .sound-picker [role=alert] { color: var(--warn); padding: 0 12px 8px; overflow: auto; max-height: 60px; }
@@ -57,7 +87,9 @@
 @media (max-width: 480px) {
   .sound-categories { flex-basis: 114px; }
   .sound-browser button { padding: 9px 5px; gap: 5px; }
+  .sound-audition .audition-actions { width: 100%; }
+  .sound-audition .audition-actions button { flex: 1; min-height: 34px; }
 }
 @media (max-height: 440px) {
-  .sound-hint { display: none; }
+  .sound-hint, .sound-audition small { display: none; }
 }

@@ -49,6 +49,34 @@ function withString(text, fn) {
   try { wasm.stringToUTF8(text, pointer, wasm.lengthBytesUTF8(text) + 1); return fn(pointer); }
   finally { wasm._free(pointer); }
 }
+// These two plans belong to this browser only. They never enter the editor
+// protocol, the follower relay, or the engine's published plan cache.
+let audition;
+function compilePreview(revision, operations) {
+  try {
+    const result = withString(JSON.stringify({ revision, operations }), p => wasm._sqr_preview_plan(engine, p));
+    if (!result) throw new Error('Insufficient memory for preview');
+    const { pointer, bytes, error } = JSON.parse(wasm.UTF8ToString(result));
+    if (error) throw new Error(error);
+    return wasm.HEAPU8.slice(pointer, pointer + bytes).buffer;
+  } finally { wasm._sqr_preview_plan(engine, 0); }
+}
+function preview({ id, action }) {
+  try {
+    if (action.kind === 'load') {
+      const { revision, operations } = action;
+      const original = audition?.revision === revision ? audition.original : compilePreview(revision, []);
+      audition = { revision, original, candidate: compilePreview(revision, operations) };
+    }
+    if (!audition && action.kind !== 'cancel') throw new Error('The preview has ended.');
+    const original = action.kind === 'original' || action.kind === 'cancel';
+    const buffer = audition && audition.playingOriginal !== original
+      ? (original ? audition.original : audition.candidate).slice(0) : undefined;
+    if (audition) audition.playingOriginal = original;
+    if (action.kind === 'cancel') audition = undefined;
+    postMessage({ type: 'preview-result', id, buffer }, buffer ? [buffer] : []);
+  } catch (error) { postMessage({ type: 'preview-result', id, error: error.message }); }
+}
 function drain(session) {
   withString(session, pointer => {
     for (;;) {
@@ -56,7 +84,16 @@ function drain(session) {
       if (!value) break;
       const message = JSON.parse(wasm.UTF8ToString(value));
       if (session === '@runtime') {
+        // A real graph replaces the preview directly. Incremental edits need
+        // the original graph back first, before their deltas are applied.
+        if (audition && (message.event === 'runtime.sequences' ||
+            (message.event === 'runtime.event' && BigInt(message.data.revision) > BigInt(audition.revision)))) {
+          const { original, playingOriginal } = audition;
+          audition = undefined;
+          if (!playingOriginal) postMessage({ type: 'plan', buffer: original }, [original]);
+        }
         if (message.event === 'runtime.plan' || message.event === 'resync_required') {
+          audition = undefined;
           const bytes = wasm._sqr_plan_size(engine);
           const data = wasm._sqr_export_plan(engine);
           if (!bytes || !data) throw new Error('Plan export failed');
@@ -97,6 +134,8 @@ onmessage = async ({ data }) => {
       if (follower && !wasm._sqr_connect_upstream(engine)) throw new Error('Follower connection failed');
       drainAll();
       if (!follower) { ready = true; postMessage({ type: 'ready' }); }
+    } else if (data.type === 'preview') {
+      preview(data);
     } else if (data.type === 'sample') {
       await sampleRequest(data);
     } else if (data.type === 'upstream') {
