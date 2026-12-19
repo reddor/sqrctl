@@ -94,6 +94,20 @@ describe('parallel instrument deletion', () => {
 });
 
 describe('sequencer signal chain', () => {
+  it('auditions effects only where the preset can preserve all input and output cables', () => {
+    const doc = fixture();
+    const [, gain, delay, , output] = chain(doc).steps;
+    const entries = [{ preset: gainPreset, source: 'builtin' as const }];
+    const options = (step: typeof gain) => soundOptions({ kind: 'audition', step }, 'root', doc, types, entries, true, true);
+    expect(canAudition(doc, gain)).toBe(true);
+    expect(options(gain).map(o => o.item)).toEqual([gainPreset]);
+    // The delay has a modulation cable to its seconds input.
+    expect(options(delay)).toEqual([]);
+    expect(canAudition(doc, output)).toBe(false);
+    doc.connections.push(edge('a', 'm'));
+    expect(canAudition(doc, chain(doc).steps[1])).toBe(false);
+  });
+
   it('auditions compatible groups and instruments in browser order, accounting for the replaced graph', () => {
     const doc = fixture(), step = chain(doc).steps[0];
     const library = ['Glass key', 'Glass bell', 'Small room'].map(name =>

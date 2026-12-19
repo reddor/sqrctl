@@ -1,7 +1,7 @@
 /* Replaced by the build with every app asset, including WASM and worker modules. */
 const CACHE_PREFIX = `sqrctl-app:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}74322fba8690c3ca7cf5`;
-const ASSETS = new Set(["assets/index-B7ggWxTP.css","assets/index-Ba8Zr6Mb.js","assets/sampleScan.worker-BOHsyH97.js","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
+const CACHE_NAME = `${CACHE_PREFIX}c49582454ee55d122484`;
+const ASSETS = new Set(["assets/index-BYCdYmDq.css","assets/index-BmIYbloh.js","assets/sampleScan.worker-BOHsyH97.js","engine/build/wasm/sqrctl.mjs","engine/build/wasm/sqrctl.wasm","engine/hosts/wasm/control-worker.mjs","engine/hosts/wasm/host.mjs","engine/hosts/wasm/worklet.mjs","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png"].map(file => new URL(file, self.registration.scope).href));
 const INDEX = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', event => {

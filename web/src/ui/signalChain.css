@@ -29,7 +29,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.chain-heading strong { font-size: 13px; }
+.chain-heading strong { font-size: 13px; margin-left: 5px; }
 .chain-heading small, .chain-linked { color: var(--text-dim); font-size: 11px; }
 .chain-heading select { min-width: 0; max-width: 240px; }
 .chain-space { flex: 1; }
@@ -48,9 +48,9 @@
   flex: none;
 }
 .chain-instrument { --chain-color: var(--midi); }
-.chain-instrument:has(.preset-arrows) { min-width: 228px; }
-.chain-instrument:has(.chain-audition) { border-color: var(--midi); min-height: 132px; }
-.chain-instrument:has(.chain-audition) :is(.chain-controls, .chain-linked) { visibility: hidden; }
+.chain-card:has(.preset-arrows) { min-width: 228px; }
+.chain-card:has(.chain-audition) { border-color: var(--chain-color); min-height: 132px; }
+.chain-card:has(.chain-audition) :is(.chain-controls, .chain-linked) { visibility: hidden; }
 .chain-audition {
   position: absolute;
   inset: 34px 0 0;
@@ -63,7 +63,7 @@
 }
 .chain-audition strong { max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .chain-audition small { font-size: 11px; color: var(--text-dim); }
-.chain-audition small:first-child { color: var(--midi); }
+.chain-audition small:first-child { color: var(--chain-color); }
 .chain-output { --chain-color: var(--accent); }
 .sound-strip button:is([aria-pressed=true], [aria-expanded=true]) { color: var(--text); background: #314355; border-color: var(--accent); }
 .chain-track {
@@ -157,7 +157,7 @@
   margin: auto;
   font-size: 16px;
 }
-.chain-wire:hover span { color: var(--bg); background: var(--signal); }
+.chain-wire:hover span, .chain-wire[data-audition] span { color: var(--bg); background: var(--signal); }
 .sound-strip [data-intent] { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .sound-strip [data-over=true] { outline: 2px solid var(--accent); outline-offset: -1px; background-color: #314355; }
 .chain-replace, .chain-wire[data-intent]::after {

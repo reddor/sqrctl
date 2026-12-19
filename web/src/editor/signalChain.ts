@@ -113,7 +113,7 @@ function containsRouting(doc: EngineDocument, node: EngineNode) {
 }
 
 export function canAudition(doc: EngineDocument, step: ChainStep | undefined) {
-  return step?.role === 'instrument' && !step.shared && step.node.type !== 'vst3' && !containsRouting(doc, step.node);
+  return !!step && step.role !== 'output' && !step.shared && step.node.type !== 'vst3' && !containsRouting(doc, step.node);
 }
 
 // Only the contiguous, private part of a secondary path belongs to this edit.

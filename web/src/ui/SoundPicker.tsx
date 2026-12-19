@@ -5,7 +5,7 @@ import { presetRole } from '../editor/signalChain';
 import { usePresetLibrary } from '../presets/store';
 import { filterSounds, soundOptions, type SoundItem, type SoundTarget } from './soundOptions';
 import { AuditionControls, PresetArrows } from './AuditionControls';
-import type { InstrumentAudition } from './useInstrumentAudition';
+import type { PresetAudition } from './usePresetAudition';
 import { useSoundPopup } from './useSoundPopup';
 import './soundPicker.css';
 
@@ -18,7 +18,7 @@ interface PickerProps {
   choose: (item: SoundItem) => void;
   close: () => void;
   drag?: (item: SoundItem | null) => void;
-  audition?: InstrumentAudition;
+  audition?: PresetAudition;
 }
 
 export function SoundPicker({ title, target, parent, anchor, trigger, choose, close, drag, audition }: PickerProps) {
@@ -40,22 +40,24 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
   const { groups, active, count, visible } = session?.results ?? filterSounds(options, filter);
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
-  }, [query, active, presets, !!session]);
+  }, [query, active, presets, session?.target?.key]);
   useLayoutEffect(() => {
     list.current?.querySelector('.sound-option[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
   }, [session?.candidate, query, active]);
 
   const changeTab = (next: boolean) => {
+    if (!next) session?.cancel();
     setPresets(next); setFilter({ query: '', category: '' });
     if (!touch) search.current?.focus();
   };
   const remember = (item: SoundItem) => {
-    if (audition && typeof item !== 'string' && presetRole(item) === 'instrument') audition.setFilter(filter);
+    if (audition && typeof item !== 'string') audition.setFilter(filter, presetRole(item));
   };
   const navigate = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.target instanceof HTMLSelectElement) return;
     if (session && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
       session.cycle(e.key === 'ArrowDown' ? 1 : -1);
@@ -74,16 +76,18 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
     const i = items.indexOf(e.target as HTMLButtonElement);
     (items[e.key === 'ArrowDown' ? i + 1 : (fromSearch ? items.length : i) - 1] ?? search.current)?.focus();
   };
-  return createPortal(<div className="sound-picker" ref={panel} role="dialog" aria-label={title} onKeyDown={navigate}>
+  return createPortal(<div className="sound-picker" ref={panel} role="dialog" aria-label={title} onKeyDown={navigate}
+    data-audition={session?.target?.role}>
     <div className="sound-heading">
-      <strong title={title}>{title}</strong>
-      {audition && <button className="audition-toggle" aria-pressed={!!session}
-        title="Try instrument presets without changing the patch" onClick={() => {
+      {session && session.targets.length > 1 ?
+        <select className="audition-target" aria-label="Audition target" value={session.target?.key}
+          onChange={e => session.changeTarget(e.target.value)}>
+          {session.targets.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </select> : <strong title={title}>{target.kind === 'presets' && session ? session.target?.label : title}</strong>}
+      {presets && audition && <button className="audition-toggle" aria-pressed={!!session}
+        title="Try presets without changing the patch" onClick={() => {
           if (session) session.cancel();
-          else {
-            if (query || category) audition.setFilter(filter);
-            audition.begin();
-          }
+          else audition.begin(query || category ? filter : undefined);
         }}>Audition</button>}
       {both && <div className="palette-tabs">
         <button aria-pressed={presets} onClick={() => changeTab(true)}>Presets</button>
@@ -129,8 +133,9 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
     </div>
     {session ? <div className="sound-audition">
       <div className="audition-selection">
-        <PresetArrows audition={session} />
-        <strong role="status">{session.original ? 'Original' : session.candidate?.preset.title ?? 'Choose an instrument'}</strong>
+        <PresetArrows cycle={session.cycle} disabled={!visible.length} />
+        <strong role="status">{session.original ? 'Original' : session.candidate?.title ??
+          (session.target?.role === 'effect' ? 'Choose an effect' : 'Choose an instrument')}</strong>
       </div>
       <AuditionControls audition={session} cancel={close} />
       <small>↑ ↓ Browse · Hold Original to compare · Esc Cancel</small>

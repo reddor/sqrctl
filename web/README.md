@@ -136,10 +136,14 @@ every pattern using those nodes.
   to insert an effect. You can also select a preset, then tap a highlighted
   destination or cancel with **×**. Replacement requires all external ports
   in use to match.
-- Turn on **Presets → Audition** to try compatible sounds on the selected
-  instrument. Click a preset or use **↑ / ↓** while playing notes or running
-  the arrangement. The picker stays open. The **‹ / ›** buttons on the
-  instrument card also preview sounds using the last search and category.
+- Open **Presets → Audition** and choose the instrument or an effect in the
+  target menu. Click a preset or use **↑ / ↓** while playing notes or running
+  the arrangement. The picker stays open. The **‹ / ›** buttons on each card
+  also preview compatible presets. Instruments and effects remember separate
+  searches and categories.
+- To try adding an effect, open **+ Effect** or click **+** on a cable and
+  choose **Presets → Audition**. Hold **Original** to hear the chain without
+  the new effect. Switching targets discards the previous preview.
 - Hold **Original** to hear your starting sound, including any edits you made
   to it. Release to hear the selected preset again. With the button focused
   you can also hold **Space** or **Enter**. **Keep** makes one undoable edit.
@@ -147,8 +151,8 @@ every pattern using those nodes.
   Editing the project during a preview also ends it.
 - Audition uses browser audio, including when connected to a control-only
   server. Other editors, saved patches and autosaves keep the original until
-  you choose **Keep**. Live servers that render audio for everyone and shared
-  instrument paths keep the standard preset workflow.
+  you choose **Keep**. Live servers that render audio for everyone keep the
+  standard preset workflow. Shared cards are excluded from replacement.
 - Click **+** on a cable to choose an effect node or preset. **+ Effect** uses
   the last cable before the output. Drag an effect header onto another effect
   or a cable to reorder. Open the card’s **⋯** popup to move an effect

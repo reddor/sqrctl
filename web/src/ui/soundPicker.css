@@ -25,11 +25,13 @@
   flex: 1;
 }
 .sound-heading strong { font-size: 13px; }
+.audition-target { flex: 1; min-width: 0; font-size: 12px; text-overflow: ellipsis; }
 .sound-heading .palette-tabs { margin: 0; }
 .sound-heading .palette-tabs button { padding: 5px 10px; }
 .audition-toggle { display: flex; align-items: center; gap: 7px; padding: 5px 9px; }
 .audition-toggle::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
 .audition-toggle[aria-pressed=true]::before { background: var(--midi); }
+.sound-picker[data-audition=effect] .audition-toggle::before { background: var(--signal); }
 .audition-toggle[aria-pressed=true], .compare-original[aria-pressed=true] { border-color: var(--accent); background: #30425d; }
 .sound-audition {
   display: flex;

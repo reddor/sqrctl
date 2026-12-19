@@ -89,7 +89,8 @@ export function soundOptions(target: SoundTarget, parent: string, doc: EngineDoc
       const insert = role === 'effect' && !reason && target.steps.some(s => s.next);
       if (!insert && !target.steps.some(step => step.role === role && canReplace(step, preset))) return [];
     }
-    if (target.kind === 'insert' && role !== 'effect') return [];
+    // Splitting the cable adds one connection beyond the preset's own graph.
+    if (target.kind === 'insert' && (role !== 'effect' || doc.connections.length + preset.graph.connections.length >= 2048)) return [];
     if (target.kind === 'parallel' && (role !== 'instrument' || !instrumentInput(ports))) return [];
     if (target.kind === 'wire' && !fitsWire(ports)) return [];
     if (target.kind === 'replace' && (target.id === 'root' || !current || replacementKind(ports) !== replacementKind(current) || !supportsPorts(current, ports, inputs, outputs))) return [];

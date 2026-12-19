@@ -1,20 +1,20 @@
 import { useEffect } from 'react';
-import type { InstrumentAudition } from './useInstrumentAudition';
+import type { PresetAudition } from './usePresetAudition';
 
-export function PresetArrows({ audition, quick = false, disabled = false }: {
-  audition: InstrumentAudition; quick?: boolean; disabled?: boolean;
+export function PresetArrows({ cycle, disabled }: {
+  cycle: (direction: number) => void; disabled: boolean;
 }) {
   return <span className="preset-arrows">
     {[-1, 1].map(direction => {
       const label = direction < 0 ? 'Previous preset' : 'Next preset';
       return <button key={direction} aria-label={label} title={label + ' · Audition'}
-        disabled={disabled || (quick ? !audition.hasOptions : !audition.results.visible.length)}
-        onClick={e => { e.stopPropagation(); audition.cycle(direction, quick); }}>{direction < 0 ? '‹' : '›'}</button>;
+        disabled={disabled}
+        onClick={e => { e.stopPropagation(); cycle(direction); }}>{direction < 0 ? '‹' : '›'}</button>;
     })}
   </span>;
 }
 
-export function AuditionControls({ audition, cancel }: { audition: InstrumentAudition; cancel: () => void }) {
+export function AuditionControls({ audition, cancel }: { audition: PresetAudition; cancel: () => void }) {
   const { candidate, busy, compare, original, commit } = audition;
   const release = () => compare(false);
   useEffect(() => {
