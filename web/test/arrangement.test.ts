@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { bankFor, deleteClipSelection, editPatternOperations, initialBank, placeClipSelection, type ClipSelection, type PatternBank } from '../src/editor/sequencing';
+import { bankFor, deleteClipSelection, editPatternOperations, placeClipSelection, type ClipSelection, type PatternBank } from '../src/editor/sequencing';
 import { fitTimeline, nextClipGap, timelineZoom, zoomTimelineAt } from '../src/editor/timeline';
-import type { EngineDocument, EngineNode, Operation } from '../src/editor/types';
+import type { EngineDocument, Operation } from '../src/editor/types';
+import { lane } from './lane';
 
-const lane = (id: string, type = 'sequencer'): EngineNode => ({ id, type, parent: 'root', name: id, incarnation: '1', data: initialBank(type), metadata: {}, parameters: {} });
 describe('Placement and navigation', () => {
   it('finds the first gap that fits the full pattern and respects snap', () => {
     const clips = [10, 0].map(beat => ({ id: String(beat), pattern: 'a', beat, length: 4.25 }));
@@ -36,6 +36,17 @@ function bank(operations: Operation[], id: string): PatternBank {
 }
 
 describe('arrangement selection', () => {
+  it('moves multi-lane selections in the displayed order of inherited names', () => {
+    const { doc, a, b, c, selection } = fixture();
+    for (const [node, number] of [[a, 2], [b, 1], [c, 10]] as const) {
+      node.name = '';
+      node.parent = 'group-' + number;
+      doc.nodes.push({ ...lane(node.parent), type: 'group', name: 'Instrument ' + number });
+    }
+    // Visible order is b, a, c. Shift b and a down one lane.
+    const moved = placeClipSelection(doc, selection, selection[2], a.id, 12, true);
+    expect(moved.selection.map(s => s.nodeId)).toEqual([c.id, c.id, a.id]);
+  });
   it('moves adjacent clips as a group through their old positions without mutating the document', () => {
     const { doc, selection } = fixture(), before = structuredClone(doc);
     const result = placeClipSelection(doc, selection.slice(0, 2), selection[0], 'a', 2);

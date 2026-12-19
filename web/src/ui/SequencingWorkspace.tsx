@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { controlMidiNode, useEditor } from '../editor/store';
 import { splitWave, type WaveTarget } from '../editor/waves';
 import { droppedSound, isSoundDrag } from '../editor/sampleDrag';
-import { clipDropBeat } from '../editor/sequencing';
-import { bankFor, deleteClipSelection, deletePatternOperations, dropSlotOperations, isSequencingNode, musicalId, newPattern, PATTERN_MIME, placeClipOperations, placeClipSelection, updateClipOperations, type ArrangementClip, type ClipSelection, type PatternDrag } from '../editor/sequencing';
+import { bankFor, clipDropBeat, deleteClipSelection, deletePatternOperations, dropSlotOperations, musicalId, newPattern, PATTERN_MIME, placeClipOperations, placeClipSelection, sequencingLanes, updateClipOperations, type ArrangementClip, type ClipSelection, type PatternDrag } from '../editor/sequencing';
 import { fitTimeline, nextClipGap, timelineZoom } from '../editor/timeline';
 import type { EngineNode, Operation } from '../editor/types';
 import { ArrangementTimeline, type ClipAction } from './ArrangementTimeline';
@@ -54,6 +53,7 @@ export function SequencingWorkspace() {
   const [visibleRows, setVisibleRows] = useState(8);
   const [stageWidth, setStageWidth] = useState(0);
   const [timelineWidth, setTimelineWidth] = useState(0);
+  const lanes = useMemo(() => document ? sequencingLanes(document) : [], [document]);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [transfer, setTransfer] = useState<SlotAction | null>(null);
   const [deleting, setDeleting] = useState<PatternDrag | null>(null);
@@ -73,12 +73,11 @@ export function SequencingWorkspace() {
     });
     resize.observe(element);
     return () => resize.disconnect();
-  }, [!!document, view, !!document?.nodes.some(isSequencingNode)]);
+  }, [!!document, view, !!lanes.length]);
   const [arrangeSelection, setSelection] = useState<PatternDrag | null>(null);
   const [clipSelections, setClipSelections] = useState<ClipSelection[]>([]);
   const setClipSelection = (selection: ClipSelection | null) => setClipSelections(selection ? [selection] : []);
   if (!document) return <main className="sequencing-workspace"><p className="sequence-empty">Connect to an engine to sequence patterns.</p></main>;
-  const lanes = document.nodes.filter(isSequencingNode).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   const liveSlot = view === 'live' ? slot : null;
   const selectedNode = lanes.find(n => n.id === (view === 'live' ? liveSlot?.nodeId : arrangeSelection?.nodeId));
   const selectedBank = selectedNode && bankFor(selectedNode);
@@ -256,7 +255,7 @@ export function SequencingWorkspace() {
     </div>
     {!lanes.length ? <div className="sequence-empty">
       <h2>{view === 'live' ? 'Start a scene' : 'Start an arrangement'}</h2>
-      <p>{view === 'live' ? 'Add an instrument to get your first pattern. Launch it with ▶ or select its name to edit the notes.' : 'Add an instrument, then select a pattern and place it in the timeline. Add automation to shape the sound over time.'}</p>
+      <p>{view === 'live' ? 'Add an instrument, then double-click an empty slot to create a pattern or use ● to record one.' : 'Add an instrument, then use ＋ in the pattern library to create a pattern and place it on the timeline.'}</p>
       <button className="primary" disabled={locked} onClick={() => void useEditor.getState().addStarterInstrument()}>＋ Start with an instrument</button>
       <button disabled={locked} onClick={() => chooseWave(view === 'live' ? { slot: 0 } : { beat: 0 })}>Drop a WAV here or choose a file</button>
     </div> : <div className="sequence-stage" ref={stage}>

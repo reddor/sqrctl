@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { controlMidiNode, useEditor } from '../editor/store';
+import { channelName } from '../editor/mixer';
 import { detectController } from '../core/controllers';
 import { MidiControllerSettings } from './MidiControllerSettings';
 
@@ -12,7 +13,10 @@ export function MidiControl() {
   const [settings, setSettings] = useState(false);
   const devices = useEditor(s => s.midiDevices), master = useEditor(s => s.masterMidiId);
   const connected = useEditor(s => s.connected);
-  const destination = useEditor(controlMidiNode);
+  const destination = useEditor(s => {
+    const node = controlMidiNode(s);
+    return node && s.document ? channelName(s.document, node) || node.id : null;
+  });
   const [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
   const inputs = devices.filter(d => d.provider === 'browser' && d.direction === 'input' && performanceInput(d));
   const keyboard = inputs.find(d => d.id === master);
@@ -40,8 +44,8 @@ export function MidiControl() {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     {master && <span className="midi-destination" role="status" aria-label="Master MIDI destination"
-      title={destination ? `Master keyboard → ${destination.name || destination.id}. Select another MIDI input or sequencer to change destination; other selections keep it here.` : 'Select a MIDI input or sequencer to play the master keyboard.'}>
-      {destination ? `→ ${destination.name || destination.id}` : 'Select a MIDI node'}
+      title={destination ? `Master keyboard → ${destination}. Select another MIDI input or sequencer to change destination. Other selections keep it here.` : 'Select a MIDI input or sequencer to play the master keyboard.'}>
+      {destination ? `→ ${destination}` : 'Select a MIDI node'}
     </span>}
     {open && connected && createPortal(<MidiInputDialog onClose={() => { setOpen(false); button.current?.focus(); }} />, document.body)}
     {settings && connected && createPortal(<MidiControllerSettings onClose={() => { setSettings(false); settingsButton.current?.focus(); }} />, document.body)}

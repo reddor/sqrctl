@@ -198,8 +198,27 @@ module.exports = async (page, artifacts) => {
   await page.getByRole('button', { name: 'Presets', exact: true }).click();
   await page.getByRole('textbox', { name: 'Search presets' }).fill(instrument.title);
   await page.getByRole('button', { name: instrument.title, exact: true }).dragTo(page.locator(`.react-flow__node[data-id="${instrument.id}"]`));
-  await page.waitForFunction(id => !window.__editor.getState().document.nodes.some(n => n.id === id), instrument.id);
+  const waitForReplacement = id => page.waitForFunction(old => {
+    const { document, selected } = window.__editor.getState();
+    return !document.nodes.some(n => n.id === old) && document.connections.some(e => e.from === 'keys' && e.to === selected);
+  }, id);
+  await waitForReplacement(instrument.id);
   await healthy();
+  for (const [title, type] of [['Amber suitcase', 'group'], [instrument.title, 'instrument']]) {
+    const previous = await page.evaluate(() => window.__editor.getState().selected);
+    await page.getByLabel('Search presets').fill(title);
+    await button(title).dragTo(page.locator(`.react-flow__node[data-id="${previous}"]`));
+    await waitForReplacement(previous);
+    const state = await page.evaluate(() => {
+      const { document, selected } = window.__editor.getState();
+      return { node: document.nodes.find(n => n.id === selected), wires: document.connections.filter(e => e.to === selected || e.from === selected) };
+    });
+    assert.equal(state.node.type, type);
+    assert.equal(state.node.name, title);
+    assert(state.wires.some(e => e.from === 'keys' && e.input === 'midi'));
+    assert(state.wires.some(e => e.to === 'sink' && e.output === 'audio'));
+    await healthy();
+  }
   await page.evaluate(async () => {
     const { gainPreset } = await import('/src/presets/builtins.ts');
     const s = window.__editor.getState(), doc = s.document;

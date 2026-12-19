@@ -1,5 +1,5 @@
 import { inInstrument } from '../editor/mixer';
-import { descriptorFor, supportsPorts } from '../editor/ports';
+import { descriptorFor, instrumentInput, replacementKind, supportsPorts } from '../editor/ports';
 import { presetDescriptor } from '../editor/presets';
 import { canReplace, chainRole, isInlineEffect, type ChainStep } from '../editor/signalChain';
 import type { EngineDocument, NodeTypeDescriptor } from '../editor/types';
@@ -64,9 +64,9 @@ export function soundOptions(target: SoundTarget, parent: string, doc: EngineDoc
       if (!insert && !target.steps.some(step => step.role === role && canReplace(step, preset))) return [];
     }
     if (target.kind === 'insert' && role !== 'effect') return [];
-    if (target.kind === 'parallel' && (role !== 'instrument' || !ports.inputs.some(p => p.kind === 'midi' && p.id === 'midi'))) return [];
+    if (target.kind === 'parallel' && (role !== 'instrument' || !instrumentInput(ports))) return [];
     if (target.kind === 'wire' && !fitsWire(ports)) return [];
-    if (target.kind === 'replace' && (!current || ports.type !== current.type || !supportsPorts(ports, inputs, outputs))) return [];
+    if (target.kind === 'replace' && (target.id === 'root' || !current || replacementKind(ports) !== replacementKind(current) || !supportsPorts(current, ports, inputs, outputs))) return [];
     const detail = source === 'personal' ? 'My presets' : source === 'server' ? 'Server' : 'Built-in';
     return [{ item: preset, source, key: source + '/' + preset.id, name: preset.title, category: presetCategory(preset),
       color: role === 'instrument' ? 'var(--midi)' : role === 'effect' ? 'var(--signal)' : 'var(--accent)',

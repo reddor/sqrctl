@@ -5,9 +5,48 @@ import { vst3Controls } from './vst3';
 
 export const isGroupType = (type: string | undefined) => type === 'group' || type === 'instrument';
 
-export function supportsPorts(ports: NodeTypeDescriptor, inputs: PortDescriptor[], outputs: PortDescriptor[]) {
-  return inputs.every(p => ports.inputs.some(n => n.id === p.id && n.kind === p.kind))
-    && outputs.every(p => ports.outputs.some(n => n.id === p.id && n.kind === p.kind));
+// Group selection prefixes boundary ports, e.g. midi → in-1-midi.
+const midiInput = (p: PortDescriptor) => p.kind === 'midi' && /^(?:in-\d+-)?midi$/.test(p.id);
+const audioOutput = (p: PortDescriptor) => p.kind === 'signal' && /^(?:out-\d+-)?(?:audio|out)$/.test(p.id);
+export function instrumentInput(d: NodeTypeDescriptor) {
+  const inputs = d.inputs.filter(midiInput);
+  return inputs.length === 1 ? inputs[0] : inputs.find(p => p.id === 'midi');
+}
+export function instrumentOutput(d: NodeTypeDescriptor) {
+  const outputs = d.outputs.filter(audioOutput);
+  return outputs.length === 1 ? outputs[0] : outputs.find(p => p.id === 'audio') ?? outputs.find(p => p.id === 'out');
+}
+
+// Use the exposed interface for saved groups too, independent of library tags.
+export function replacementKind(d: NodeTypeDescriptor) {
+  if (d.type === 'instrument') return 'instrument';
+  if (d.type !== 'group') return;
+  return instrumentInput(d) && instrumentOutput(d) ? 'instrument' : 'group';
+}
+
+export function replacementPorts(current: NodeTypeDescriptor, next: NodeTypeDescriptor) {
+  const instruments = replacementKind(current) === 'instrument' && replacementKind(next) === 'instrument';
+  const match = (direction: 'inputs' | 'outputs', main: (p: PortDescriptor) => boolean) => {
+    const before = current[direction], after = next[direction];
+    const ids = new Map<string, string>();
+    for (const p of before) {
+      if (after.some(n => n.id === p.id && n.kind === p.kind)) ids.set(p.id, p.id);
+    }
+    // Only the main MIDI and audio ports have aliases. Never guess which
+    // branch to use or redirect a port whose kind changed.
+    if (instruments) {
+      const source = before.filter(main), target = after.filter(main);
+      if (source.length === 1 && target.length === 1 && !after.some(p => p.id === source[0].id) && !before.some(p => p.id === target[0].id))
+        ids.set(source[0].id, target[0].id);
+    }
+    return ids;
+  };
+  return { inputs: match('inputs', midiInput), outputs: match('outputs', audioOutput) };
+}
+
+export function supportsPorts(current: NodeTypeDescriptor, next: NodeTypeDescriptor, inputs: PortDescriptor[], outputs: PortDescriptor[]) {
+  const match = replacementPorts(current, next);
+  return inputs.every(p => match.inputs.has(p.id)) && outputs.every(p => match.outputs.has(p.id));
 }
 
 // Group interfaces belong to the document, not the static type registry.

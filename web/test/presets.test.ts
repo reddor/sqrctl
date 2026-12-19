@@ -3,6 +3,7 @@ import { builtins, gainPreset, starterSynthPreset } from '../src/presets/builtin
 import { readPreset, presetError, presetCategory } from '../src/presets/model';
 import { editorMetadata, validRange, sliderPosition, sliderValue } from '../src/editor/parameters';
 import { replacePresetOperations, starterInstrument } from '../src/editor/presets';
+import { replacementPorts } from '../src/editor/ports';
 import { soundOptions } from '../src/ui/soundOptions';
 import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTypeDescriptor } from '../src/editor/types';
 const types = new Map(Object.keys({ ...gainPreset.requirements.nodeTypes, ...starterSynthPreset.requirements.nodeTypes }).map((type) => [type, { type, version: 1, inputs: [], outputs: [] } as NodeTypeDescriptor]));
@@ -38,12 +39,53 @@ describe('portable presets', () => {
     expect(created.filter(op => op.id !== rootId).every(op => op.parent === rootId)).toBe(true);
     expect(original).toEqual(before);
   });
-  it('restricts replacements to the same root type and protects the root canvas', () => {
+  it('keeps ordinary groups separate from instruments and protects the root canvas', () => {
     expect(() => replacePresetOperations(doc, gainPreset, 'synth', types)).toThrow(/instrument.*instrument/);
     expect(() => replacePresetOperations(doc, gainPreset, 'root', types)).toThrow(/instrument.*instrument/);
     const replacement = replacePresetOperations(doc, starterSynthPreset, 'synth', types);
     expect(replacement.operations.some(op => op.op === 'node.create' && op.type === 'instrument')).toBe(true);
     expect(replacement.parent).toBe('root');
+  });
+  it('offers grouped instruments and standalone instruments interchangeably while keeping connected ports', () => {
+    const grouped = { ...builtins.find(p => p.title === 'Glass key')!, tags: [] };
+    const wrapped = structuredClone(grouped);
+    wrapped.id = 'wrapped';
+    for (const n of wrapped.graph.nodes.filter(n => n.parent === wrapped.graph.root)) {
+      if (n.data.port === 'midi') n.data.port = 'in-1-midi';
+      if (n.data.port === 'audio') n.data.port = 'out-1-out';
+    }
+    const presets = [grouped, wrapped, starterSynthPreset, gainPreset];
+    const registry = new Map(presets.flatMap(p => Object.keys(p.requirements.nodeTypes)
+      .map(type => [type, { type, version: 1, inputs: [], outputs: [] } as NodeTypeDescriptor] as const)));
+    const node = (id: string, type: string, parent: string): EngineNode => ({ ...doc.nodes[1], id, type, parent });
+    for (const [source, replacement] of [[starterSynthPreset, grouped], [grouped, starterSynthPreset], [starterSynthPreset, wrapped], [wrapped, starterSynthPreset]]) {
+      const target = source.graph.root;
+      const original: EngineDocument = { ...doc, nodes: [doc.nodes[0], node('track', 'group', 'root'),
+        node('lane', 'sequencer', 'track'), node('channel', 'mixer.channel', 'track'),
+        ...source.graph.nodes.map(n => ({ ...n, incarnation: '1', parent: n.parent || 'track' }))],
+        connections: [...source.graph.connections,
+          { id: 'notes', from: 'lane', output: 'out', to: target, input: source === wrapped ? 'in-1-midi' : 'midi' },
+          { id: 'sound', from: target, output: source === wrapped ? 'out-1-out' : 'audio', to: 'channel', input: 'in' }] };
+      const options = soundOptions({ kind: 'replace', id: target }, 'track', original, registry,
+        presets.map(preset => ({ preset, source: 'personal' })), true, true);
+      expect(options.map(o => o.item)).toContain(replacement);
+      expect(options.map(o => o.item)).not.toContain(gainPreset);
+      const { operations, rootId, parent } = replacePresetOperations(original, replacement, target, registry, true, 'compatible');
+      expect(parent).toBe('track');
+      expect(operations).toContainEqual({ op: 'node.delete', id: target });
+      expect(operations).toContainEqual({ op: 'connect', id: 'notes', from: 'lane', output: 'out', to: rootId, input: replacement === wrapped ? 'in-1-midi' : 'midi' });
+      expect(operations).toContainEqual({ op: 'connect', id: 'sound', from: rootId, output: replacement === wrapped ? 'out-1-out' : 'audio', to: 'channel', input: 'in' });
+    }
+  });
+  it('only aliases unambiguous main instrument ports and never redirects changed kinds', () => {
+    const synth: NodeTypeDescriptor = { type: 'instrument', version: 1, inputs: [{ id: 'midi', kind: 'midi' }], outputs: [{ id: 'audio', kind: 'signal' }] };
+    const group: NodeTypeDescriptor = { ...synth, type: 'group', outputs: [{ id: 'out', kind: 'signal' }] };
+    expect(replacementPorts(synth, group).outputs.get('audio')).toBe('out');
+    group.outputs.push({ id: 'out-2-audio', kind: 'signal' });
+    expect(replacementPorts(synth, group).outputs.size).toBe(0);
+    group.outputs[1] = { id: 'audio', kind: 'midi' };
+    expect(replacementPorts(synth, group).outputs.size).toBe(0);
+    expect(replacementPorts(group, synth).outputs.size).toBe(0);
   });
   it('gives every factory control an explicit usable range and scale', () => {
     expect(new Set(builtins.map(p => p.id)).size).toBe(builtins.length);
@@ -79,7 +121,14 @@ describe('portable presets', () => {
     const nodes = operations.filter(op => op.op === 'node.create');
     const instrument = nodes.find(n => n.id === ids.instrument)!;
     expect(editorMetadata({ metadata: instrument.metadata! }).sliders).toEqual(editorMetadata(starterSynthPreset.graph.nodes[0]).sliders);
-    expect(nodes.length).toBe(starterSynthPreset.graph.nodes.length + 3);
+    expect(nodes.length).toBe(starterSynthPreset.graph.nodes.length + 4);
+    expect(nodes.filter(n => n.parent === 'root')).toMatchObject([{ id: ids.group, type: 'group', name: 'Instrument 1' }]);
+    expect(nodes.filter(n => n.parent === ids.group).map(n => n.id)).toEqual([ids.keys, ids.sequence, ids.instrument, ids.channel]);
+    expect(nodes.find(n => n.id === ids.sequence)?.data).toEqual({ patterns: [], slots: [], clips: [] });
+    expect(nodes.find(n => n.id === ids.channel)?.data).toEqual({ target: 'mixer-sum' });
+    for (const id of [ids.sequence, ids.channel]) expect(nodes.find(n => n.id === id)?.name).toBeFalsy();
+    const next = starterInstrument({ ...doc, nodes: [...doc.nodes, { ...doc.nodes[0], id: ids.group, parent: 'root', name: 'Instrument 1' }] });
+    expect(next.operations.find(op => op.op === 'node.create' && op.id === next.ids.group)).toMatchObject({ name: 'Instrument 2' });
     const nodeIds = new Set(nodes.map(n => n.id));
     for (const n of nodes) expect(n.parent === 'root' || nodeIds.has(n.parent!)).toBe(true);
     for (const e of operations.filter(op => op.op === 'connect')) { expect(nodeIds.has(e.from)).toBe(true); expect(nodeIds.has(e.to)).toBe(true); }

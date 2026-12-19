@@ -1,6 +1,6 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { mixerChannels, mixerName } from '../editor/mixer';
+import { channelName, mixerChannels, mixerName } from '../editor/mixer';
 import { canMove, canReplace, chainOperations, instrumentDeletion, presetRole, signalChain,
   type ChainChoice, type ChainEdit, type ChainStep } from '../editor/signalChain';
 import { hasPendingRecording, useEditor } from '../editor/store';
@@ -206,7 +206,7 @@ export const SignalChainEditor = memo(function SignalChainEditor({ lane, locked,
   return <fieldset className="sound-strip" disabled={pending || locked} aria-label="Signal chain"
     onKeyDown={e => { if (e.key === 'Escape') clear(); }}>
     <div className="chain-heading" ref={heading}>
-      <strong>{title(laneNode)}</strong>
+      <strong>{channelName(doc, laneNode) || laneNode.type}</strong>
       {instruments.length > 1 && <select aria-label="Instrument path" value={steps[0].node.id}
         onChange={e => setChoice({ instrument: e.target.value })}>
         {instruments.map((n, i) => <option value={n.id} key={n.id}>{title(n)} · {i + 1}/{instruments.length}</option>)}

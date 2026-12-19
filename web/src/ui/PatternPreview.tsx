@@ -6,7 +6,12 @@ import { bankFor } from '../editor/sequencing';
 
 export function PatternPreview({ node }: { node: EngineNode }) {
   const automation = node.type === 'automation';
-  const data = (Array.isArray(node.data.patterns) ? bankFor(node).patterns[0] : node.data) ?? { length: 4, notes: [], points: [{ beat: 0, values: bankFor(node).idle ?? [0] }] };
+  const data = Array.isArray(node.data.patterns) ? bankFor(node).patterns[0] : node.data;
+  if (!data) return <button className="pattern-preview nodrag nopan nowheel" title="Open Live to create a pattern"
+    onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
+    onClick={e => { e.stopPropagation(); useEditor.getState().openPattern(node.id); }}>
+    <span className="pattern-preview-caption">No patterns<strong>Open Live ↗</strong></span>
+  </button>;
   const notes = automation ? [] : sequenceNotes(data);
   const length = automation ? Number(data.length) : sequenceLength(data);
   const loop = patternLoops(node.type, data);

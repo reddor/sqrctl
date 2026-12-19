@@ -40,6 +40,13 @@ module.exports = async function checkPatchWorkspace(browser, url) {
     assert.equal(await search.inputValue(), '');
     assert.equal(await sources.getAttribute('aria-expanded'), 'false');
     await button('Zoom to selection').click();
+    // React Flow applies fitView on the next frame. Compare the rename
+    // against the centered selection, not the previous overview.
+    await page.waitForFunction(() => {
+      const card = document.querySelector('.react-flow__node.selected').getBoundingClientRect();
+      const view = document.querySelector('.react-flow').getBoundingClientRect();
+      return Math.abs(card.left + card.width / 2 - view.left - view.width / 2) < 2;
+    });
     const before = await page.locator('.react-flow__viewport').evaluate(el => el.style.transform);
     await page.getByLabel('Node name', { exact: true }).fill('Lead / left');
     assert.equal(await page.locator('.react-flow__viewport').evaluate(el => el.style.transform), before);

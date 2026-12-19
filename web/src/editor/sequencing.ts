@@ -1,4 +1,5 @@
 import type { EngineDocument, EngineNode, Operation } from './types';
+import { channelName } from './mixer';
 import { patternDraft, type CurvePoint, type PatternNote } from './patterns';
 
 export const BEATS_PER_BAR = 4;
@@ -43,6 +44,12 @@ export interface PatternDrag { nodeId: string; patternId: string; slot?: number;
 export const PATTERN_MIME = 'application/x-sqrctl-pattern';
 export const musicalId = () => crypto.randomUUID();
 export const isSequencingNode = (node: EngineNode) => node.type === 'sequencer' || node.type === 'automation' || node.type === 'sequencer.wave';
+export function sequencingLanes(doc: EngineDocument) {
+  // Resolve labels once for the lane headers, pattern library and slot controls.
+  return doc.nodes.filter(isSequencingNode)
+    .map(node => node.name.trim() ? node : { ...node, name: channelName(doc, node) })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id));
+}
 export function bankFor(node: EngineNode): PatternBank {
   if (Array.isArray(node.data.patterns)) return { ...node.data, patterns: node.data.patterns as MusicalPattern[], slots: (node.data.slots ?? []) as (string | null)[], clips: (node.data.clips ?? []) as ArrangementClip[] };
   if (node.type === 'sequencer.wave') return initialBank(node.type);
@@ -56,10 +63,9 @@ export function newPattern(type: string, number = 1, width = 1): MusicalPattern 
     : { id: musicalId(), name: `Pattern ${number}`, length: 4, loop: true, notes: [] };
 }
 export function initialBank(type: string): PatternBank {
-  if (type === 'sequencer.wave') return { patterns: [], slots: [], clips: [] };
+  if (type !== 'automation') return { patterns: [], slots: [], clips: [] };
   const pattern = newPattern(type);
-  if (type === 'sequencer') pattern.notes = [60, 64, 67, 72].map((note, i) => ({ beat: i, duration: .7, note, velocity: 100, channel: 0 }));
-  return { patterns: [pattern], slots: [pattern.id], clips: [], ...(type === 'automation' ? { idle: [0] } : {}) };
+  return { patterns: [pattern], slots: [pattern.id], clips: [], idle: [0] };
 }
 const put = (node: EngineNode, data: PatternBank): Operation => ({ op: 'node.data', id: node.id, data });
 export function deletePatternOperations(node: EngineNode, patternId: string): Operation[] {
@@ -178,7 +184,7 @@ export function placeClipOperations(doc: EngineDocument, drag: PatternDrag, targ
 // Validate the final banks together: adjacent selected clips may move through
 // each other's old positions, but a collision rejects the entire gesture.
 export function placeClipSelection(doc: EngineDocument, selection: ClipSelection[], anchor: ClipSelection, targetId: string, beat: number, copy = false) {
-  const lanes = doc.nodes.filter(isSequencingNode).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const lanes = sequencingLanes(doc);
   const entries = selection.filter((item, i) => selection.findIndex(s => s.nodeId === item.nodeId && s.clipId === item.clipId) === i).map(item => {
     const node = lanes.find(n => n.id === item.nodeId), clip = node && bankFor(node).clips.find(c => c.id === item.clipId);
     if (!node || !clip) throw new Error('A selected clip no longer exists.');

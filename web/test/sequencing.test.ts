@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { bankFor, clipDropBeat, clipDropPreview, deletePatternOperations, dropSlotOperations, initialBank, liveSceneRows, placeClipOperations, sceneActions, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
-import type { EngineDocument, EngineNode } from '../src/editor/types';
+import { bankFor, clipDropBeat, clipDropPreview, deletePatternOperations, dropSlotOperations, liveSceneRows, placeClipOperations, sceneActions, sequencingLanes, trimClip, updateClipOperations, type PatternBank } from '../src/editor/sequencing';
+import type { EngineDocument } from '../src/editor/types';
+import { lane } from './lane';
 import { starterInstrument } from '../src/editor/presets';
 import { layoutDocument } from '../src/editor/layout';
 import { EDITOR_METADATA_KEY } from '../src/editor/types';
 
-const lane = (id: string, type = 'sequencer'): EngineNode => ({ id, type, parent: 'root', name: id, incarnation: '1', data: initialBank(type), metadata: {}, parameters: {} });
 function fixture() {
   const a = lane('a'), b = lane('b'), auto = lane('motion', 'automation');
   const bank = bankFor(a); bank.patterns.push({ ...structuredClone(bank.patterns[0]), id: 'second', name: 'Second' }); bank.slots.push('second'); a.data = bank;
@@ -44,13 +44,22 @@ describe('sequencing drag and drop', () => {
     empty.data.idle = [0, 0];
     expect(() => dropSlotOperations(doc, { nodeId: auto.id, patternId: bankFor(auto).patterns[0].id }, empty.id, 0)).toThrow(/width/);
   });
-  it('places a playable starter keyboard below existing cards and routes it through the sequencer once', () => {
+  it('uses the nearest group name for unnamed lanes and respects explicit overrides', () => {
+    const group = { ...lane('group'), type: 'group', name: 'Keys' };
+    const a = { ...lane('a'), parent: group.id, name: '' }, b = { ...lane('b'), parent: group.id, name: 'Bass' };
+    const doc = { ...fixture().doc, nodes: [group, a, b] };
+    expect(sequencingLanes(doc).map(n => n.name)).toEqual(['Bass', 'Keys']);
+    group.name = 'Arp';
+    expect(sequencingLanes(doc).map(n => n.name)).toEqual(['Arp', 'Bass']);
+    expect(a.name).toBe('');
+  });
+  it('places the starter group below existing cards and routes the keyboard through the sequencer once', () => {
     const { doc } = fixture();
     const existing = layoutDocument(doc);
     const { operations, ids } = starterInstrument(doc);
-    const keyboard = operations.find(op => op.op === 'node.create' && op.id === ids.keys);
-    if (!keyboard || keyboard.op !== 'node.create') throw Error('Missing keyboard');
-    const position = (keyboard.metadata![EDITOR_METADATA_KEY] as { position: number[] }).position;
+    const group = operations.find(op => op.op === 'node.create' && op.id === ids.group);
+    if (!group || group.op !== 'node.create') throw Error('Missing group');
+    const position = (group.metadata![EDITOR_METADATA_KEY] as { position: number[] }).position;
     expect(position[1]).toBeGreaterThan(Math.max(...[...existing.values()].map(rect => rect.y + rect.height)));
     for (const n of doc.nodes) expect(operations.some(op => op.op === 'node.metadata.set' && op.id === n.id)).toBe(true);
     expect(operations.filter(op => op.op === 'connect' && op.from === ids.keys)).toEqual([{ op: 'connect', from: ids.keys, output: 'out', to: ids.sequence, input: 'in' }]);

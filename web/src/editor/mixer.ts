@@ -18,16 +18,20 @@ export function inInstrument(doc: EngineDocument, parent: string): boolean {
   }
   return false;
 }
-export function mixerName(doc: EngineDocument, node: EngineNode): string {
+// A lane and its mixer strip can share a name without storing copies of it.
+export function channelName(doc: EngineDocument, node: EngineNode): string {
   if (node.name.trim()) return node.name.trim();
-  if (node.type === 'mixer.sum') return 'Mixer Sum';
   const seen = new Set<string>();
   let parent = doc.nodes.find((n) => n.id === node.parent);
   while (parent && parent.id !== 'root' && !seen.has(parent.id)) {
     if (parent.name.trim()) return parent.name.trim();
     seen.add(parent.id); parent = doc.nodes.find((n) => n.id === parent!.parent);
   }
-  return `${isAuxBus(node) ? 'Aux' : node.type === 'mixer.sendto' ? 'Send' : 'Channel'} ${node.id.slice(-6)}`;
+  return '';
+}
+export function mixerName(doc: EngineDocument, node: EngineNode): string {
+  if (node.type === 'mixer.sum') return node.name.trim() || 'Mixer Sum';
+  return channelName(doc, node) || `${isAuxBus(node) ? 'Aux' : 'Channel'} ${node.id.slice(-6)}`;
 }
 export function mixerPath(doc: EngineDocument, node: EngineNode): string {
   const path: string[] = [], seen = new Set<string>();

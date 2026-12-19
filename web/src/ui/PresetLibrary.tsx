@@ -3,6 +3,8 @@ import { useEditor } from '../editor/store';
 import { usePresetLibrary, type LibraryEntry } from '../presets/store';
 import { presetCategories, presetCategory, presetError, presetPorts, readPreset, type Preset, type PresetCapture } from '../presets/model';
 import { defaultAddPosition } from '../editor/graph';
+import { replacementKind } from '../editor/ports';
+import { presetDescriptor } from '../editor/presets';
 import { freshId } from '../editor/actions';
 import { LibraryGroup } from './LibraryGroup';
 
@@ -50,7 +52,7 @@ export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) 
       return <div key={`${entry.source}/${preset.id}`} className={`preset-item ${selected?.source === entry.source && selected.preset.id === preset.id ? 'selected' : ''}`}>
         <button className="preset-title" aria-pressed={selected?.source === entry.source && selected.preset.id === preset.id} title={`${preset.title} · ${entry.source === 'personal' ? 'My presets' : entry.source === 'server' ? 'Server presets' : 'Built-in'}\n${preset.description}${reason ? '\n' + reason : ''}`} draggable={!reason || reason.includes('capacity')} onDragStart={(e) => { if (reason && !reason.includes('capacity')) e.preventDefault(); else {
           e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(preset));
-          e.dataTransfer.setData('application/sqrctl-preset-' + preset.graph.nodes.find(n => n.id === preset.graph.root)!.type, '');
+          e.dataTransfer.setData('application/sqrctl-preset-' + replacementKind(presetDescriptor(preset)), '');
           e.dataTransfer.effectAllowed = 'copy';
         } }} onClick={() => { setSelected(entry); setRemove(false); }} onDoubleClick={() => { if (!reason) insert(preset); }}>{preset.title}</button>
         <button className="preset-insert" aria-label={`Insert ${preset.title}`} disabled={!!reason} title={reason ?? 'Insert an independent group'} onClick={() => insert(preset)}>+</button>

@@ -4,7 +4,7 @@ import { defaultAddPosition } from './graph';
 import { layoutDocument } from './layout';
 import { mixerTarget } from './mixer';
 import { isSequencingNode } from './sequencing';
-import { descriptorFor, isGroupType, supportsPorts } from './ports';
+import { descriptorFor, instrumentInput, instrumentOutput, isGroupType, supportsPorts } from './ports';
 import { presetCreation, presetDescriptor, replacePresetOperations } from './presets';
 import type { EngineDocument, EngineEdge, EngineNode, NodeTypeDescriptor, Operation, PortDescriptor } from './types';
 import type { Preset } from '../presets/model';
@@ -13,6 +13,7 @@ type Types = Map<string, NodeTypeDescriptor>;
 export interface ChainChoice { instrument?: string; branches?: Record<string, string> }
 export interface ChainStep {
   node: EngineNode;
+  ports: NodeTypeDescriptor;
   role: 'instrument' | 'effect' | 'output';
   inputs: PortDescriptor[];
   linked: string[];
@@ -30,8 +31,6 @@ export interface SignalChain {
 
 const signal = (ports: PortDescriptor[], id: string) => ports.some(p => p.kind === 'signal' && p.id === id);
 export const isInlineEffect = (d: NodeTypeDescriptor) => signal(d.inputs, 'in') && signal(d.outputs, 'out');
-const instrumentOutput = (d: NodeTypeDescriptor) => d.outputs.find(p => p.kind === 'signal' && p.id === 'audio')
-  ?? d.outputs.find(p => p.kind === 'signal' && p.id === 'out');
 // Snapshots sort IDs lexically. A new parallel path on c-10 must follow c-9.
 const wireOrder = (edge: EngineEdge) => /^c-\d+$/.test(edge.id) ? Number(edge.id.slice(2)) : 0;
 
@@ -79,7 +78,7 @@ export function signalChain(doc: EngineDocument, types: Types, lane: string, cho
     const controls = d.inputs.filter(p => p.kind === 'signal' && p.id !== 'in' && !(node.type === 'master' && p.id === 'audio'));
     const mainInputs = role === 'instrument' ? d.inputs.filter(p => p.kind === 'midi').map(p => p.id) : ['in'];
     const shared = ins.filter(e => mainInputs.includes(e.input)).length > 1 || (role !== 'output' && outs.length > 1);
-    steps.push({ node, role, branches, next, shared,
+    steps.push({ node, ports: d, role, branches, next, shared,
       wiredInputs: d.inputs.filter(p => connected.has(p.id)),
       wiredOutputs: d.outputs.filter(p => outs.some(e => e.output === p.id)),
       inputs: controls.filter(p => !connected.has(p.id)),
@@ -99,7 +98,7 @@ export const presetRole = (preset: Preset) => chainRole(presetDescriptor(preset)
 export function canReplace(step: ChainStep, preset: Preset) {
   const ports = presetDescriptor(preset);
   return !step.shared && step.role !== 'output' && step.node.type !== 'vst3' && chainRole(ports) === step.role
-    && supportsPorts(ports, step.wiredInputs, step.wiredOutputs);
+    && supportsPorts(step.ports, ports, step.wiredInputs, step.wiredOutputs);
 }
 
 export function canMove(steps: ChainStep[], from: number, to: number) {
@@ -201,13 +200,15 @@ export function chainOperations(doc: EngineDocument, types: Types, shown: Signal
     return [{ op: 'disconnect', id: edge.id }, reconnect(doc, types, edge, { ...edge, to: channel.id })];
   }
   if (edit.kind === 'parallel') {
-    if (presetRole(edit.preset) !== 'instrument' || end.node.type !== 'mixer.channel') throw new Error('A parallel instrument needs a mixer destination.');
-    const midi = doc.connections.find(e => e.to === steps[0].node.id && e.input === 'midi');
+    const ports = presetDescriptor(edit.preset);
+    const input = instrumentInput(ports), output = instrumentOutput(ports);
+    if (!input || !output || end.node.type !== 'mixer.channel') throw new Error('A parallel instrument needs a mixer destination.');
+    const source = instrumentInput(steps[0].ports);
+    const midi = doc.connections.find(e => e.to === steps[0].node.id && e.input === source?.id);
     if (!midi || steps[0].shared) throw new Error('Choose the MIDI source in Patch.');
     const insertion = presetCreation(doc, edit.preset, defaultAddPosition(doc, parent, types), parent, types, supported);
-    const output = edit.preset.graph.nodes.find(n => n.parent === edit.preset.graph.root && n.type === 'group.output' && n.data.port === 'audio') ? 'audio' : 'out';
-    return [...insertion.operations, { op: 'connect', from: midi.from, output: midi.output, to: insertion.rootId, input: 'midi' },
-      { op: 'connect', from: insertion.rootId, output, to: end.node.id, input: 'in' }];
+    return [...insertion.operations, { op: 'connect', from: midi.from, output: midi.output, to: insertion.rootId, input: input.id },
+      { op: 'connect', from: insertion.rootId, output: output.id, to: end.node.id, input: 'in' }];
   }
   const step = steps[edit.index];
   if (edit.kind === 'insert') {

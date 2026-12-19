@@ -39,11 +39,17 @@ const { chromium } = require('playwright');
       assert.equal(await page.evaluate(() => window.__editor.getState().localAudio), true);
       assert.equal(await page.locator('.palette-item').filter({ hasText: /^master$/ }).count(), 0);
     }
-    assert.deepEqual(await first.evaluate(() => window.__editor.getState().document.nodes.map(n => n.id).sort()), ['master', 'root']);
+    assert.deepEqual(await first.evaluate(() => window.__editor.getState().document.nodes.map(n => n.id).sort()), ['master', 'mixer-sum', 'root']);
     const ids = await first.evaluate(async () => {
       const s = window.__editor.getState(); await s.addStarterInstrument();
       const nodes = window.__editor.getState().document.nodes;
-      return { keys: nodes.find(n => n.name === 'Keyboard').id, sequence: nodes.find(n => n.name === 'Melody').id };
+      const sequence = nodes.find(n => n.type === 'sequencer');
+      if (sequence.data.patterns.length || sequence.data.clips.length) throw Error('Expected an empty starter lane');
+      await s.setNodeData(sequence.id, {
+        patterns: [{ id: 'pulse', name: 'Pulse', length: 1, notes: [{ beat: 0, duration: .75, note: 60, velocity: 100, channel: 0 }] }],
+        slots: ['pulse'], clips: [{ id: 'clip', pattern: 'pulse', beat: 0, length: 16, loop: true }],
+      });
+      return { keys: nodes.find(n => n.type === 'midi.input').id, sequence: sequence.id };
     });
     await second.waitForFunction(id => window.__editor.getState().document.nodes.some(n => n.id === id), ids.sequence);
     await second.evaluate(() => window.__editor.getState().setAudible(false));
@@ -57,7 +63,9 @@ const { chromium } = require('playwright');
     await second.evaluate(() => window.__editor.getState().setTempo(99));
     await first.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'master').parameters.bpm?.[0] === 99);
     await first.evaluate(async ({ keys, sequence }) => {
-      const s = window.__editor.getState(); await s.deleteNode(sequence); await s.sendNote(keys, 69, true);
+      const s = window.__editor.getState();
+      await s.setNodeData(sequence, { patterns: [], slots: [], clips: [] });
+      await s.sendNote(keys, 69, true);
     }, ids);
     await first.waitForFunction(() => window.__editor.getState().audioPeak > .001);
     await second.evaluate(() => window.__editor.getState().refreshStatus());
@@ -72,7 +80,7 @@ const { chromium } = require('playwright');
       const s = window.__editor.getState(); await s.deleteNode('master'); await s.createNode('constant', [80, 500]);
       const id = window.__editor.getState().selected; await s.setParameter(id, 'value', [125]); await s.connectPorts(id, 'out', 'master', 'bpm');
     });
-    assert.equal(await first.getByTitle('BPM is driven by the master node connection').isDisabled(), true);
+    assert.equal(await first.getByRole('spinbutton', { name: 'Tempo' }).isDisabled(), true);
     await first.reload();
     await require('./activate-audio.cjs')(first);
     await first.waitForFunction(() => window.__editor?.getState().connected && window.__editor.getState().localAudio);

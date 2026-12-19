@@ -803,8 +803,15 @@ export const useEditor = create<EditorState>((set, get) => {
       return ok ? keys : null;
     },
     async addStarterInstrument() {
-      let instrumentId = '';
-      if (await sendTransaction(() => { const result = starterInstrument(get().document!, get().types); instrumentId = result.ids.instrument; return result.operations; }, 'Add starter instrument')) { get().navigateToGroup('root'); get().select(instrumentId); }
+      let groupId = '';
+      if (await sendTransaction(() => {
+        const result = starterInstrument(get().document!, get().types);
+        groupId = result.ids.group;
+        return result.operations;
+      }, 'Add starter instrument')) {
+        get().navigateToGroup('root');
+        get().select(groupId);
+      }
     },
     async sendNote(nodeId, note, on, incarnation = get().document?.nodes.find((n) => n.id === nodeId)?.incarnation) {
       const target = client;

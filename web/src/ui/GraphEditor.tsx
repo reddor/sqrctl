@@ -8,6 +8,7 @@ import {
 } from '@xyflow/react';
 import { useEditor } from '../editor/store';
 import { toGraph, isGroupType } from '../editor/graph';
+import { groupDescriptor, replacementKind } from '../editor/ports';
 import { freePosition, GRID, NODE_WIDTH, cardHeight, type Rect } from '../editor/layout';
 import { LayoutControls, useLayoutSettings } from './LayoutControls';
 import { groupingError } from '../editor/actions';
@@ -87,8 +88,8 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
       const bounds = getNodesBounds(ids);
       return bounds.width * 0.75 <= width && bounds.height * 0.75 <= height;
     };
-    // A starter adds several related cards. On a phone prioritise the selected
-    // instrument when the full set would shrink its controls too far.
+    // On a phone prioritise the selection when framing all the new cards
+    // would shrink their controls too far.
     const targets = reveal.length && fits(reveal) ? reveal : selectedIds;
     const overview = !targets.length || fits(getNodes().map(node => node.id));
     void fitView({ ...frame, nodes: overview ? undefined : targets.map(id => ({ id })) });
@@ -319,7 +320,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     : sampleDrop ? sampleDrop === 'wave' ? 'Add WAV to the Wave pattern bank' : sampleDrop === 'add' ? 'Drop WAV to add a sampler' : 'Replace sound · Keep wiring and tuning · Reset trim and loop'
     : connectionDrop
     ? <>{wires.ambiguous ? 'Drop to choose a connection' : preview?.error ?? 'Drop to insert into connection'} · {wires.labels.get(connectionDrop)}</>
-    : presetDrop ? presetDrop.valid ? 'Drop to replace · Matching port IDs and types keep their wires' : 'Replace instrument ↔ instrument or group ↔ group only'
+    : presetDrop ? presetDrop.valid ? 'Drop to replace · Unmatched wires will be removed' : 'Choose a matching preset · Playable groups accept instrument presets'
     : wires.active ? wires.labels.get(wires.active.id) : 'Drop on a connection center to insert · Double-click a group to open · Space-drag to pan';
 
   return (<>
@@ -354,7 +355,8 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
         wires.setDrop(edgeId);
         const id = preset && !edgeId ? (e.target as Element).closest('.react-flow__node')?.getAttribute('data-id') : null;
         const target = document?.nodes.find(n => n.id === id);
-        const valid = !!target && isGroupType(target.type) && e.dataTransfer.types.includes(`application/sqrctl-preset-${target.type}`);
+        const valid = !!document && !!target && isGroupType(target.type) &&
+          e.dataTransfer.types.includes(`application/sqrctl-preset-${replacementKind(groupDescriptor(target, document.nodes))}`);
         setPresetDrop(id ? { id, valid } : null);
         e.dataTransfer.dropEffect = id && !valid ? 'none' : 'copy';
       }}>

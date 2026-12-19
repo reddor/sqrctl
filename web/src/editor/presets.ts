@@ -1,31 +1,31 @@
 import { freshId, pasteOperations, selectionClosure } from './actions';
 import { EDITOR_METADATA_KEY, type EngineDocument, type Operation, type NodeTypeDescriptor } from './types';
 import { starterSynthPreset } from '../presets/builtins';
-import { initialBank } from './sequencing';
 import { layoutDocument } from './layout';
+import { MIXER_SUM } from './mixer';
 import { editorMetadata } from './parameters';
-import { descriptorFor, groupDescriptor, isGroupType } from './ports';
+import { descriptorFor, groupDescriptor, replacementKind, replacementPorts } from './ports';
 import { presetError, readPreset, type Preset } from '../presets/model';
-import { planConnectionInsertion } from './connections';
+import { nodeCreation, planConnectionInsertion } from './connections';
 import { positionOp } from './graph';
 
 export function presetDescriptor({ graph: { nodes, root } }: Preset) {
   return groupDescriptor(nodes.find(n => n.id === root)!, nodes);
 }
 
-function presetNodes(preset: Preset) {
-  return preset.graph.nodes.map(n => ({ ...n, incarnation: '', ...(n.id === preset.graph.root ? {
+function pastePreset(doc: EngineDocument, preset: Preset, position: [number, number], parent: string) {
+  const nodes = preset.graph.nodes.map(n => ({ ...n, incarnation: '', ...(n.id === preset.graph.root ? {
     name: preset.title, metadata: { ...n.metadata, [EDITOR_METADATA_KEY]: { ...editorMetadata(n), position: [0, 0] }, 'org.sqrctl.preset': { id: preset.id, revision: preset.revision } },
   } : {}) }));
+  const insertion = pasteOperations(doc, { nodes, connections: preset.graph.connections, roots: [preset.graph.root] }, position, parent);
+  return { rootId: insertion.ids[0], operations: insertion.operations };
 }
 
 export function presetCreation(doc: EngineDocument, value: Preset, position: [number, number], parent: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
   const preset = readPreset(value);
   const reason = presetError(preset, doc, parent, types, supported);
   if (reason) throw new Error(reason);
-  const nodes = presetNodes(preset);
-  const insertion = pasteOperations(doc, { nodes, connections: preset.graph.connections, roots: [preset.graph.root] }, position, parent);
-  return { rootId: insertion.ids[0], operations: insertion.operations };
+  return pastePreset(doc, preset, position, parent);
 }
 
 export function insertPresetOnConnectionOperations(doc: EngineDocument, value: Preset, position: [number, number], parent: string, edgeId: string, types: Map<string, NodeTypeDescriptor>, supported = true) {
@@ -36,30 +36,33 @@ export function insertPresetOnConnectionOperations(doc: EngineDocument, value: P
 
 export function replacePresetOperations(doc: EngineDocument, value: Preset, nodeId: string, types: Map<string, NodeTypeDescriptor>, supported = true, mode: 'patch' | 'chain' | 'compatible' = 'patch') {
   const preset = readPreset(value), target = doc.nodes.find(n => n.id === nodeId);
-  const root = preset.graph.nodes.find(n => n.id === preset.graph.root)!;
-  if (!target || target.id === 'root' || (mode !== 'chain' && (!isGroupType(target.type) || target.type !== root.type))) {
-    throw new Error('Replace an instrument with an instrument preset, or a group with a group preset.');
+  const oldPorts = target && descriptorFor(doc, target, types);
+  const newPorts = presetDescriptor(preset);
+  if (!target || target.id === 'root' || !oldPorts || (mode !== 'chain' && replacementKind(oldPorts) !== replacementKind(newPorts))) {
+    throw new Error('Choose an instrument preset for an instrument or playable group, and a group preset for other groups.');
   }
   const removed = selectionClosure(doc, [nodeId]);
   const remaining = { ...doc, nodes: doc.nodes.filter(n => !removed.has(n.id)), connections: doc.connections.filter(e => !removed.has(e.from) && !removed.has(e.to)) };
   const reason = presetError(preset, remaining, target.parent, types, supported);
   if (reason) throw new Error(reason);
   const position = layoutDocument(doc, types).get(nodeId)!;
-  const nodes = presetNodes(preset);
-  const insertion = pasteOperations(remaining, { nodes, connections: preset.graph.connections, roots: [root.id] }, [position.x, position.y], target.parent);
-  const oldPorts = descriptorFor(doc, target, types)!;
-  const newPorts = presetDescriptor(preset);
-  const matches = (direction: 'inputs' | 'outputs', id: string) => oldPorts[direction].some(p => p.id === id && newPorts[direction].some(next => next.id === p.id && next.kind === p.kind));
-  const rootId = insertion.ids[0];
-  const wires = doc.connections.filter(e => (e.from === nodeId || e.to === nodeId)
-    && (e.from === nodeId ? matches('outputs', e.output) : !removed.has(e.from))
-    && (e.to === nodeId ? matches('inputs', e.input) : !removed.has(e.to)));
-  if (mode !== 'patch' && wires.length !== doc.connections.filter(e => e.from === nodeId || e.to === nodeId).length) {
-    throw new Error('This preset would disconnect existing wires. Use Patch to change routing.');
+  const insertion = pastePreset(remaining, preset, [position.x, position.y], target.parent);
+  const match = replacementPorts(oldPorts, newPorts);
+  const rootId = insertion.rootId;
+  const wires: Operation[] = [];
+  for (const edge of doc.connections) {
+    if (edge.from !== nodeId && edge.to !== nodeId) continue;
+    const from = edge.from === nodeId ? rootId : edge.from, to = edge.to === nodeId ? rootId : edge.to;
+    const output = edge.from === nodeId ? match.outputs.get(edge.output) : edge.output;
+    const input = edge.to === nodeId ? match.inputs.get(edge.input) : edge.input;
+    if (!input || !output || removed.has(from) || removed.has(to)) {
+      if (mode !== 'patch') throw new Error('This preset would disconnect existing wires. Use Patch to change routing.');
+      continue;
+    }
+    wires.push({ op: 'connect', id: edge.id, from, output, to, input });
   }
   if (remaining.connections.length + preset.graph.connections.length + wires.length > 2048) throw new Error('This patch has insufficient graph capacity.');
-  const operations: Operation[] = [{ op: 'node.delete', id: nodeId }, ...insertion.operations,
-    ...wires.map(e => ({ ...e, op: 'connect' as const, from: e.from === nodeId ? rootId : e.from, to: e.to === nodeId ? rootId : e.to }))];
+  const operations: Operation[] = [{ op: 'node.delete', id: nodeId }, ...insertion.operations, ...wires];
   return { operations, rootId, parent: target.parent };
 }
 
@@ -100,31 +103,34 @@ export function samplerInstrument(doc: EngineDocument, types: Map<string, NodeTy
 }
 
 export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()) {
-  const ids = Object.fromEntries(['instrument', 'keys', 'sequence', 'channel'].map((key) => [key, freshId()]));
+  const group = freshId(), keys = freshId(), sequence = freshId(), channel = freshId();
+  const names = new Set(doc.nodes.map(node => node.name.trim()));
+  let number = 1;
+  while (names.has(`Instrument ${number}`)) number++;
   const ops: Operation[] = [];
-  const add = (id: string, type: string, parent: string, x: number, y: number, name: string, data = {}, parameters = {}) => ops.push({ op: 'node.create', id, type, parent, name, data, parameters, metadata: { [EDITOR_METADATA_KEY]: { position: [x, y] } } });
-  const wire = (from: string, output: string, to: string, input: string) => ops.push({ op: 'connect', from, output, to, input });
   const layout = layoutDocument(doc, types);
   const existing = doc.nodes.filter(n => n.parent === 'root');
   // Freeze unsaved source positions before adding cards changes auto-layout.
-  // In particular Mixer Sum must not slide over the playable keyboard.
   for (const node of existing) {
     const rect = layout.get(node.id);
-    if (rect && node.id !== 'master' && !editorMetadata(node).position) ops.push({ op: 'node.metadata.set', id: node.id, key: EDITOR_METADATA_KEY, value: { ...editorMetadata(node), position: [rect.x, rect.y] } });
+    if (rect && node.id !== 'master' && !editorMetadata(node).position) ops.push(positionOp(node, [rect.x, rect.y]));
   }
   const y = Math.max(20, ...existing.map(node => { const rect = layout.get(node.id); return rect ? rect.y + rect.height : 0; })) + 80;
-  const presetIds = Object.fromEntries(starterSynthPreset.graph.nodes.map(node => [node.id, node.id === starterSynthPreset.graph.root ? ids.instrument : freshId()]));
-  for (const node of starterSynthPreset.graph.nodes) {
-    ops.push({ op: 'node.create', ...structuredClone(node), id: presetIds[node.id], parent: node.id === starterSynthPreset.graph.root ? 'root' : presetIds[node.parent],
-      ...(node.id === starterSynthPreset.graph.root ? { metadata: { ...structuredClone(node.metadata), [EDITOR_METADATA_KEY]: { ...editorMetadata(node), position: [500, y] } } } : {}) });
-  }
-  add(ids.keys, 'midi.input', 'root', 80, y, 'Keyboard');
-  const bank = initialBank('sequencer');
-  bank.clips = [{ id: freshId(), pattern: bank.patterns[0].id, beat: 0, length: 16, loop: true }];
-  add(ids.sequence, 'sequencer', 'root', 80, y + 320, 'Melody', bank);
-  wire(ids.keys, 'out', ids.sequence, 'in'); wire(ids.sequence, 'out', ids.instrument, 'midi');
-  for (const edge of starterSynthPreset.graph.connections) wire(presetIds[edge.from], edge.output, presetIds[edge.to], edge.input);
-  add(ids.channel, 'mixer.channel', 'root', 920, y, starterSynthPreset.title);
-  wire(ids.instrument, 'audio', ids.channel, 'in');
-  return { operations: ops, ids };
+  const synth = pastePreset(doc, starterSynthPreset, [800, 0], group);
+  const instrument = synth.rootId;
+  // Keep successive starter strips in creation order, independent of random IDs.
+  const mixerOrder = 1 + Math.max(-1, ...doc.nodes.filter(n => n.type === 'mixer.channel')
+    .map(n => editorMetadata(n).mixerOrder).filter((order): order is number => Number.isSafeInteger(order)));
+  ops.push(
+    { op: 'node.create', id: group, type: 'group', parent: 'root', name: `Instrument ${number}`, metadata: { [EDITOR_METADATA_KEY]: { position: [80, y] } } },
+    nodeCreation(doc, keys, 'midi.input', [0, 0], group),
+    nodeCreation(doc, sequence, 'sequencer', [400, 0], group),
+    ...synth.operations,
+    { op: 'node.create', id: channel, type: 'mixer.channel', parent: group, data: { target: MIXER_SUM },
+      metadata: { [EDITOR_METADATA_KEY]: { position: [1200, 0], mixerOrder } } },
+    { op: 'connect', from: keys, output: 'out', to: sequence, input: 'in' },
+    { op: 'connect', from: sequence, output: 'out', to: instrument, input: 'midi' },
+    { op: 'connect', from: instrument, output: 'audio', to: channel, input: 'in' },
+  );
+  return { operations: ops, ids: { group, keys, sequence, instrument, channel } };
 }
