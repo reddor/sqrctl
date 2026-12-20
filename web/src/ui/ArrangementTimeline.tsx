@@ -59,6 +59,7 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
   const [box, setBox] = useState<Box | null>(null), boxRef = useRef<Box | null>(null);
   const [expanded, setExpanded] = useState<Record<string, string | undefined>>({});
   const [opened, setOpened] = useState<Record<string, string[]>>({});
+  const revealCurve = useRef<string | null>(null);
   const [width, measureWidth] = useState(0);
   const labelWidth = laneLabelWidth(width);
   const scroll = useRef<HTMLDivElement>(null);
@@ -66,6 +67,13 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
   const trimRef = useRef<Trim | null>(null);
   const grabRef = useRef<{ clipId: string; beat: number } | null>(null);
   const rulerStride = Math.max(4, 4 * 2 ** Math.ceil(Math.log2(Math.max(60 / zoom, beats / 4096) / 4)));
+  const clipBounds = (clip: ArrangementClip, gap = false) => {
+    const width = clip.length * zoom;
+    return {
+      left: Math.min(clip.beat * zoom, Math.max(0, beats * zoom - 2)),
+      width: Math.max(2, gap ? width - Math.min(2, width / 4) : width),
+    };
+  };
   const report = (fn: () => void) => { try { fn(); } catch (error) { useEditor.getState().reportError(error); } };
   const dropAt = (event: React.DragEvent, drag: PatternDrag) => clipDropBeat((event.clientX - event.currentTarget.getBoundingClientRect().left) / zoom, drag.grabBeat, snap);
   const endTrim = (cancel = false) => {
@@ -74,10 +82,12 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
     const node = useEditor.getState().document?.nodes.find(n => n.id === current.nodeId);
     if (node) report(() => void useEditor.getState().sequenceEdit(updateClipOperations(node, current.original.id, current.next), 'Trim arrangement clip'));
   };
-  const editPattern = (node: EngineNode, patternId: string) => {
-    if (node.type !== 'automation') { useEditor.getState().openPattern(node.id, patternId); return; }
-    setOpened(old => ({ ...old, [node.id]: [...new Set([...(old[node.id] ?? []), patternId])] }));
-    setExpanded(old => ({ ...old, [node.id]: old[node.id] === patternId ? undefined : patternId }));
+  const editPattern = (node: EngineNode, clip: ArrangementClip) => {
+    if (node.type !== 'automation') { useEditor.getState().openPattern(node.id, clip.pattern); return; }
+    // Keep a draft per source, but anchor the editor to the exact placement opened.
+    revealCurve.current = node.id;
+    setOpened(old => ({ ...old, [node.id]: [...new Set([...(old[node.id] ?? []), clip.pattern])] }));
+    setExpanded(old => ({ ...old, [node.id]: old[node.id] === clip.id ? undefined : clip.id }));
   };
   useEffect(() => {
     const element = scroll.current!;
@@ -97,6 +107,17 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
     }
   }, [zoom]);
   useLayoutEffect(() => {
+    const nodeId = revealCurve.current;
+    revealCurve.current = null;
+    if (!nodeId || !expanded[nodeId]) return;
+    const element = scroll.current!;
+    const curve = element.querySelector<SVGSVGElement>(`[data-curve-lane="${CSS.escape(nodeId)}"]:not([hidden]) .automation-canvas`);
+    if (!curve) return;
+    const view = element.getBoundingClientRect(), box = curve.getBoundingClientRect();
+    if (box.left >= view.right || box.right <= view.left + labelWidth) element.scrollLeft += box.left - view.left - labelWidth;
+    if (box.bottom > view.bottom) element.scrollTop += box.bottom - view.bottom;
+  }, [expanded, labelWidth]);
+  useLayoutEffect(() => {
     if (!reveal) return;
     const element = scroll.current!;
     if (reveal.nodeId) {
@@ -107,9 +128,9 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
   }, [reveal]);
   wheel.current = event => {
     if ((!event.ctrlKey && !event.metaKey) || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-    if ((event.target as Element).closest('.inline-automation, .arrangement-label, .pattern-menu')) return;
+    if ((event.target as Element).closest('.automation-controls, .automation-scale, .arrangement-label, .pattern-menu')) return;
     event.preventDefault();
-    if (trimRef.current || boxRef.current || dragRef.current) return;
+    if (trimRef.current || boxRef.current || dragRef.current || (event.target as Element).closest('.automation-canvas:active')) return;
     const element = scroll.current!, unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
     const next = timelineZoom(zoom * Math.exp(-event.deltaY * unit * .002), beats, width);
     if (next === zoom) { zoomAnchor.current = null; return; }
@@ -159,7 +180,11 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
       else return;
       e.preventDefault(); e.stopPropagation();
     }}>
-    <div className="arrangement" style={{ width: labelWidth + beats * zoom, '--lane-width': `${labelWidth}px` } as React.CSSProperties}>
+    <div className="arrangement" style={{
+      width: labelWidth + beats * zoom, '--lane-width': `${labelWidth}px`, '--track-width': `${beats * zoom}px`,
+      '--bar-step': `${zoom * rulerStride}px`, '--beat-step': `${zoom >= 6 ? zoom : zoom * rulerStride}px`,
+      '--snap-step': snap > 0 && snap < 1 && zoom * snap >= 6 ? `${zoom * snap}px` : 'var(--beat-step)',
+    } as React.CSSProperties}>
       <div className="arrangement-ruler"><div className="ruler-label">Bars · 4/4
         <PatternMenu label="Timeline shortcuts" title="?">
           <div className="piano-help">
@@ -176,13 +201,17 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
       {lanes.map(node => {
         const data = bankFor(node), live = status?.sequencing?.lanes[node.id]?.mode;
         const wave = node.type === 'sequencer.wave';
+        const activeClip = expanded[node.id] ? data.clips.find(c => c.id === expanded[node.id]) : undefined;
+        const expandClip = node.type === 'automation' ? activeClip ?? data.clips.find(c => selected.some(s => s.nodeId === node.id && s.clipId === c.id)) ?? data.clips[0] : undefined;
         return <Fragment key={node.id}><div className={`arrangement-row ${node.type === 'automation' ? 'automation-lane' : wave ? 'wave-lane' : ''}`}>
           <div className="arrangement-label" data-wave-target={wave ? node.id : undefined}>
             {renderLaneName(node)}
-            {node.type === 'automation' && data.patterns.length > 0 && <button className="automation-expand" aria-label={`${expanded[node.id] ? 'Collapse' : 'Expand'} automation lane ${node.name || node.id}`} aria-expanded={!!expanded[node.id]} onClick={() => editPattern(node, expanded[node.id] ?? data.clips.find(c => selected.some(s => s.nodeId === node.id && s.clipId === c.id))?.pattern ?? data.clips[0]?.pattern ?? data.patterns[0].id)}>{expanded[node.id] ? '▴' : '▾'}</button>}
+            {node.type === 'automation' && data.patterns.length > 0 && <button className="automation-expand"
+              aria-label={`${activeClip ? 'Collapse' : expandClip ? 'Expand' : 'Edit'} automation lane ${node.name || node.id}`} aria-expanded={!!activeClip}
+              onClick={() => expandClip ? editPattern(node, expandClip) : useEditor.getState().openPattern(node.id, data.patterns[0].id)}>{activeClip ? '▴' : expandClip ? '▾' : 'Edit'}</button>}
             {!!live && <button aria-label={`Return ${node.name || node.id} to arrangement`} onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'return' }], quantization)}>{live === 1 ? 'Live' : 'Stopped'} ↩</button>}
           </div>
-          <div className={`arrangement-track ${live ? 'overridden' : ''}`} data-lane={node.id} data-wave-target={wave ? node.id : ''} style={{ width: beats * zoom, backgroundSize: `${zoom * rulerStride}px 100%, ${zoom >= 6 ? zoom : zoom * rulerStride}px 100%` }}
+          <div className={`arrangement-track timeline-grid ${live ? 'overridden' : ''}`} data-lane={node.id} data-wave-target={wave ? node.id : ''} style={{ width: beats * zoom }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPreview([]); }}
             onDragOver={e => {
               if (locked || !e.dataTransfer.types.includes(PATTERN_MIME)) return;
@@ -215,11 +244,12 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
               const choose = (additive = false) => select(additive ? isSelected ? selected.filter(s => !same(s, target)) : [...selected, target] : [target], { nodeId: node.id, patternId: clip.pattern });
               return <button key={clip.id} data-node={node.id} data-clip={clip.id} className={`arrangement-clip ${isSelected ? 'selected' : ''}`} draggable={!locked && !trim} aria-pressed={isSelected}
                 aria-label={`${pattern?.name ?? 'Missing pattern'}, beat ${clip.beat}, length ${clip.length}`} title={`${pattern?.name} · beat ${Number(clip.beat.toFixed(3))} · ${Number(clip.length.toFixed(3))} beats`}
-                style={{ left: Math.min(clip.beat * zoom, Math.max(0, beats * zoom - 2)), width: Math.max(2, clip.length * zoom - Math.min(2, clip.length * zoom / 4)), paddingInline: clip.length * zoom < 24 ? 0 : 8 }}
+                aria-expanded={node.type === 'automation' ? activeClip?.id === clip.id : undefined}
+                style={{ ...clipBounds(clip, node.type !== 'automation'), paddingInline: clip.length * zoom < 24 ? 0 : 8 }}
                 onPointerDown={e => { grabRef.current = { clipId: clip.id, beat: (e.clientX - e.currentTarget.getBoundingClientRect().left) / zoom }; }}
                 onDragStart={e => { const targets = isSelected ? selected : [target]; const drag = { nodeId: node.id, patternId: clip.pattern, clipId: clip.id, grabBeat: grabRef.current?.clipId === clip.id ? grabRef.current.beat : 0, clips: targets }; dragRef.current = drag; e.dataTransfer.setData(PATTERN_MIME, JSON.stringify(drag)); e.dataTransfer.effectAllowed = 'copyMove'; select(targets, { nodeId: node.id, patternId: clip.pattern }); }}
-                onClick={e => choose(e.shiftKey || e.ctrlKey || e.metaKey)} onDoubleClick={() => editPattern(node, clip.pattern)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); editPattern(node, clip.pattern); } }}>
+                onClick={e => choose(e.shiftKey || e.ctrlKey || e.metaKey)} onDoubleClick={() => editPattern(node, clip)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); editPattern(node, clip); } }}>
                 <span className="arrangement-clip-name">{pattern?.name}</span><span className="arrangement-loop">{clip.loop !== false ? '↻' : ''}</span>
                 {pattern && <ClipPreview pattern={pattern} clip={clip} />}
                 {clip.length * zoom > 16 && (['start', 'end'] as const).map(edge => <span key={edge} className={`clip-trim clip-trim-${edge}`} title={`Drag to trim ${edge}`} draggable={false}
@@ -241,10 +271,12 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
             <span className="arrangement-playhead" style={{ left: beat * zoom }} />
           </div>
         </div>
-        {(opened[node.id] ?? []).map(id => {
-          const pattern = data.patterns.find(p => p.id === id);
-          return pattern && <div key={id} className="automation-lane-expansion" hidden={expanded[node.id] !== id} style={{ width: width || '100%' }}>
-            <InlineAutomationEditor key={`${node.incarnation}:${id}`} node={node} pattern={pattern} snap={snap} disabled={locked} close={() => setExpanded(old => ({ ...old, [node.id]: undefined }))} />
+        {opened[node.id] && data.patterns.filter(p => p.id === activeClip?.pattern || opened[node.id].includes(p.id)).map(pattern => {
+          const id = pattern.id;
+          const anchor = activeClip?.pattern === id ? activeClip : data.clips.find(c => c.pattern === id);
+          const clip = trim?.nodeId === node.id && trim.original.id === anchor?.id ? trim.next : anchor;
+          return clip && <div key={id} className="automation-lane-expansion" data-curve-lane={node.id} hidden={activeClip?.pattern !== id}>
+            <InlineAutomationEditor key={`${node.incarnation}:${id}`} node={node} pattern={pattern} clip={clip} bounds={clipBounds(clip)} snap={snap} disabled={locked} close={() => setExpanded(old => ({ ...old, [node.id]: undefined }))} />
           </div>;
         })}</Fragment>;
       })}

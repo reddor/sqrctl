@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { useEditor } from '../editor/store';
 import { patternDraft, patternError, patternLoops } from '../editor/patterns';
 import type { EngineNode } from '../editor/types';
+import { PatternSource } from './PatternPlayhead';
 import { AutomationEditor } from './AutomationEditor';
 import { SequencerEditor } from './SequencerEditor';
 import { PatternField } from './PatternField';
@@ -30,7 +31,7 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
   const read = (current: EngineNode) => bank ? bankFor(current).patterns.find(p => p.id === patternId) ?? bankFor(current).patterns[0] ?? {} : current.data;
   const history = usePatternDraft(() => patternDraft(initialNode.type, read(initialNode)));
   const { data, change: setData } = history;
-  const previewStart = bank && playback?.mode === 1 && playback.patternId === data.id ? playback.start : undefined;
+  const source = { node: node ?? initialNode, patternId: bank ? String(data.id) : null };
   const [snap, setSnap] = useState(.25), [generation, setGeneration] = useState(0);
   const reset = (current: EngineNode, resetView = false) => { const draft = patternDraft(current.type, read(current)); history.reset(draft); sync.accept(current, draft); if (resetView) setGeneration(n => n + 1); };
   const sync = usePatternSync(node, data, history.gesture, (current, draft) => {
@@ -109,14 +110,16 @@ export const PatternEditor = forwardRef<PatternEditorHandle, { initialNode: Engi
       if (e.key === 'Escape') { e.preventDefault(); requestClose(); }
     }}>
       {automation && <header className="pattern-heading"><div><span className="pattern-eyebrow">{node?.name || initialNode.type} · {automation ? 'Automation' : 'Note pattern'}</span><h2>{bank ? String(data.name) : node?.name || initialNode.name || initialNode.type}</h2></div><div className="pattern-heading-actions"><button type="button" aria-label="Undo edit" title="Undo edit (Ctrl/Cmd Z)" disabled={recording || armed || !history.canUndo} onClick={history.undo}>↶</button><button type="button" aria-label="Redo edit" title="Redo edit (Ctrl/Cmd Shift Z)" disabled={recording || armed || !history.canRedo} onClick={history.redo}>↷</button><button type="button" aria-label="Close editor" disabled={pending} onClick={requestClose}>← Back to {workspace[0].toUpperCase() + workspace.slice(1)}</button></div></header>}
+      <PatternSource.Provider value={source}>
       <div className={`pattern-content${automation ? '' : ' piano-content'}`}>
         {automation ? <fieldset disabled={disabled}>
           <div className="pattern-tools pattern-main-tools">{settings}{snapControl}{previewControl}</div>
-          <AutomationEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} previewStart={previewStart} />
-        </fieldset> : <SequencerEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} disabled={disabled} toolbarStart={toolbarStart} toolbarEnd={toolbarEnd} previewStart={previewStart} />}
+          <AutomationEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} disabled={disabled} />
+        </fieldset> : <SequencerEditor key={generation} data={data} change={next => { if (!disabled) setData(next); }} snap={snap} disabled={disabled} toolbarStart={toolbarStart} toolbarEnd={toolbarEnd} />}
       {stale && dirty && <p role="alert" className="prop-error">Settings changed elsewhere. Your draft is kept here; reload to use the current version.</p>}
       {(error || invalid) && <p role="alert" className="prop-error">{error || invalid}</p>}
       </div>
+      </PatternSource.Provider>
       {confirmClose && dirty && <div className="pattern-close-warning" role="alert">Some edits have not synced. Retry, or discard the pending edits to close.<button type="button" onClick={() => setConfirmClose(false)}>Keep editing</button></div>}
       {(automation || error || stale || invalid || confirmClose) && <footer className="pattern-footer">{automation && <span className={`pattern-sync-status${error || stale || invalid ? ' has-error' : ''}`} role="status" aria-label="Pattern sync status">{recording ? 'Recording · finish the take in the transport' : error || stale || invalid ? 'Edits waiting · resolve the issue above' : !connected ? 'Disconnected' : pending || dirty ? 'Syncing…' : 'Live · all changes synced'}</span>}<div>
         {node && (error || stale || invalid) && <button type="button" disabled={pending} onClick={() => reset(node, true)}>Reload settings</button>}

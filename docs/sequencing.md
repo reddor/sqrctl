@@ -33,6 +33,8 @@ Pattern edits sync automatically through revision-checked `node.data` transactio
 
 The piano roll overview shows the whole pattern. Drag the highlighted window to pan in time, use the arrows to move by an octave, or use the plus and minus buttons to zoom. Choosing an offscreen note under **Notes** brings it into view.
 
+While the edited pattern plays in Arrange or Live, a green playhead tracks the current beat in the piano roll, its overview and the automation editor. It follows clip offsets and repeats. The blue paste cursor stays where you placed it.
+
 In the piano roll, wheel scrolling moves the pitch range. Shift-wheel or horizontal scrolling pans time. Scrolling over the ruler or velocity lane also pans time. Ctrl/Cmd-wheel zooms around the pointer. **Fit view** (F) includes the pattern and overflow notes without changing their timing. + / − zoom, Home returns to beat zero, Page Up / Down moves an octave, and Shift Page Up / Down pans time. Click or drag the ruler to place the edit/paste cursor without changing transport playback; Escape cancels the drag.
 
 The piano roll includes a velocity lane aligned with the note grid. Drag a velocity bar to edit it; selected notes move together while keeping their relative dynamics. Chord notes have separate handles. Alt ↑ / ↓ changes selected velocities (Shift multiplies by ten). **Quantize selection / all** or **Q** snaps note starts to the chosen grid; **+ lengths** or **Shift Q** also quantizes durations. Quantize includes triplets and uses its own grid independently of drawing snap.
@@ -45,7 +47,9 @@ In Arrange, Shift/Ctrl/Cmd-click toggles clips in the selection, dragging empty 
 
 Scroll through lanes anywhere on the timeline, including over clips and the ruler. Ctrl/Cmd-scroll over the grid or ruler to zoom around the pointer. Shift-scroll or horizontal scrolling pans time. Swipe to pan on touchscreens. **Locate** brings the playhead into view. **Fit track** keeps the entire arrangement visible when resizing the window until you change the zoom. Zoom limits scale with track length and viewport size, allowing further zoom out beyond the full-track view. Ruler labels thin out to stay readable.
 
-Automation's expanded lane contains the same curve controls as the separate editor, using pattern-relative beats even when the clip has an offset or loops. Double-click the clip again, or use **Collapse**, to fold it away. Add, delete and move points, choose channels, fit the value range, and change interpolation directly in Arrange. Changes apply immediately to the shared pattern; a point drag saves as one undoable edit when released. Escape cancels a point drag. Linked clips update together; use **Make unique** first for an independent variation. Output width changes resize every pattern and the idle values in that automation bank. Double-clicking a Live automation slot still opens the separate full-workspace editor with its existing draft/apply workflow.
+Double-click an automation clip to expand the curve directly beneath it. The curve has the same start, width and grid as the clip. Zoom and scroll work across the timeline and curve together. Hover to see the song beat, source beat and value. Adding or dragging points snaps to the song grid, including in an offset or repeated clip. The **Point beat** field always shows the position in the source pattern.
+
+Double-click the curve to add a point, drag to move it, or use the arrow keys to fine-tune it. Release to save the drag as one undoable edit or press Escape to cancel. Inline numeric point edits save on Enter or when you leave the field. Linked clips and repeats update together. Use **Make unique** first for an independent variation. Changing output width resizes every pattern and the idle values in that automation bank. Double-click the clip again or use **Collapse** to fold the editor away. **Edit pattern** and double-clicking a Live automation slot open the full source curve.
 
 ### Record live notes
 

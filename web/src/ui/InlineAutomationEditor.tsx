@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { bankFor, editPatternOperations, type MusicalPattern } from '../editor/sequencing';
+import { bankFor, editPatternOperations, type ArrangementClip, type MusicalPattern } from '../editor/sequencing';
 import { patternError } from '../editor/patterns';
 import { useEditor } from '../editor/store';
 import type { EngineNode } from '../editor/types';
 import { AutomationEditor } from './AutomationEditor';
 
-export function InlineAutomationEditor({ node, pattern, snap, disabled, close }: {
+export function InlineAutomationEditor({ node, pattern, clip, bounds, snap, disabled, close }: {
+  clip: ArrangementClip; bounds: { left: number; width: number };
   node: EngineNode; pattern: MusicalPattern; snap: number; disabled: boolean; close: () => void;
 }) {
   const [draft, setDraft] = useState(pattern), [pending, setPending] = useState(false), [error, setError] = useState('');
@@ -37,27 +38,30 @@ export function InlineAutomationEditor({ node, pattern, snap, disabled, close }:
     finally { saving.current = false; setPending(false); }
   };
   const finish = () => { if (gesture.current) { gesture.current = false; void commit(); } };
-  const cancel = () => { if (gesture.current) { gesture.current = false; display(JSON.parse(base.current)); } };
   return <section className="inline-automation pattern-editor" role="region" aria-label={`Automation lane editor: ${pattern.name}`}
     onKeyDown={e => {
-      if (e.key === 'Escape' && gesture.current) { e.preventDefault(); cancel(); }
       if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase()) && !(e.target instanceof HTMLInputElement)) {
         e.preventDefault();
         if (!gesture.current && !disabled && !pending) void (e.shiftKey || e.key.toLowerCase() === 'y' ? useEditor.getState().redo() : useEditor.getState().undo());
       }
       e.stopPropagation();
     }}>
-    <header className="inline-automation-heading"><div><strong>{pattern.name}</strong><span>Pattern beats · {pattern.length} beats · Linked clips share this curve</span></div><button type="button" aria-label={`Collapse automation lane ${node.name || node.id}`} disabled={pending} onClick={close}>Collapse ▴</button></header>
-    <fieldset disabled={disabled || pending}
-      onPointerDownCapture={e => { if ((e.target as Element).closest('[data-point]')) gesture.current = true; }}
-      onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={cancel}>
-      <AutomationEditor data={draft} snap={snap} change={next => {
-        if (disabled || pending) return;
-        display(next as MusicalPattern);
-        if (!gesture.current) void commit();
-      }} />
+    <fieldset disabled={disabled || pending}>
+      <AutomationEditor data={draft} snap={snap} disabled={disabled || pending}
+        inline={{ clip, bounds, node, begin: () => { gesture.current = true; }, finish }}
+        change={next => {
+          if (disabled || pending) return;
+          display(next as MusicalPattern);
+          if (!gesture.current) void commit();
+        }} />
     </fieldset>
-    {error && <div role="alert" className="prop-error">{error} <button onClick={() => void commit()}>Retry edit</button><button onClick={() => { base.current = source; display(pattern); setError(''); }}>Reload curve</button></div>}
-    <p className="inline-automation-status">{pending ? 'Saving curve…' : error ? 'Unsaved edit · Retry or reload the curve' : 'Changes apply immediately · Ctrl/Cmd Z undoes the last edit'}</p>
+    <div className="automation-controls inline-automation-status">
+      <strong title={pattern.name}>{pattern.name}</strong>
+      <span>{pattern.length} beats · Linked clips share this curve</span>
+      {pending ? <span role="status">Saving curve…</span> : error ?
+        <div role="alert" className="prop-error">{error} <button onClick={() => void commit()}>Retry edit</button><button onClick={() => { base.current = source; display(pattern); setError(''); }}>Reload curve</button></div>
+        : <span className="automation-tip">Double-click to add · Drag to move · Esc to cancel · Ctrl/Cmd Z to undo</span>}
+      <button type="button" aria-label={`Collapse automation lane ${node.name || node.id}`} disabled={pending} onClick={close}>Collapse ▴</button>
+    </div>
   </section>;
 }

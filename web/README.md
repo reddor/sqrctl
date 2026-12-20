@@ -186,6 +186,15 @@ extra controls. Scroll through lanes, **Shift-scroll** to pan through time, or
 use **Locate** to show the playhead.
 Open **?** beside the bar ruler for timeline shortcuts.
 
+Double-click an automation clip or press **Enter** on it to expand the curve
+directly underneath. It shares the timeline's zoom, snap and song grid. Hover
+to see the song beat, source beat and value. Double-click to add a point,
+drag to move it, or use the arrow keys to fine-tune it. **Escape** cancels a
+drag. **Ctrl/Cmd+Z** undoes a completed edit. The **Point beat** field edits
+the source pattern, so changing a point updates every repeat and linked clip.
+Use **Make unique** first for an independent variation, or **Edit pattern**
+to see the full curve when the clip shows only part of it.
+
 Live fills the workspace with scrollable scene rows and sticky lane controls.
 Channels stay 120 pixels wide; a faint grid continues across unused space, with
 **Add channel** beside the last lane to create another instrument and sequencer.
@@ -205,8 +214,9 @@ Pattern and routing edits also preserve Live state on surviving lanes.
 
 In the piano roll, drag the highlighted window in the overview to scroll
 through the full pattern. The arrows shift the pitch view by one octave and
-the plus and minus buttons zoom in time. During a pattern preview, a green
-line tracks playback independently of the blue paste cursor. Choosing a note
+the plus and minus buttons zoom in time. A green line in the piano roll,
+overview and automation editor shows where the current pattern is playing
+in Arrange or Live. The blue paste cursor stays in place. Choosing a note
 in **Notes** brings it into view. The mouse wheel or trackpad scrolls the notes and piano keys
 vertically through the full MIDI pitch range. **Shift-scroll** pans through
 time; **Ctrl/Cmd-scroll** zooms the timeline around the pointer. These controls
@@ -567,9 +577,9 @@ npm run test:chain     # Arrange and Live signal chain editing with the WASM eng
 
 ## Automation and feedback
 
-Automation and sequencer nodes show compact previews; double-click the node or click its preview to open a larger editor. Automation has draggable multichannel curves with beat snapping, linear/hold interpolation and numeric point editing. The sequencer has a piano roll for drawing, moving and resizing notes, plus duration, velocity, MIDI channel, rests and arrangement placements. **Apply changes** (Ctrl/Cmd+Enter) commits one undoable edit. Closing discards unapplied changes; concurrent edits are detected before saving.
+Double-click an automation or sequencer node or click its preview to open the full editor. Automation has draggable multichannel curves with beat snapping, linear/hold interpolation and numeric point editing. The sequencer has a piano roll for drawing, moving and resizing notes, plus duration, velocity, MIDI channel, rests and arrangement placements. Edits sync automatically. Each drag is one undo step. The editor keeps your draft if a concurrent edit prevents saving.
 
-Automation only uses its `out` signal. Direct-target lanes and their conversion UI have been removed. Play advances the curve; stopped or disabled it outputs its first point.
+Automation uses its `out` signal. When you stop playback, the curve holds its value at the playhead. Seeking updates that value.
 
 For feedback, load `examples/feedback-delay.json` with **Load patch…**, then Play and enable Audible for local audio. Double-click its Feedback delay group to inspect the numbered loop. The same effect is available under **Presets → Feedback delay**. The feedback node remembers 32 samples; a separate delay sets the audible echo time, and the repeat gain controls decay.
 

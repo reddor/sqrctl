@@ -19,7 +19,7 @@ module.exports = async (page, artifacts) => {
   const bank = id => page.evaluate(id => window.__editor.getState().document.nodes.find(n => n.id === id).data, id);
   const waitBeats = (id, beats) => page.waitForFunction(({ id, beats }) => JSON.stringify(window.__editor.getState().document.nodes.find(n => n.id === id).data.clips.map(c => c.beat)) === JSON.stringify(beats), { id, beats });
   const undo = () => page.evaluate(() => window.__editor.getState().undo());
-  const zoom = () => page.getByRole('slider', { name: 'Timeline zoom' }).evaluate(el => 2 ** Number(el.value));
+  const zoom = () => page.locator('input[aria-label="Timeline zoom"]').evaluate(el => 2 ** Number(el.value));
   const setZoom = value => page.getByRole('slider', { name: 'Timeline zoom' }).evaluate((el, value) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, Math.log2(value));
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -59,6 +59,19 @@ module.exports = async (page, artifacts) => {
   await button('Close editor').click();
   assert.deepEqual((await bank('lead-a')).patterns[0].notes, pattern.notes);
   await undo(); await waitBeats('lead-a', [4, 12]);
+  // Ordinary arrangement playback, without launching a Live preview.
+  await clip('a0').dblclick();
+  await piano.waitFor();
+  await page.evaluate(async () => { const s = window.__editor.getState(); await s.seek(4.5); await s.play(); });
+  await page.waitForFunction(() => {
+    const beat = window.__editor.getState().engineStatus.beat;
+    const markers = document.querySelectorAll('.pattern-playhead');
+    return markers.length === 2 && [...markers].every(el => Math.abs(Number(el.dataset.position) - (beat - 4)) < .01);
+  });
+  await page.evaluate(() => window.__editor.getState().stop());
+  await page.waitForFunction(() => !document.querySelector('.pattern-playhead'));
+  await button('Close editor').click();
+  await page.evaluate(() => window.__editor.getState().seek(1));
   await button('Fit track').click();
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.waitForFunction(() => {
@@ -129,7 +142,16 @@ module.exports = async (page, artifacts) => {
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].interpolation === 'hold');
   const svg = inline.getByRole('application', { name: 'Automation curve editor' });
   await svg.scrollIntoViewIfNeeded();
-  const point = await svg.locator('[data-point="1"]').boundingBox(), original = (await bank('curve-lane')).patterns[0].points;
+  const aligned = async (id, beat, length) => {
+    const box = await svg.boundingBox(), anchor = await clip(id).boundingBox(), lane = await track('curve-lane').boundingBox();
+    const scale = await zoom();
+    assert.ok(Math.abs(box.x - anchor.x) < 1 && Math.abs(box.width - anchor.width) < 1, 'Expanded curve matches the clip');
+    assert.ok(Math.abs(box.x - lane.x - beat * scale) < 1 && Math.abs(box.width - length * scale) < 1, 'Curve keeps the timeline origin and scale');
+  };
+  await aligned('c0', 0, 8);
+  const repeated = svg.locator('[data-point="1"][data-cycle="1"]');
+  const point = await repeated.boundingBox(), original = (await bank('curve-lane')).patterns[0].points;
+  assert.ok(Math.abs(point.x + point.width / 2 - (await svg.boundingBox()).x - 4 * await zoom()) < 1, 'Offset and repeat place beat 2 at song beat 4');
   await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2); await page.mouse.down();
   await page.mouse.move(point.x + point.width / 2, point.y - 35, { steps: 10 }); await page.mouse.up();
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points[1].values[0] > .5);
@@ -139,14 +161,15 @@ module.exports = async (page, artifacts) => {
   await svg.press('Control+z');
   await page.waitForFunction(points => JSON.stringify(window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points) === JSON.stringify(points), original);
   // Cancel a point gesture, then add and delete a point without deleting clips.
-  const cancelPoint = await svg.locator('[data-point="1"]').boundingBox();
+  const cancelPoint = await repeated.boundingBox();
   await page.mouse.move(cancelPoint.x + 6, cancelPoint.y + 6); await page.mouse.down();
   await page.mouse.move(cancelPoint.x + 6, cancelPoint.y - 20, { steps: 4 });
   await page.keyboard.press('Escape'); await page.mouse.up();
   assert.deepEqual((await bank('curve-lane')).patterns[0].points, original);
   const svgBounds = await svg.boundingBox();
-  await svg.dblclick({ position: { x: 64 + (svgBounds.width - 84) / 4, y: 100 } });
+  await svg.dblclick({ position: { x: svgBounds.width * 5 / 8, y: 100 } });
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points.length === 4);
+  assert.equal((await bank('curve-lane')).patterns[0].points[2].beat, 3, 'Song beat 5 maps into the second repeat');
   await inline.getByText('Saving curve…', { exact: true }).waitFor({ state: 'hidden' });
   await svg.press('Delete');
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points.length === 3);
@@ -154,7 +177,38 @@ module.exports = async (page, artifacts) => {
   await inline.getByLabel('Automation output channels').selectOption('2');
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.idle.length === 2);
   assert.ok((await bank('curve-lane')).patterns.every(p => p.points.every(p => p.values.length === 2)));
+  const leftValue = inline.getByLabel('Left value', { exact: true });
+  await leftValue.fill('0.875'); await leftValue.press('Escape');
+  assert.equal((await bank('curve-lane')).patterns[0].points[1].values[0], .5);
+  await leftValue.fill('0.625'); await leftValue.press('Enter');
+  await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'curve-lane').data.patterns[0].points[1].values[0] === .625);
+  await setZoom(96);
+  await aligned('c0', 0, 8);
+  await page.getByLabel('Arrangement snap', { exact: true }).selectOption('0.25');
+  await svg.hover({ position: { x: 5.24 * 96, y: 80 } });
+  await inline.getByText('Song 5.25', { exact: true }).waitFor();
+  await page.evaluate(async () => { const s = window.__editor.getState(); await s.seek(1); await s.play(); });
+  await page.waitForFunction(() => {
+    const marker = document.querySelector('.automation-track .arrangement-playhead.playing');
+    const song = document.querySelector('[data-lane="curve-lane"] .arrangement-playhead');
+    return marker && Math.abs(marker.getBoundingClientRect().x - song.getBoundingClientRect().x) < 1;
+  });
   await page.screenshot({ path: path.join(artifacts, 'inline-automation.png') });
+  await page.evaluate(() => window.__editor.getState().stop());
+  await setZoom(48);
+  await clip('c1').dblclick();
+  await aligned('c1', 12, 4);
+  await setZoom(96);
+  await timeline.evaluate(el => { el.scrollLeft = 600; });
+  await aligned('c1', 12, 4);
+  await svg.hover();
+  await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control');
+  await page.waitForFunction(() => 2 ** Number(document.querySelector('[aria-label="Timeline zoom"]').value) > 96);
+  await aligned('c1', 12, 4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await clip('c1').scrollIntoViewIfNeeded();
+  await aligned('c1', 12, 4);
+  await page.screenshot({ path: path.join(artifacts, 'inline-automation-mobile.png') });
   await inline.getByRole('button', { name: 'Collapse automation lane C Motion' }).click();
   await inline.waitFor({ state: 'hidden' });
 

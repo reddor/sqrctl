@@ -5,7 +5,7 @@ import { MAX_PATTERN_NOTES, pianoGrid, moveNotes, notesInBox, pasteNotes, resize
 import { PatternField } from './PatternField';
 import { PatternMenu } from './PatternMenu';
 import { PianoOverview } from './PianoOverview';
-import { PreviewMarker } from './PreviewMarker';
+import { PatternPlayhead } from './PatternPlayhead';
 
 const left = 64, top = 24;
 // An internal note clipboard works between patterns in this editor session.
@@ -13,7 +13,7 @@ let clipboard: PatternNote[] = [];
 type Point = { x: number; y: number; beat: number; pitch: number };
 type Gesture = { kind: 'notes' | 'box' | 'velocity' | 'length' | 'cursor'; cursor: number; length: number; original: PatternNote[]; selection: number[]; anchor: number; origin: Point; at: Point; moved: boolean; resize: boolean; copy: boolean; additive: boolean };
 
-export function SequencerEditor({ data, change, snap, disabled = false, toolbarStart, toolbarEnd, previewStart }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; disabled?: boolean; toolbarStart?: ReactNode; toolbarEnd?: ReactNode; previewStart?: number }) {
+export function SequencerEditor({ data, change, snap, disabled = false, toolbarStart, toolbarEnd }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; disabled?: boolean; toolbarStart?: ReactNode; toolbarEnd?: ReactNode }) {
   const { ref, width: W, height: H } = useSvgSize(460), right = W - 20, bottom = H - 148;
   const clipId = useId();
   const velocityTop = bottom + 36, velocityBottom = H - 16, velocityHeight = velocityBottom - velocityTop;
@@ -174,7 +174,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
       <span className="piano-toolbar-spacer" />
       {toolbarEnd}
     </div>
-    <PianoOverview notes={notes} length={length} start={viewStart} span={viewSpan} low={low} high={high} previewStart={previewStart}
+    <PianoOverview notes={notes} length={length} start={viewStart} span={viewSpan} low={low} high={high}
       pan={setStart} octave={delta => setLow(clamp(low + delta, 0, 128 - visiblePitches))} zoom={zoomBy} />
     <svg ref={ref} className={`pattern-canvas piano-roll${copying ? ' copying' : ''}`} viewBox={`0 0 ${W} ${H}`} role="application" aria-label="Piano roll editor" aria-describedby={`${clipId}-help`} aria-disabled={disabled} tabIndex={0} data-view-start={viewStart} data-view-span={viewSpan} data-low={low} data-high={high} data-cursor={cursor}
       onPointerDown={e => {
@@ -253,7 +253,6 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
           <rect data-note={i} x={x(n.beat)} y={y(n.note) + 1} width={Math.max(4, n.duration / viewSpan * (right - left))} height={rowHeight - 2} rx={2} className={`piano-note${selected.includes(i) ? ' active' : ''}${n.beat >= length ? ' outside' : ''}`} fillOpacity={.45 + n.velocity / 127 * .55}><title>{noteName(n.note)} · beat {n.beat} · {n.duration} beats · velocity {n.velocity}</title></rect>
           {n.duration / viewSpan * (right - left) > 12 && <rect data-note={i} data-resize="true" x={x(n.beat + n.duration) - 7} y={y(n.note) + 2} width={6} height={rowHeight - 4} className="note-resize" />}
         </g>)}
-        <PreviewMarker start={previewStart} length={length} x={x} top={top} bottom={bottom} />
         {marquee && <rect className="piano-marquee" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} />}
       </g>
       <g className="piano-velocity-lane" role="group" aria-label="Velocity editor">
@@ -276,6 +275,10 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
             </g>;
           })}
         </g>
+      </g>
+      <g clipPath={`url(#${clipId}-playback)`}>
+        <clipPath id={`${clipId}-playback`}><rect x={left} y={top} width={right - left} height={velocityBottom - top} /></clipPath>
+        <PatternPlayhead x={x} top={top} bottom={velocityBottom} />
       </g>
       {cursor >= viewStart && cursor <= viewStart + viewSpan && <path className="piano-cursor-head" d={`M${x(cursor) - 4} 17H${x(cursor) + 4}L${x(cursor)} 23Z`} />}
       {length >= viewStart && length <= viewStart + viewSpan && <g className="piano-loop-end">

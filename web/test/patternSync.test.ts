@@ -66,6 +66,20 @@ describe('live pattern synchronization', () => {
     await advance(60); await finish(1);
     expect(done).toBe(true); expect(sync.dirty).toBe(false);
   });
+  it('finishes a canceled drag before saving an immediate second drag', async () => {
+    act(() => history.begin());
+    change(6); await advance();
+    change(4); act(() => history.end());
+    act(() => history.begin()); change(7);
+    await finish(0); await advance(60);
+    expect(requests[1].data.length).toBe(4);
+    expect(requests[1].gesture).toBe(requests[0].gesture);
+    await finish(1); await advance(60);
+    expect(requests[2].data.length).toBe(7);
+    expect(requests[2].gesture).not.toBe(requests[0].gesture);
+    await finish(2); act(() => history.end());
+    act(() => history.undo()); expect(history.data.length).toBe(4);
+  });
   it('retains conflicting or disconnected drafts and adopts external edits only when clean', async () => {
     const external = (length: number) => act(() => {
       const current = useEditor.getState().document!;

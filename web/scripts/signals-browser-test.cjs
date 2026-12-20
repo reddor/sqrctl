@@ -33,6 +33,8 @@ const url = 'http://127.0.0.1:5211';
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForFunction(() => window.__editor.getState().playing);
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    // Let the selection layout settle before double-clicking the group header.
+    await page.locator('[data-id="echo"] .head').click();
     await page.locator('[data-id="echo"] .head').dblclick();
     await page.waitForSelector('[data-id="memory"]');
     await page.getByRole('button', { name: /fit view/i }).click();

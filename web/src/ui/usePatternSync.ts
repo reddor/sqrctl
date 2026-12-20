@@ -12,6 +12,15 @@ export function usePatternSync(node: EngineNode | undefined, data: Draft, gestur
   build: (node: EngineNode, draft: Draft) => Draft, reload: (node: EngineNode) => void) {
   const base = useRef(JSON.stringify(node?.data)), saved = useRef(stable(data));
   const latest = useRef({ node, data, gesture, build });
+  // Once a drag has reached the engine, finish that same undo entry before
+  // sending the next gesture. This includes snapping back on Escape while a
+  // request is still in flight or the trailing update is throttled.
+  const sent = useRef<{ gesture: number; data: Draft } | null>(null);
+  const trailing = useRef<typeof latest.current | null>(null);
+  const previous = latest.current;
+  if (previous.gesture !== gesture && previous.gesture === sent.current?.gesture && previous.data !== sent.current.data) {
+    if (previous.node && !patternError(previous.node.type, previous.data)) trailing.current = previous;
+  }
   latest.current = { node, data, gesture, build };
   const flight = useRef<Promise<boolean> | null>(null);
   const [pending, setPending] = useState(false), [error, setError] = useState('');
@@ -22,14 +31,20 @@ export function usePatternSync(node: EngineNode | undefined, data: Draft, gestur
   const connected = useEditor(s => s.connected), armed = useEditor(s => s.recordArmed);
   const take = useEditor(s => s.engineStatus?.sequencing?.take);
   const recording = !!take && ['pending', 'recording', 'finishing'].includes(take.state);
-  const accept = (current: EngineNode, draft: Draft) => {
+  const acknowledge = (current: EngineNode, draft: Draft) => {
     base.current = JSON.stringify(current.data); saved.current = stable(draft); setError(''); refresh(v => v + 1);
+  };
+  const accept = (current: EngineNode, draft: Draft) => {
+    trailing.current = null; sent.current = null;
+    acknowledge(current, draft);
   };
   const flush = (): Promise<boolean> => {
     if (flight.current) return flight.current;
     const run = async () => {
-      while (stable(latest.current.data) !== saved.current) {
-        const { node: original, data: draft, gesture: editGesture, build: makeData } = latest.current;
+      while (trailing.current || stable(latest.current.data) !== saved.current) {
+        const { node: original, data: draft, gesture: editGesture, build: makeData } = trailing.current ?? latest.current;
+        trailing.current = null;
+        if (stable(draft) === saved.current) continue;
         const state = useEditor.getState();
         const current = state.document?.nodes.find(n => n.id === original?.id && n.incarnation === original.incarnation);
         const activeTake = state.engineStatus?.sequencing?.take;
@@ -39,13 +54,14 @@ export function usePatternSync(node: EngineNode | undefined, data: Draft, gestur
           : patternError(current.type, draft);
         if (reason || !current) { setError(reason ?? 'Could not sync the pattern.'); return false; }
         const next = makeData(current, draft);
+        sent.current = { gesture: editGesture, data: draft };
         const ok = await state.setNodeData(current.id, next, base.current, editGesture);
         const committed = useEditor.getState().document?.nodes.find(n => n.id === current.id && n.incarnation === current.incarnation);
         if (!ok || !committed || stable(committed.data) !== stable(next)) {
           setError(useEditor.getState().lastError ?? 'Settings changed while syncing. Your edits are kept here; reload to continue.');
           return false;
         }
-        accept(committed, draft);
+        acknowledge(committed, draft);
         if (stable(latest.current.data) !== saved.current) await new Promise(resolve => setTimeout(resolve, 60));
       }
       return true;

@@ -10,6 +10,10 @@ module.exports = async ({ page, state, webRoot }) => {
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find((n) => n.id === 'echo-motion').data.points[1].values[1] === .2);
   await editor.getByRole('button', { name: 'Right', exact: true }).click();
   const curve = editor.getByRole('application', { name: 'Automation curve editor' });
+  await page.evaluate(() => window.__editor.getState().play());
+  await curve.locator('.pattern-playhead').waitFor({ state: 'attached' });
+  await page.evaluate(() => window.__editor.getState().stop());
+  await curve.locator('.pattern-playhead').waitFor({ state: 'detached' });
   const curveBox = await curve.boundingBox();
   const cs = await curve.evaluate(el => ({ w: el.viewBox.baseVal.width, h: el.viewBox.baseVal.height }));
   const cx = beat => curveBox.x + (64 + beat / 8 * (cs.w - 84)) / cs.w * curveBox.width;
@@ -17,6 +21,11 @@ module.exports = async ({ page, state, webRoot }) => {
   await page.mouse.dblclick(cx(2), cy(.3));
   await page.waitForFunction(() => window.__editor.getState().document.nodes.find(n => n.id === 'echo-motion').data.points.length === 4);
   const point = await curve.locator('[data-point="1"]').boundingBox();
+  await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2); await page.mouse.down();
+  await page.mouse.move(cx(3), cy(.4), { steps: 6 });
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  assert.ok(await editor.isVisible(), 'Escape cancels the gesture without closing the editor');
+  await page.waitForFunction(() => document.querySelector('[aria-label="Point beat"]')?.value === '2');
   await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2); await page.mouse.down();
   await page.mouse.move(cx(3), cy(.4), { steps: 6 }); await page.mouse.up();
   await page.waitForFunction(() => document.querySelector('[aria-label="Pattern sync status"]')?.textContent.includes('all changes synced'));

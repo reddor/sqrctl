@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react';
 import { clamp, MAX_NOTE_BEAT, noteName, type PatternNote } from '../editor/patterns';
-import { PreviewMarker } from './PreviewMarker';
+import { PatternPlayhead } from './PatternPlayhead';
 
 type Props = {
   notes: PatternNote[];
@@ -12,12 +12,11 @@ type Props = {
   pan: (beat: number) => void;
   octave: (delta: number) => void;
   zoom: (factor: number) => void;
-  previewStart?: number;
 };
 
 // Keep the full phrase visible while editing a small part of it. The native
 // slider's thumb is the visible time window, so keyboard and touch share a range.
-export function PianoOverview({ notes, length, start, span, low, high, pan, octave, zoom, previewStart }: Props) {
+export function PianoOverview({ notes, length, start, span, low, high, pan, octave, zoom }: Props) {
   const id = useId();
   const end = Math.max(length, ...notes.map(n => n.beat + n.duration));
   const range = Math.max(end, start + span);
@@ -37,7 +36,7 @@ export function PianoOverview({ notes, length, start, span, low, high, pan, octa
         <defs><clipPath id={id}><rect width={length} height="34" /></clipPath></defs>
         <g fill="var(--text-dim)" opacity=".55">{bars}</g>
         <g fill="var(--midi)" clipPath={`url(#${id})`}>{bars}</g>
-        <PreviewMarker start={previewStart} length={length} x={beat => beat} top={0} bottom={34} />
+        <PatternPlayhead overview x={beat => beat} top={0} bottom={34} />
       </svg>
       <input type="range" min={0} max={Math.max(0, range - span)} step="any" value={start}
         aria-label="Scroll pattern" aria-valuetext={`Beats ${display(start)} to ${display(start + span)}`}
