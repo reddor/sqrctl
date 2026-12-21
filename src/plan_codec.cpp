@@ -39,6 +39,7 @@ struct Writer {
 struct Reader {
     std::span<const uint8_t> bytes;
     size_t pos{};
+    uint32_t remaining_ops{max_operations};
     uint16_t u16() {
         if (bytes.size() - pos < 2) throw std::runtime_error("Truncated render plan");
         const auto low = bytes[pos++];
@@ -68,9 +69,11 @@ struct Reader {
             throw std::runtime_error("Render plan exceeds capacity");
         return n;
     }
-    Program program() {
+    Program program(uint32_t voices = 1) {
+        if (!voices) throw std::runtime_error("Invalid instrument capacity");
         Program p;
-        auto n = count(max_operations);
+        auto n = count(remaining_ops / voices);
+        remaining_ops -= n * voices;
         p.ops.reserve(n);
         for (uint32_t i = 0; i < n; ++i) {
             Op op;
@@ -294,7 +297,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
         i.key = r.u64();
         i.voices = r.count(max_voices);
         if (version >= 11) i.pitch_bend_range = r.f32();
-        i.program = r.program();
+        i.program = r.program(i.voices);
         auto n = r.count(max_channels);
         for (uint32_t k = 0; k < n; ++k)
             i.inputs.push_back(r.u32());
@@ -430,7 +433,7 @@ PlanSpec decode_plan(std::span<const uint8_t> bytes) {
             p.sample_regions.push_back({r.u32(), r.u32(), r.u32(), r.u32(), r.u32(),
                                         SampleMode(r.u32()), r.f32(), r.f32(), r.f32()});
     }
-    count = r.count(3072);
+    count = r.count(max_probes);
     size_t probe_routes = 0;
     for (uint32_t j = 0; j < count; ++j) {
         ProbeSpec probe;

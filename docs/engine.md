@@ -67,7 +67,7 @@ description, tags, an empty `assets` array, derived `requirements`, and
 and a root group/instrument whose parent is empty. Insertion copies the definition
 with fresh IDs and incarnations in one authoritative commit. The library is no longer
 needed to load the resulting patch. Version 1 supports synthesis presets up to
-900 KB / 480 nodes and connections combined. Hardware endpoints and sample nodes
+900 KB (900,000 bytes of compact JSON). Hardware endpoints and sample nodes
 must remain outside these presets.
 
 ### Device ownership and MIDI
@@ -344,9 +344,19 @@ The renderer shares parameter buffers between voices. Timed manual updates ident
 parameter by a stable key. The `plan` response reports `sharedParameters`,
 `expandedOperators`, `renderCalls` and `automationLanes`.
 
-Default limits include 512 document nodes, 2048 connections, 32 channels, 2048
-instructions per program, 32 instrument instances, 32 voices per instrument, 65,536
-expanded voice instructions, 512 MIDI routes, 4096 scheduled live events, and 32 MiB of
+Documents, presets and transactions have no independent node, wire or edit counts.
+A request must fit in 1 MiB, including its envelope. This applies to loading a saved
+document and replaying edits for undo or redo. The engine submits parameter changes
+above 128 values through an atomic plan swap. Smaller batches use the event queue
+when the graph and parameter widths are unchanged.
+
+The root and all instruments share a budget of 65,536 instructions. Each instrument
+instruction counts once per configured voice. Check `plan.expandedOperators` for the
+total. The `hello.limits` response reports `operators`, `channels`, `probes`,
+`requestBytes` and `presetBytes`. Older engines may report `nodes` and `connections`.
+
+Other limits include 32 channels, 32 instrument instances, 32 voices per instrument,
+65,536 monitor probes, 512 MIDI routes, 4096 scheduled live events, and 32 MiB of
 prepared DSP state and legacy inline samples. Imported WAVs use a separate budget of 16
 MiB in WASM or 256 MiB on native, with up to 128 distinct assets per plan.
 

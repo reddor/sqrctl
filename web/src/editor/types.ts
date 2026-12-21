@@ -52,7 +52,11 @@ export interface HelloResult {
   role: 'master' | 'slave';
   epoch: string;
   revision: string;
-  limits: { nodes: number; connections: number; channels: number; operators: number };
+  limits: {
+    channels: number; operators: number;
+    requestBytes?: number; presetBytes?: number; probes?: number;
+    nodes?: number; connections?: number; // Older engines
+  };
 }
 
 export interface StatusResult {

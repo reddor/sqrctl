@@ -120,11 +120,9 @@ describe('sequencer signal chain', () => {
     expect(filterSounds(options(), { query: 'glass', category: 'Instruments' }).visible.map(o => o.name))
       .toEqual(['Glass bell', 'Glass key']);
     expect(options().some(o => o.name === 'Small room')).toBe(false);
-    while (doc.nodes.length < 512 - library[0].preset.graph.nodes.length + 2)
-      doc.nodes.push(node('extra-' + doc.nodes.length, 'constant'));
-    expect(options().some(o => o.name === 'Glass key')).toBe(true);
+    while (doc.nodes.length < 600) doc.nodes.push(node('extra-' + doc.nodes.length, 'constant'));
     doc.nodes.push(node('extra', 'constant'));
-    expect(options().some(o => o.name === 'Glass key')).toBe(false);
+    expect(options().some(o => o.name === 'Glass key')).toBe(true);
     doc.connections.push(edge('inst', 'extra', 'audio'));
     expect(canAudition(doc, chain(doc).steps[0])).toBe(false);
   });

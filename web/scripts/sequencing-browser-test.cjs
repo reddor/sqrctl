@@ -44,6 +44,7 @@ const fixture = { operations: [
     await healthy();
     await require('./bar-sync-checks.cjs')(page);
     checks.push('Live launch, editor preview, MIDI recording and replay after a mid-bar finish all start on bar boundaries');
+    checks.push('Arrange MIDI lane recording, cancel, transport arm, clip placement and one-step undo');
     if (process.env.SQRCTL_BAR_ONLY) {
       assert.deepEqual(errors, []); await healthy();
       console.log(JSON.stringify({ checks }, null, 2));

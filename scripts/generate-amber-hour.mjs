@@ -175,7 +175,6 @@ automation('piano-room', '73 · Intimate / open room', [[0, .2], [32, .15], [92,
 automation('pad-tone', '74 · Air behind the bridge', [[0, 800], [64, 900], [96, 1600], [124, 2000], [128, 800], [160, 1000], [192, 1200], [224, 650]], padSynth, 'cutoff', pad.id);
 
 for (const [i, n] of nodes.entries()) n.incarnation = String(i + 1);
-assert(nodes.length <= 512 && connections.length <= 2048);
 assert.equal(new Set(nodes.map(n => n.id)).size, nodes.length);
 const sections = [['Piano in the room', 0, 8], ['Amber Hour / pocket', 8, 16], ['Windows open / bridge', 24, 8], ['Tines and bark / solo', 32, 16], ['The theme returns', 48, 8], ['Last light / coda', 56, 8]]
   .map(([name, bar, bars]) => ({ name, beat: bar * 4, length: bars * 4 }));

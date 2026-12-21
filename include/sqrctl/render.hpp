@@ -11,7 +11,9 @@
 
 namespace sqrctl {
 constexpr uint32_t max_channels = 32;
-constexpr uint32_t max_operations = 2048;
+// Shared by the root and all instrument programs, including each voice.
+constexpr uint32_t max_operations = 65536;
+constexpr uint32_t max_probes = 65536;
 constexpr uint32_t max_voices = 32;
 constexpr uint32_t max_events = 4096;
 constexpr uint32_t feedback_quantum = 32;
@@ -299,6 +301,7 @@ enum class EventKind : uint32_t {
     control_midi
 };
 enum class PerformanceKind : uint32_t { queued, applied, record_start, record_end, reset, overflow, note };
+enum class RecordAction : uint32_t { capture, overdub, stop, arrange };
 struct PerformanceEvent {
     PerformanceKind kind{};
     uint32_t mode{};
@@ -488,11 +491,16 @@ class Renderer {
     double beat_{}, beat_error_{};
     float tempo_{120};
     bool playing_{};
+    struct MidiTake;
+    std::unique_ptr<MidiTake> midi_take_;
+    // The first pass can start before the control thread publishes the saved bank.
+    NotePattern replay_;
+    uint64_t replay_source_{};
     bool recording_{};
     bool record_pending_{};
     double record_beat_{};
     uint64_t record_pattern_{};
-    uint32_t record_action_{};
+    RecordAction record_action_{};
     uint32_t midi_depth_{}, midi_work_{};
     uint64_t record_source_{};
     bool external_output_{true};
@@ -513,6 +521,12 @@ class Renderer {
     void clip_players(uint32_t&) noexcept;
     void render_wave(uint32_t index, float* left, float* right, uint32_t frames) noexcept;
     void recording_boundary(uint32_t&) noexcept;
+    void capture_midi(uint64_t source, uint32_t data) noexcept;
+    void capture_recent() noexcept;
+    void capture_note(uint32_t data, double position) noexcept;
+    void publish_note(uint32_t index) noexcept;
+    void finish_recording(uint64_t replay_key = 0, bool interrupted = false) noexcept;
+    const NotePattern* playing_pattern(const Sequence&, uint64_t key) const noexcept;
     void reset_players(bool interrupted = false, bool preserve_live = false) noexcept;
     void run_program(const Program&, std::span<const uint32_t>, std::vector<State>&,
                      const std::vector<float*>&, CoefficientBank&, Voice*, const float* const*, uint32_t,

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { builtins, gainPreset, starterSynthPreset } from '../src/presets/builtins';
 import { readPreset, presetError, presetCategory } from '../src/presets/model';
 import { editorMetadata, validRange, sliderPosition, sliderValue } from '../src/editor/parameters';
-import { replacePresetOperations, starterInstrument } from '../src/editor/presets';
+import { presetCreation, replacePresetOperations, starterInstrument } from '../src/editor/presets';
 import { presetRole } from '../src/editor/signalChain';
 import { replacementPorts } from '../src/editor/ports';
 import { soundOptions } from '../src/ui/soundOptions';
@@ -10,6 +10,16 @@ import { EDITOR_METADATA_KEY, type EngineDocument, type EngineNode, type NodeTyp
 const types = new Map(Object.keys({ ...gainPreset.requirements.nodeTypes, ...starterSynthPreset.requirements.nodeTypes }).map((type) => [type, { type, version: 1, inputs: [], outputs: [] } as NodeTypeDescriptor]));
 const doc: EngineDocument = { format: 1, revision: '0', nextId: '2', data: {}, connections: [], nodes: [{ id: 'root', type: 'group', parent: '', incarnation: '0', name: 'Root', parameters: {}, data: {}, metadata: {} }, { id: 'synth', type: 'instrument', parent: 'root', incarnation: '1', name: 'Synth', parameters: {}, data: {}, metadata: {} }] };
 describe('portable presets', () => {
+  it('imports large presets as one edit and retains the package byte limit', () => {
+    const p = structuredClone(gainPreset);
+    const gain = p.graph.nodes.find(n => n.type === 'gain')!;
+    for (let i = 0; i < 600; i++) p.graph.nodes.push({ ...gain, id: 'more-' + i });
+    const insertion = presetCreation(doc, p, [0, 0], 'root', types);
+    expect(insertion.operations.filter(op => op.op === 'node.create')).toHaveLength(p.graph.nodes.length);
+    expect(insertion.operations.filter(op => op.op === 'connect')).toHaveLength(p.graph.connections.length);
+    p.graph.nodes[0].metadata.padding = 'x'.repeat(900000);
+    expect(() => readPreset(p)).toThrow(/900 KB/);
+  });
   it('replaces the subtree at its position and retains only matching port IDs, kinds and directions', () => {
     const node = (id: string, type: string, parent = 'root', data = {}): EngineNode => ({ id, type, parent, data, name: id, incarnation: id, parameters: {}, metadata: {} });
     const target = node('old', 'group'); target.metadata = { [EDITOR_METADATA_KEY]: { position: [180, 230] } };

@@ -11,6 +11,16 @@ describe('history', () => {
     after.nodes[1].parameters.frequency = [220]; after.nodes[1].metadata.bounds = { min: 0, max: 10 };
     expect(documentOperations(after, before)).toEqual([{ op: 'parameter.delete', nodeId: 'osc', portId: 'frequency' }, { op: 'node.metadata.delete', id: 'osc', key: 'bounds' }]);
   });
+  it('undoes a large preset with one cascading delete and can redo the whole graph', () => {
+    const before = fixture(), after = structuredClone(before);
+    after.nodes.push(node('preset', 'group'), node('nested', 'group', 'preset'));
+    for (let i = 0; i < 600; i++) {
+      after.nodes.push(node('g' + i, 'gain', 'nested'));
+      if (i) after.connections.push({ id: 'w' + i, from: 'g' + (i - 1), output: 'out', to: 'g' + i, input: 'in' });
+    }
+    expect(documentOperations(after, before)).toEqual([{ op: 'node.delete', id: 'preset' }]);
+    expect(documentOperations(before, after)).toHaveLength(1201);
+  });
   it('moves retained children out before cascading group deletes', () => {
     const target = fixture(), current = structuredClone(target);
     current.nodes.push(node('group', 'group')); current.nodes[1].parent = 'group';

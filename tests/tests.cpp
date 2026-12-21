@@ -160,6 +160,7 @@ void test(const char* name, const std::function<void()>& run) {
 #include "sharing_cases.hpp"
 #include "metadata_cases.hpp"
 #include "preset_cases.hpp"
+#include "capacity_cases.hpp"
 #include "effects_cases.hpp"
 #include "generator_cases.hpp"
 #include "wavetable_cases.hpp"
@@ -189,6 +190,7 @@ int main() {
         sharing_tests();
         metadata_tests();
         preset_tests();
+        capacity_tests();
         test("implicit adds and cyclic channel expansion", [] {
             auto d = document(
                 Json::array({node("a", "constant", {{"value", {1, 2}}}),

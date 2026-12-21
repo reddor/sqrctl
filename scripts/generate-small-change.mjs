@@ -135,7 +135,6 @@ const document={format:1,revision:'0',nextId:String(sketchNextId),data:{
   sections:scenes.map((name,i)=>({name,beat:i*sceneLength,length:sceneLength})),
 },nodes,connections};
 assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length);
-assert(nodes.length <= 512 && connections.length <= 2048);
 assert(Buffer.byteLength(JSON.stringify(document)) < 1024*1024-1024);
 const patchPath=path.join(root,'examples',slug+'.json');
 fs.writeFileSync(patchPath,JSON.stringify(document,null,2)+'\n');

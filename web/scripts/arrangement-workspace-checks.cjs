@@ -143,8 +143,16 @@ module.exports = async (page, artifacts) => {
   const svg = inline.getByRole('application', { name: 'Automation curve editor' });
   await svg.scrollIntoViewIfNeeded();
   const aligned = async (id, beat, length) => {
-    const box = await svg.boundingBox(), anchor = await clip(id).boundingBox(), lane = await track('curve-lane').boundingBox();
-    const scale = await zoom();
+    // Measure one frame. A wheel zoom can still be moving the scroll origin
+    // between separate Playwright boundingBox calls.
+    const { box, anchor, lane, scale } = await svg.evaluate((el, id) => {
+      const bounds = node => { const { x, width } = node.getBoundingClientRect(); return { x, width }; };
+      return {
+        box: bounds(el), anchor: bounds(document.querySelector(`[data-clip="${id}"]`)),
+        lane: bounds(document.querySelector('[data-lane="curve-lane"]')),
+        scale: 2 ** Number(document.querySelector('input[aria-label="Timeline zoom"]').value),
+      };
+    }, id);
     assert.ok(Math.abs(box.x - anchor.x) < 1 && Math.abs(box.width - anchor.width) < 1, 'Expanded curve matches the clip');
     assert.ok(Math.abs(box.x - lane.x - beat * scale) < 1 && Math.abs(box.width - length * scale) < 1, 'Curve keeps the timeline origin and scale');
   };

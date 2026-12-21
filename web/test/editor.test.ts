@@ -52,7 +52,8 @@ describe('persistent canvas layout', () => {
     expect(changes.map(op => op.id)).toEqual(['osc', 'out', 'inst']);
     const move = initialPositionOps(raw, before, [{ op: 'node.metadata.set', id: 'osc', key: 'org.example.editor', value: { position: [5, 0] } }]);
     expect(move.map(op => op.id)).toEqual(['gain', 'out', 'inst']);
-    expect(initialPositionOps(raw, before, Array(511).fill({ op: 'disconnect', id: 'c1' }))).toHaveLength(1);
+    const batch = Array(600).fill({ op: 'disconnect', id: 'c1' });
+    expect(initialPositionOps(raw, before, batch).map(op => op.id)).toEqual(['osc', 'gain', 'out', 'inst']);
   });
 
   it('honors explicit positions, including remote edits, and forgets the layout of replaced nodes', () => {

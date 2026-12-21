@@ -54,6 +54,9 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
   dragRef: React.MutableRefObject<PatternDrag | null>; renderLaneName: (node: EngineNode) => React.ReactNode;
 }) {
   const status = useEditor(s => s.engineStatus), connected = useEditor(s => s.connected), busy = useEditor(s => s.sequenceBusy);
+  const target = useEditor(s => s.recordingTarget), armed = useEditor(s => s.recordArmed);
+  const importing = useEditor(s => s.importingSample);
+  const pending = status?.sequencing?.take?.state === 'pending';
   const locked = recording || !connected || busy;
   const [preview, setPreview] = useState<DropPreview[]>([]), [trim, setTrim] = useState<Trim | null>(null);
   const [box, setBox] = useState<Box | null>(null), boxRef = useRef<Box | null>(null);
@@ -190,6 +193,8 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
           <div className="piano-help">
             <strong>Navigate</strong>
             <p>Scroll through lanes. Ctrl/Cmd-scroll to zoom at the pointer. Shift-scroll or swipe to pan. Select a bar to seek, or use Locate to find the playhead.</p>
+            <strong>Record MIDI</strong>
+            <p>Click ● on a MIDI lane to start at the next bar. Click ■ to save a pattern and clip. If the recording overlaps a clip, it goes in the next free bar.</p>
             <strong>Select</strong>
             <p>Drag on empty space to select clips. Shift-click or Ctrl/Cmd-click to toggle a clip. Ctrl/Cmd A selects all.</p>
             <strong>Edit</strong>
@@ -200,16 +205,26 @@ export function ArrangementTimeline({ document, lanes, beat, beats, zoom, setZoo
       </div><div style={{ width: beats * zoom }}>{Array.from({ length: Math.ceil(beats / rulerStride) }, (_, i) => <button key={i} style={{ left: i * rulerStride * zoom, width: zoom * rulerStride }} aria-label={`Seek to bar ${i * rulerStride / 4 + 1}`} onClick={() => void useEditor.getState().seek(i * rulerStride)}>{i * rulerStride / 4 + 1}</button>)}</div></div>
       {lanes.map(node => {
         const data = bankFor(node), live = status?.sequencing?.lanes[node.id]?.mode;
+        const recordingHere = recording && target?.arrange && target.nodeId === node.id;
+        const recordLabel = recordingHere ? pending ? 'Cancel queued recording' : 'Finish recording' : 'Record MIDI';
         const wave = node.type === 'sequencer.wave';
         const activeClip = expanded[node.id] ? data.clips.find(c => c.id === expanded[node.id]) : undefined;
         const expandClip = node.type === 'automation' ? activeClip ?? data.clips.find(c => selected.some(s => s.nodeId === node.id && s.clipId === c.id)) ?? data.clips[0] : undefined;
         return <Fragment key={node.id}><div className={`arrangement-row ${node.type === 'automation' ? 'automation-lane' : wave ? 'wave-lane' : ''}`}>
           <div className="arrangement-label" data-wave-target={wave ? node.id : undefined}>
             {renderLaneName(node)}
+            {node.type === 'sequencer' && <button className="midi-record" aria-pressed={!!recordingHere}
+              aria-label={`${recordLabel} on ${node.name || node.id} in Arrange`}
+              title={recordingHere ? pending ? 'Next bar · click to cancel' : 'Finish recording and save the clip'
+                : 'Record a new MIDI pattern at the next bar · places the clip in the next gap if occupied'}
+              disabled={recordingHere ? busy || !connected : locked || armed || importing}
+              onClick={() => void (recordingHere ? useEditor.getState().finishRecording() : useEditor.getState().recordOnTimeline(node.id))}>
+              {recordingHere ? pending ? '◷' : '■' : '●'}
+            </button>}
             {node.type === 'automation' && data.patterns.length > 0 && <button className="automation-expand"
               aria-label={`${activeClip ? 'Collapse' : expandClip ? 'Expand' : 'Edit'} automation lane ${node.name || node.id}`} aria-expanded={!!activeClip}
               onClick={() => expandClip ? editPattern(node, expandClip) : useEditor.getState().openPattern(node.id, data.patterns[0].id)}>{activeClip ? '▴' : expandClip ? '▾' : 'Edit'}</button>}
-            {!!live && <button aria-label={`Return ${node.name || node.id} to arrangement`} onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'return' }], quantization)}>{live === 1 ? 'Live' : 'Stopped'} ↩</button>}
+            {!!live && !recordingHere && <button aria-label={`Return ${node.name || node.id} to arrangement`} onClick={() => void useEditor.getState().launchPatterns([{ nodeId: node.id, action: 'return' }], quantization)}>{live === 1 ? 'Live' : 'Stopped'} ↩</button>}
           </div>
           <div className={`arrangement-track timeline-grid ${live ? 'overridden' : ''}`} data-lane={node.id} data-wave-target={wave ? node.id : ''} style={{ width: beats * zoom }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPreview([]); }}

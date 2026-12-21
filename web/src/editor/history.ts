@@ -1,4 +1,4 @@
-import type { EngineDocument, EngineNode, Operation } from './types';
+import type { EngineDocument, Operation } from './types';
 
 // Ignore authority counters, but compare every editable field. Object key order
 // is immaterial; array order (parameter channels, notes) remains significant.
@@ -22,7 +22,7 @@ export function documentOperations(current: EngineDocument, target: EngineDocume
   const retained = new Set<string>();
   for (const edge of current.connections) {
     if (stable(edge) === stable(edges.get(edge.id))) retained.add(edge.id);
-    else ops.push({ op: 'disconnect', id: edge.id });
+    else if (after.has(edge.from) && after.has(edge.to)) ops.push({ op: 'disconnect', id: edge.id });
   }
   for (const n of target.nodes) {
     const old = before.get(n.id);
@@ -39,10 +39,10 @@ export function documentOperations(current: EngineDocument, target: EngineDocume
     for (const key of Object.keys(old.metadata)) if (!(key in n.metadata)) ops.push({ op: 'node.metadata.delete', id: n.id, key });
     for (const [key, value] of Object.entries(n.metadata)) if (stable(old.metadata[key]) !== stable(value)) ops.push({ op: 'node.metadata.set', id: n.id, key, value });
   }
-  const depth = (n: EngineNode): number => { let d = 0, p = n.parent; const seen = new Set<string>(); while (before.has(p) && !seen.has(p)) { seen.add(p); p = before.get(p)!.parent; d++; } return d; };
-  const removed = current.nodes.filter((n) => !after.has(n.id));
-  removed.sort((a, b) => depth(b) - depth(a));
-  ops.push(...removed.map((n): Operation => ({ op: 'node.delete', id: n.id })));
+  // Deleting the top of a removed subtree also removes all remaining
+  // descendants and their wires. Undoing a preset needs just one delete.
+  for (const n of current.nodes)
+    if (!after.has(n.id) && after.has(n.parent)) ops.push({ op: 'node.delete', id: n.id });
   for (const edge of target.connections) if (!retained.has(edge.id)) ops.push({ op: 'connect', ...edge });
   if (stable(current.data) !== stable(target.data)) ops.push({ op: 'document.data', data: target.data });
   return ops;

@@ -107,6 +107,6 @@ automate('pluck-width', 'pluck-osc', 'width', 8,
          [[0,[.25]], [4,[.65]], [8,[.25]]], { loop: true });
 automate('echo-send', 'echo-level', 'gain', 64,
          [[0,[.08]], [16,[.16]], [32,[.22]], [56,[.1]], [64,[0]]], { interpolation: 'hold' });
-if (operations.length > 512) throw new Error('Example exceeds one transaction');
+if (Buffer.byteLength(JSON.stringify({ operations })) > 1024 * 1024 - 1024) throw new Error('Example exceeds one transaction');
 fs.writeFileSync(new URL('../examples/track.json', import.meta.url), JSON.stringify({ operations }, null, 2) + '\n');
 console.log(`Wrote eight-instrument track: ${operations.length} operations`);

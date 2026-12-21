@@ -282,7 +282,6 @@ Document Document::from_json(const Json& j) {
     require(j.is_object() && j.at("format") == 1, "Unsupported document format");
     require(j.at("nodes").is_array() && j.at("connections").is_array(),
             "Expected node and connection arrays");
-    require(j.at("nodes").size() <= 512 && j.at("connections").size() <= 2048, "Document capacity exceeded");
     Document d;
     d.nodes.clear();
     d.edges.clear();
@@ -368,7 +367,6 @@ std::vector<float> Document::values(const Node& n, const Port& p) const {
     return out;
 }
 void Document::validate(bool allow_unknown) const {
-    require(nodes.size() <= 512 && edges.size() <= 2048, "Graph capacity exceeded");
     require(nodes.contains("root") && nodes.at("root").type == "group" && nodes.at("root").parent.empty(),
             "Missing root group");
     require(nodes.contains("master") && nodes.at("master").type == "master" && nodes.at("master").parent == "root",
@@ -692,8 +690,7 @@ void Document::validate(bool allow_unknown) const {
     }
 }
 Json Document::apply(const Json& operations, const std::string& session) {
-    require(operations.is_array() && !operations.empty() && operations.size() <= 512,
-            "Expected 1..512 operations");
+    require(operations.is_array() && !operations.empty(), "Expected a nonempty operations array");
     Json results = Json::array();
     for (const auto& op : operations) {
         const std::string kind = op.at("op");

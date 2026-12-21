@@ -65,7 +65,7 @@ void init_states(const Program& p, std::vector<State>& states, size_t& memory) {
 void validate_program(const Program& p, size_t instruments, const PlanSpec& spec, uint64_t& ops, size_t plugins = 0) {
     const auto sr = spec.sample_rate;
     ops += p.ops.size();
-    if (p.ops.size() > max_operations || ops > 65536 || p.outputs.size() > max_channels)
+    if (ops > max_operations || p.outputs.size() > max_channels)
         throw std::runtime_error("Invalid plan capacity");
     for (size_t i = 0; i < p.ops.size(); ++i) {
         const auto& op = p.ops[i];
@@ -183,7 +183,7 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work, bool descriptors_onl
             throw std::runtime_error("Invalid instrument pitch bend range");
         validate_program(instrument.program, 0, spec, operations);
         operations += uint64_t(instrument.program.ops.size()) * (instrument.voices - 1);
-        if (operations > 65536)
+        if (operations > max_operations)
             throw std::runtime_error("Voice state capacity exceeded");
     }
     for (const auto& bank : spec.wavetables) {
@@ -515,11 +515,15 @@ void validate_sequences(const std::vector<Sequence>& sequences) {
         }
     }
 }
+#include "recording.inc"
 Renderer::Renderer(bool external_output, uint32_t quantum)
     : monitor_(std::make_unique<Monitor>()),
       performance_(std::make_unique<SpscQueue<PerformanceEvent, max_events>>()),
+      midi_take_(std::make_unique<MidiTake>()),
       external_output_(external_output),
-      quantum_(quantum > 0 && quantum <= render_quantum ? quantum : render_quantum) {}
+      quantum_(quantum > 0 && quantum <= render_quantum ? quantum : render_quantum) {
+    replay_.events.reserve(2 * midi_take_->notes.size());
+}
 Renderer::~Renderer() {
     delete pending_sequences_.exchange(nullptr);
     delete retired_sequences_.exchange(nullptr);
@@ -760,9 +764,9 @@ void Renderer::activate() noexcept {
             }
             auto& fresh = next->sequences[size_t(found - next->spec.sequences.begin())];
             const auto same_pattern = [&](uint64_t key) {
-                const auto a = std::find_if(source.patterns.begin(), source.patterns.end(), [&](const auto& p) { return p.key == key; });
+                const auto* a = playing_pattern(source, key);
                 const auto b = std::find_if(found->patterns.begin(), found->patterns.end(), [&](const auto& p) { return p.key == key; });
-                return a != source.patterns.end() && b != found->patterns.end() && *a == *b;
+                return a && b != found->patterns.end() && *a == *b;
             };
             // Keep held notes and timing when only slots, other patterns or the
             // overridden arrangement changed. Edited notes get fresh cursors.
@@ -828,6 +832,7 @@ void Renderer::activate() noexcept {
     }
     auto* old = active_;
     active_ = next;
+    replay_source_ = 0;
     graph_revision_ = sequence_revision_ = next->spec.revision;
     retired_.store(old, std::memory_order_release);
     revision_.store(std::max(revision_.load(std::memory_order_relaxed), next->spec.revision),
@@ -892,12 +897,7 @@ void Renderer::midi(const Event& input) noexcept {
                 continue;
             }
             if (route.capture) {
-                if (recording_ && record_source_ == route.capture) {
-                    PerformanceEvent note{
-                        PerformanceKind::note, 0, route.capture, 0, render_frame_, beat_, 0, true, e.data};
-                    if (!performance_->push(note))
-                        performance_overflow_.store(true, std::memory_order_release);
-                }
+                capture_midi(route.capture, e.data);
                 continue;
             }
             if (route.endpoint && external_output_) {
@@ -1013,10 +1013,7 @@ void Renderer::midi(const Event& input) noexcept {
 void Renderer::dispatch(const Event& e) noexcept {
     switch (e.kind) {
     case EventKind::control_midi: {
-        if (recording_ && playing_ && record_source_ == e.source) {
-            PerformanceEvent note{PerformanceKind::note, 0, e.source, 0, render_frame_, beat_, 0, true, e.data};
-            if (!performance_->push(note)) performance_overflow_.store(true, std::memory_order_release);
-        }
+        capture_midi(e.source, e.data);
         auto note = e;
         note.kind = EventKind::midi;
         midi(note);
@@ -1123,19 +1120,17 @@ void Renderer::dispatch(const Event& e) noexcept {
         break;
     case EventKind::record:
         if (e.value > 0 && !recording_ && !record_pending_) {
+            midi_take_->reset();
             record_pending_ = true;
             record_source_ = e.source;
             record_pattern_ = e.key;
-            record_action_ = e.data;
+            record_action_ = RecordAction(e.data);
             const double quantum = e.value - 1;
             record_beat_ = quantum > 0 ? std::max(beat_, std::ceil((beat_ - 1e-9) / quantum) * quantum) : beat_;
             playing_ = true;
-        } else if (e.value <= 0 && (recording_ || record_pending_)) {
-            // A cancelled count-in is an empty, zero-length take.
-            if (record_pending_) performance(PerformanceKind::record_start, record_source_);
-            performance(PerformanceKind::record_end, record_source_);
-            recording_ = record_pending_ = false;
-        }
+            capture_recent();
+        } else if (e.value <= 0)
+            finish_recording(e.key);
         break;
     case EventKind::tempo:
         tempo_ = std::clamp(e.value, 1.0f, 1000.0f);
@@ -1382,9 +1377,8 @@ void Renderer::process(const float* const* inputs, uint32_t input_channels, floa
                 const auto& sequence = active_->spec.sequences[i];
                 auto& state = active_->sequences[i];
                 const auto& player = state.player;
-                const auto pattern = std::find_if(sequence.patterns.begin(), sequence.patterns.end(),
-                                                  [&](const auto& p) { return p.key == player.pattern; });
-                if (player.mode == 2 || (player.mode == 1 && pattern == sequence.patterns.end()))
+                const auto* pattern = player.mode == 1 ? playing_pattern(sequence, player.pattern) : nullptr;
+                if (player.mode == 2 || (player.mode == 1 && !pattern))
                     continue;
                 const auto& events = player.mode == 1 ? pattern->events : sequence.events;
                 const double length = player.mode == 1 ? pattern->length : sequence.length;

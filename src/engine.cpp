@@ -456,7 +456,8 @@ Json Engine::execute(const std::string& session, const Json& request) {
                 {"revision", std::to_string(document_.revision)},
                 {"samples", {{"bytes", sample_budget}, {"count", max_samples}}},
                 {"limits",
-                 {{"nodes", 512}, {"connections", 2048}, {"channels", 32}, {"operators", max_operations}}}};
+                 {{"requestBytes", max_request_bytes}, {"presetBytes", max_preset_bytes},
+                  {"channels", max_channels}, {"operators", max_operations}, {"probes", max_probes}}}};
     if (m == "preset.capture")
         return capture_preset(document_, p);
     if (m == "preset.validate")
@@ -576,8 +577,10 @@ Json Engine::execute(const std::string& session, const Json& request) {
             }
             event_count += candidate.values(after, *it).size();
         }
-        if (fast) {
-            if (event_count > 128 || (renderer_ && renderer_->event_capacity() < event_count) ||
+        // A bulk parameter edit can use the same atomic plan swap as a structural
+        // change. Reserve the event path for batches the real-time queue can ingest.
+        if (fast && event_count <= 128) {
+            if ((renderer_ && renderer_->event_capacity() < event_count) ||
                 (!renderer_ && sessions_["@runtime"].outbox.size() + event_count > config_.outbox_limit))
                 throw Error("capacity", "Parameter batch exceeds event capacity");
             candidate.revision = document_.revision + 1;
@@ -935,7 +938,7 @@ void Engine::submit(const std::string& session, const Json& request) {
             throw Error("invalid_method", "Sessions are closed by their host");
         id = request.at("requestId");
         dump = request.dump();
-        if (dump.size() > 1024 * 1024)
+        if (dump.size() > max_request_bytes)
             throw Error("capacity", "Message exceeds 1 MiB");
         if (state.requests.contains(id)) {
             if (state.requests.at(id).first != dump)
@@ -987,7 +990,7 @@ void Engine::submit(const std::string& session, const Json& request) {
 }
 void Engine::submit_text(const std::string& session, std::string_view text) noexcept {
     try {
-        if (text.size() > 1024 * 1024)
+        if (text.size() > max_request_bytes)
             throw Error("capacity", "Message exceeds 1 MiB");
         submit(session, Json::parse(text, [](int depth, Json::parse_event_t, Json&) {
                    if (depth > 64)

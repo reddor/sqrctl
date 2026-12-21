@@ -73,10 +73,10 @@ describe('inserting into a connection', () => {
     expect(insert().filter(op => op.op === 'connect')).toHaveLength(2);
   });
 
-  it('accounts for the extra wire at the graph capacity limit', () => {
+  it('allows insertion across the former 2048-wire boundary', () => {
     const { doc, insert } = fixture();
     doc.connections.push(...Array.from({ length: 2047 }, (_, i) => ({ ...doc.connections[0], id: `extra-${i}` })));
-    expect(insert).toThrow(/capacity/);
+    expect(insert().filter(op => op.op === 'connect')).toHaveLength(2);
   });
 
   it('inserts a full preset with remapped internal wires, public ports and metadata', () => {

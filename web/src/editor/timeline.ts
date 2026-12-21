@@ -23,7 +23,7 @@ export function zoomTimelineAt(zoom: number, next: number, scrollLeft: number, c
 // Find a full, snapped opening without moving or splitting any existing clips.
 export function nextClipGap(clips: ArrangementClip[], beat: number, length: number, snap: number) {
   const align = (value: number) => snap ? Math.ceil(value / snap - 1e-9) * snap : value;
-  let at = align(Math.max(0, beat));
+  let at = Math.max(0, align(beat));
   for (const clip of [...clips].sort((a, b) => a.beat - b.beat)) {
     if (at + length <= clip.beat + 1e-9) break;
     if (at < clip.beat + clip.length) at = align(clip.beat + clip.length);

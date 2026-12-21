@@ -193,7 +193,6 @@ bank(conga, [percussion('bossa', 'Quiet hand-drum answers', bar => bar % 2 ? [[.
 // One restrained balance change, without a build, drop or solo.
 automation('flute-level', '70 · Comfortable background level', [[0, .95], [140, .95], [144, .88], [204, .88], [208, .95], [280, .95], [288, .8]], flute.channel, 'gain');
 for (const [i, n] of nodes.entries()) n.incarnation = String(i + 1);
-assert(nodes.length <= 512 && connections.length <= 2048);
 assert.equal(new Set(nodes.map(n => n.id)).size, nodes.length);
 const sections = [['Welcome to the lobby', 0, 4], ['A / Please enjoy your stay', 4, 16], ['A / Still enjoying your stay', 20, 16], ['B / A small change of scenery', 36, 16], ['A / Back to the familiar', 52, 16], ['Have a pleasant day', 68, 4]]
   .map(([name, bar, bars]) => ({ name, beat: bar * 4, length: bars * 4 }));

@@ -17,6 +17,7 @@ import type { ServerSamples } from './sampleCatalog';
 import { waveImport, waveTempo, type WaveTarget, type WaveSelection } from './waves';
 import {
   type EngineDocument,
+  type EngineNode,
   type NodeTypeDescriptor,
   type StatusResult,
   type Operation,
@@ -65,6 +66,7 @@ interface EditorState {
   recordingTarget: RecordingTarget | null;
   toggleRecord(): Promise<void>;
   recordSlot(nodeId: string, slot: number): Promise<void>;
+  recordOnTimeline(nodeId: string): Promise<void>;
   finishRecording(launch?: boolean): Promise<void>;
   discardRecording(): void;
   sequenceEdit(operations: Operation[] | (() => Operation[]), label: string): Promise<boolean>;
@@ -208,6 +210,11 @@ interface EditorState {
   setAudible(value: boolean): Promise<void>;
   loadDocument(json: string): Promise<boolean>;
   saveDocument(): string;
+}
+
+export function transportRecordingNode(state: EditorState) {
+  const id = state.patternNode ?? (state.workspace === 'patch' ? state.selected : state.workspace === 'arrange' ? state.midiTarget : null);
+  return state.document?.nodes.find(n => n.id === id && n.type === 'sequencer');
 }
 
 export function controlMidiNode(state: EditorState) {
@@ -361,6 +368,26 @@ export const useEditor = create<EditorState>((set, get) => {
     }
     return true;
   };
+  const newPatternTarget = (node: EngineNode, slot?: number): RecordingTarget | null => {
+    const bank = bankFor(node);
+    if (bank.patterns.length >= 64) { reportError('This lane already has 64 patterns. Delete a pattern first.'); return null; }
+    if (slot === undefined && bank.clips.length >= 256) { reportError('This lane already has 256 clips. Delete a clip first.'); return null; }
+    if (slot !== undefined && (!Number.isInteger(slot) || bank.slots[slot] || slot < 0 || slot >= 128)) {
+      reportError('Choose an empty Live slot.'); return null;
+    }
+    return { nodeId: node.id, incarnation: node.incarnation, ...(slot === undefined ? { arrange: true } : { slot }) };
+  };
+  const recordNewPattern = async (nodeId: string, slot?: number) => {
+    const state = get();
+    if (state.sequenceBusy || state.recordArmed || ['pending', 'recording', 'finishing'].includes(state.engineStatus?.sequencing?.take?.state ?? '') || !canRecord()) return;
+    const node = state.document?.nodes.find(n => n.id === nodeId && n.type === 'sequencer');
+    if (!node) return;
+    const destination = newPatternTarget(node, slot);
+    if (!destination) return;
+    state.selectMidiTarget(nodeId);
+    set({ recordArmed: true, recordingTarget: destination });
+    await get().recordPerformance(nodeId);
+  };
   // Serialize writes. Metadata builders read the latest document when their
   // turn arrives, so moving a node cannot overwrite a just-edited slider range.
   const enqueue = (action: (target: SqrctlClient) => Promise<void>): Promise<boolean> => {
@@ -396,9 +423,8 @@ export const useEditor = create<EditorState>((set, get) => {
         ? [{ type: op.type, data: op.data }] : []);
       if (inputs.length) await samples.restore(inputs, before.nodes);
       if (!operations.length) return;
-      if (operations.length > 512) throw new Error('This edit exceeds the engine limit of 512 operations. Select fewer nodes.');
       // Share a legacy canvas's initial layout with late joiners on its first
-      // structural edit or move. Keep explicit edits and respect the batch limit.
+      // structural edit or move, keeping explicit edits intact.
       // When opening a construction batch on a blank patch, place the two
       // unpositioned default sinks around the imported cards on first layout.
       const initial = importing && before.nodes.every(n => ['root', 'master', 'mixer-sum'].includes(n.id));
@@ -424,7 +450,6 @@ export const useEditor = create<EditorState>((set, get) => {
     const destination = direction === 'undo' ? entry.before : entry.after;
     await samples.restore(destination.nodes, current.nodes);
     const operations = documentOperations(current, destination);
-    if (operations.length > 512) throw new Error('This history entry exceeds the engine transaction limit.');
     if (operations.length) {
       const result = await target.transaction(operations, current.revision) as { revision: string };
       await synchronize(target, result.revision);
@@ -724,22 +749,23 @@ export const useEditor = create<EditorState>((set, get) => {
       if (['pending', 'recording', 'finishing'].includes(get().engineStatus?.sequencing?.take?.state ?? '')) { await get().finishRecording(); return; }
       if (get().recordArmed) { set({ recordArmed: false, recordingTarget: null }); await get().sendControlMidi(null); return; }
       if (!canRecord()) return;
-      const state = get(), id = state.patternNode ?? (state.workspace === 'patch' ? state.selected : null);
-      const node = state.document?.nodes.find(n => n.id === id && n.type === 'sequencer');
-      const patternId = node ? state.patternNode === node.id ? state.patternId ?? bankFor(node).patterns[0]?.id : bankFor(node).patterns[0]?.id : undefined;
-      set({ recordArmed: true, recordingTarget: node ? { nodeId: node.id, incarnation: node.incarnation, patternId } : null });
-      await get().sendControlMidi(null);
+      const state = get(), node = transportRecordingNode(state);
+      let destination: RecordingTarget | null = null;
+      if (node) {
+        if (state.workspace === 'arrange' && !state.patternNode) {
+          destination = newPatternTarget(node);
+          if (!destination) return;
+        } else {
+          const patternId = (state.patternNode ? state.patternId : null) ?? bankFor(node).patterns[0]?.id;
+          destination = { nodeId: node.id, incarnation: node.incarnation, patternId };
+        }
+      }
+      set({ recordArmed: true, recordingTarget: destination });
+      if (!destination?.arrange) await get().sendControlMidi(null);
       if (get().playing) await get().recordPerformance(node?.id);
     },
-    async recordSlot(nodeId, slot) {
-      if (get().sequenceBusy || ['pending', 'recording', 'finishing'].includes(get().engineStatus?.sequencing?.take?.state ?? '')) return;
-      if (!canRecord()) return;
-      const node = get().document?.nodes.find(n => n.id === nodeId && n.type === 'sequencer');
-      if (!node || bankFor(node).slots[slot] || slot < 0 || slot >= 128 || bankFor(node).patterns.length >= 64) { reportError('Choose an empty slot in a lane with room for a new pattern.'); return; }
-      get().selectMidiTarget(nodeId);
-      set({ recordArmed: true, recordingTarget: { nodeId, incarnation: node.incarnation, slot } });
-      await get().recordPerformance(nodeId);
-    },
+    recordSlot: recordNewPattern,
+    recordOnTimeline: nodeId => recordNewPattern(nodeId),
     async recordPerformance(nodeId) {
       if (get().sequenceBusy || !client) return;
       if (!canRecord()) return;
@@ -750,8 +776,12 @@ export const useEditor = create<EditorState>((set, get) => {
           throw new Error('The recording destination changed. Disarm recording and select a sequencer again.');
         if (nodeId) { const node = get().document?.nodes.find(n => n.id === nodeId); if (node && !Array.isArray(node.data.patterns) && !await sendTransaction([{ op: 'node.data', id: node.id, data: bankFor(node) }], 'Create pattern bank')) return; }
         await transport?.audio?.start({ audible: get().audible });
-        await get().sendControlMidi(null);
-        await client.request('sequencer.record', { action: 'start', quantization: BEATS_PER_BAR, ...(nodeId ? { nodeId, ...(destination?.patternId ? { patternId: destination.patternId } : { stopLane: true }) } : {}) });
+        // A lane change already releases the previous destination. Flushing
+        // this lane here would drop a key played alongside the record click.
+        if (!destination || destination.patternId) await get().sendControlMidi(null);
+        const lane = destination?.patternId ? { patternId: destination.patternId }
+          : destination?.arrange ? { returnLane: true } : { stopLane: true };
+        await client.request('sequencer.record', { action: 'start', quantization: BEATS_PER_BAR, ...(nodeId ? { nodeId, ...lane } : {}) });
         set({ recordArmed: false });
         await get().refreshStatus();
       } catch (error) { reportError(error); }
@@ -766,7 +796,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const target = client;
       set({ sequenceBusy: true });
       try {
-        await target.request('sequencer.record', { action: 'stop' });
+        const destination = get().recordingTarget;
+        // Schedule replay before polling or saving. The audio callback may be
+        // only one sample away from the next bar when it receives this stop.
+        const replay = launch && !!destination && !destination.patternId && !destination.arrange;
+        await target.request('sequencer.record', { action: 'stop', replay });
         let take: RecordedTake = {};
         for (let i = 0; i < 60; i++) {
           if (client !== target) throw new Error('The engine connection changed.');
@@ -777,14 +811,9 @@ export const useEditor = create<EditorState>((set, get) => {
         if (take.id && take.state !== 'ready') throw new Error('The renderer has not finished the take. Resume audio and finish recording again.');
         if (take.id && take.id !== get().committedTake) {
           if (take.incomplete) throw new Error('Recording was interrupted or exceeded capacity. The take is retained in the engine; it has not replaced the arrangement.');
-          const destination = get().recordingTarget;
-          const operations = recordingOperations(get().document!, take, destination);
-          if (operations.length && !await sendTransaction(operations, destination?.patternId ? 'Record into pattern' : destination ? 'Record Live pattern' : 'Record performance')) return;
+          const label = destination?.arrange ? 'Record arrangement clip' : destination?.patternId ? 'Record into pattern' : destination ? 'Record Live pattern' : 'Record performance';
+          if (!await sendTransaction(() => recordingOperations(get().document!, take, destination), label)) return;
           set({ committedTake: take.id });
-          // Use the renderer's bar grid for both capture and replay. The save
-          // acknowledgement can arrive anywhere in the bar.
-          if (launch && operations.length && destination && !destination.patternId && get().playing)
-            await target.request('sequencer.launch', { actions: [{ nodeId: destination.nodeId, patternId: take.id, loop: true }], quantization: BEATS_PER_BAR });
           set({ recordArmed: false, recordingTarget: null });
           await get().sendControlMidi(null);
         }

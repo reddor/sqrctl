@@ -8,6 +8,7 @@
 
 namespace sqrctl {
 using Json = nlohmann::json;
+constexpr size_t max_request_bytes = 1024 * 1024;
 struct Error : std::runtime_error {
     std::string code;
     Error(std::string code_, std::string message)
@@ -125,9 +126,6 @@ class Engine {
     Json performance_state_ = Json::object();
     Json take_ = Json::object();
     std::map<uint64_t, Json> take_open_;
-    std::map<int, std::deque<size_t>> take_notes_;
-    std::array<bool, 16> take_sustain_{};
-    std::array<std::vector<size_t>, 16> take_released_;
     Json sequence_request(const std::string&, const Json&);
     Json take_operations() const;
     void send(const std::string&, Json);

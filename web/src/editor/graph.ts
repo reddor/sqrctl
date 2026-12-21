@@ -134,7 +134,6 @@ export function initialPositionOps(raw: EngineDocument, view: EngineDocument, ed
   }
   const positions: ReturnType<typeof positionOp>[] = [];
   if (parents.size) for (const n of view.nodes) {
-    if (positions.length + edits.length >= 512) break;
     if (!parents.has(n.parent) || changed.has(n.id)) continue;
     const original = byId.get(n.id), position = editorMetadata(n).position;
     if (original && position && !editorMetadata(original).position) positions.push(positionOp(n, position));

@@ -20,14 +20,19 @@ const url = process.env.SQRCTL_TEST_URL || 'http://127.0.0.1:5215';
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
-    page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await require('./seed-local-patch.cjs')(page);
-    await page.goto(url); await require('./activate-audio.cjs')(page);
-    await page.waitForFunction(() => window.__editor?.getState().connected);
-    await page.evaluate(() => window.__editor.getState().setAudible(false));
-    await require('./live-overhaul-checks.cjs')(page, artifacts);
-    assert.deepEqual(errors, []);
+    const check = async (suite, hasTouch = false) => {
+      page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, hasTouch });
+      const errors = []; page.on('pageerror', error => errors.push(error.message));
+      await require('./seed-local-patch.cjs')(page);
+      await page.goto(url); await require('./activate-audio.cjs')(page);
+      await page.waitForFunction(() => window.__editor?.getState().connected);
+      await page.evaluate(() => window.__editor.getState().setAudible(false));
+      await suite(page, artifacts);
+      assert.deepEqual(errors, []);
+      await page.close();
+    };
+    await check(require('./live-selection-checks.cjs'), true);
+    await check(require('./live-overhaul-checks.cjs'));
     console.log(`Live and preset replacement checks passed. Screenshots: ${artifacts}`);
   } catch (error) {
     if (page) { await page.screenshot({ path: path.join(artifacts, 'failure.png') }).catch(() => {}); console.error(await page.evaluate(() => ({ error: window.__editor?.getState().lastError, selected: window.__editor?.getState().selected })).catch(() => ({}))); }

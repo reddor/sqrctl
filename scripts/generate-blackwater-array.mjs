@@ -264,7 +264,6 @@ for (const [i, n] of nodes.entries()) {
   n.incarnation = String(i + 1);
   if (n.type === 'mixer.channel' && !n.metadata[key]?.mixerOrder) n.metadata[key] = { ...n.metadata[key], mixerOrder: 15 + ['drums-bus', 'bass-bus', 'air-bus', 'hall-return', 'echo-return', 'room-return'].indexOf(n.id) };
 }
-assert(nodes.length <= 512 && connections.length <= 2048, 'Engine graph capacity');
 assert.equal(new Set(nodes.map(n => n.id)).size, nodes.length, 'Unique node IDs');
 const sections = [
   ['Drowned signals', 0, 16], ['Pressure front', 16, 8], ['Blackwater / first breach', 24, 32],

@@ -198,14 +198,22 @@ to see the full curve when the clip shows only part of it.
 Live fills the workspace with scrollable scene rows and sticky lane controls.
 Channels stay 120 pixels wide; a faint grid continues across unused space, with
 **Add channel** beside the last lane to create another instrument and sequencer.
-Select a pattern name and choose **Move slot** or **Copy slot**, then pick an
+Ctrl/Cmd-click names to toggle slots, or turn on **Multi-select** and tap names.
+Drag from an empty slot, Shift-click or use Shift+arrow keys to select a rectangle.
+Ctrl/Cmd+A selects all populated slots. Escape clears the selection.
+[Group actions](../docs/sequencing.md#selecting-multiple-live-slots)
+launch, stop or return just the selected channels. Move, copy or clear a group
+in one undoable edit. Delete/Backspace on a group or in **Multi-select** mode
+clears the slots and preserves all patterns and arrangement clips.
+
+Select one pattern name and choose **Move slot** or **Copy slot**, then pick an
 empty destination. Arrow keys move focus between slots. Press Enter to place
 the pattern or Escape to cancel. You can also drag to move or Ctrl/Cmd-drag to make an
 independent copy. Select **＋** in an empty slot to create or reuse a pattern.
 The channel picker jumps to a lane. Each scene shows how many channels will
 play or stop, and lane headers count down to queued changes. An empty scene
 stops all lanes. **Clear slot** removes only that placement. **Delete pattern…**
-or Delete/Backspace on a selected Live pattern shows the affected slots and
+or Delete/Backspace on a single selection outside **Multi-select** shows the affected slots and
 clips before deletion. Undo restores either edit. **Stop all channels** stops all
 note and automation lanes at the selected launch boundary while keeping the
 transport running; **Return all to arrangement** resumes arrangement playback.

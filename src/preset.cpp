@@ -32,7 +32,7 @@ Definition definition(const Json& preset) {
     require(preset.is_object() && preset.value("format", std::string()) == "sqrctl.preset" &&
                 preset.value("version", 0) == 1,
             "Unsupported preset format/version");
-    require(preset.dump().size() <= 900000, "Preset exceeds the 900 KB package limit");
+    require(preset.dump().size() <= max_preset_bytes, "Preset exceeds the 900 KB package limit");
     text_field(preset, "id", 128);
     text_field(preset, "revision", 128);
     text_field(preset, "title", 160);
@@ -45,9 +45,8 @@ Definition definition(const Json& preset) {
     const auto& graph = preset.at("graph");
     const auto& nodes = graph.at("nodes");
     const auto& edges = graph.at("connections");
-    require(nodes.is_array() && !nodes.empty() && edges.is_array() &&
-                nodes.size() + edges.size() <= max_preset_operations,
-            "Preset must contain at most 480 nodes and connections combined");
+    require(nodes.is_array() && !nodes.empty() && edges.is_array(),
+            "Expected a nonempty preset node array and a connection array");
     Definition result;
     result.root = graph.at("root");
     require(result.root != "root", "Package root must use a local ID, not root");

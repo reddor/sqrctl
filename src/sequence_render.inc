@@ -27,7 +27,7 @@ void Renderer::activate_sequences() noexcept {
                                             [&](const auto& p) { return p.key == key; });
                 return p == s.patterns.end() ? nullptr : &*p;
             };
-            const auto* old_pattern = pattern(before, player.pattern);
+            const auto* old_pattern = playing_pattern(before, player.pattern);
             const auto* new_pattern = pattern(after, player.pattern);
             const bool unchanged = before == after || player.mode == 2 ||
                 (player.mode == 1 && old_pattern && new_pattern && *old_pattern == *new_pattern) ||
@@ -75,6 +75,7 @@ void Renderer::activate_sequences() noexcept {
             }
             std::swap(before, after);
         }
+        replay_source_ = 0;
         sequence_revision_ = update->revision;
         active_->spec.revision = std::max(active_->spec.revision, update->revision);
         revision_.store(std::max(revision_.load(std::memory_order_relaxed), update->revision), std::memory_order_release);
@@ -134,13 +135,8 @@ void Renderer::render_wave(uint32_t index, float* left, float* right, uint32_t f
     for (; clip != lane.clips.end() && clip->beat < block_end; ++clip) play(*clip);
 }
 void Renderer::reset_players(bool interrupted, bool preserve_live) noexcept {
-    if (recording_ || record_pending_) {
-        if (interrupted && recording_)
-            performance(PerformanceKind::overflow);
-        if (record_pending_) performance(PerformanceKind::record_start, record_source_);
-        performance(PerformanceKind::record_end, record_source_);
-        recording_ = record_pending_ = false;
-    }
+    finish_recording(0, interrupted);
+    midi_take_->recent_count = 0;
     if (active_) {
         for (auto& state : active_->midi_processors) state.inhibited = interrupted;
         for (auto& state : active_->sequences) {
@@ -197,11 +193,28 @@ void Renderer::recording_boundary(uint32_t& count) noexcept {
     }
     record_pending_ = false;
     recording_ = true;
+    record_beat_ = beat_;
     performance(PerformanceKind::record_start, record_source_);
-    if (record_source_ && record_action_) {
+    for (uint32_t i = 0; i < midi_take_->count; ++i) {
+        // Keep the duration of a short tap already released during the grace
+        // window. A held key will close at its real release after the bar.
+        midi_take_->notes[i].beat = 0;
+        publish_note(i);
+    }
+    if (record_source_ && record_action_ != RecordAction::capture) {
+        if (record_action_ == RecordAction::arrange) {
+            // Leave sustained arrangement notes alone on a lane that is
+            // already following the timeline.
+            for (size_t i = 0; i < active_->sequences.size(); ++i) {
+                if (active_->spec.sequences[i].source != record_source_) continue;
+                const auto& player = active_->sequences[i].player;
+                if (!player.mode && !player.pending) return;
+            }
+        }
         Event lane;
         lane.kind = EventKind::clip;
-        lane.source = record_source_; lane.key = record_pattern_; lane.data = record_action_;
+        lane.source = record_source_; lane.key = record_pattern_;
+        lane.data = record_action_ == RecordAction::arrange ? 0 : uint32_t(record_action_);
         dispatch(lane);
         lane.kind = EventKind::clip_commit; // Apply the lane at this same sample.
         dispatch(lane);
@@ -240,7 +253,16 @@ void Renderer::clip_players(uint32_t& count) noexcept {
         }
         if (player.pending)
             boundary(player.pending_beat);
-        if (player.mode == 1 && !player.loop) {
+        // A failed or abandoned save must never leave an unsaved loop running.
+        if (player.mode == 1 && source == replay_source_ && player.pattern == replay_.key) {
+            const double end = player.start + replay_.length;
+            if (end <= beat_ + 1e-10) {
+                release();
+                player.mode = 2;
+                player.pattern = replay_source_ = 0;
+                performance(PerformanceKind::applied, source, &player);
+            } else boundary(end);
+        } else if (player.mode == 1 && !player.loop) {
             const auto pattern = std::find_if(patterns.begin(), patterns.end(),
                                               [&](const auto& p) { return p.key == player.pattern; });
             if (pattern != patterns.end()) {

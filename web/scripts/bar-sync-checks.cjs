@@ -52,7 +52,7 @@ module.exports = async function checkBarSync(page) {
 
   await seekStopped(1.25);
   await record.click(); await cancel.waitFor();
-  // Notes before the bar remain audible but must not enter the new pattern.
+  // Notes well before the downbeat grace window are for audition only.
   await page.evaluate(async () => { const s = window.__editor.getState(); await s.sendNote('keys', 60, true); await s.sendNote('keys', 60, false); });
   await page.waitForFunction(() => window.__editor.getState().engineStatus?.sequencing?.take?.state === 'recording');
   const captureBeat = await page.evaluate(() => window.__editor.getState().engineStatus.beat);
@@ -80,5 +80,46 @@ module.exports = async function checkBarSync(page) {
   assert.equal(seq.start, motion.start, 'The recorded loop must start on the same sample as the other lane');
   assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
 
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  await seekStopped(1.25);
+  const recordLane = page.getByRole('button', { name: 'Record MIDI on Bass in Arrange', exact: true });
+  assert.equal(await page.getByRole('button', { name: 'Record MIDI on Filter in Arrange', exact: true }).count(), 0);
+  await recordLane.click();
+  await page.getByRole('button', { name: 'Cancel queued recording on Bass in Arrange', exact: true }).click();
+  await page.waitForFunction(() => !window.__editor.getState().sequenceBusy);
+  const readBank = () => page.evaluate(() => window.__editor.getState().document.nodes.find(n => n.id === 'seq').data);
+  const before = await readBank();
+  assert.equal(before.patterns.length, 3);
+  assert.equal(before.clips.length, 0);
+  await seekStopped(4);
+  await page.getByRole('button', { name: 'Record pattern', exact: true }).click();
+  assert.equal(await page.evaluate(() => window.__editor.getState().playing), false);
+  await page.getByRole('button', { name: 'Disarm recording', exact: true }).click();
+  // The keyboard can reach the renderer just before an immediate start.
+  await recordLane.evaluate(async button => {
+    await window.__editor.getState().sendControlMidi(0x5c4192);
+    button.click();
+  });
+  const finish = page.getByRole('button', { name: 'Finish recording on Bass in Arrange', exact: true });
+  await finish.waitFor();
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.__editor.getState().sendControlMidi(0x004182));
+  await finish.click();
+  await page.locator('.arrangement-clip.selected').waitFor();
+  const after = await readBank();
+  assert.equal(after.patterns.length, 4);
+  assert.deepEqual(after.slots, before.slots);
+  assert.equal(after.clips.length, 1);
+  assert.equal(after.clips[0].pattern, after.patterns.at(-1).id);
+  assert.equal(after.clips[0].beat, 4);
+  assert.equal(after.clips[0].length, 4);
+  assert.equal(after.patterns.at(-1).notes[0].note, 65);
+  assert.equal(after.patterns.at(-1).notes[0].beat, 0);
+  assert.ok(after.patterns.at(-1).notes[0].duration > .1);
+  assert.equal((await lane())?.mode ?? 0, 0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.waitForFunction(() => !window.__editor.getState().document.nodes.find(n => n.id === 'seq').data.clips.length);
+  assert.deepEqual(await readBank(), before);
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
   await page.evaluate(async saved => { const s = window.__editor.getState(); await s.stop(); await s.loadDocument(saved); await s.seek(0); }, saved);
 };

@@ -74,12 +74,135 @@ void sequencing_tests() {
         call(e, "sequencer.record", {{"action", "stop"}}); render(*e.renderer(), 1);
         CHECK(call(e, "sequencer.take").at("result").at("state") == "ready");
     });
+    test("downbeat grace captures short taps and held notes from routed and direct MIDI only once", [] {
+        Engine e;
+        edit(e, Json::array({node("keys", "midi.input"), node("seq", "sequencer", Json::object(), "root", note_bank()),
+                             node("out", "midi.output"), wire("in", "keys", "out", "seq", "in"),
+                             wire("m", "seq", "out", "out", "in")}));
+        auto& r = *e.renderer();
+        call(e, "transport", {{"action", "seek"}, {"beat", 3.5}});
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"stopLane", true}});
+        auto send = [&](uint64_t frame, uint32_t data, bool direct = false) {
+            Event event;
+            event.kind = direct ? EventKind::control_midi : EventKind::midi;
+            event.source = source(e.document(), direct ? "seq" : "keys");
+            event.data = data;
+            event.frame = frame;
+            CHECK(r.enqueue(event));
+        };
+        send(1000, 0x643c90); send(2000, 0x003c80); // Too early.
+        send(7200, 0x5a4092); send(8400, 0x004082); // Entire tap precedes beat 4.
+        send(9600, 0x604391, true); send(14400, 0x004381, true);
+        send(12000, 0x644590); send(15600, 0x004580);
+        render(r, 12000);
+        CHECK(midi_events(r).size() == 5);
+        CHECK(call(e, "sequencer.take").at("result")["notes"].empty());
+        render(r, 6000);
+        const auto heard = midi_events(r);
+        CHECK(heard.size() == 3 && heard[0].frame == 12000);
+        call(e, "sequencer.record", {{"action", "stop"}});
+        render(r, 1);
+        const auto notes = call(e, "sequencer.take").at("result").at("notes");
+        CHECK(notes.size() == 3 && notes[0]["note"] == 64 && notes[1]["note"] == 67 && notes[2]["note"] == 69);
+        for (const auto& note : notes) CHECK(note["beat"] == 0);
+        CHECK(notes[0]["channel"] == 2 && notes[0]["velocity"] == 90);
+        CHECK(std::abs(notes[0]["duration"].get<double>() - .05) < 1e-8);
+        CHECK(std::abs(notes[1]["duration"].get<double>() - .1) < 1e-8);
+    });
+    test("an immediate Live take catches an anticipated key only on the chosen lane and uses audio frames while stopped", [] {
+        Engine e;
+        edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", note_bank()),
+                             node("other", "sequencer", Json::object(), "root", note_bank())}));
+        auto& r = *e.renderer();
+        Event input;
+        input.kind = EventKind::control_midi;
+        input.source = source(e.document(), "seq");
+        input.data = 0x603c90;
+        CHECK(r.enqueue(input));
+        render(r, 7200); // Same transport beat, but too long ago.
+        input.source = source(e.document(), "other");
+        CHECK(r.enqueue(input));
+        input.source = source(e.document(), "seq");
+        input.data = 0x604390;
+        CHECK(r.enqueue(input));
+        render(r, 2400);
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"stopLane", true}});
+        render(r, 4800);
+        input.data = 0x004380;
+        CHECK(r.enqueue(input));
+        render(r, 2400);
+        call(e, "sequencer.record", {{"action", "stop"}});
+        render(r, 1);
+        const auto notes = call(e, "sequencer.take").at("result").at("notes");
+        CHECK(notes.size() == 1 && notes[0]["note"] == 67 && notes[0]["beat"] == 0);
+        CHECK(std::abs(notes[0]["duration"].get<double>() - .2) < 1e-8);
+    });
+    test("Arrange capture returns Live playback to the timeline and leaves an existing arrangement note ringing", [] {
+        Engine e;
+        auto bank = note_bank();
+        bank["patterns"][0] = {{"id", "a"}, {"length", 8}, {"notes", {pattern_note(0, 6, 60)}}};
+        bank["clips"] = {{{"id", "clip"}, {"pattern", "a"}, {"beat", 0}, {"length", 8}}};
+        edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", bank),
+                             node("out", "midi.output"), wire("m", "seq", "out", "out", "in")}));
+        auto& r = *e.renderer();
+        call(e, "transport", {{"action", "play"}});
+        render(r, 24000);
+        CHECK(midi_events(r).size() == 1);
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"returnLane", true}});
+        render(r, 120001);
+        const auto released = midi_events(r);
+        CHECK(released.size() == 1 && released[0].frame == 144000);
+        call(e, "sequencer.record", {{"action", "stop"}});
+        render(r, 1);
+        CHECK(call(e, "sequencer.take").at("result")["notes"].empty());
+        call(e, "sequencer.launch", {{"quantization", 0}, {"actions", {{{"nodeId", "seq"}, {"patternId", "b"}}}}});
+        render(r, 1);
+        CHECK(live_status(e)["seq"]["mode"] == 1);
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"returnLane", true}});
+        render(r, 48000);
+        CHECK(live_status(e)["seq"]["mode"] == 0);
+    });
+    test("Live replay hits the next sample on the bar even if saving finishes after the downbeat", [] {
+        Engine e;
+        edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", note_bank()),
+                             node("out", "midi.output"), wire("m", "seq", "out", "out", "in")}));
+        auto& r = *e.renderer();
+        call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"stopLane", true}});
+        Event note;
+        note.kind = EventKind::control_midi;
+        note.source = source(e.document(), "seq");
+        note.data = 0x5f4091;
+        CHECK(r.enqueue(note));
+        note.data = 0x004081;
+        note.frame = 2400;
+        CHECK(r.enqueue(note));
+        render(r, 95999);
+        call(e, "sequencer.record", {{"action", "stop"}, {"replay", true}});
+        render(r, 1);
+        const auto take = call(e, "sequencer.take").at("result");
+        const auto queued = live_status(e)["seq"]["queued"];
+        CHECK(queued["start"] == 4 && queued["patternId"] == take["id"]);
+        render(r, 1200);
+        const auto onset = midi_events(r);
+        CHECK(onset.size() == 1 && onset[0].frame == 96000 && onset[0].data == 0x5f4091);
+        edit(e, take.at("operations")); // Publish while that first note is held.
+        render(r, 94801);
+        const auto rest = midi_events(r);
+        CHECK(rest.size() == 2 && rest[0].frame == 98400 && rest[0].data == 0x004081);
+        CHECK(rest[1].frame == 192000 && rest[1].data == 0x5f4091);
+        CHECK(live_status(e)["seq"]["start"] == 4);
+    });
     test("record cancellation, stop, seek and panic clear a pending bar without capturing or launching", [] {
         for (const auto* action : {"cancel", "stop", "seek", "panic"}) {
             Engine e;
             edit(e, Json::array({node("seq", "sequencer", Json::object(), "root", note_bank())}));
-            call(e, "transport", {{"action", "seek"}, {"beat", 1.25}}); render(*e.renderer(), 1);
+            call(e, "transport", {{"action", "seek"}, {"beat", 3.875}}); render(*e.renderer(), 1);
             call(e, "sequencer.record", {{"action", "start"}, {"nodeId", "seq"}, {"patternId", "a"}});
+            Event early;
+            early.kind = EventKind::control_midi;
+            early.source = source(e.document(), "seq");
+            early.data = 0x643c90;
+            CHECK(e.renderer()->enqueue(early));
             render(*e.renderer(), 1);
             CHECK(call(e, "sequencer.take").at("result").at("state") == "pending");
             if (std::string(action) == "cancel") call(e, "sequencer.record", {{"action", "stop"}});

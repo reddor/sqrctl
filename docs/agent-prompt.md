@@ -345,13 +345,12 @@ The compiler rejects zero-delay signal cycles. Feedback must go through a `feedb
 
 | Resource | Limit |
 |---|---|
-| Document nodes | 512 |
-| Connections | 2,048 |
+| Control request including envelope | 1 MiB |
+| Connection and mixer probes | 65,536 |
 | Channels | 32 |
-| Instructions per program | 2,048 |
 | Instrument instances | 32 |
 | Voices per instrument | 32 |
-| Expanded voice instructions | 65,536 |
+| Root instructions plus instrument instructions multiplied by voice count | 65,536 |
 | MIDI routes | 512 |
 | Scheduled live events | 4,096 |
 | Sample/delay storage | 32 MiB |
@@ -361,8 +360,7 @@ The compiler rejects zero-delay signal cycles. Feedback must go through a `feedb
 | Automation points total | 16,384 |
 | Automation scalar values | 262,144 |
 | Metadata per node | 64 KiB |
-| Transaction operations | 512 |
-| Preset size | 900 KB, 480 nodes/connections |
+| Preset size | 900,000 bytes |
 
 ---
 
@@ -409,7 +407,7 @@ A preset is a portable graph definition (format `"sqrctl.preset"`, version 1):
 ```
 
 - Insertion creates fresh IDs and incarnations.
-- Max 900 KB / 480 nodes + connections combined.
+- Keep the compact preset JSON within 900,000 bytes. Check `plan.expandedOperators` after insertion.
 - Hardware endpoints and sample nodes cannot be in presets.
 - `master` cannot be in a preset.
 

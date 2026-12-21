@@ -95,7 +95,6 @@ const document = {
 };
 assert.deepEqual(new Set(Object.keys(banks)), new Set(instruments.map(p => p.id)));
 assert.equal(new Set(nodes.map(n => n.id)).size, nodes.length);
-assert(nodes.length <= 512 && connections.length <= 2048);
 assert(Buffer.byteLength(JSON.stringify(document)) < 1024 * 1024 - 1024);
 const patchPath = fileURLToPath(new URL(`../examples/${slug}.json`, import.meta.url));
 fs.writeFileSync(patchPath, JSON.stringify(document, null, 2) + '\n');

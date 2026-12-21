@@ -170,7 +170,7 @@ int sqr_disconnect_upstream(void* engine) {
 }
 int sqr_receive_upstream(void* engine, const char* json) {
     try {
-        if (!engine || !json || std::strlen(json) > 1024 * 1024)
+        if (!engine || !json || std::strlen(json) > sqrctl::max_request_bytes)
             return 0;
         auto parsed = sqrctl::Json::parse(json, [](int depth, sqrctl::Json::parse_event_t, sqrctl::Json&) {
             if (depth > 64)

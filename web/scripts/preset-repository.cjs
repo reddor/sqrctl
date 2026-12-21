@@ -10,7 +10,7 @@ function validatePackage(preset) {
       typeof preset.description !== 'string' || Buffer.byteLength(preset.description) > 4000 ||
       !Array.isArray(preset.tags) || preset.tags.length > 24 || preset.tags.some((tag) => typeof tag !== 'string' || Buffer.byteLength(tag) > 64) ||
       !Array.isArray(preset.assets) || !object(preset.requirements?.nodeTypes) || !['any', 'instrument', 'outside-instrument'].includes(preset.requirements.context) ||
-      !Array.isArray(preset.graph?.nodes) || !preset.graph.nodes.length || !Array.isArray(preset.graph?.connections) || preset.graph.nodes.length + preset.graph.connections.length > 480 ||
+      !Array.isArray(preset.graph?.nodes) || !preset.graph.nodes.length || !Array.isArray(preset.graph?.connections) ||
       Buffer.byteLength(JSON.stringify(preset)) > 900000) throw new Error('Invalid or oversized preset package');
   const nodes = new Map();
   for (const n of preset.graph.nodes) {

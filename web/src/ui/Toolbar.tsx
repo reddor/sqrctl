@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { hasPendingRecording, useEditor } from '../editor/store';
+import { hasPendingRecording, transportRecordingNode, useEditor } from '../editor/store';
 import { MidiControl } from './MidiControl';
 import { MainMenu } from './MainMenu';
 import type { SqrctlConfig } from '../core/config';
@@ -91,8 +91,10 @@ function TransportBar({ onRecord }: { onRecord: () => Promise<void> }) {
   const committedTake = useEditor(s => s.committedTake);
   const sequenceBusy = useEditor(s => s.sequenceBusy);
   const armed = useEditor(s => s.recordArmed);
-  const patternNode = useEditor(s => s.patternNode), selected = useEditor(s => s.selected), workspace = useEditor(s => s.workspace);
-  const notes = doc?.nodes.some(n => n.type === 'sequencer' && n.id === (patternNode ?? (workspace === 'patch' ? selected : null)));
+  const notes = useEditor(transportRecordingNode);
+  const arrange = useEditor(s => s.workspace === 'arrange' && !s.patternNode);
+  const recordTitle = notes && arrange ? `Record a new pattern on ${notes.name || notes.id} at the next bar · arms while stopped`
+    : notes ? 'Add MIDI notes to the selected pattern · arms while stopped' : 'Record Live launches into the arrangement · arms while stopped';
   const recording = !!status?.sequencing?.take && ['pending', 'recording', 'finishing'].includes(status.sequencing.take.state);
   const [positionDraft, setPositionDraft] = useState<string | null>(null);
   const beat = status?.beat ?? 0;
@@ -110,7 +112,7 @@ function TransportBar({ onRecord }: { onRecord: () => Promise<void> }) {
       <button className={`toolbar-icon transport-play ${playing ? 'is-playing' : ''}`} aria-label="Play" aria-pressed={playing} title="Play" disabled={!connected} onClick={() => void useEditor.getState().play()}><Icon name="play" /></button>
       <button className="toolbar-icon" aria-label="Stop" title="Stop at current position" disabled={!connected} onClick={() => void useEditor.getState().stop()}><Icon name="stop" /></button>
       <button className="toolbar-icon" aria-label="Forward one beat" title="Forward one beat" disabled={!connected} onClick={() => jump(beat + 1)}><Icon name="forward" /></button>
-      <button className={`arrangement-record ${recording ? 'is-recording' : armed ? 'is-armed' : ''}`} aria-label={take?.state === 'pending' ? 'Cancel queued recording' : recording ? 'Finish recording' : armed ? 'Disarm recording' : notes ? 'Record pattern' : 'Record arrangement'} title={take?.state === 'pending' ? 'Recording starts at the next bar · click to cancel' : recording ? 'Finish and save this take' : armed ? 'Armed · press Play to record, or click to disarm' : notes ? 'Add MIDI notes to the selected pattern · arms while stopped' : 'Record Live launches into the arrangement · arms while stopped'} aria-pressed={recording || armed} disabled={!connected || sequenceBusy} onClick={() => void onRecord()}>{take?.state === 'pending' ? '◷' : recording ? '■' : '●'}</button>
+      <button className={`arrangement-record ${recording ? 'is-recording' : armed ? 'is-armed' : ''}`} aria-label={take?.state === 'pending' ? 'Cancel queued recording' : recording ? 'Finish recording' : armed ? 'Disarm recording' : notes ? 'Record pattern' : 'Record arrangement'} title={take?.state === 'pending' ? 'Recording starts at the next bar · click to cancel' : recording ? 'Finish and save this take' : armed ? 'Armed · press Play to record, or click to disarm' : recordTitle} aria-pressed={recording || armed} disabled={!connected || sequenceBusy} onClick={() => void onRecord()}>{take?.state === 'pending' ? '◷' : recording ? '■' : '●'}</button>
       {take?.state === 'ready' && take.id !== committedTake && <><button onClick={() => void useEditor.getState().finishRecording()} disabled={sequenceBusy}>Insert take</button><button onClick={() => useEditor.getState().discardRecording()} disabled={sequenceBusy}>Discard take</button></>}
     </div>
     <label className="transport-readout transport-position"><span>Beats</span>

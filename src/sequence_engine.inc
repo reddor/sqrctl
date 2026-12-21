@@ -74,6 +74,9 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             return {{"state", state}};
         const bool launch_pattern = action == "start" && params.contains("patternId");
         const bool stop_lane = action == "start" && params.value("stopLane", false);
+        const bool return_lane = action == "start" && params.value("returnLane", false);
+        if (int(launch_pattern) + int(stop_lane) + int(return_lane) > 1)
+            throw Error("invalid_record", "Choose one recording lane action");
         const double quantum = params.value("quantization", 4.0);
         if (!std::isfinite(quantum) || quantum < 0 || quantum > 64)
             throw Error("invalid_record", "Record quantization must be 0..64 beats");
@@ -98,11 +101,12 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
                     throw Error("invalid_record", "MIDI recording needs a sequencer pattern bank");
                 event.source = stable_key(node_id + ":" + std::to_string(found->second.incarnation));
             }
-            if (launch_pattern || stop_lane) {
+            if (launch_pattern || stop_lane || return_lane) {
                 if (node_id.empty()) throw Error("invalid_record", "Choose a MIDI recording lane");
                 // One render command owns the capture and lane transition, so
                 // they cannot land on different bars across worker messages.
-                event.data = stop_lane ? 2 : 1;
+                event.data = uint32_t(return_lane ? RecordAction::arrange : stop_lane ? RecordAction::stop
+                                                                                     : RecordAction::overdub);
                 if (launch_pattern) {
                     const std::string id = params.at("patternId");
                     const auto& patterns = document_.nodes.at(node_id).data.at("patterns");
@@ -121,12 +125,11 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
                      {"start", 0},
                      {"end", 0}};
             take_open_.clear();
-            take_notes_.clear();
-            take_sustain_.fill(false);
-            for (auto& released : take_released_)
-                released.clear();
-        } else
+        } else {
+            if (params.value("replay", false) && !take_.at("incomplete").get<bool>())
+                event.key = stable_key(take_.at("id").get<std::string>());
             take_["state"] = "finishing";
+        }
         runtime_event(event);
         return {{"id", take_.at("id")}, {"state", take_.at("state")}};
     }
@@ -188,51 +191,19 @@ void Engine::performance_output(const PerformanceEvent& event) {
     if (event.kind == PerformanceKind::note) {
         if (!recording || take_.at("mode") != "notes")
             return;
-        const int channel = event.data & 15, pitch = (event.data >> 8) & 127,
-                  value = (event.data >> 16) & 127, status = event.data & 0xf0;
-        const double position = std::max(0.0, event.beat - take_.at("start").get<double>());
-        const int key = channel * 128 + pitch;
-        auto finish = [&](size_t index) {
-            auto& note = take_["notes"][index];
-            note["duration"] = std::max(1e-6, position - note.at("beat").get<double>());
-        };
-        if (status == 0x90 && value) {
-            if (take_["notes"].size() >= 1024) {
-                take_["incomplete"] = true;
-                return;
-            }
-            take_notes_[key].push_back(take_["notes"].size());
-            take_["notes"].push_back({{"beat", position},
-                                      {"duration", 0},
-                                      {"note", pitch},
-                                      {"velocity", value},
-                                      {"channel", channel}});
-        } else if (status == 0x80 || (status == 0x90 && !value)) {
-            auto& held = take_notes_[key];
-            if (!held.empty()) {
-                auto index = held.front();
-                held.pop_front();
-                if (take_sustain_[channel])
-                    take_released_[channel].push_back(index);
-                else
-                    finish(index);
-            }
-        } else if (status == 0xb0 && pitch == 64) {
-            take_sustain_[channel] = value >= 64;
-            if (!take_sustain_[channel]) {
-                for (auto index : take_released_[channel])
-                    finish(index);
-                take_released_[channel].clear();
-            }
-        } else if (status == 0xb0 && (pitch == 120 || pitch == 123)) {
-            for (auto& [held_key, held] : take_notes_)
-                if (held_key / 128 == channel) {
-                    for (auto index : held) finish(index);
-                    held.clear();
-                }
-            for (auto index : take_released_[channel]) finish(index);
-            take_released_[channel].clear();
+        // The renderer pairs notes once for both replay and storage. Its
+        // duration update can arrive many callbacks after the note-on.
+        auto& notes = take_["notes"];
+        if (!event.pattern || event.pattern > 1024 || event.pattern > notes.size() + 1) {
+            take_["incomplete"] = true;
+            return;
         }
+        if (event.pattern <= notes.size())
+            notes[event.pattern - 1]["duration"] = event.start;
+        else
+            notes.push_back({{"beat", event.beat}, {"duration", event.start},
+                             {"note", (event.data >> 8) & 127}, {"velocity", (event.data >> 16) & 127},
+                             {"channel", event.data & 15}});
         return;
     }
     const auto node = std::find_if(document_.nodes.begin(), document_.nodes.end(), [&](const auto& pair) {
@@ -248,6 +219,9 @@ void Engine::performance_output(const PerformanceEvent& event) {
                  {"patternId", pattern == patterns.end() ? Json(nullptr) : pattern->at("id")},
                  {"start", event.start},
                  {"loop", event.loop}};
+    if (pattern == patterns.end() && event.mode == 1 && !take_.empty() && take_.at("nodeId") == node->first &&
+        stable_key(take_.at("id").get<std::string>()) == event.pattern)
+        playing["patternId"] = take_.at("id");
     if (event.kind == PerformanceKind::queued) {
         performance_state_[node->first]["queued"] = playing;
         return;
@@ -279,7 +253,7 @@ Json Engine::take_operations() const {
             return operations;
         auto data = document_.nodes.at(node_id).data;
         const double length = std::max(
-            4.0, std::ceil((take_.at("end").get<double>() - take_.at("start").get<double>()) / 4) * 4);
+            4.0, std::ceil((take_.at("end").get<double>() - take_.at("start").get<double>() - 1e-9) / 4) * 4);
         data["patterns"].push_back({{"id", take_id},
                                     {"name", "Recorded MIDI"},
                                     {"length", length},

@@ -6,7 +6,7 @@
 
 namespace sqrctl {
 void Monitor::prepare(const PlanSpec& plan) {
-    if (plan.probes.size() > 3072)
+    if (plan.probes.size() > max_probes)
         throw std::runtime_error("Too many connection probes");
     std::map<std::string, ProbeSpec> catalog;
     size_t routes = 0;

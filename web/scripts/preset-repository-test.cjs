@@ -9,6 +9,7 @@ test('server library persists revisions, detects concurrent edits and survives r
   const repo = new FilePresetRepository(directory);
   assert.throws(() => repo.request('library.save', {}), /Invalid/);
   assert.throws(() => repo.request('library.save', { preset: { ...preset, graph: { ...preset.graph, nodes: [{ ...preset.graph.nodes[0], parent: 'elsewhere' }] } } }), /Invalid/);
+  for (let i = 0; i < 600; ++i) preset.graph.nodes.push({ ...preset.graph.nodes[0], id: 'child-' + i, parent: 'g' });
   repo.request('library.save', { preset });
   assert.throws(() => repo.request('library.save', { preset: { ...preset, revision: '2', title: 'Changed' } }), /another editor/);
   const changed = { ...preset, revision: '2', title: 'Changed' };

@@ -1,6 +1,7 @@
 import type { EngineDocument, EngineNode, Operation } from './types';
 import { channelName } from './mixer';
 import { patternDraft, type CurvePoint, type PatternNote } from './patterns';
+import { nextClipGap } from './timeline';
 
 export const BEATS_PER_BAR = 4;
 
@@ -11,7 +12,7 @@ export interface LaneAction { nodeId: string; action?: 'launch' | 'stop' | 'retu
 export interface LanePlayback { mode?: number; patternId?: string | null; start?: number; loop?: boolean; queued?: LanePlayback }
 export interface SequencingStatus { lanes: Record<string, LanePlayback>; take: { id: string; state: 'pending' | 'recording' | 'finishing' | 'ready'; mode: 'notes' | 'arrangement'; incomplete: boolean } | null }
 export interface RecordedTake { id?: string; state?: string; incomplete?: boolean; operations?: Operation[]; notes?: PatternNote[]; start?: number; end?: number }
-export interface RecordingTarget { nodeId: string; incarnation: string; patternId?: string; slot?: number }
+export interface RecordingTarget { nodeId: string; incarnation: string; patternId?: string; slot?: number; arrange?: boolean }
 export function recordingOperations(document: EngineDocument, take: RecordedTake, target: RecordingTarget | null): Operation[] {
   if (!target) return take.operations ?? [];
   const node = document.nodes.find(n => n.id === target.nodeId && n.incarnation === target.incarnation);
@@ -28,14 +29,24 @@ export function recordingOperations(document: EngineDocument, take: RecordedTake
     if ((pattern.notes?.length ?? 0) + notes.length > 1024) throw new Error('This take would exceed 1024 notes. The take is retained; make room before inserting it.');
     pattern.notes = [...(pattern.notes ?? []), ...notes].sort((a, b) => a.beat - b.beat || a.note - b.note);
   } else {
-    const slot = target.slot ?? (data.slots.indexOf(null) >= 0 ? data.slots.indexOf(null) : data.slots.length);
-    if (slot < 0 || slot >= 128 || data.slots[slot]) throw new Error('The recording slot is no longer empty. The take is retained.');
     if (data.patterns.length >= 64) throw new Error('This lane already has 64 patterns. The take is retained.');
-    const bars = Math.max(1, Math.ceil(((take.end ?? 0) - (take.start ?? 0)) / BEATS_PER_BAR));
+    const bars = Math.max(1, Math.ceil(((take.end ?? 0) - (take.start ?? 0) - 1e-9) / BEATS_PER_BAR));
     const length = bars * BEATS_PER_BAR;
     data.patterns.push({ id: take.id, name: `Recorded ${data.patterns.length + 1}`, length, loop: true, notes: take.notes });
-    while (data.slots.length <= slot) data.slots.push(null);
-    data.slots[slot] = take.id;
+    if (target.arrange) {
+      // The first sample of a bar can be a fraction of a beat past the grid.
+      const start = Math.round((take.start ?? 0) / BEATS_PER_BAR) * BEATS_PER_BAR;
+      const beat = nextClipGap(data.clips, start, length, BEATS_PER_BAR);
+      const clip = { id: musicalId(), pattern: take.id, beat, length, loop: true };
+      validateClip(clip, data.clips, length);
+      data.clips.push(clip);
+      data.clips.sort((a, b) => a.beat - b.beat);
+    } else {
+      const slot = target.slot ?? (data.slots.indexOf(null) >= 0 ? data.slots.indexOf(null) : data.slots.length);
+      if (slot < 0 || slot >= 128 || data.slots[slot]) throw new Error('The recording slot is no longer empty. The take is retained.');
+      while (data.slots.length <= slot) data.slots.push(null);
+      data.slots[slot] = take.id;
+    }
   }
   return [{ op: 'node.data', id: node.id, data }];
 }
@@ -88,7 +99,7 @@ export function sceneActions(nodes: EngineNode[], row: number): LaneAction[] {
 }
 // IDs are local to a bank. Reuse identical content when returning to a lane,
 // but keep independently edited versions separate, including ID collisions.
-function importPattern(bank: PatternBank, pattern: MusicalPattern): string {
+export function importPattern(bank: PatternBank, pattern: MusicalPattern): string {
   const canonical = (value: unknown): string => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
   const content = ({ id: _id, ...rest }: MusicalPattern) => canonical(rest);
@@ -152,15 +163,19 @@ function sources(doc: EngineDocument, drag: PatternDrag, targetId: string, clone
   if (source.type === 'automation' && pattern.points?.[0]?.values.length !== (to.patterns[0]?.points?.[0]?.values.length ?? to.idle?.length ?? 1)) throw new Error('Automation lanes must have matching channel widths.');
   return { source, target, from, to, pattern };
 }
+export function copyPattern(bank: PatternBank, pattern: MusicalPattern) {
+  if (bank.patterns.length >= 64) throw new Error('This lane already has 64 patterns. Remove an unused pattern first.');
+  const id = musicalId();
+  // The engine limits names to 128 UTF-8 bytes, including the suffix.
+  const name = pattern.name ?? pattern.id, suffix = ' copy';
+  const { read } = new TextEncoder().encodeInto(name, new Uint8Array(128 - suffix.length));
+  bank.patterns.push({ ...structuredClone(pattern), id, name: name.slice(0, read) + suffix });
+  return id;
+}
 export function dropSlotOperations(doc: EngineDocument, drag: PatternDrag, targetId: string, slot: number, copy = false): Operation[] {
   const { source, target, from, to, pattern } = sources(doc, drag, targetId);
   if (slot < 0 || slot >= 128) throw new Error('Live supports up to 128 scenes.');
-  let id = pattern.id;
-  if (copy) {
-    if (to.patterns.length >= 64) throw new Error('This lane already has 64 patterns. Remove an unused pattern first.');
-    id = musicalId();
-    to.patterns.push({ ...structuredClone(pattern), id, name: `${pattern.name} copy` });
-  } else if (source.id !== target.id) id = importPattern(to, pattern);
+  const id = copy ? copyPattern(to, pattern) : source.id === target.id ? pattern.id : importPattern(to, pattern);
   while (to.slots.length <= slot) to.slots.push(null);
   const replaced = to.slots[slot];
   to.slots[slot] = id;

@@ -87,7 +87,6 @@ const std::vector<Tool>& tools() {
         add("sqrctl_plan", "plan", "Read compilation diagnostics for the current patch.", object(), true);
         auto operations = array(operationSchema());
         operations["minItems"] = 1;
-        operations["maxItems"] = 512;
         auto revision = string;
         revision["pattern"] = "^[0-9]+$";
         revision["description"] =

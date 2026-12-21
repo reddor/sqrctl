@@ -61,7 +61,6 @@ export function replacePresetOperations(doc: EngineDocument, value: Preset, node
     }
     wires.push({ op: 'connect', id: edge.id, from, output, to, input });
   }
-  if (remaining.connections.length + preset.graph.connections.length + wires.length > 2048) throw new Error('This patch has insufficient graph capacity.');
   const operations: Operation[] = [{ op: 'node.delete', id: nodeId }, ...insertion.operations, ...wires];
   return { operations, rootId, parent: target.parent };
 }

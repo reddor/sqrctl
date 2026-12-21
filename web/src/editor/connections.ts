@@ -51,7 +51,6 @@ export function planConnectionInsertion(doc: EngineDocument, types: Map<string, 
   const reason = connectionError(projected, types, edge.from, edge.output, nodeId, input.id)
     ?? connectionError(projected, types, nodeId, output.id, edge.to, edge.input, edgeId);
   if (reason) throw new Error(reason);
-  if (projected.nodes.length > 512 || doc.connections.length + creation.filter(op => op.op === 'connect').length + 1 > 2048) throw new Error('This patch has insufficient graph capacity.');
   const incoming = { from: edge.from, output: edge.output, to: nodeId, input: input.id };
   const outgoing = { from: nodeId, output: output.id, to: edge.to, input: edge.input };
   const position = editorMetadata(node).position;

@@ -90,7 +90,9 @@ bool random_kernel(Kernel k) {
 #endif
         ;
 }
-struct Program { Op* ops; uint16_t count, outputs_count; uint16_t* outputs; uint16_t* inputs; };
+// A full root program can contain 65,536 instructions. Its largest index
+// still fits in 16 bits and can only be an output, never a later op's input.
+struct Program { Op* ops; uint32_t count; uint16_t outputs_count; uint16_t* outputs; uint16_t* inputs; };
 struct Voice {
     State* states; float* values;
     uint32_t key, age, released_frames;
@@ -412,7 +414,7 @@ extern "C" void song_init(void) {
     uint32_t voice_offset = 0;
     for (uint32_t n = 0; n < SONG_PROGRAMS; ++n) {
         auto& program = programs[n];
-        program.count = uint16_t(integer(p)); program.ops = operations + op_offset;
+        program.count = integer(p); program.ops = operations + op_offset;
         for (uint32_t i = 0; i < program.count; ++i) {
             auto& op = program.ops[i]; const uint8_t tag = *p++;
             op.kernel = Kernel(tag & 63);

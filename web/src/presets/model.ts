@@ -31,7 +31,7 @@ export function readPreset(value: unknown): Preset {
     if (typeof p[key] !== 'string' || (!empty && !p[key].trim()) || new TextEncoder().encode(p[key]).length > limit) throw new Error(`Invalid preset ${key}.`);
   }
   if (!Array.isArray(p.tags) || p.tags.length > 24 || p.tags.some((t) => typeof t !== 'string' || new TextEncoder().encode(t).length > 64) || !Array.isArray(p.assets)) throw new Error('Invalid preset tags or assets.');
-  if (!p.graph || !Array.isArray(p.graph.nodes) || !p.graph.nodes.length || !Array.isArray(p.graph.connections) || p.graph.nodes.length + p.graph.connections.length > 480) throw new Error('Presets support up to 480 nodes and connections combined.');
+  if (!p.graph || !Array.isArray(p.graph.nodes) || !p.graph.nodes.length || !Array.isArray(p.graph.connections)) throw new Error('Expected a nonempty preset node array and a connection array.');
   if (!p.requirements || !['any', 'instrument', 'outside-instrument'].includes(p.requirements.context) || !p.requirements.nodeTypes || typeof p.requirements.nodeTypes !== 'object') throw new Error('Invalid preset requirements.');
   const ids = new Set<string>();
   for (const n of p.graph.nodes) {
@@ -68,7 +68,6 @@ export function presetError(p: Preset, doc: EngineDocument | null, parent: strin
   while (node && !seen.has(node.id)) { seen.add(node.id); voice ||= node.type === 'instrument'; node = doc?.nodes.find((n) => n.id === node!.parent); }
   if (p.requirements.context === 'instrument' && !voice) return 'Requires an instrument.';
   if (p.requirements.context === 'outside-instrument' && voice) return 'Instruments cannot be nested; mixer nodes and MIDI generators must stay outside instruments.';
-  if (doc && (doc.nodes.length + p.graph.nodes.length > 512 || doc.connections.length + p.graph.connections.length > 2048)) return 'This patch has insufficient graph capacity.';
   return null;
 }
 export function presetPorts(p: Preset) {

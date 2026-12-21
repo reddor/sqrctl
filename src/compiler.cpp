@@ -1,7 +1,6 @@
 #include "sqrctl/engine.hpp"
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <numeric>
 
 namespace sqrctl {
@@ -36,29 +35,76 @@ Document mixer_graph(const Document& source) {
     }
     return d;
 }
+// Preserve connection-ID order for fan-in sums. A backwards walk should visit
+// each incoming wire once, even when a patch has thousands of unrelated wires.
+struct Wiring {
+    const Document& d;
+    std::map<std::string, std::vector<const Edge*>> incoming;
+    uint32_t remaining_ops{max_operations};
+
+    explicit Wiring(const Document& doc) : d(doc) {
+        for (const auto& [id, n] : d.nodes) incoming.try_emplace(id);
+        for (const auto& [id, e] : d.edges) incoming.at(e.to).push_back(&e);
+    }
+
+    // Include inaudible components. Feedback reads break same-block cycles.
+    void check_cycles() const {
+        struct Visit { const std::string& id; size_t next{}; };
+        std::vector<Visit> stack;
+        std::set<std::string> active, done;
+        for (const auto& [id, n] : d.nodes) {
+            if (done.contains(id)) continue;
+            stack.push_back({id});
+            active.insert(id);
+            while (!stack.empty()) {
+                auto& at = stack.back();
+                const auto& edges = incoming.at(at.id);
+                if (at.next == edges.size() || d.nodes.at(at.id).type == "feedback") {
+                    active.erase(at.id);
+                    done.insert(at.id);
+                    stack.pop_back();
+                    continue;
+                }
+                const auto& source = edges[at.next++]->from;
+                if (done.contains(source)) continue;
+                if (!active.insert(source).second) {
+                    std::string message = "Routing cycle: ";
+                    auto start = std::find_if(stack.begin(), stack.end(), [&](const Visit& v) { return v.id == source; });
+                    for (; start != stack.end(); ++start) message += start->id + " -> ";
+                    throw Error("cycle", message + source);
+                }
+                stack.push_back({source});
+            }
+        }
+    }
+};
 // Trace audio ports through ordinary groups/effects to find channel-to-channel paths.
-std::map<std::string, std::set<std::string>> mixer_upstream(const Document& d) {
+std::map<std::string, std::set<std::string>> mixer_upstream(const Wiring& wiring) {
+    const auto& d = wiring.d;
     std::map<std::string, std::set<std::string>> result;
     for (const auto& [id, n] : d.nodes) if (n.type == "mixer.channel") {
         auto& sources = result[id];
         std::set<std::string> visited;
-        std::function<void(const std::string&, const std::string&)> output, input;
-        input = [&](const std::string& target, const std::string& port) {
-            for (const auto& [eid, e] : d.edges)
-                if (e.to == target && e.input == port) output(e.from, e.output);
+        std::vector<const Edge*> pending;
+        auto input = [&](const std::string& target, const std::string& port) {
+            for (const auto* edge : wiring.incoming.at(target))
+                if (edge->input == port) pending.push_back(edge);
         };
-        output = [&](const std::string& source, const std::string& port) {
-            if (!visited.insert(source + "/" + port).second) return;
+        input(id, "in");
+        while (!pending.empty()) {
+            const auto& source = pending.back()->from;
+            const auto& port = pending.back()->output;
+            pending.pop_back();
+            if (!visited.insert(source + "/" + port).second) continue;
             const auto& node = d.nodes.at(source);
-            if (node.type == "mixer.channel") { sources.insert(source); return; }
+            if (node.type == "mixer.channel") { sources.insert(source); continue; }
             if (node.type == "group") {
                 for (const auto& [cid, c] : d.nodes)
                     if (c.parent == source && c.type == "group.output" && c.data.at("port") == port) input(cid, "in");
             } else if (node.type == "group.input") input(node.parent, node.data.at("port"));
             else if (node.type == "mixer.sendto") input(source, "in");
             else for (const auto& p : d.inputs(node)) if (p.kind == "signal") input(source, p.id);
-        };
-        input(id, "in");
+        }
     }
     bool changed = true;
     while (changed) {
@@ -80,6 +126,8 @@ uint64_t probe_key(const Document& d, const Edge& e) {
                       "/" + std::to_string(d.nodes.at(e.from).incarnation) + "/" + std::to_string(d.nodes.at(e.to).incarnation));
 }
 class Builder {
+    Wiring& wiring;
+    uint32_t voices;
     const Document& d;
     PlanSpec& plan;
     const Assets& assets;
@@ -96,11 +144,12 @@ class Builder {
 
   public:
     Program program;
-    Builder(const Document& doc, PlanSpec& p, const Assets& a, bool opt, std::map<std::string, uint32_t>& ids,
+    Builder(Wiring& w, PlanSpec& p, const Assets& a, bool opt, std::map<std::string, uint32_t>& ids,
             std::string group = "root", std::map<std::string, std::pair<uint32_t, uint32_t>> ex = {})
-        : d(doc), plan(p), assets(a), optimize(opt), inside_instrument(group != "root"),
+        : wiring(w), voices(group == "root" ? 1u : w.d.nodes.at(group).data.value("voices", 16u)),
+          d(w.d), plan(p), assets(a), optimize(opt), inside_instrument(group != "root"),
           scope(std::move(group)), external(std::move(ex)), instrument_ids(ids) {
-        if (!inside_instrument) mixer_sources = mixer_upstream(d);
+        if (!inside_instrument) mixer_sources = mixer_upstream(wiring);
     }
     uint32_t mixer_op(const Node& n, Kernel kernel, std::initializer_list<uint32_t> inputs,
                       const std::string& key, uint32_t arg = 0) {
@@ -131,8 +180,9 @@ class Builder {
         return mixer_op(n, Kernel::mixer_gate, {mute, any, allowed}, "gate");
     }
     uint32_t emit(Op op) {
-        if (program.ops.size() >= max_operations)
-            throw Error("capacity", "Operator capacity exceeded");
+        if (voices > wiring.remaining_ops)
+            throw Error("capacity", "Expanded operator capacity exceeded (root plus all voices)");
+        wiring.remaining_ops -= voices;
         if (optimize && (op.kernel == Kernel::add || op.kernel == Kernel::multiply)) {
             const auto& a = program.ops.at(op.in[0]);
             const auto& b = program.ops.at(op.in[1]);
@@ -163,10 +213,11 @@ class Builder {
         if (cache.contains(token))
             return cache.at(token);
         std::vector<Signal> sources;
-        for (const auto& [id, e] : d.edges)
-            if (e.to == n.id && e.input == port) {
+        for (const auto* edge : wiring.incoming.at(n.id))
+            if (edge->input == port) {
+                const auto& e = *edge;
                 auto signal = output(e.from, e.output);
-                if (id.starts_with("@mixer send ")) {
+                if (e.id.starts_with("@mixer send ")) {
                     const auto& channel = d.nodes.at(e.from);
                     const auto amount = scalar(channel, "send:" + n.id);
                     for (size_t c = 0; c < signal.size(); ++c)
@@ -209,8 +260,46 @@ class Builder {
         const auto token = id + "/output/" + port;
         if (cache.contains(token))
             return cache.at(token);
-        if (!visiting.insert(token).second)
-            throw Error("cycle", "Zero-delay signal cycle at " + token);
+        // Resolve upstream outputs on a work list. Calling input() while emitting
+        // a node then only looks up the already compiled signal in the cache.
+        struct Work { std::string id, port; bool ready{}; };
+        std::vector<Work> pending{{id, port}};
+        while (!pending.empty()) {
+            auto job = std::move(pending.back());
+            pending.pop_back();
+            const auto key = job.id + "/output/" + job.port;
+            if (cache.contains(key)) continue;
+            if (job.ready) {
+                emit_output(job.id, job.port, key);
+                visiting.erase(key);
+                continue;
+            }
+            if (!visiting.insert(key).second)
+                throw Error("cycle", "Zero-delay signal cycle at " + key);
+            pending.push_back({job.id, job.port, true});
+            auto require_input = [&](const std::string& target, const std::string& input) {
+                const auto& edges = wiring.incoming.at(target);
+                for (auto it = edges.rbegin(); it != edges.rend(); ++it)
+                    if ((*it)->input == input) pending.push_back({(*it)->from, (*it)->output});
+            };
+            const auto& n = d.nodes.at(job.id);
+            if (n.type == "group") {
+                for (const auto& [cid, c] : d.nodes)
+                    if (c.parent == n.id && c.type == "group.output" && c.data.at("port") == job.port)
+                        require_input(cid, "in");
+            } else if (n.type == "group.input") {
+                if (n.parent != scope || !inside_instrument) require_input(n.parent, n.data.at("port"));
+            } else if (n.type != "feedback" && !(n.type == "sample" && !n.data.contains("asset"))) {
+                const auto ports = d.inputs(n);
+                for (auto it = ports.rbegin(); it != ports.rend(); ++it)
+                    if (it->kind == "signal" && !(n.type == "mixer.channel" && it->id.starts_with("send:")) &&
+                        !(n.type == "vst3" && it->id != "in" && n.data.value("plugin", std::string()).empty()))
+                        require_input(n.id, it->id);
+            }
+        }
+        return cache.at(token);
+    }
+    void emit_output(const std::string& id, const std::string& port, const std::string& token) {
         const auto& n = d.nodes.at(id);
         Signal result;
         if (n.type == "group") {
@@ -244,7 +333,7 @@ class Builder {
                     }
                 if (inst.inputs.size() > max_channels)
                     throw Error("capacity", "Instrument external signals exceed 32 channels");
-                Builder child(d, plan, assets, optimize, instrument_ids, id, ext);
+                Builder child(wiring, plan, assets, optimize, instrument_ids, id, ext);
                 std::map<std::string, Signal> ports;
                 for (const auto& [cid, c] : d.nodes)
                     if (c.parent == id && c.type == "group.output" &&
@@ -366,8 +455,8 @@ class Builder {
             auto audio = input(n, "in");
             auto detector = audio;
             if (n.type == "compressor")
-                for (const auto& [eid, edge] : d.edges)
-                    if (edge.to == n.id && edge.input == "sidechain") {
+                for (const auto* edge : wiring.incoming.at(n.id))
+                    if (edge->input == "sidechain") {
                         detector = input(n, "sidechain");
                         break;
                     }
@@ -601,9 +690,7 @@ class Builder {
         }
         if (result.empty() || result.size() > max_channels)
             throw Error("invalid_signal", "Invalid output width: " + token);
-        visiting.erase(token);
-        cache[token] = result;
-        return result;
+        cache[token] = std::move(result);
     }
     void probes(int32_t instrument = -1) {
         for (const auto& [id, edge] : d.edges) {
@@ -634,48 +721,47 @@ class Builder {
         }
     }
 };
-void trace_midi(const Document& d, const std::string& id, const std::string& port, Route route,
-                std::set<std::string> path, std::vector<Route>& out) {
-    const auto token = id + "/" + port;
-    if (!path.insert(token).second)
-        throw Error("cycle", "MIDI cycle at " + token);
-    const auto& n = d.nodes.at(id);
-    if (n.type == "midi.input" || n.type == "sequencer" || n.type == "midi.note" ||
-        n.type == "midi.chord" || n.type == "midi.arpeggiator") {
-        auto source = route;
-        source.source = stable_key(id + ":" + std::to_string(n.incarnation));
-        std::reverse(source.steps.begin(), source.steps.end());
-        out.push_back(std::move(source));
-        if (out.size() > 512)
-            throw Error("capacity", "Too many MIDI routes");
-        if (n.type == "sequencer")
-            for (const auto& [eid, e] : d.edges)
-                if (e.to == id && e.input == "in")
-                    trace_midi(d, e.from, e.output, route, path, out);
-        return;
+// The wiring has already passed cycle validation. Keep route order stable and
+// avoid copying an entire recursion path at each merge or group boundary.
+void trace_midi(const Wiring& wiring, const Edge& edge, Route initial, std::vector<Route>& out) {
+    const auto& d = wiring.d;
+    std::vector<std::pair<const Edge*, Route>> pending;
+    pending.emplace_back(&edge, std::move(initial));
+    while (!pending.empty()) {
+        auto [wire, route] = std::move(pending.back());
+        pending.pop_back();
+        const auto& id = wire->from;
+        const auto& n = d.nodes.at(id);
+        std::string target = id, input = "in";
+        if (n.type == "midi.input" || n.type == "sequencer" || n.type == "midi.note" ||
+            n.type == "midi.chord" || n.type == "midi.arpeggiator") {
+            auto source = route;
+            source.source = stable_key(id + ":" + std::to_string(n.incarnation));
+            std::reverse(source.steps.begin(), source.steps.end());
+            out.push_back(std::move(source));
+            if (out.size() > 512) throw Error("capacity", "Too many MIDI routes");
+            if (n.type != "sequencer") continue;
+        } else if (n.type == "group.input") {
+            target = n.parent;
+            input = n.data.at("port");
+        } else if (n.type == "group" || n.type == "instrument") {
+            for (const auto& [cid, c] : d.nodes)
+                if (c.parent == id && c.type == "group.output" && c.data.at("port") == wire->output) {
+                    target = cid;
+                    break;
+                }
+        } else if (n.type == "midi.transpose")
+            route.steps.push_back({n.data.value("semitones", 0), -1, 0, 127});
+        else if (n.type == "midi.filter")
+            route.steps.push_back(
+                {0, n.data.value("channel", -1), n.data.value("low", 0), n.data.value("high", 127)});
+        else if (n.type != "midi.merge")
+            throw Error("invalid_midi", "Unsupported MIDI route node: " + id);
+        if (route.steps.size() > 32) throw Error("capacity", "MIDI route depth exceeds 32");
+        const auto& edges = wiring.incoming.at(target);
+        for (auto it = edges.rbegin(); it != edges.rend(); ++it)
+            if ((*it)->input == input) pending.emplace_back(*it, route);
     }
-    std::string target = id, input = "in";
-    if (n.type == "group.input") {
-        target = n.parent;
-        input = n.data.at("port");
-    } else if (n.type == "group" || n.type == "instrument") {
-        for (const auto& [cid, c] : d.nodes)
-            if (c.parent == id && c.type == "group.output" && c.data.at("port") == port) {
-                target = cid;
-                break;
-            }
-    } else if (n.type == "midi.transpose")
-        route.steps.push_back({n.data.value("semitones", 0), -1, 0, 127});
-    else if (n.type == "midi.filter")
-        route.steps.push_back(
-            {0, n.data.value("channel", -1), n.data.value("low", 0), n.data.value("high", 127)});
-    else if (n.type != "midi.merge")
-        throw Error("invalid_midi", "Unsupported MIDI route node: " + id);
-    if (route.steps.size() > 32)
-        throw Error("capacity", "MIDI route depth exceeds 32");
-    for (const auto& [eid, e] : d.edges)
-        if (e.to == target && e.input == input)
-            trace_midi(d, e.from, e.output, route, path, out);
 }
 } // namespace
 PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& assets, bool allow_missing_samples) {
@@ -690,26 +776,8 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
     }
     if (!std::isfinite(sr) || sr < 8000 || sr > 192000)
         throw Error("invalid_rate", "Sample rate must be 8000..192000");
-    // Reject cycles even in currently inaudible portions of the document.
-    std::set<std::string> visiting, done;
-    std::vector<std::string> path;
-    std::function<void(const std::string&)> visit = [&](const std::string& id) {
-        if (done.contains(id))
-            return;
-        if (!visiting.insert(id).second) {
-            std::string message = "Routing cycle: ";
-            for (auto at = std::find(path.begin(), path.end(), id); at != path.end(); ++at) message += *at + " -> ";
-            throw Error("cycle", message + id);
-        }
-        path.push_back(id);
-        if (d.nodes.at(id).type != "feedback")
-            for (const auto& [eid, e] : d.edges)
-                if (e.to == id)
-                    visit(e.from);
-        visiting.erase(id);
-        path.pop_back();
-        done.insert(id);
-    };
+    Wiring wiring(d);
+    wiring.check_cycles();
     for (const auto& [id, n] : d.nodes) {
         if (n.type == "sample" && n.data.contains("asset")) {
             auto it = assets.find(n.data.at("asset").get<std::string>());
@@ -720,7 +788,6 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
                     throw Error("invalid_asset", "Sample region exceeds the source length");
             }
         }
-        visit(id);
     }
     PlanSpec p;
     p.sample_rate = sr;
@@ -746,7 +813,7 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
         p.waves.push_back(std::move(lane));
     }
     std::map<std::string, uint32_t> instruments;
-    Builder b(d, p, assets, optimize, instruments);
+    Builder b(wiring, p, assets, optimize, instruments);
     std::map<std::string, uint32_t> midi_processors;
     for (const auto& [id, n] : d.nodes) {
         if (n.type != "midi.note" && n.type != "midi.to_float" && n.type != "midi.chord" && n.type != "midi.arpeggiator") continue;
@@ -824,16 +891,16 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
         if (n.type == "vst3") {
             for (size_t i = 0; i < p.native_plugins.size(); ++i) if (p.native_plugins[i].node == id) {
                 Route route; route.native_plugin = int32_t(i);
-                for (const auto& [eid, e] : d.edges)
-                    if (e.to == id && e.input == "midi") trace_midi(d, e.from, e.output, route, {}, p.routes);
+                for (const auto* e : wiring.incoming.at(id))
+                    if (e->input == "midi") trace_midi(wiring, *e, route, p.routes);
             }
             continue;
         }
         if (midi_processors.contains(id)) {
             Route route;
             route.processor = int32_t(midi_processors.at(id));
-            for (const auto& [eid, e] : d.edges)
-                if (e.to == id && e.input == "in") trace_midi(d, e.from, e.output, route, {}, p.routes);
+            for (const auto* e : wiring.incoming.at(id))
+                if (e->input == "in") trace_midi(wiring, *e, route, p.routes);
             continue;
         } else if (n.type == "instrument" && instruments.contains(id))
             instrument = instruments.at(id);
@@ -841,10 +908,9 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
             endpoint = stable_key(id + ":" + std::to_string(n.incarnation));
         else if (n.type == "sequencer") {
             p.sequences.push_back(compile_sequence(n));
-            for (const auto& [eid, e] : d.edges)
-                if (e.to == id && e.input == "in")
-                    trace_midi(d, e.from, e.output, Route{0, -1, 0, {}, p.sequences.back().source}, {},
-                               p.routes);
+            for (const auto* e : wiring.incoming.at(id))
+                if (e->input == "in")
+                    trace_midi(wiring, *e, Route{0, -1, 0, {}, p.sequences.back().source}, p.routes);
             continue;
         } else if (n.type == "automation") {
             if (n.data.value("enabled", true))
@@ -852,9 +918,9 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
             continue;
         } else
             continue;
-        for (const auto& [eid, e] : d.edges)
-            if (e.to == id && e.input == (instrument >= 0 ? "midi" : "in"))
-                trace_midi(d, e.from, e.output, Route{0, instrument, endpoint, {}}, {}, p.routes);
+        for (const auto* e : wiring.incoming.at(id))
+            if (e->input == (instrument >= 0 ? "midi" : "in"))
+                trace_midi(wiring, *e, Route{0, instrument, endpoint, {}}, p.routes);
     }
     size_t probe_routes = 0;
     for (const auto& [id, edge] : d.edges) {
@@ -862,13 +928,14 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
         auto port = std::find_if(ports.begin(), ports.end(), [&](const Port& p) { return p.id == edge.output; });
         if (port != ports.end() && port->kind == "midi") {
             ProbeSpec probe{id, probe_key(d, edge), -1, {}, true, {}};
-            trace_midi(d, edge.from, edge.output, {}, {}, probe.routes);
+            trace_midi(wiring, edge, {}, probe.routes);
             probe_routes += probe.routes.size();
             // Monitoring cannot make an otherwise valid DSP graph exceed capacity.
             if (probe_routes > 8192) probe.routes.clear();
             p.probes.push_back(std::move(probe));
         }
     }
+    if (p.probes.size() > max_probes) throw Error("capacity", "Too many connection probes");
     return p;
 }
 Json describe_plan(const PlanSpec& p, bool share_work) {

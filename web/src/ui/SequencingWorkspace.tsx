@@ -7,7 +7,10 @@ import { fitTimeline, nextClipGap, timelineZoom } from '../editor/timeline';
 import type { EngineNode, Operation } from '../editor/types';
 import { ArrangementTimeline, type ClipAction } from './ArrangementTimeline';
 import { ArrangementLibrary } from './ArrangementLibrary';
-import { LiveGrid, type Slot, type SlotAction } from './LiveGrid';
+import { LiveGrid } from './LiveGrid';
+import { LiveSelectionTools } from './LiveSelectionTools';
+import { useLiveSelection } from './useLiveSelection';
+import type { Slot } from '../editor/liveSlots';
 import { DeletePatternDialog } from './DeletePatternDialog';
 import { SignalChainEditor } from './SignalChainEditor';
 import './sequencing.css';
@@ -54,15 +57,21 @@ export function SequencingWorkspace() {
   const [stageWidth, setStageWidth] = useState(0);
   const [timelineWidth, setTimelineWidth] = useState(0);
   const lanes = useMemo(() => document ? sequencingLanes(document) : [], [document]);
-  const [slot, setSlot] = useState<Slot | null>(null);
-  const [transfer, setTransfer] = useState<SlotAction | null>(null);
+  const live = useLiveSelection(lanes, view === 'live');
+  const { transfer, setTransfer, actions, selected: slots } = live;
   const [deleting, setDeleting] = useState<PatternDrag | null>(null);
   const [soundLane, setSoundLane] = useState<string | null>(null);
   const followSound = (id: string) => {
-    if (soundLane && document?.nodes.some(n => n.id === id && n.type === 'sequencer')) setSoundLane(id);
+    if (!document?.nodes.some(n => n.id === id && n.type === 'sequencer')) return;
+    if (view === 'arrange') useEditor.getState().selectMidiTarget(id);
+    if (soundLane) setSoundLane(id);
   };
-  const chooseSlot = (next: Slot | null) => { setSlot(next); setTransfer(null); if (next) followSound(next.nodeId); };
-  useEffect(() => { setTransfer(null); setDeleting(null); }, [view, document]);
+  const chooseSlot = (next: Slot | null) => {
+    live.setMulti(false);
+    live.choose(next ? [next] : []);
+    if (next) followSound(next.nodeId);
+  };
+  useEffect(() => { setDeleting(null); }, [view, document]);
   useEffect(() => {
     const element = stage.current;
     if (!element) return;
@@ -77,8 +86,24 @@ export function SequencingWorkspace() {
   const [arrangeSelection, setSelection] = useState<PatternDrag | null>(null);
   const [clipSelections, setClipSelections] = useState<ClipSelection[]>([]);
   const setClipSelection = (selection: ClipSelection | null) => setClipSelections(selection ? [selection] : []);
+  const committedTake = useEditor(s => s.committedTake);
+  const previousTake = useRef(committedTake);
+  useEffect(() => {
+    if (previousTake.current === committedTake) return;
+    previousTake.current = committedTake;
+    if (view !== 'arrange' || !committedTake) return;
+    for (const lane of lanes) {
+      const clip = bankFor(lane).clips.find(c => c.pattern === committedTake);
+      if (!clip) continue;
+      setSelection({ nodeId: lane.id, patternId: clip.pattern });
+      setClipSelections([{ nodeId: lane.id, clipId: clip.id }]);
+      setReveal({ nodeId: lane.id, beat: clip.beat });
+      break;
+    }
+  }, [committedTake, lanes, view]);
   if (!document) return <main className="sequencing-workspace"><p className="sequence-empty">Connect to an engine to sequence patterns.</p></main>;
-  const liveSlot = view === 'live' ? slot : null;
+  const liveSlot = slots.length === 1 ? slots[0] : null;
+  const multiple = view === 'live' && (slots.length > 1 || live.multi);
   const selectedNode = lanes.find(n => n.id === (view === 'live' ? liveSlot?.nodeId : arrangeSelection?.nodeId));
   const selectedBank = selectedNode && bankFor(selectedNode);
   const selectedId = liveSlot ? selectedBank?.slots[liveSlot.row] : arrangeSelection?.patternId;
@@ -220,10 +245,29 @@ export function SequencingWorkspace() {
     report(() => edit(dropSlotOperations(document, { nodeId: selectedNode.id, patternId: id }, selectedNode.id, liveSlot.row), 'Assign Live slot'));
   };
   return <main className={`sequencing-workspace ${view === 'live' ? 'live-workspace' : ''}`} onDragEnd={() => { dragRef.current = null; }} onKeyDown={e => {
-    if (e.key === 'Escape' && transfer) { e.preventDefault(); setTransfer(null); return; }
-    if ((e.target as Element).closest('input, textarea, select, [contenteditable="true"]') || recording) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); void (e.shiftKey ? useEditor.getState().redo() : useEditor.getState().undo()); }
-    if (view === 'live' && ['Delete', 'Backspace'].includes(e.key) && selectedNode && selectedPattern) { e.preventDefault(); requestDelete(); }
+    const target = e.target as Element, modifier = e.ctrlKey || e.metaKey;
+    if (target.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
+    if (!recording && modifier && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      void (e.shiftKey ? useEditor.getState().redo() : useEditor.getState().undo());
+      return;
+    }
+    if (view !== 'live' || target.closest('.sound-strip, .chain-menu')) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (transfer) {
+        live.grid.current?.querySelector<HTMLButtonElement>('.transfer-anchor .clip-name')?.focus({ preventScroll: true });
+        setTransfer(null);
+      } else live.clear();
+    } else if (modifier && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      live.selectAll();
+    } else if (['Delete', 'Backspace'].includes(e.key)) {
+      e.preventDefault();
+      if (locked || e.repeat) return;
+      if (multiple && actions.channels.length) void live.edit();
+      else if (!multiple && selectedPattern) requestDelete();
+    }
   }} aria-label={view === 'live' ? 'Live sequencer' : 'Arrangement sequencer'}
     onDragOverCapture={fileDrag} onDropCapture={fileDrag}
     onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWaveDrop(null); }}>
@@ -240,6 +284,13 @@ export function SequencingWorkspace() {
       <strong className="sequence-title">{view === 'live' ? 'Live' : 'Arrange'}</strong>
       <span className="sequence-position">{Math.floor(beat / 4) + 1}.{Math.floor(beat % 4) + 1} · 4/4</span>
       <label className="sequence-launch">Launch<select aria-label="Launch quantization" value={quantization} onChange={e => setQuantization(Number(e.target.value))}>{[[0, 'Now'], [1, '1 beat'], [4, '1 bar'], [8, '2 bars']].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
+      {view === 'live' && !!lanes.length && <button className="live-multi" aria-pressed={live.multi}
+        title="Toggle several slots by tapping names. Ctrl/Cmd-click toggles slots and Shift-click selects a range."
+        onClick={() => {
+          setTransfer(null);
+          if (!actions.channels.length) live.choose([]);
+          live.setMulti(!live.multi);
+        }}>Multi-select</button>}
       {view === 'arrange' && <><label>Snap<select aria-label="Arrangement snap" value={snap} onChange={e => setSnap(Number(e.target.value))}><option value={0}>Off</option><option value={.25}>¼ beat</option><option value={1}>1 beat</option><option value={4}>1 bar</option></select></label><label className="sequence-zoom">Zoom<input aria-label="Timeline zoom" aria-valuetext={`${Number(zoom.toPrecision(3))} pixels per beat`} type="range" min={Math.log2(minZoom)} max={Math.log2(maxZoom)} step="any" value={Math.log2(zoom)} onChange={e => setZoom(2 ** Number(e.target.value))} /></label><button aria-pressed={preferredZoom === null} onClick={() => setZoom(null)}>Fit track</button>
         <button className="locate-playhead" title="Show playhead in the timeline" onClick={() => setReveal({ beat })}>Locate</button></>}
       {!!lanes.length && <button className="sequence-more" aria-expanded={moreTools} onClick={() => setMoreTools(!moreTools)}>{moreTools ? 'Less' : 'More'}</button>}
@@ -255,12 +306,12 @@ export function SequencingWorkspace() {
     </div>
     {!lanes.length ? <div className="sequence-empty">
       <h2>{view === 'live' ? 'Start a scene' : 'Start an arrangement'}</h2>
-      <p>{view === 'live' ? 'Add an instrument, then double-click an empty slot to create a pattern or use ● to record one.' : 'Add an instrument, then use ＋ in the pattern library to create a pattern and place it on the timeline.'}</p>
+      <p>{view === 'live' ? 'Add an instrument, then double-click an empty slot to create a pattern or use ● to record one.' : 'Add an instrument, then use ● on its lane to record or ＋ in the pattern library to create a pattern.'}</p>
       <button className="primary" disabled={locked} onClick={() => void useEditor.getState().addStarterInstrument()}>＋ Start with an instrument</button>
       <button disabled={locked} onClick={() => chooseWave(view === 'live' ? { slot: 0 } : { beat: 0 })}>Drop a WAV here or choose a file</button>
     </div> : <div className="sequence-stage" ref={stage}>
       {view === 'live' ? <LiveGrid document={document} lanes={lanes} width={stageWidth} visibleRows={visibleRows} quantization={quantization}
-        selected={liveSlot} waveDrop={waveDrop} choose={chooseSlot} transfer={transfer} add={addPattern} renderLaneName={renderLaneName} /> : <div className="arrange-layout" data-open={libraryOpen}>
+        selection={live} waveDrop={waveDrop} choose={chooseSlot} add={addPattern} renderLaneName={renderLaneName} /> : <div className="arrange-layout" data-open={libraryOpen}>
         {libraryOpen && <div className="library-backdrop" onClick={closeLibrary} />}
         <ArrangementLibrary lanes={lanes} selected={arrangeSelection} disabled={locked} add={addPattern} startDrag={startDrag}
           open={libraryOpen} close={closeLibrary} select={pattern => {
@@ -272,8 +323,10 @@ export function SequencingWorkspace() {
         }} editSelection={editClipSelection} dragRef={dragRef} renderLaneName={renderLaneName} />
       </div>}
     </div>}
-    {!!lanes.length && <fieldset className="sequence-selection" disabled={locked}>
-      {liveSlot && selectedNode && selectedBank && !selectedPattern ? <>
+    {!!lanes.length && <fieldset className="sequence-selection" disabled={locked && !multiple}>
+      {multiple ? <LiveSelectionTools selection={live} locked={locked} quantization={quantization}
+        anchorName={transfer ? lanes.find(n => n.id === slots[0]?.nodeId)?.name : undefined} />
+      : liveSlot && selectedNode && selectedBank && !selectedPattern ? <>
         <strong>{selectedNode.name || selectedNode.id} · Scene {liveSlot.row + 1}</strong>
         <button className="primary" onClick={() => void addPattern(selectedNode, liveSlot.row)}>{selectedNode.type === 'sequencer.wave' ? 'Choose WAV' : 'New pattern'}</button>
         {!!selectedBank.patterns.length && <label>Use existing
@@ -323,8 +376,8 @@ export function SequencingWorkspace() {
         <button title="Place on the first bar boundary at or after the playhead" onClick={() => placePattern(false)}>Place at playhead</button>
         <button className="delete-pattern" title="Review affected slots and clips" onClick={requestDelete}>Delete pattern…</button>
         {selectedNode.type === 'automation' && (bankFor(selectedNode).idle ?? [0]).map((value, channel, values) => <NumberEdit key={channel} label={values.length > 1 ? `Idle ch ${channel + 1}` : 'Idle value'} value={value} min={-1e9} change={value => { const data = bankFor(selectedNode); put(selectedNode, { ...data, idle: values.map((old, i) => i === channel ? value : old) }, 'Set automation idle value'); }} />)}
-      </> : <span className="muted">{view === 'live' ? '▶ Launch a pattern · Select a name to edit or move it · ＋ Create or reuse a pattern · ● Record MIDI' : 'Select a pattern to place it, or select a clip to edit it.'}</span>}
-      {recording && <span className="recording-state">● Recording {status?.sequencing?.take?.mode === 'notes' ? 'MIDI input' : 'arrangement'}</span>}
+      </> : <span className="muted">{view === 'live' ? '▶ Launch · Click a name to select · Ctrl/Cmd-click to toggle · Shift-click for a range · ＋ Create · ● Record MIDI' : '● Record MIDI on a lane · Select a pattern to place it, or select a clip to edit it.'}</span>}
+      {recording && <span className="recording-state" role="status">{status?.sequencing?.take?.state === 'pending' ? '◷ Recording starts next bar' : status?.sequencing?.take?.mode === 'notes' ? '● Recording MIDI input' : '● Recording arrangement'}</span>}
     </fieldset>}
     {soundLane && lanes.some(n => n.id === soundLane && n.type === 'sequencer') &&
       <SignalChainEditor key={soundLane} lane={soundLane} locked={locked} onSelectLane={setSoundLane} />}
