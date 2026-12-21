@@ -105,6 +105,8 @@ const std::map<std::string, Descriptor>& registry() {
         add("midi.arpeggiator", {midi_port("in"), signal("rate", {.25f}), signal("gate", {.5f})}, {midi_port("out")});
         add("sequencer", {midi_port("in")}, {midi_port("out")});
         add("sequencer.wave", {}, {signal("out")});
+        add("sequencer.speech", {}, {midi_port("midi"), signal("formants"), signal("voicing"),
+                                      signal("breath"), signal("hiss"), signal("accent")});
         add("transport.beats", {}, {signal("out"), signal("phase")});
         add("frac", {signal("in")}, {signal("out")});
         add("automation", {}, {signal("out")});
@@ -240,6 +242,7 @@ Automation compile_automation(const Node& node) {
     return a;
 }
 #include "sequence_model.inc"
+#include "speech.inc"
 Document::Document() {
     nodes.emplace("root", Node{"root", "group", "", 0, Json::object(), Json::object(), "Root"});
     nodes.emplace("master", Node{"master", "master", "root", next_id++, Json::object(), Json::object(), "Master"});
@@ -656,6 +659,20 @@ void Document::validate(bool allow_unknown) const {
         }
         if (n.type == "sequencer")
             (void)compile_sequence(n);
+        if (n.type == "sequencer.speech") {
+            for (auto p = n.parent; !p.empty(); p = nodes.at(p).parent)
+                require(nodes.at(p).type != "instrument", "Speech lanes cannot be inside an instrument");
+            const auto speech = compile_speech(n);
+            for (const auto& [port, lane] : speech.controls) {
+                require(++automation_lanes <= 128, "Automation lane capacity exceeded");
+                size_t count = lane.points.size();
+                for (const auto& pattern : lane.patterns) count += pattern.points.size();
+                automation_points += count;
+                automation_values += count * lane.targets.size();
+            }
+            require(automation_points <= 16384 && automation_values <= 262144,
+                    "Speech exceeds automation point capacity");
+        }
         if (n.type == "sequencer.wave") {
             require(++wave_lanes <= 64, "Wave lane capacity exceeded");
             for (auto p = n.parent; !p.empty(); p = nodes.at(p).parent)

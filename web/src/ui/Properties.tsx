@@ -1,3 +1,4 @@
+import { isPattern } from '../editor/patterns';
 import { useEditor } from '../editor/store';
 import { categoryOf } from './nodeColors';
 import { descriptorFor, isGroupType } from '../editor/ports';
@@ -115,12 +116,12 @@ export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
       {node.type === 'noise.dust' && <p className="muted">Density is the average number of random impulses per second. Bipolar impulses excite rattles, resonators and impact textures.</p>}
       {node.type === 'envelope.percussive' && <p className="muted">A positive trigger edge starts a complete attack and decay. Timing and curves are captured at the trigger; short notes leave the hit ringing. Retriggers start from the current level.</p>}
       {node.type === 'resonator.string.stiff' && <p className="muted">Stiffness stretches upper partials while compensating fundamental tuning. Pickup changes harmonic cancellations from near the bridge (0.02) toward the middle (0.5). Feed external excitation for struck or sustained textures.</p>}
-      {['automation', 'sequencer'].includes(node.type) && <div className="prop-section">
+      {isPattern(node.type) && <div className="prop-section">
         <button className="open-group-property" onClick={() => useEditor.getState().openPattern(node.id)}>
-          {emptyBank ? 'Open Live' : node.type === 'automation' ? 'Open automation editor' : 'Open piano roll editor'} ↗
+          {emptyBank ? 'Open Live' : node.type === 'automation' ? 'Open automation editor' : node.type === 'sequencer.speech' ? 'Open speech editor' : 'Open piano roll editor'} ↗
         </button>
         <p className="muted">{emptyBank ? 'Double-click an empty Live slot to create your first pattern.'
-          : `Double-click the node to edit its ${node.type === 'automation' ? 'curve' : 'notes'}. Changes sync live while you edit.`}</p>
+          : `Double-click the node to edit its ${node.type === 'automation' ? 'curve' : node.type === 'sequencer.speech' ? 'piano roll and shared lyrics' : 'notes'}. Changes sync live while you edit.`}</p>
       </div>}
       {['midi.input', 'midi.output'].includes(node.type) && <MidiProperties key={`midi-${node.id}`} node={node} />}
       {node.type === 'osc.output' && <OscOutputProperties key={`osc-${node.id}`} node={node} />}

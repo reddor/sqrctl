@@ -40,6 +40,11 @@ struct Edge {
     std::string id, from, output, to, input;
 };
 Sequence compile_sequence(const Node&);
+struct Speech {
+    Sequence sequence;
+    std::map<std::string, Automation> controls;
+};
+Speech compile_speech(const Node&);
 WaveLane compile_wave_bank(const Node&);
 struct Document {
     std::map<std::string, Node> nodes;

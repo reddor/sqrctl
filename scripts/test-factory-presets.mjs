@@ -168,7 +168,7 @@ for (const p of selected) {
   }
 }
 const electroExamples = ['miami-pressure', 'bboy-voltage'];
-for (const name of [...(electroOnly ? [] : ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes', 'feedback-delay']), ...electroExamples]) {
+for (const name of [...(electroOnly ? [] : ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes', 'feedback-delay', 'speech', 'daisy-bell', 'daisy-bell-jazz']), ...electroExamples]) {
   const patch = JSON.parse(fs.readFileSync(path.join(root, `examples/${name}.json`)));
   summary.push(render(`example-${name}`, patch, patch.data?.durationSeconds ?? (name === 'percussion-strings-showcase' ? 30 : name.endsWith('showcase') ? 20 : 12)));
 }

@@ -199,6 +199,7 @@ Every document has three permanent root-level nodes that **cannot** be created, 
 | `midi.chord` | `in` (midi) | `out` (midi) | `data.intervals`: array of ints (default [0,4,7]). |
 | `midi.arpeggiator` | `in` (midi), `rate` (signal, default [0.25]), `gate` (signal, default [0.5]) | `out` (midi) | `data.octaves` (1–4), `data.direction`: `"up"`, `"down"`, `"updown"`. |
 | `sequencer` | `in` (midi) | `out` (midi) | See §3 below. |
+| `sequencer.speech` | — | `midi`, `formants` (F1–F3 in Hz), `voicing`, `breath`, `hiss`, `accent` | [Speech bank](sequencing.md#speech-bank-format) outside instruments. Each pattern has polyphonic `notes` and one shared lane of ordered, non-overlapping `syllables` with `beat`, `duration`, `text` and optional `phonemes`, `stress`, `articulation`. Set `mode` to `speak` or `sing` with optional `vibrato` (0–1). Connect matching ports to Formant voice. |
 | `automation` | — | `out` (signal) | See §4 below. |
 
 ### 2.9 Mixer

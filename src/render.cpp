@@ -469,6 +469,10 @@ PreparedPlan::PreparedPlan(PlanSpec input, bool share_work, bool descriptors_onl
             end = clip.beat + clip.length;
         }
         AutomationRuntime runtime;
+        // A shared source key binds derived curves to a single sequence player.
+        // Derive this locally so serialized plans use the existing format.
+        for (size_t i = 0; i < spec.sequences.size(); ++i)
+            if (spec.sequences[i].source == lane.key) runtime.sequence = uint32_t(i);
         for (auto key : lane.targets) {
             if (!key || !bound.insert(key).second)
                 throw std::runtime_error("Duplicate automation target");
@@ -778,6 +782,7 @@ void Renderer::activate() noexcept {
             fresh.player = migrate_player(source.source, state.player, found->patterns);
         }
         for (size_t old = 0; old < active_->spec.automation.size(); ++old) {
+            if (active_->automation[old].sequence != UINT32_MAX) continue;
             const auto& source = active_->spec.automation[old];
             const auto found = std::find_if(next->spec.automation.begin(), next->spec.automation.end(),
                                             [&](const auto& a) { return a.key == source.key; });
@@ -1088,7 +1093,7 @@ void Renderer::dispatch(const Event& e) noexcept {
                 if (active_->spec.sequences[i].source == e.source)
                     stage(active_->sequences[i].player);
             for (size_t i = 0; i < active_->spec.automation.size(); ++i)
-                if (active_->spec.automation[i].key == e.source)
+                if (active_->automation[i].sequence == UINT32_MAX && active_->spec.automation[i].key == e.source)
                     stage(active_->automation[i].player);
             for (size_t i = 0; i < active_->waves.size(); ++i)
                 if (active_->spec.waves[i].key == e.source) stage(active_->waves[i]);
@@ -1161,6 +1166,9 @@ void Renderer::render_parameters(uint32_t frames) noexcept {
     for (size_t lane_index = 0; lane_index < active_->automation.size(); ++lane_index) {
         const auto& lane = active_->spec.automation[lane_index];
         auto& runtime = active_->automation[lane_index];
+        if (runtime.sequence != UINT32_MAX && !playing_) continue;
+        const auto& player = runtime.sequence == UINT32_MAX ? runtime.player
+                                                           : active_->sequences[runtime.sequence].player;
         if (!lane.patterns.empty()) {
             auto next_clip = std::upper_bound(lane.clips.begin(), lane.clips.end(), beat_,
                                               [](double beat, const auto& clip) { return beat < clip.beat; });
@@ -1173,11 +1181,11 @@ void Renderer::render_parameters(uint32_t frames) noexcept {
                 double local = beat_ + j * step;
                 uint64_t key = 0;
                 bool loop = false;
-                if (runtime.player.mode == 1) {
-                    key = runtime.player.pattern;
-                    local -= runtime.player.start;
-                    loop = runtime.player.loop;
-                } else if (runtime.player.mode == 0) {
+                if (player.mode == 1) {
+                    key = player.pattern;
+                    local -= player.start;
+                    loop = player.loop;
+                } else if (player.mode == 0) {
                     while (next_clip != lane.clips.end() && next_clip->beat <= local)
                         clip = &*next_clip++;
                     if (clip && local < clip->beat + clip->length) {
@@ -1210,6 +1218,11 @@ void Renderer::render_parameters(uint32_t frames) noexcept {
                     previous_local = local;
                     const auto& a = pattern->points[point_index];
                     const auto& b = pattern->points[std::min(point_index + 1, pattern->points.size() - 1)];
+                    // A last-bit change in an interpolated pitch can accumulate
+                    // phase over a held vowel. Resolve speech at the point
+                    // lookup tolerance regardless of host block boundaries.
+                    if (runtime.sequence != UINT32_MAX)
+                        local = std::round(local * 1e10) * 1e-10;
                     const double t = pattern->linear && b.beat > a.beat
                                          ? std::clamp((local - a.beat) / (b.beat - a.beat), 0.0, 1.0)
                                          : 0;

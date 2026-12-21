@@ -23,6 +23,24 @@ With a single pattern selected, choose **Delete pattern…** or press Delete/Bac
 
 Channels stay 120 pixels wide when the viewport changes. A faint grid extends across the unused horizontal space, with **Add channel** next to the last lane to create another instrument and sequencer. Scroll horizontally to reach additional channels.
 
+### Speech patterns
+
+Choose **Add speech** in Live or Arrange. On narrow screens, open **More** first if there are already lanes. The new group contains a speech sequencer, the eight-voice **Formant voice** instrument, a limiter for the combined voices and a mixer channel. Press **Preview pattern** to hear the starter phrase. [The speech example](../examples/speech.json) arranges two spoken phrases at 192 BPM.
+
+Use **Open file…** and press **Play** to hear either arrangement of Harry Dacre’s *Daisy Bell*. Both use the same 51 syllables in 3/4 at 120 BPM.
+
+- [Daisy Bell](../examples/daisy-bell.json) is a 32-bar vocal study. The syllable at beat 38 spans two pitches. At beat 72 a harmony voice starts holding notes across several syllables. Three voices share the last word.
+- [Daisy Bell · Last Dance](../examples/daisy-bell-jazz.json) is a jazz waltz in E-flat. The electric piano plays a four-bar intro. The soloist enters at beat 12 over walking bass, brushes, kick and swung hi-hat. In Live, launch the second scene to start with the singer. In Arrange, open the first lane to edit lyrics and melody together. The other five lanes each have separate intro, chorus and ending patterns.
+
+On **Warm singer**, turn **Air** up for breathier vowels or move **Pitch scoop** toward zero for a straighter attack. The singer uses the same six connections as **Formant voice**. On **Amber suitcase**, lower **Preamp drive** for cleaner chords or raise **Bark** for more bite on accented notes.
+
+1. Draw or paste notes in the piano roll. Stack notes to make chords. Every sounding note follows the same lyric lane. For independent lyrics, use separate speech lanes and instruments.
+2. Type a phrase such as `Daisy, Daisy` and press Enter. The editor splits familiar English words and ignores punctuation. Use hyphens for your own syllable boundaries. In an empty pattern the first phrase creates starting notes. After that, rewording only changes the lyrics. Equal syllable counts preserve timing. A new count lines up with note starts if the counts match, otherwise the syllables are evenly spaced.
+3. Use **Align to notes** for one syllable per distinct note start. A chord counts once. **Space evenly** distributes lyrics over the entire pattern. Drag the right edge of a lyric to retime it and its adjoining syllable. **Split** divides the lyric, and **Remove** leaves a vocal rest. Both preserve the notes.
+4. Choose **Speak** for pitch inflection or **Sing** for sustained pitches. Vibrato fades in on held syllables. **Stress** controls emphasis, and **Articulation** adjusts consonant time and intensity. **Follow** keeps the playing lyrics in view.
+5. Select a syllable to edit its timing and pronunciation. Enter space-separated sounds in **Phonemes** or use the **Phoneme palette**. Try `D EY` and `Z IY`. **Auto** clears the override and uses English spelling rules. Changing the syllable text also clears its override.
+6. Use **Done** to return. Launch the pattern in Live, or drag it from the Arrange library onto its lane. Clip transposition moves every pitch while keeping the vowel sounds. Double-click an empty Live slot for another phrase.
+
 ### Selecting multiple Live slots
 
 Ctrl/Cmd-click pattern names to toggle individual slots. Drag from an empty slot, Shift-click or use Shift+arrow keys to select a rectangle of populated slots across channels and scenes. Ctrl/Cmd+Shift-click adds a range. Ctrl/Cmd+A selects all populated slots. On touchscreens, turn on **Multi-select** and tap the names. The ▶ buttons still launch individual slots. Press Escape or choose **Deselect** to clear the selection.
@@ -117,6 +135,42 @@ Sequencer and automation descriptors report version 2. Banks are stored in node 
 - Editing linked content changes all its uses. **Make unique** clones the pattern for one clip. **Delete pattern** removes its slots and placements in the same undoable edit.
 - Node ordering follows node names, then IDs. Lane names come from the patch.
 - There is no automatic playback of a bank's first pattern: playback follows arranged clips or an explicit Live launch.
+
+### Speech bank format
+
+A `sequencer.speech` belongs outside an instrument and uses the same `patterns`, `slots` and `clips` as a MIDI bank. For example, the following node data plays one word at the start of the arrangement.
+
+```json
+{
+  "patterns": [{
+    "id": "call", "name": "Go", "length": 1, "loop": true,
+    "mode": "sing", "vibrato": 0.35,
+    "notes": [
+      { "beat": 0, "duration": 1, "note": 48, "velocity": 106 },
+      { "beat": 0, "duration": 1, "note": 55, "velocity": 72 }
+    ],
+    "syllables": [
+      { "beat": 0, "duration": 0.9, "text": "Go", "phonemes": "G OW",
+        "stress": 0.65, "articulation": 0.5 }
+    ]
+  }],
+  "slots": ["call"],
+  "clips": [{ "id": "intro", "pattern": "call", "beat": 0, "length": 1 }]
+}
+```
+
+`notes` holds up to 1,024 piano roll note objects, including overlapping notes. Velocity and channel default to 100 and 0. An empty array plays no notes. For older patterns that omit the array, the engine derives a note from each syllable's timing, optional pitch (default 48) and velocity (default 106). The editor separates those notes on the first edit.
+
+`syllables` supplies the shared lyrics in beat order. Each entry requires text, beat and positive duration. Keep syllables within the pattern and avoid overlap. Stress and articulation range from 0 to 1 and default to 0.65 and 0.5. Optional `join: true` displays a hyphen before a syllable within a word. Text and optional phonemes each allow 128 UTF-8 bytes. Spellings outside the English alphabet need explicit sounds. Each syllable can use 1–24 sounds.
+
+- Vowels include `AA AE AH AO EH ER IH IY UH UW OW AY AW EY OY`.
+- Consonants include `R L W Y M N NG H F V S Z SH ZH TH DH P B T D K G CH JH`.
+
+Wire the six outputs to the matching instrument inputs. `midi` carries the polyphonic piano roll. `formants` carries three frequencies in Hz (F1, F2, F3). `voicing`, `breath` and `hiss` are shared gain envelopes. The factory instrument shapes saw and noise sources with three parallel band-pass filters and adds a quiet voiced fundamental.
+
+The default `mode` is `"speak"`, with a stress envelope on `accent`. In `"sing"` mode this signal is centered on unison for the factory voice, which applies the pitch ratio `0.968 + 0.14 × accent`. Optional `vibrato` (0–1, default 0) adds up to about 36 cents at 2.5 cycles per beat after a 0.4-beat delay. At 120 BPM this is 5 Hz. Longer held notes extend the vowel and delay the final glide.
+
+The compiler builds a note bank from the piano roll and five sparse automation banks from the lyrics. These share one launch and one recording state. A pattern allows up to 1,024 syllables, subject to the 4,096-point limit per generated control bank and the global automation budget. Vibrato uses about 15 points per beat of sustained singing. Reuse a pattern across clips to save space. The tiny exporter uses ordinary arranged MIDI and curve data. It includes no text parser, pronunciation table or speech samples in the player.
 
 ### Automation in Live
 

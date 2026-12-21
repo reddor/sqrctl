@@ -156,6 +156,7 @@ void test(const char* name, const std::function<void()>& run) {
 #include "dsp_cases.hpp"
 #include "automation_cases.hpp"
 #include "sequencing_cases.hpp"
+#include "speech_cases.hpp"
 #include "monitor_cases.hpp"
 #include "sharing_cases.hpp"
 #include "metadata_cases.hpp"
@@ -178,6 +179,7 @@ int main() {
         midi_processor_tests();
         osc_output_tests();
         sequencing_tests();
+        speech_tests();
         mixer_tests();
         follower_tests();
         virtual_keyboard_tests();

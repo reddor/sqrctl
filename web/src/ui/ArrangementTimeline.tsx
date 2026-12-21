@@ -20,7 +20,7 @@ const ClipPreview = memo(function ClipPreview({ pattern, clip }: { pattern: Musi
   const offset = clip.offset ?? 0, length = pattern.length;
   const origin = clip.loop === false ? -offset : -(offset % length);
   const cycles = clip.loop === false ? 1 : Math.min(32, Math.ceil((clip.length - origin) / length));
-  const notes = (pattern.notes ?? []).filter(n => n.beat < length), points = pattern.points ?? [];
+  const notes = (pattern.notes ?? pattern.syllables?.map(s => ({ ...s, note: s.note ?? 48 })) ?? []).filter(n => n.beat < length), points = pattern.points ?? [];
   const pitches = notes.map(n => n.note), low = Math.min(48, ...pitches), high = Math.max(low + 12, ...pitches);
   const [min, max] = points.reduce(([low, high], p) => p.values.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [low, high]), [0, 1]);
   return <svg className="arrangement-preview" viewBox={`0 0 ${clip.length} 100`} preserveAspectRatio="none" aria-hidden="true">

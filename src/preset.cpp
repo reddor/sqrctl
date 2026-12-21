@@ -20,7 +20,7 @@ bool hardware(const std::string& t) {
 }
 bool outside_instrument(const std::string& t) {
     return t == "instrument" || t == "mixer.channel" || t == "mixer.sendto" ||
-           t == "midi.note" || t == "midi.arpeggiator";
+           t == "midi.note" || t == "midi.arpeggiator" || t == "sequencer.speech";
 }
 struct Definition {
     Document graph;

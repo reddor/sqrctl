@@ -290,6 +290,7 @@ void Renderer::clip_players(uint32_t& count) noexcept {
     }
     for (size_t i = 0; i < active_->automation.size(); ++i) {
         auto& state = active_->automation[i];
+        if (state.sequence != UINT32_MAX) continue; // Driven by the matching sequence above.
         const auto& spec = active_->spec.automation[i];
         update(spec.key, state.player, spec.patterns, [] {}, 0);
     }

@@ -127,7 +127,7 @@ export function instrumentDeletion(doc: EngineDocument, types: Types, { instrume
   let id = instrument.id;
   while (id !== lane) {
     const node = doc.nodes.find(n => n.id === id);
-    if (!node || visited.has(id) || node.type === 'sequencer') return [];
+    if (!node || visited.has(id) || node.type === 'sequencer' || node.type === 'sequencer.speech') return [];
     visited.add(id);
     const inputs = descriptorFor(doc, node, types)?.inputs;
     const incoming = doc.connections.filter(e => e.to === id);

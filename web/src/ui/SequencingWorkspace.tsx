@@ -56,6 +56,7 @@ export function SequencingWorkspace() {
   const [visibleRows, setVisibleRows] = useState(8);
   const [stageWidth, setStageWidth] = useState(0);
   const [timelineWidth, setTimelineWidth] = useState(0);
+  const supportsSpeech = useEditor(s => s.types.has('sequencer.speech'));
   const lanes = useMemo(() => document ? sequencingLanes(document) : [], [document]);
   const live = useLiveSelection(lanes, view === 'live');
   const { transfer, setTransfer, actions, selected: slots } = live;
@@ -224,7 +225,7 @@ export function SequencingWorkspace() {
       editor.setWorkspace('patch');
     };
     const name = node.name || node.type;
-    if (node.type === 'sequencer.wave' || (node.type === 'automation' && view === 'arrange')) {
+    if (node.type === 'sequencer.wave' || node.type === 'sequencer.speech' || (node.type === 'automation' && view === 'arrange')) {
       return <button onClick={reveal} title="Reveal in Patch">{name}</button>;
     }
     const active = midiTarget === node.id;
@@ -296,6 +297,7 @@ export function SequencingWorkspace() {
       {!!lanes.length && <button className="sequence-more" aria-expanded={moreTools} onClick={() => setMoreTools(!moreTools)}>{moreTools ? 'Less' : 'More'}</button>}
       <div className="sequence-add">
       <button disabled={locked} onClick={() => void useEditor.getState().addStarterInstrument()}>Add instrument</button>
+      {supportsSpeech && <button disabled={locked} onClick={() => void useEditor.getState().addStarterInstrument('speech')}>Add speech</button>}
       <button disabled={locked} onClick={() => void useEditor.getState().createNode('automation', [100, 100], 'root')}>Add automation</button>
       <button disabled={locked} title="Add a stereo Wave lane and mixer channel, or drop a WAV directly" onClick={() => void importWave(null, {})}>Add Wave</button>
       </div>
@@ -352,7 +354,7 @@ export function SequencingWorkspace() {
         <NumberEdit label="Start beat" value={selectedClip.beat} change={beat => changeClip({ beat })} />
         <NumberEdit label="Clip length" value={selectedClip.length} min={.015625} change={length => changeClip({ length })} />
         <NumberEdit label="Offset" value={selectedClip.offset ?? 0} change={offset => changeClip({ offset })} />
-        {clipNode.type === 'sequencer' && <NumberEdit label="Transpose" value={selectedClip.transpose ?? 0} min={-127} step={1} change={transpose => changeClip({ transpose })} />}
+        {(clipNode.type === 'sequencer' || clipNode.type === 'sequencer.speech') && <NumberEdit label="Transpose" value={selectedClip.transpose ?? 0} min={-127} step={1} change={transpose => changeClip({ transpose })} />}
         <label className="sequence-check"><input type="checkbox" checked={selectedClip.loop !== false} onChange={e => changeClip({ loop: e.target.checked })} />Loop</label>
         {clipNode.type === 'sequencer.wave' && <button title="Split at the playhead using the snap grid" onClick={() =>
           report(() => put(clipNode, splitWave(bankFor(clipNode), selectedClip, clipDropBeat(beat, 0, snap)), 'Split Wave clip'))}>Split</button>}

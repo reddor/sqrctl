@@ -6,6 +6,7 @@ import {
   useNodesState, useEdgesState, useReactFlow, useNodesInitialized, useStore, applyNodeChanges, SelectionMode,
   type Node, type Edge, type Connection, type NodeChange, type Viewport, type SnapGrid,
 } from '@xyflow/react';
+import { isSequencingNode } from '../editor/sequencing';
 import { useEditor } from '../editor/store';
 import { toGraph, isGroupType } from '../editor/graph';
 import { groupDescriptor, replacementKind } from '../editor/ports';
@@ -256,7 +257,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     else if (e.key === 'Enter' && !menu && state.selectedIds.length === 1) {
       const node = document?.nodes.find((n) => n.id === state.selectedIds[0]);
       if (node && isGroupType(node.type)) navigate(node.id);
-      else if (node && ['sequencer', 'automation', 'sequencer.wave'].includes(node.type)) state.openPattern(node.id);
+      else if (node && isSequencingNode(node)) state.openPattern(node.id);
       else return;
     }
     else if (e.key === 'Delete' || e.key === 'Backspace') remove();

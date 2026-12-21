@@ -1,0 +1,15 @@
+{
+  "id": "name", "name": "Stroboholics", "length": 4, "loop": true, "mode": "speak",
+  "syllables": [
+    { "beat": 0, "duration": 1.325, "text": "Stro", "phonemes": "S T R OW", "stress": 0.9, "articulation": 0.38 },
+    { "beat": 1.325, "duration": 0.6325, "text": "bo", "join": true, "phonemes": "B OW", "stress": 0.45, "articulation": 0.45 },
+    { "beat": 1.9575, "duration": 0.7025, "text": "ho", "join": true, "phonemes": "H AA", "stress": 1, "articulation": 0.68 },
+    { "beat": 2.66, "duration": 1.34, "text": "lics", "join": true, "phonemes": "L IH K S", "stress": 0.72, "articulation": 0.63 }
+  ],
+  "notes": [
+    { "beat": 0, "duration": 1.325, "note": 45, "velocity": 114, "channel": 0 },
+    { "beat": 1.325, "duration": 0.6325, "note": 43, "velocity": 102, "channel": 0 },
+    { "beat": 1.9575, "duration": 0.7025, "note": 46, "velocity": 123, "channel": 0 },
+    { "beat": 2.66, "duration": 1.34, "note": 43, "velocity": 116, "channel": 0 }
+  ]
+}

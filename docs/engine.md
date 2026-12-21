@@ -255,7 +255,7 @@ node settings and routing.
 | Voice control | `note` (pitch/gate/velocity), `envelope` (exponential AR), `adsr` (linear stages) |
 | Channels and I/O | `channel.map`, `channel.merge`, `channel.sum`, `audio.input`, `audio.output` |
 | External control | `osc.output` ([native UDP](osc.md), continuous or triggered, 1–32 arguments) |
-| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, `sequencer.wave`, `automation`, `transport.beats` |
+| MIDI and sequencing | `midi.input`, `midi.output`, `midi.merge`, `midi.transpose`, `midi.filter`, `sequencer`, [`sequencer.speech`](sequencing.md#speech-bank-format), `sequencer.wave`, `automation`, `transport.beats` |
 
 ### Frequency crossover
 

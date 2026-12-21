@@ -1,6 +1,6 @@
 import { freshId, pasteOperations, selectionClosure } from './actions';
 import { EDITOR_METADATA_KEY, type EngineDocument, type Operation, type NodeTypeDescriptor } from './types';
-import { starterSynthPreset } from '../presets/builtins';
+import { formantVoicePreset, starterSynthPreset } from '../presets/builtins';
 import { layoutDocument } from './layout';
 import { MIXER_SUM } from './mixer';
 import { editorMetadata } from './parameters';
@@ -101,11 +101,13 @@ export function samplerInstrument(doc: EngineDocument, types: Map<string, NodeTy
   return { keys, ops };
 }
 
-export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>()) {
-  const group = freshId(), keys = freshId(), sequence = freshId(), channel = freshId();
+export function starterInstrument(doc: EngineDocument, types = new Map<string, NodeTypeDescriptor>(), kind: 'midi' | 'speech' = 'midi') {
+  const speech = kind === 'speech';
+  const group = freshId(), keys = speech ? null : freshId(), sequence = freshId(), channel = freshId();
   const names = new Set(doc.nodes.map(node => node.name.trim()));
   let number = 1;
-  while (names.has(`Instrument ${number}`)) number++;
+  const label = speech ? 'Speech' : 'Instrument';
+  while (names.has(`${label} ${number}`)) number++;
   const ops: Operation[] = [];
   const layout = layoutDocument(doc, types);
   const existing = doc.nodes.filter(n => n.parent === 'root');
@@ -115,21 +117,31 @@ export function starterInstrument(doc: EngineDocument, types = new Map<string, N
     if (rect && node.id !== 'master' && !editorMetadata(node).position) ops.push(positionOp(node, [rect.x, rect.y]));
   }
   const y = Math.max(20, ...existing.map(node => { const rect = layout.get(node.id); return rect ? rect.y + rect.height : 0; })) + 80;
-  const synth = pastePreset(doc, starterSynthPreset, [800, 0], group);
+  const synth = pastePreset(doc, speech ? formantVoicePreset : starterSynthPreset, [800, 0], group);
   const instrument = synth.rootId;
   // Keep successive starter strips in creation order, independent of random IDs.
   const mixerOrder = 1 + Math.max(-1, ...doc.nodes.filter(n => n.type === 'mixer.channel')
     .map(n => editorMetadata(n).mixerOrder).filter((order): order is number => Number.isSafeInteger(order)));
   ops.push(
-    { op: 'node.create', id: group, type: 'group', parent: 'root', name: `Instrument ${number}`, metadata: { [EDITOR_METADATA_KEY]: { position: [80, y] } } },
-    nodeCreation(doc, keys, 'midi.input', [0, 0], group),
-    nodeCreation(doc, sequence, 'sequencer', [400, 0], group),
+    { op: 'node.create', id: group, type: 'group', parent: 'root', name: `${label} ${number}`, metadata: { [EDITOR_METADATA_KEY]: { position: [80, y] } } },
+    ...(keys ? [nodeCreation(doc, keys, 'midi.input', [0, 0], group)] : []),
+    nodeCreation(doc, sequence, speech ? 'sequencer.speech' : 'sequencer', [400, 0], group),
     ...synth.operations,
     { op: 'node.create', id: channel, type: 'mixer.channel', parent: group, data: { target: MIXER_SUM },
-      metadata: { [EDITOR_METADATA_KEY]: { position: [1200, 0], mixerOrder } } },
-    { op: 'connect', from: keys, output: 'out', to: sequence, input: 'in' },
-    { op: 'connect', from: sequence, output: 'out', to: instrument, input: 'midi' },
-    { op: 'connect', from: instrument, output: 'audio', to: channel, input: 'in' },
+      metadata: { [EDITOR_METADATA_KEY]: { position: [speech ? 1600 : 1200, 0], mixerOrder } } },
   );
+  if (keys) {
+    ops.push({ op: 'connect', from: keys, output: 'out', to: sequence, input: 'in' },
+      { op: 'connect', from: sequence, output: 'out', to: instrument, input: 'midi' },
+      { op: 'connect', from: instrument, output: 'audio', to: channel, input: 'in' });
+  } else {
+    for (const port of ['midi', 'formants', 'voicing', 'breath', 'hiss', 'accent'])
+      ops.push({ op: 'connect', from: sequence, output: port, to: instrument, input: port });
+    const limiter = freshId();
+    ops.push(nodeCreation(doc, limiter, 'limiter', [1200, 0], group),
+      { op: 'parameter.set', nodeId: instrument, portId: 'level', values: [.72] },
+      { op: 'connect', from: instrument, output: 'audio', to: limiter, input: 'in' },
+      { op: 'connect', from: limiter, output: 'out', to: channel, input: 'in' });
+  }
   return { operations: ops, ids: { group, keys, sequence, instrument, channel } };
 }

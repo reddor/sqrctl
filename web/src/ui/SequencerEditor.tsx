@@ -13,20 +13,39 @@ let clipboard: PatternNote[] = [];
 type Point = { x: number; y: number; beat: number; pitch: number };
 type Gesture = { kind: 'notes' | 'box' | 'velocity' | 'length' | 'cursor'; cursor: number; length: number; original: PatternNote[]; selection: number[]; anchor: number; origin: Point; at: Point; moved: boolean; resize: boolean; copy: boolean; additive: boolean };
 
-export function SequencerEditor({ data, change, snap, disabled = false, toolbarStart, toolbarEnd }: { data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; disabled?: boolean; toolbarStart?: ReactNode; toolbarEnd?: ReactNode }) {
-  const { ref, width: W, height: H } = useSvgSize(460), right = W - 20, bottom = H - 148;
+export interface PianoView {
+  start: number;
+  span: number;
+  left: number;
+  right: number;
+  pan: (beat: number) => void;
+}
+
+export function SequencerEditor({ data, change, snap, disabled = false, toolbarStart, toolbarEnd, lyrics }: {
+  data: Record<string, unknown>; change: (data: Record<string, unknown>) => void; snap: number; disabled?: boolean;
+  toolbarStart?: ReactNode; toolbarEnd?: ReactNode; lyrics?: (view: PianoView) => ReactNode;
+}) {
+  const { ref, width: W, height: H } = useSvgSize(460), right = W - 20, bottom = H - (lyrics ? 96 : 148);
   const clipId = useId();
   const velocityTop = bottom + 36, velocityBottom = H - 16, velocityHeight = velocityBottom - velocityTop;
   const visiblePitches = H < 400 ? 13 : 25;
   const notes = data.notes as PatternNote[], length = Math.max(.015625, Number(data.length));
   const [selection, setSelection] = useState<number[]>(notes.length ? [0] : []);
   const selected = selection.filter(i => !!notes[i]), single = selected.length === 1 ? notes[selected[0]] : undefined;
-  const [span, setSpan] = useState(Math.min(8, length));
+  const [span, setSpan] = useState(Math.min(lyrics ? 12 : 8, length));
   const [start, setStart] = useState(() => {
     const first = Math.min(...notes.map(n => n.beat));
     return notes.length && first >= span ? Math.max(0, first - span / 4) : 0;
   });
+  useEffect(() => {
+    if (lyrics) setStart(at => at >= length ? 0 : at);
+  }, [length]);
   const [low, setLow] = useState(() => {
+    if (lyrics) {
+      const pitches = notes.map(n => n.note);
+      const center = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 2 : 48;
+      return clamp(Math.round(center - (visiblePitches - 1) / 2), 0, 128 - visiblePitches);
+    }
     const min = notes.length ? Math.min(...notes.map(n => n.note)) : 60;
     const max = notes.length ? Math.max(...notes.map(n => n.note)) : 60;
     const base = Math.floor((min - 4) / 12) * 12;
@@ -160,7 +179,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
       <button type="button" disabled={!notes.length} onClick={() => setSelection(notes.map((_, i) => i))}>Select all notes</button>
       <button type="button" disabled={!selected.length || notes.length + selected.length > MAX_PATTERN_NOTES} onClick={duplicate}>{selected.length > 1 ? 'Duplicate notes' : 'Duplicate note'}</button>
       <button type="button" disabled={!selected.length} onClick={remove}>{selected.length > 1 ? 'Delete notes' : 'Delete note'}</button>
-      <button type="button" disabled={!notes.length} onClick={() => { put([]); setSelection([]); }}>Clear pattern</button>
+      <button type="button" disabled={!notes.length} onClick={() => { put([]); setSelection([]); }}>{lyrics ? 'Clear notes' : 'Clear pattern'}</button>
     </fieldset></PatternMenu>
       <button type="button" onClick={fitView} title="Fit pattern and notes in view (F)">Fit view</button>
       <PatternMenu label="Piano roll help" title="?">
@@ -287,6 +306,7 @@ export function SequencerEditor({ data, change, snap, disabled = false, toolbarS
         <text x={x(length) - 12} y={14} textAnchor="end">END</text>
       </g>}
     </svg>
+    {lyrics?.({ start: viewStart, span: viewSpan, left, right: W - right, pan: setStart })}
     {message && <p className="piano-message" role="status">{message}</p>}
   </>;
 }

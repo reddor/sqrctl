@@ -1,5 +1,6 @@
 import type { EngineDocument } from './types';
 import { inInstrument } from './mixer';
+import { isPattern } from './patterns';
 import { initialBank } from './sequencing';
 
 export function initialNodeData(type: string, doc: EngineDocument, parent: string, portKind: 'signal' | 'midi' = 'signal'): Record<string, unknown> | undefined {
@@ -15,7 +16,8 @@ export function initialNodeData(type: string, doc: EngineDocument, parent: strin
   if (type === 'mixer.sendto') return {};
   if (type === 'channel.map') return { channels: [0] };
   if (type === 'sequencer.wave' && inInstrument(doc, parent)) throw new Error('Add Wave lanes outside instruments.');
-  if (type === 'sequencer' || type === 'automation' || type === 'sequencer.wave') return initialBank(type);
+  if (type === 'sequencer.speech' && inInstrument(doc, parent)) throw new Error('Add speech lanes outside instruments.');
+  if (isPattern(type) || type === 'sequencer.wave') return initialBank(type);
   if (type === 'group.input' || type === 'group.output') {
     if (parent === 'root') throw new Error('Open a group or instrument before adding a group port.');
     const prefix = `${portKind === 'midi' ? 'midi-' : ''}${type === 'group.input' ? 'input' : 'output'}`;

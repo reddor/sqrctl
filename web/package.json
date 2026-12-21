@@ -30,6 +30,7 @@
     "test:chain": "node scripts/signal-chain-browser-test.cjs",
     "test:mixer": "node scripts/mixer-browser-test.cjs",
     "test:factory": "node scripts/factory-browser-test.cjs",
+    "test:speech": "node scripts/speech-browser-test.cjs",
     "test:sequencing": "node scripts/sequencing-browser-test.cjs",
     "test:live": "node scripts/live-browser-test.cjs",
     "test:piano": "node scripts/piano-roll-browser-test.cjs"

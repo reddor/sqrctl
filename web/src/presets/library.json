@@ -93122,5 +93122,1837 @@
         }
       ]
     }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.formant-voice",
+    "revision": "2",
+    "title": "Formant voice",
+    "description": "Wire the six matching outputs of a speech sequencer here. Formants are F1, F2 and F3 in Hz. MIDI alone plays a sustained vowel.",
+    "tags": [
+      "instrument",
+      "voice",
+      "formant",
+      "speech",
+      "singing"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "crossfade": 1,
+        "multiply": 1,
+        "group.input": 1,
+        "oscillator": 1,
+        "gain": 1,
+        "noise": 1,
+        "dc.block": 1,
+        "filter.svf": 1,
+        "channel.sum": 1,
+        "saturator": 1,
+        "adsr": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Formant voice",
+          "parameters": {},
+          "data": {
+            "voices": 8,
+            "pitchBendRange": 2
+          },
+          "metadata": {
+            "org.example.editor": {
+              "sliders": {
+                "accent": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "voicing": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "breath": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "formants": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any",
+                  "scale": "logarithmic"
+                },
+                "hiss": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any",
+                  "scale": "power"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "key",
+          "type": "note",
+          "parent": "unit",
+          "name": "Pitch and dynamics",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "bend",
+          "type": "crossfade",
+          "parent": "unit",
+          "name": "Accent bend",
+          "parameters": {
+            "a": [
+              0.968
+            ],
+            "b": [
+              1.108
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "pitch",
+          "type": "multiply",
+          "parent": "unit",
+          "name": "Inflection",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-accent",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Inflection / vibrato",
+          "parameters": {
+            "default": [
+              0.22857142857142856
+            ]
+          },
+          "data": {
+            "port": "accent",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 0,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "saw",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "Glottal source",
+          "parameters": {
+            "amplitude": [
+              0.65
+            ]
+          },
+          "data": {
+            "wave": "saw"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "voiced",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Vowel",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-voicing",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Voicing",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "voicing",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 1,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "air",
+          "type": "noise",
+          "parent": "unit",
+          "name": "Air",
+          "parameters": {
+            "amplitude": [
+              1.05
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "aspirate",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Aspiration",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-breath",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Breath",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "breath",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 2,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "edge",
+          "type": "dc.block",
+          "parent": "unit",
+          "name": "Glottal tilt",
+          "parameters": {
+            "cutoff": [
+              540
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "tract",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "Vocal tract",
+          "parameters": {
+            "q": [
+              4.6,
+              8,
+              10
+            ]
+          },
+          "data": {
+            "mode": "bandpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "control-formants",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "F1 · F2 · F3",
+          "parameters": {
+            "default": [
+              520,
+              910,
+              2440
+            ]
+          },
+          "data": {
+            "port": "formants",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 3,
+              "sliders": {
+                "default": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any",
+                  "scale": "logarithmic"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "weight",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Formant weights",
+          "parameters": {
+            "gain": [
+              1,
+              0.7,
+              0.36
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "sum",
+          "type": "channel.sum",
+          "parent": "unit",
+          "name": "Combine bands",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "fundamental",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "Fundamental",
+          "parameters": {
+            "amplitude": [
+              0.13
+            ]
+          },
+          "data": {
+            "wave": "sine"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "body",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Voiced fundamental",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "teeth",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "Sibilants",
+          "parameters": {
+            "cutoff": [
+              6270
+            ],
+            "q": [
+              1.53
+            ]
+          },
+          "data": {
+            "mode": "bandpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "sibilance",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Fricatives",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-hiss",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Hiss",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "hiss",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 4,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "radio",
+          "type": "saturator",
+          "parent": "unit",
+          "name": "Soft saturation",
+          "parameters": {
+            "drive": [
+              3
+            ],
+            "trim": [
+              -3
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr",
+          "parent": "unit",
+          "name": "De-click",
+          "parameters": {
+            "attack": [
+              0.002
+            ],
+            "decay": [
+              0.02
+            ],
+            "sustain": [
+              1
+            ],
+            "release": [
+              0.004
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Vocal envelope",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "touch",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Dynamics",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "trim",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Output trim",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Level",
+          "parameters": {
+            "default": [
+              0.17
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 5,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any",
+                  "scale": "power"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "output-audio",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 6
+            }
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "control-accent",
+          "output": "out",
+          "to": "bend",
+          "input": "mix"
+        },
+        {
+          "id": "wire-2",
+          "from": "key",
+          "output": "pitch",
+          "to": "pitch",
+          "input": "a"
+        },
+        {
+          "id": "wire-3",
+          "from": "bend",
+          "output": "out",
+          "to": "pitch",
+          "input": "b"
+        },
+        {
+          "id": "wire-4",
+          "from": "pitch",
+          "output": "out",
+          "to": "saw",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-5",
+          "from": "saw",
+          "output": "out",
+          "to": "voiced",
+          "input": "in"
+        },
+        {
+          "id": "wire-6",
+          "from": "control-voicing",
+          "output": "out",
+          "to": "voiced",
+          "input": "gain"
+        },
+        {
+          "id": "wire-7",
+          "from": "air",
+          "output": "out",
+          "to": "aspirate",
+          "input": "in"
+        },
+        {
+          "id": "wire-8",
+          "from": "control-breath",
+          "output": "out",
+          "to": "aspirate",
+          "input": "gain"
+        },
+        {
+          "id": "wire-9",
+          "from": "voiced",
+          "output": "out",
+          "to": "edge",
+          "input": "in"
+        },
+        {
+          "id": "wire-10",
+          "from": "aspirate",
+          "output": "out",
+          "to": "edge",
+          "input": "in"
+        },
+        {
+          "id": "wire-11",
+          "from": "edge",
+          "output": "out",
+          "to": "tract",
+          "input": "in"
+        },
+        {
+          "id": "wire-12",
+          "from": "control-formants",
+          "output": "out",
+          "to": "tract",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-13",
+          "from": "tract",
+          "output": "out",
+          "to": "weight",
+          "input": "in"
+        },
+        {
+          "id": "wire-14",
+          "from": "weight",
+          "output": "out",
+          "to": "sum",
+          "input": "in"
+        },
+        {
+          "id": "wire-15",
+          "from": "pitch",
+          "output": "out",
+          "to": "fundamental",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-16",
+          "from": "fundamental",
+          "output": "out",
+          "to": "body",
+          "input": "in"
+        },
+        {
+          "id": "wire-17",
+          "from": "control-voicing",
+          "output": "out",
+          "to": "body",
+          "input": "gain"
+        },
+        {
+          "id": "wire-18",
+          "from": "air",
+          "output": "out",
+          "to": "teeth",
+          "input": "in"
+        },
+        {
+          "id": "wire-19",
+          "from": "teeth",
+          "output": "out",
+          "to": "sibilance",
+          "input": "in"
+        },
+        {
+          "id": "wire-20",
+          "from": "control-hiss",
+          "output": "out",
+          "to": "sibilance",
+          "input": "gain"
+        },
+        {
+          "id": "wire-21",
+          "from": "sum",
+          "output": "out",
+          "to": "radio",
+          "input": "in"
+        },
+        {
+          "id": "wire-22",
+          "from": "body",
+          "output": "out",
+          "to": "radio",
+          "input": "in"
+        },
+        {
+          "id": "wire-23",
+          "from": "sibilance",
+          "output": "out",
+          "to": "radio",
+          "input": "in"
+        },
+        {
+          "id": "wire-24",
+          "from": "key",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-25",
+          "from": "radio",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-26",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-27",
+          "from": "amp",
+          "output": "out",
+          "to": "touch",
+          "input": "in"
+        },
+        {
+          "id": "wire-28",
+          "from": "key",
+          "output": "velocity",
+          "to": "touch",
+          "input": "gain"
+        },
+        {
+          "id": "wire-29",
+          "from": "touch",
+          "output": "out",
+          "to": "trim",
+          "input": "in"
+        },
+        {
+          "id": "wire-30",
+          "from": "control-level",
+          "output": "out",
+          "to": "trim",
+          "input": "gain"
+        },
+        {
+          "id": "wire-31",
+          "from": "trim",
+          "output": "out",
+          "to": "output-audio",
+          "input": "in"
+        }
+      ]
+    }
+  },
+  {
+    "format": "sqrctl.preset",
+    "version": 1,
+    "id": "sqrctl.warm-singer",
+    "revision": "2",
+    "title": "Warm singer",
+    "description": "Wire the six matching outputs of a speech sequencer here. The singer eases into pitch and softens over long vowels. Adjust Air for breathiness or bring Pitch scoop up to zero for a straight attack.",
+    "tags": [
+      "instrument",
+      "voice",
+      "formant",
+      "speech",
+      "singing"
+    ],
+    "assets": [],
+    "requirements": {
+      "context": "outside-instrument",
+      "nodeTypes": {
+        "instrument": 1,
+        "note": 1,
+        "crossfade": 1,
+        "multiply": 1,
+        "group.input": 1,
+        "envelope.percussive": 1,
+        "gain": 1,
+        "random.smooth": 1,
+        "oscillator.wavetable": 1,
+        "adsr.curved": 1,
+        "noise": 1,
+        "dc.block": 1,
+        "filter.svf": 1,
+        "channel.sum": 1,
+        "oscillator": 1,
+        "saturator": 1,
+        "group.output": 1
+      }
+    },
+    "graph": {
+      "root": "unit",
+      "nodes": [
+        {
+          "id": "unit",
+          "type": "instrument",
+          "parent": "",
+          "name": "Warm singer",
+          "parameters": {},
+          "data": {
+            "voices": 8,
+            "pitchBendRange": 2
+          },
+          "metadata": {
+            "org.example.editor": {
+              "sliders": {
+                "accent": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "scoop": {
+                  "min": -0.06,
+                  "max": 0,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "air": {
+                  "min": 0,
+                  "max": 0.35,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "voicing": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "breath": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "formants": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any",
+                  "scale": "logarithmic"
+                },
+                "hiss": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                },
+                "level": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any",
+                  "scale": "power"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "key",
+          "type": "note",
+          "parent": "unit",
+          "name": "Pitch and dynamics",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "bend",
+          "type": "crossfade",
+          "parent": "unit",
+          "name": "Accent bend",
+          "parameters": {
+            "a": [
+              0.968
+            ],
+            "b": [
+              1.108
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "pitch",
+          "type": "multiply",
+          "parent": "unit",
+          "name": "Inflection",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-accent",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Inflection / vibrato",
+          "parameters": {
+            "default": [
+              0.22857142857142856
+            ]
+          },
+          "data": {
+            "port": "accent",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 0,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "onset",
+          "type": "envelope.percussive",
+          "parent": "unit",
+          "name": "Pitch approach",
+          "parameters": {
+            "attack": [
+              0.001
+            ],
+            "decay": [
+              0.18
+            ],
+            "decayCurve": [
+              -0.27
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "scoop",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Pitch scoop",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-scoop",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Pitch scoop · ratio",
+          "parameters": {
+            "default": [
+              -0.027
+            ]
+          },
+          "data": {
+            "port": "scoop",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 1,
+              "sliders": {
+                "default": {
+                  "min": -0.06,
+                  "max": 0,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "drift",
+          "type": "random.smooth",
+          "parent": "unit",
+          "name": "Pitch drift",
+          "parameters": {
+            "frequency": [
+              4.3
+            ],
+            "depth": [
+              0.003
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "folds",
+          "type": "oscillator.wavetable",
+          "parent": "unit",
+          "name": "Vocal folds",
+          "parameters": {
+            "amplitude": [
+              0.79
+            ]
+          },
+          "data": {
+            "frames": [
+              [
+                32767,
+                13124,
+                7685,
+                5257,
+                3916,
+                3078,
+                2511,
+                2106,
+                1802,
+                1568,
+                1383,
+                1233,
+                1109,
+                1006,
+                918,
+                843,
+                778,
+                722,
+                672,
+                628,
+                589,
+                554,
+                522,
+                494,
+                468,
+                444,
+                423,
+                403,
+                385,
+                368,
+                352,
+                338
+              ],
+              [
+                32767,
+                17079,
+                11667,
+                8902,
+                7218,
+                6081,
+                5261,
+                4640,
+                4154,
+                3762,
+                3440,
+                3170,
+                2940,
+                2742,
+                2570,
+                2419,
+                2285,
+                2165,
+                2058,
+                1961,
+                1873,
+                1793,
+                1720,
+                1652,
+                1590,
+                1532,
+                1479,
+                1429,
+                1383,
+                1339,
+                1299,
+                1261
+              ]
+            ]
+          },
+          "metadata": {}
+        },
+        {
+          "id": "tone",
+          "type": "adsr.curved",
+          "parent": "unit",
+          "name": "Vowel colour",
+          "parameters": {
+            "attack": [
+              0.04
+            ],
+            "decay": [
+              0.78
+            ],
+            "sustain": [
+              0.25
+            ],
+            "decayCurve": [
+              -0.28
+            ],
+            "release": [
+              0.05
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "leak",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Breathy tone",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-air",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Air",
+          "parameters": {
+            "default": [
+              0.085
+            ]
+          },
+          "data": {
+            "port": "air",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 2,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 0.35,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "voiced",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Vowel",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-voicing",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Voicing",
+          "parameters": {
+            "default": [
+              1
+            ]
+          },
+          "data": {
+            "port": "voicing",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 3,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "air",
+          "type": "noise",
+          "parent": "unit",
+          "name": "Air",
+          "parameters": {
+            "amplitude": [
+              0.88
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "aspirate",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Aspiration",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-breath",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Breath",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "breath",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 4,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "edge",
+          "type": "dc.block",
+          "parent": "unit",
+          "name": "Glottal tilt",
+          "parameters": {
+            "cutoff": [
+              380
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "tract",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "Vocal tract",
+          "parameters": {
+            "q": [
+              4,
+              7,
+              9
+            ]
+          },
+          "data": {
+            "mode": "bandpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "movement",
+          "type": "random.smooth",
+          "parent": "unit",
+          "name": "Vowel movement",
+          "parameters": {
+            "frequency": [
+              2.8
+            ],
+            "depth": [
+              0.018
+            ],
+            "offset": [
+              1
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "shape",
+          "type": "multiply",
+          "parent": "unit",
+          "name": "Moving formants",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-formants",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "F1 · F2 · F3",
+          "parameters": {
+            "default": [
+              520,
+              910,
+              2440
+            ]
+          },
+          "data": {
+            "port": "formants",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 5,
+              "sliders": {
+                "default": {
+                  "min": 20,
+                  "max": 18000,
+                  "step": "any",
+                  "scale": "logarithmic"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "weight",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Formant weights",
+          "parameters": {
+            "gain": [
+              1,
+              0.86,
+              0.54
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "sum",
+          "type": "channel.sum",
+          "parent": "unit",
+          "name": "Combine bands",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "fundamental",
+          "type": "oscillator",
+          "parent": "unit",
+          "name": "Fundamental",
+          "parameters": {
+            "amplitude": [
+              0.145
+            ]
+          },
+          "data": {
+            "wave": "sine"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "body",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Voiced fundamental",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "teeth",
+          "type": "filter.svf",
+          "parent": "unit",
+          "name": "Sibilants",
+          "parameters": {
+            "cutoff": [
+              5450
+            ],
+            "q": [
+              1.53
+            ]
+          },
+          "data": {
+            "mode": "bandpass"
+          },
+          "metadata": {}
+        },
+        {
+          "id": "sibilance",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Fricatives",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-hiss",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Hiss",
+          "parameters": {
+            "default": [
+              0
+            ]
+          },
+          "data": {
+            "port": "hiss",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 6,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 1,
+                  "step": "any",
+                  "scale": "linear"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "radio",
+          "type": "saturator",
+          "parent": "unit",
+          "name": "Soft saturation",
+          "parameters": {
+            "drive": [
+              3
+            ],
+            "trim": [
+              -3
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "env",
+          "type": "adsr.curved",
+          "parent": "unit",
+          "name": "Breath pressure",
+          "parameters": {
+            "attack": [
+              0.009
+            ],
+            "attackCurve": [
+              -0.45
+            ],
+            "decay": [
+              0.68
+            ],
+            "decayCurve": [
+              -0.2
+            ],
+            "sustain": [
+              0.81
+            ],
+            "release": [
+              0.03
+            ]
+          },
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "amp",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Vocal envelope",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "touch",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Dynamics",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "trim",
+          "type": "gain",
+          "parent": "unit",
+          "name": "Output trim",
+          "parameters": {},
+          "data": {},
+          "metadata": {}
+        },
+        {
+          "id": "control-level",
+          "type": "group.input",
+          "parent": "unit",
+          "name": "Level",
+          "parameters": {
+            "default": [
+              0.17
+            ]
+          },
+          "data": {
+            "port": "level",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 7,
+              "sliders": {
+                "default": {
+                  "min": 0,
+                  "max": 2,
+                  "step": "any",
+                  "scale": "power"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "output-audio",
+          "type": "group.output",
+          "parent": "unit",
+          "name": "audio output",
+          "parameters": {},
+          "data": {
+            "port": "audio",
+            "kind": "signal"
+          },
+          "metadata": {
+            "org.example.editor": {
+              "portOrder": 8
+            }
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "wire-1",
+          "from": "control-accent",
+          "output": "out",
+          "to": "bend",
+          "input": "mix"
+        },
+        {
+          "id": "wire-2",
+          "from": "key",
+          "output": "pitch",
+          "to": "pitch",
+          "input": "a"
+        },
+        {
+          "id": "wire-3",
+          "from": "key",
+          "output": "gate",
+          "to": "onset",
+          "input": "trigger"
+        },
+        {
+          "id": "wire-4",
+          "from": "onset",
+          "output": "out",
+          "to": "scoop",
+          "input": "in"
+        },
+        {
+          "id": "wire-5",
+          "from": "control-scoop",
+          "output": "out",
+          "to": "scoop",
+          "input": "gain"
+        },
+        {
+          "id": "wire-6",
+          "from": "bend",
+          "output": "out",
+          "to": "pitch",
+          "input": "b"
+        },
+        {
+          "id": "wire-7",
+          "from": "scoop",
+          "output": "out",
+          "to": "pitch",
+          "input": "b"
+        },
+        {
+          "id": "wire-8",
+          "from": "drift",
+          "output": "out",
+          "to": "pitch",
+          "input": "b"
+        },
+        {
+          "id": "wire-9",
+          "from": "pitch",
+          "output": "out",
+          "to": "folds",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-10",
+          "from": "key",
+          "output": "gate",
+          "to": "tone",
+          "input": "gate"
+        },
+        {
+          "id": "wire-11",
+          "from": "tone",
+          "output": "out",
+          "to": "folds",
+          "input": "position"
+        },
+        {
+          "id": "wire-12",
+          "from": "air",
+          "output": "out",
+          "to": "leak",
+          "input": "in"
+        },
+        {
+          "id": "wire-13",
+          "from": "control-air",
+          "output": "out",
+          "to": "leak",
+          "input": "gain"
+        },
+        {
+          "id": "wire-14",
+          "from": "leak",
+          "output": "out",
+          "to": "voiced",
+          "input": "in"
+        },
+        {
+          "id": "wire-15",
+          "from": "folds",
+          "output": "out",
+          "to": "voiced",
+          "input": "in"
+        },
+        {
+          "id": "wire-16",
+          "from": "control-voicing",
+          "output": "out",
+          "to": "voiced",
+          "input": "gain"
+        },
+        {
+          "id": "wire-17",
+          "from": "air",
+          "output": "out",
+          "to": "aspirate",
+          "input": "in"
+        },
+        {
+          "id": "wire-18",
+          "from": "control-breath",
+          "output": "out",
+          "to": "aspirate",
+          "input": "gain"
+        },
+        {
+          "id": "wire-19",
+          "from": "voiced",
+          "output": "out",
+          "to": "edge",
+          "input": "in"
+        },
+        {
+          "id": "wire-20",
+          "from": "aspirate",
+          "output": "out",
+          "to": "edge",
+          "input": "in"
+        },
+        {
+          "id": "wire-21",
+          "from": "edge",
+          "output": "out",
+          "to": "tract",
+          "input": "in"
+        },
+        {
+          "id": "wire-22",
+          "from": "movement",
+          "output": "out",
+          "to": "shape",
+          "input": "b"
+        },
+        {
+          "id": "wire-23",
+          "from": "shape",
+          "output": "out",
+          "to": "tract",
+          "input": "cutoff"
+        },
+        {
+          "id": "wire-24",
+          "from": "control-formants",
+          "output": "out",
+          "to": "shape",
+          "input": "a"
+        },
+        {
+          "id": "wire-25",
+          "from": "tract",
+          "output": "out",
+          "to": "weight",
+          "input": "in"
+        },
+        {
+          "id": "wire-26",
+          "from": "weight",
+          "output": "out",
+          "to": "sum",
+          "input": "in"
+        },
+        {
+          "id": "wire-27",
+          "from": "pitch",
+          "output": "out",
+          "to": "fundamental",
+          "input": "frequency"
+        },
+        {
+          "id": "wire-28",
+          "from": "fundamental",
+          "output": "out",
+          "to": "body",
+          "input": "in"
+        },
+        {
+          "id": "wire-29",
+          "from": "control-voicing",
+          "output": "out",
+          "to": "body",
+          "input": "gain"
+        },
+        {
+          "id": "wire-30",
+          "from": "air",
+          "output": "out",
+          "to": "teeth",
+          "input": "in"
+        },
+        {
+          "id": "wire-31",
+          "from": "teeth",
+          "output": "out",
+          "to": "sibilance",
+          "input": "in"
+        },
+        {
+          "id": "wire-32",
+          "from": "control-hiss",
+          "output": "out",
+          "to": "sibilance",
+          "input": "gain"
+        },
+        {
+          "id": "wire-33",
+          "from": "sum",
+          "output": "out",
+          "to": "radio",
+          "input": "in"
+        },
+        {
+          "id": "wire-34",
+          "from": "body",
+          "output": "out",
+          "to": "radio",
+          "input": "in"
+        },
+        {
+          "id": "wire-35",
+          "from": "sibilance",
+          "output": "out",
+          "to": "radio",
+          "input": "in"
+        },
+        {
+          "id": "wire-36",
+          "from": "key",
+          "output": "gate",
+          "to": "env",
+          "input": "gate"
+        },
+        {
+          "id": "wire-37",
+          "from": "radio",
+          "output": "out",
+          "to": "amp",
+          "input": "in"
+        },
+        {
+          "id": "wire-38",
+          "from": "env",
+          "output": "out",
+          "to": "amp",
+          "input": "gain"
+        },
+        {
+          "id": "wire-39",
+          "from": "amp",
+          "output": "out",
+          "to": "touch",
+          "input": "in"
+        },
+        {
+          "id": "wire-40",
+          "from": "key",
+          "output": "velocity",
+          "to": "touch",
+          "input": "gain"
+        },
+        {
+          "id": "wire-41",
+          "from": "touch",
+          "output": "out",
+          "to": "trim",
+          "input": "in"
+        },
+        {
+          "id": "wire-42",
+          "from": "control-level",
+          "output": "out",
+          "to": "trim",
+          "input": "gain"
+        },
+        {
+          "id": "wire-43",
+          "from": "trim",
+          "output": "out",
+          "to": "output-audio",
+          "input": "in"
+        }
+      ]
+    }
   }
 ]

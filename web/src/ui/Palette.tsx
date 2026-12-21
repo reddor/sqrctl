@@ -26,7 +26,7 @@ export function Palette({ insert, searchRef }: { insert: (action: Promise<void>)
   for (const t of paletteTypes(types, document, currentGroup)) {
     const cat = categoryOf(t.type).name;
     if (!byCategory.has(cat)) byCategory.set(cat, []);
-      const label = (cat + ' ' + t.type + (t.type === 'sample' ? ' sampler wav' : t.type === 'sequencer.wave' ? ' sample audio lane' : '')).toLowerCase();
+      const label = (cat + ' ' + t.type + (t.type === 'sample' ? ' sampler wav' : t.type === 'sequencer.wave' ? ' sample audio lane' : t.type === 'sequencer.speech' ? ' voice lyrics phoneme syllable' : '')).toLowerCase();
     if (terms.every(term => label.includes(term))) byCategory.get(cat)!.push(t);
   }
 
@@ -85,7 +85,7 @@ export function Palette({ insert, searchRef }: { insert: (action: Promise<void>)
                   onDragStart={e => e.dataTransfer.setData('application/sqrctl-node', type)}
                   onClick={() => add(type)} title={`${type} — ${inputs.length} in / ${outputs.length} out`}>
                   <span className="dot" style={{ background: categoryOf(type).color }} />
-                  <span className="type">{type === 'sample' ? 'Sampler' : type === 'sequencer.wave' ? 'Wave lane' : type}</span>
+                  <span className="type">{type === 'sample' ? 'Sampler' : type === 'sequencer.wave' ? 'Wave lane' : type === 'sequencer.speech' ? 'Speech sequencer' : type}</span>
                   <span className="hint">{inputs.length}→{outputs.length}</span>
                 </button>
               ))}

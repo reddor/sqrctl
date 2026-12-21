@@ -80,6 +80,11 @@ bool only_sequences_changed(const Document& before, const Document& after) {
         for (auto& node : value["nodes"]) {
             node.erase("metadata");
             if (node.at("type") == "sequencer") node.erase("data");
+            // Pitches, velocities and chord edits do not affect the shared
+            // speech curves. Preserve the distinction from legacy syllables.
+            if (node.at("type") == "sequencer.speech" && node.at("data").contains("patterns"))
+                for (auto& pattern : node["data"]["patterns"])
+                    if (pattern.contains("notes")) pattern["notes"] = Json::array();
         }
         return value;
     };
@@ -289,8 +294,10 @@ bool Engine::update_sequences(const Document& candidate) {
     auto update = std::make_unique<SequenceUpdate>();
     update->revision = candidate.revision;
     update->barrier = structure_revision_;
-    for (const auto& [id, node] : candidate.nodes)
+    for (const auto& [id, node] : candidate.nodes) {
         if (node.type == "sequencer") update->sequences.push_back(compile_sequence(node));
+        if (node.type == "sequencer.speech") update->sequences.push_back(compile_speech(node).sequence);
+    }
     validate_sequences(update->sequences);
     if (renderer_) renderer_->submit_sequences(std::move(update));
     else {

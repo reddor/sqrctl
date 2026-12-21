@@ -192,6 +192,8 @@ struct Automation {
     bool operator==(const Automation&) const = default;
 };
 struct AutomationRuntime {
+    // Speech controls follow the note bank's player, including Live overrides.
+    uint32_t sequence{UINT32_MAX};
     std::vector<uint32_t> parameters;
     uint32_t cursor{};
     double last_beat{-1};

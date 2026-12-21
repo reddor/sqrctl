@@ -21,7 +21,7 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
             const auto found = document_.nodes.find(id);
             if (found == document_.nodes.end() || !lanes.insert(id).second ||
                 (found->second.type != "sequencer" && found->second.type != "automation" &&
-                 found->second.type != "sequencer.wave") ||
+                 found->second.type != "sequencer.wave" && found->second.type != "sequencer.speech") ||
                 !found->second.data.contains("patterns"))
                 throw Error("invalid_launch", "Each action must name a different pattern-bank node");
             const auto& node = found->second;
@@ -42,7 +42,8 @@ Json Engine::sequence_request(const std::string& method, const Json& params) {
                 if (selected == patterns.end())
                     throw Error("not_found", "Pattern no longer exists");
                 e.key = stable_key(pattern);
-                const bool loop = node.type != "sequencer.wave" || selected->value("loop", true);
+                const bool loop = (node.type != "sequencer.wave" && node.type != "sequencer.speech") ||
+                                  selected->value("loop", true);
                 e.data = 1 | (action.value("loop", loop) ? 0 : 4);
             } else if (kind == "stop")
                 e.data = 2;

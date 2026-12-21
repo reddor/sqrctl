@@ -1,0 +1,157 @@
+// SQRCTL_BROWSER=<browser executable> node web/scripts/speech-browser-test.cjs
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname, '../..'), url = 'http://127.0.0.1:5255';
+(async () => {
+  let browser, log = '';
+  const server = spawn(process.execPath, [path.join(root, 'web/node_modules/vite/bin/vite.js'), '--port', '5255', '--strictPort'], { cwd: path.join(root, 'web'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  server.stdout.on('data', d => log += d); server.stderr.on('data', d => log += d);
+  try {
+    let ready = false;
+    for (let i = 0; i < 80; i++) {
+      ready = await new Promise(resolve => http.get(url, r => { r.resume(); resolve(r.statusCode === 200); }).on('error', () => resolve(false)));
+      if (ready) break; await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert(ready, log);
+    browser = await chromium.launch({ headless: true, executablePath: process.env.SQRCTL_BROWSER || undefined });
+    const page = await browser.newPage({ viewport: { width: 1366, height: 800 } }), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await require('./seed-local-patch.cjs')(page); await page.goto(url); await require('./activate-audio.cjs')(page);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const field = name => page.getByLabel(name, { exact: true });
+    const synced = () => page.getByText('Live · all changes synced', { exact: true }).waitFor();
+    page.setDefaultTimeout(8000);
+    try {
+      await button('Live').click();
+      await button('Add speech').click();
+      await field('Speech editor').waitFor();
+      await button('Preview pattern').click();
+      await page.waitForFunction(() => window.__editor.getState().audioPeak > .0001);
+      await page.locator('.speech-editor .pattern-playhead').waitFor({ state: 'attached' });
+      await page.screenshot({ path: path.join(root, 'build/speech-editor.png') });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: path.join(root, 'build/speech-mobile.png') });
+      assert(await page.locator('.pattern-content').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.setViewportSize({ width: 1366, height: 800 });
+      await button('Stop preview').click();
+      const current = () => page.evaluate(() => window.__editor.getState().document.nodes.find(n => n.type === 'sequencer.speech').data.patterns[0]);
+      const originalNotes = (await current()).notes;
+      await field('Phrase').fill('Daisy, Daisy!');
+      await field('Phrase').press('Enter');
+      await button('Align to notes').click();
+      await synced();
+      assert.deepEqual((await current()).syllables.map(s => s.phonemes), ['D EY', 'Z IY', 'D EY', 'Z IY']);
+      const edge = await page.locator('.speech-edge').first().boundingBox();
+      const lane = await page.locator('.speech-timeline').boundingBox();
+      await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(edge.x - lane.width / 12, edge.y + edge.height / 2, { steps: 4 });
+      await page.mouse.up();
+      await synced();
+      const dragged = await current();
+      assert.equal(dragged.syllables[0].duration, 1);
+      assert.equal(dragged.syllables[1].beat, 1);
+      assert.deepEqual(dragged.notes, originalNotes);
+      await button('Undo edit').click();
+      await synced();
+      assert.equal((await current()).syllables[0].duration, originalNotes[0].duration);
+      await field('Phrase').fill('Go-go-live');
+      await button('Set phrase').click();
+      await button('Syllable 3 live').click();
+      await field('Phonemes').fill('L AY V');
+      await field('Phonemes').blur();
+      await synced();
+      const phrase = await current();
+      assert.equal(phrase.notes.length, 4);
+      assert.equal(phrase.syllables.length, 3);
+      assert.equal(phrase.syllables[2].phonemes, 'L AY V');
+      await field('Note properties').click();
+      await button('Add note').click();
+      await field('MIDI note').fill('56');
+      await field('MIDI note').blur();
+      await field('Note properties').click();
+      await synced();
+      assert.deepEqual((await current()).syllables, phrase.syllables);
+      await button('Undo edit').click();
+      await synced();
+      assert.notEqual((await current()).notes[4].note, 56);
+      await button('Redo edit').click();
+      await synced();
+      assert.equal((await current()).notes[4].note, 56);
+      assert.equal(await button('Load Daisy Bell').count(), 0);
+      await button('Done').click();
+      await page.getByRole('button', { name: /^Launch Stroboholics on / }).click();
+      const saved = await page.evaluate(() => window.__editor.getState().saveDocument());
+      assert(await page.evaluate(json => window.__editor.getState().loadDocument(json), saved));
+      const words = await page.evaluate(() => window.__editor.getState().document.nodes.find(n => n.type === 'sequencer.speech').data.patterns[0].syllables);
+      assert.equal(words.length, 3);
+      assert.equal(words[2].phonemes, 'L AY V');
+      assert.equal((await current()).notes[4].note, 56);
+      assert.equal((await current()).notes[4].beat, 0);
+      const loadExample = async file => {
+        const json = fs.readFileSync(path.join(root, 'examples', file), 'utf8');
+        await page.evaluate(() => window.__editor.getState().stop());
+        await page.evaluate(() => window.__editor.getState().seek(0));
+        assert(await page.evaluate(data => window.__editor.getState().loadDocument(data), json));
+      };
+      await loadExample('daisy-bell.json');
+      await page.evaluate(() => window.__editor.getState().openPattern('words'));
+      await button('Preview pattern').click();
+      await page.waitForFunction(() => window.__editor.getState().audioPeak > .0001);
+      await page.locator('.speech-timeline [aria-current=true]').waitFor();
+      const daisy = await current();
+      assert.equal(daisy.length, 96);
+      assert.equal(daisy.mode, 'sing');
+      assert.equal(daisy.notes.filter(n => n.beat === 90).length, 3);
+      assert.ok(await page.locator('.piano-note').count() >= 4);
+      await page.screenshot({ path: path.join(root, 'build/daisy-editor.png') });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: path.join(root, 'build/daisy-mobile.png') });
+      assert(await page.locator('.pattern-content').evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.setViewportSize({ width: 1366, height: 800 });
+      await button('Stop preview').click();
+      await button('Preview pattern').waitFor();
+      await field('Scroll pattern').press('End');
+      await button('Syllable 51 two').click();
+      assert.equal(await field('Phonemes').inputValue(), 'T UW');
+      await page.screenshot({ path: path.join(root, 'build/daisy-harmony.png') });
+      await button('Done').click();
+
+      await loadExample('daisy-bell-jazz.json');
+      const jazz = await current();
+      const lyrics = p => p.syllables.map(({ text, join, phonemes }) => ({ text, join, phonemes }));
+      assert.deepEqual(lyrics(jazz), lyrics(daisy));
+      assert.equal(jazz.notes.length, 52);
+      assert(jazz.syllables.every(s => jazz.notes.some(n => n.beat === s.beat)));
+      const lanes = await page.evaluate(() => window.__editor.getState().document.nodes.filter(n => n.type === 'sequencer'));
+      assert.equal(lanes.length, 5);
+      for (const lane of lanes) {
+        assert.deepEqual(lane.data.clips.map(c => [c.beat, c.length]), [[0, 12], [12, 96], [108, 12]]);
+      }
+      await page.evaluate(() => window.__editor.getState().play());
+      await page.waitForFunction(() => window.__editor.getState().audioPeak > .0001);
+      await page.evaluate(() => window.__editor.getState().seek(12));
+      await page.evaluate(() => window.__editor.getState().openPattern('words'));
+      await page.locator('.speech-timeline [aria-current=true]').waitFor();
+      await button('Done').click();
+
+      await loadExample('speech.json');
+      await button('Arrange').click();
+      await page.getByLabel('Stroboholics, beat 8, length 4', { exact: true }).click();
+      assert.equal(await field('Transpose').inputValue(), '3');
+      await page.evaluate(() => window.__editor.getState().play());
+      await page.waitForFunction(() => window.__editor.getState().audioPeak > .0001);
+      assert.equal(await page.evaluate(() => window.__editor.getState().lastError), null);
+      assert.deepEqual(errors, []);
+      console.log('Speech editing, undo, save, reload, both Daisy Bell arrangements and playback passed.');
+    } catch (error) {
+      console.error(errors, await page.evaluate(() => window.__editor?.getState().lastError));
+      await page.screenshot({ path: path.join(root, 'build/speech-error.png') });
+      throw error;
+    }
+  } finally { if (browser) await browser.close(); server.kill(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

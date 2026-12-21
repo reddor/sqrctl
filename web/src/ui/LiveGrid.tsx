@@ -132,7 +132,7 @@ export function LiveGrid({ document, lanes, width, visibleRows, quantization, se
         </th>
         {channels.map(({ node, playback }) => <th key={node.id} className={node.type === 'automation' ? 'automation-lane' : node.type === 'sequencer.wave' ? 'wave-lane' : ''}>
           <div className="live-lane-heading">{renderLaneName(node)}</div>
-          <LaneStatus playback={playback} playing={playing} beat={beat} kind={node.type === 'sequencer' ? 'MIDI' : node.type === 'sequencer.wave' ? 'Wave' : 'CV'} />
+          <LaneStatus playback={playback} playing={playing} beat={beat} kind={node.type === 'sequencer' ? 'MIDI' : node.type === 'sequencer.wave' ? 'Wave' : node.type === 'sequencer.speech' ? 'Speech' : 'CV'} />
         </th>)}
         {spareColumns.map(i => <th key={`spare-${i}`} className="live-spare" aria-label={i === 0 ? 'Add a channel' : 'Space for another channel'}>
           {i === 0 && <button className="add-live-channel" disabled={locked} title="Add an instrument with a sequencer channel" onClick={() => void useEditor.getState().addStarterInstrument()}>＋ Add channel</button>}

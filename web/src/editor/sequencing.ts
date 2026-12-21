@@ -1,11 +1,13 @@
 import type { EngineDocument, EngineNode, Operation } from './types';
 import { channelName } from './mixer';
-import { patternDraft, type CurvePoint, type PatternNote } from './patterns';
+import initialSpeech from '../presets/speech-pattern.json';
+import type { SpeechSyllable } from './speech';
+import { isPattern, patternDraft, type CurvePoint, type PatternNote } from './patterns';
 import { nextClipGap } from './timeline';
 
 export const BEATS_PER_BAR = 4;
 
-export interface MusicalPattern extends Record<string, unknown> { id: string; name: string; length: number; loop?: boolean; notes?: PatternNote[]; points?: CurvePoint[]; interpolation?: string; asset?: string; startFrame?: number; endFrame?: number }
+export interface MusicalPattern extends Record<string, unknown> { id: string; name: string; length: number; loop?: boolean; notes?: PatternNote[]; syllables?: SpeechSyllable[]; points?: CurvePoint[]; interpolation?: string; asset?: string; startFrame?: number; endFrame?: number }
 export interface ArrangementClip { id: string; pattern: string; beat: number; length: number; offset?: number; loop?: boolean; transpose?: number }
 export interface PatternBank extends Record<string, unknown> { patterns: MusicalPattern[]; slots: (string | null)[]; clips: ArrangementClip[]; idle?: number[] }
 export interface LaneAction { nodeId: string; action?: 'launch' | 'stop' | 'return'; patternId?: string; loop?: boolean }
@@ -54,7 +56,7 @@ export interface ClipSelection { nodeId: string; clipId: string }
 export interface PatternDrag { nodeId: string; patternId: string; slot?: number; clipId?: string; grabBeat?: number; clips?: ClipSelection[] }
 export const PATTERN_MIME = 'application/x-sqrctl-pattern';
 export const musicalId = () => crypto.randomUUID();
-export const isSequencingNode = (node: EngineNode) => node.type === 'sequencer' || node.type === 'automation' || node.type === 'sequencer.wave';
+export const isSequencingNode = (node: EngineNode) => isPattern(node.type) || node.type === 'sequencer.wave';
 export function sequencingLanes(doc: EngineDocument) {
   // Resolve labels once for the lane headers, pattern library and slot controls.
   return doc.nodes.filter(isSequencingNode)
@@ -63,17 +65,19 @@ export function sequencingLanes(doc: EngineDocument) {
 }
 export function bankFor(node: EngineNode): PatternBank {
   if (Array.isArray(node.data.patterns)) return { ...node.data, patterns: node.data.patterns as MusicalPattern[], slots: (node.data.slots ?? []) as (string | null)[], clips: (node.data.clips ?? []) as ArrangementClip[] };
-  if (node.type === 'sequencer.wave') return initialBank(node.type);
+  if (node.type === 'sequencer.wave' || node.type === 'sequencer.speech') return { patterns: [], slots: [], clips: [] };
   const pattern = { ...patternDraft(node.type, node.data), id: 'pattern-1', name: 'Pattern 1' } as MusicalPattern;
   delete pattern.clips; delete pattern.songLength;
   return { patterns: [pattern], slots: [pattern.id], clips: [], ...(node.type === 'automation' ? { idle: pattern.points?.[0]?.values ?? [0] } : {}) };
 }
 export function newPattern(type: string, number = 1, width = 1): MusicalPattern {
+  if (type === 'sequencer.speech') return { id: musicalId(), name: `Phrase ${number}`, length: 4, loop: true, mode: 'speak', notes: [], syllables: [] };
   return type === 'automation'
     ? { id: musicalId(), name: `Motion ${number}`, length: 4, loop: true, interpolation: 'linear', points: [{ beat: 0, values: Array(width).fill(0) }, { beat: 4, values: Array(width).fill(1) }] }
     : { id: musicalId(), name: `Pattern ${number}`, length: 4, loop: true, notes: [] };
 }
 export function initialBank(type: string): PatternBank {
+  if (type === 'sequencer.speech') return { patterns: [structuredClone(initialSpeech)], slots: [initialSpeech.id], clips: [] };
   if (type !== 'automation') return { patterns: [], slots: [], clips: [] };
   const pattern = newPattern(type);
   return { patterns: [pattern], slots: [pattern.id], clips: [], idle: [0] };

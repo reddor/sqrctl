@@ -1,0 +1,1624 @@
+{
+  "format": 1,
+  "revision": "0",
+  "nextId": "35",
+  "data": {
+    "title": "Daisy Bell · A Bicycle Built for Two",
+    "description": "Harry Dacre, 1892. The chorus in 3/4. Open Speech to edit the shared words and the piano roll. Harmony joins in the last eight bars."
+  },
+  "nodes": [
+    {
+      "id": "root",
+      "type": "group",
+      "parent": "",
+      "name": "root",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "0"
+    },
+    {
+      "id": "master",
+      "type": "master",
+      "parent": "root",
+      "name": "master",
+      "parameters": {
+        "bpm": [
+          120
+        ]
+      },
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            80
+          ]
+        }
+      },
+      "incarnation": "1"
+    },
+    {
+      "id": "mixer-sum",
+      "type": "mixer.sum",
+      "parent": "root",
+      "name": "mixer-sum",
+      "parameters": {},
+      "data": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            2540,
+            420
+          ]
+        }
+      },
+      "incarnation": "2"
+    },
+    {
+      "parent": "root",
+      "id": "words",
+      "type": "sequencer.speech",
+      "name": "Speech",
+      "data": {
+        "patterns": [
+          {
+            "id": "daisy",
+            "name": "Daisy Bell",
+            "length": 96,
+            "loop": true,
+            "mode": "sing",
+            "vibrato": 0.38,
+            "syllables": [
+              {
+                "beat": 0,
+                "duration": 3,
+                "text": "Dai",
+                "phonemes": "D EY",
+                "stress": 0.94
+              },
+              {
+                "beat": 3,
+                "duration": 2.67,
+                "text": "sy",
+                "join": true,
+                "phonemes": "Z IY",
+                "stress": 0.54
+              },
+              {
+                "beat": 6,
+                "duration": 3,
+                "text": "Dai",
+                "phonemes": "D EY",
+                "stress": 0.88
+              },
+              {
+                "beat": 9,
+                "duration": 2.65,
+                "text": "sy",
+                "join": true,
+                "phonemes": "Z IY",
+                "stress": 0.51
+              },
+              {
+                "beat": 12,
+                "duration": 1,
+                "text": "give",
+                "phonemes": "G IH V"
+              },
+              {
+                "beat": 13,
+                "duration": 1,
+                "text": "me",
+                "phonemes": "M IY"
+              },
+              {
+                "beat": 14,
+                "duration": 1,
+                "text": "your",
+                "phonemes": "Y AO R"
+              },
+              {
+                "beat": 15,
+                "duration": 2,
+                "text": "an",
+                "phonemes": "AE N",
+                "stress": 0.9
+              },
+              {
+                "beat": 17,
+                "duration": 1,
+                "text": "swer",
+                "join": true,
+                "phonemes": "S ER",
+                "stress": 0.43
+              },
+              {
+                "beat": 18,
+                "duration": 4.35,
+                "text": "do",
+                "phonemes": "D UW",
+                "stress": 0.81
+              },
+              {
+                "beat": 23,
+                "duration": 1,
+                "text": "I'm",
+                "phonemes": "AY M"
+              },
+              {
+                "beat": 24,
+                "duration": 2.88,
+                "text": "half",
+                "phonemes": "H AE F"
+              },
+              {
+                "beat": 27,
+                "duration": 3,
+                "text": "cra",
+                "phonemes": "K R EY",
+                "stress": 1
+              },
+              {
+                "beat": 30,
+                "duration": 2.65,
+                "text": "zy",
+                "join": true,
+                "phonemes": "Z IY",
+                "stress": 0.5
+              },
+              {
+                "beat": 33,
+                "duration": 2.9,
+                "text": "all",
+                "phonemes": "AO L"
+              },
+              {
+                "beat": 36,
+                "duration": 1,
+                "text": "for",
+                "phonemes": "F AO R"
+              },
+              {
+                "beat": 37,
+                "duration": 1,
+                "text": "the",
+                "phonemes": "DH AH",
+                "stress": 0.3
+              },
+              {
+                "beat": 38,
+                "duration": 3,
+                "text": "love",
+                "phonemes": "L AH V",
+                "stress": 1
+              },
+              {
+                "beat": 41,
+                "duration": 1,
+                "text": "of",
+                "phonemes": "AH V",
+                "stress": 0.35
+              },
+              {
+                "beat": 42,
+                "duration": 4.22,
+                "text": "you",
+                "phonemes": "Y UW",
+                "stress": 0.8
+              },
+              {
+                "beat": 47,
+                "duration": 1,
+                "text": "It",
+                "phonemes": "IH T",
+                "stress": 0.45
+              },
+              {
+                "beat": 48,
+                "duration": 1,
+                "text": "won't",
+                "phonemes": "W OW N T",
+                "stress": 0.95
+              },
+              {
+                "beat": 49,
+                "duration": 1,
+                "text": "be",
+                "phonemes": "B IY"
+              },
+              {
+                "beat": 50,
+                "duration": 1,
+                "text": "a",
+                "phonemes": "AH",
+                "stress": 0.25
+              },
+              {
+                "beat": 51,
+                "duration": 2,
+                "text": "styl",
+                "phonemes": "S T AY",
+                "stress": 0.95
+              },
+              {
+                "beat": 53,
+                "duration": 1,
+                "text": "ish",
+                "join": true,
+                "phonemes": "L IH SH",
+                "stress": 0.4
+              },
+              {
+                "beat": 54,
+                "duration": 1,
+                "text": "mar",
+                "phonemes": "M AE"
+              },
+              {
+                "beat": 55,
+                "duration": 3.36,
+                "text": "riage",
+                "join": true,
+                "phonemes": "R IH JH",
+                "stress": 0.45
+              },
+              {
+                "beat": 59,
+                "duration": 1,
+                "text": "I",
+                "phonemes": "AY"
+              },
+              {
+                "beat": 60,
+                "duration": 2,
+                "text": "can't",
+                "phonemes": "K AE N T",
+                "stress": 0.93
+              },
+              {
+                "beat": 62,
+                "duration": 1,
+                "text": "af",
+                "phonemes": "AH",
+                "stress": 0.33
+              },
+              {
+                "beat": 63,
+                "duration": 2,
+                "text": "ford",
+                "join": true,
+                "phonemes": "F AO R D",
+                "stress": 0.85
+              },
+              {
+                "beat": 65,
+                "duration": 1,
+                "text": "a",
+                "phonemes": "AH",
+                "stress": 0.25
+              },
+              {
+                "beat": 66,
+                "duration": 1,
+                "text": "car",
+                "phonemes": "K AE"
+              },
+              {
+                "beat": 67,
+                "duration": 3.4,
+                "text": "riage",
+                "join": true,
+                "phonemes": "R IH JH",
+                "stress": 0.47
+              },
+              {
+                "beat": 71,
+                "duration": 1,
+                "text": "But",
+                "phonemes": "B AH T",
+                "stress": 0.52
+              },
+              {
+                "beat": 72,
+                "duration": 2,
+                "text": "you'll",
+                "phonemes": "Y UW L"
+              },
+              {
+                "beat": 74,
+                "duration": 1,
+                "text": "look",
+                "phonemes": "L UH K"
+              },
+              {
+                "beat": 75,
+                "duration": 2,
+                "text": "sweet",
+                "phonemes": "S W IY T",
+                "stress": 0.88
+              },
+              {
+                "beat": 77,
+                "duration": 1,
+                "text": "up",
+                "phonemes": "AH"
+              },
+              {
+                "beat": 78,
+                "duration": 2,
+                "text": "on",
+                "join": true,
+                "phonemes": "P AA N"
+              },
+              {
+                "beat": 80,
+                "duration": 1,
+                "text": "the",
+                "phonemes": "DH AH",
+                "stress": 0.3
+              },
+              {
+                "beat": 81,
+                "duration": 2,
+                "text": "seat",
+                "phonemes": "S IY T",
+                "stress": 0.86
+              },
+              {
+                "beat": 83,
+                "duration": 0.5,
+                "text": "of",
+                "phonemes": "AH V",
+                "stress": 0.35
+              },
+              {
+                "beat": 83.5,
+                "duration": 0.5,
+                "text": "a",
+                "phonemes": "AH",
+                "stress": 0.27
+              },
+              {
+                "beat": 84,
+                "duration": 1,
+                "text": "bi",
+                "phonemes": "B AY",
+                "stress": 1
+              },
+              {
+                "beat": 85,
+                "duration": 1,
+                "text": "cy",
+                "join": true,
+                "phonemes": "S IH",
+                "stress": 0.48
+              },
+              {
+                "beat": 86,
+                "duration": 1,
+                "text": "cle",
+                "join": true,
+                "phonemes": "K AH L",
+                "stress": 0.48
+              },
+              {
+                "beat": 87,
+                "duration": 2,
+                "text": "built",
+                "phonemes": "B IH L T",
+                "stress": 0.83
+              },
+              {
+                "beat": 89,
+                "duration": 1,
+                "text": "for",
+                "phonemes": "F AO R"
+              },
+              {
+                "beat": 90,
+                "duration": 5.32,
+                "text": "two",
+                "phonemes": "T UW",
+                "stress": 0.94
+              }
+            ],
+            "notes": [
+              {
+                "beat": 0,
+                "duration": 3,
+                "note": 55,
+                "velocity": 108
+              },
+              {
+                "beat": 3,
+                "duration": 3,
+                "note": 52,
+                "velocity": 97
+              },
+              {
+                "beat": 6,
+                "duration": 3,
+                "note": 48,
+                "velocity": 111
+              },
+              {
+                "beat": 9,
+                "duration": 3,
+                "note": 43,
+                "velocity": 102
+              },
+              {
+                "beat": 12,
+                "duration": 1,
+                "note": 45
+              },
+              {
+                "beat": 13,
+                "duration": 1,
+                "note": 47
+              },
+              {
+                "beat": 14,
+                "duration": 1,
+                "note": 48
+              },
+              {
+                "beat": 15,
+                "duration": 2,
+                "note": 45,
+                "velocity": 112
+              },
+              {
+                "beat": 17,
+                "duration": 1,
+                "note": 48
+              },
+              {
+                "beat": 18,
+                "duration": 4.5,
+                "note": 43,
+                "velocity": 112
+              },
+              {
+                "beat": 23,
+                "duration": 1,
+                "note": 48
+              },
+              {
+                "beat": 24,
+                "duration": 3,
+                "note": 50,
+                "velocity": 103
+              },
+              {
+                "beat": 27,
+                "duration": 3,
+                "note": 55,
+                "velocity": 110
+              },
+              {
+                "beat": 30,
+                "duration": 3,
+                "note": 52
+              },
+              {
+                "beat": 33,
+                "duration": 3,
+                "note": 48
+              },
+              {
+                "beat": 36,
+                "duration": 1,
+                "note": 45
+              },
+              {
+                "beat": 37,
+                "duration": 1,
+                "note": 47
+              },
+              {
+                "beat": 38,
+                "duration": 1,
+                "note": 48,
+                "velocity": 106
+              },
+              {
+                "beat": 39,
+                "duration": 2,
+                "note": 50,
+                "velocity": 106
+              },
+              {
+                "beat": 41,
+                "duration": 1,
+                "note": 52,
+                "velocity": 89
+              },
+              {
+                "beat": 42,
+                "duration": 4.5,
+                "note": 50,
+                "velocity": 105
+              },
+              {
+                "beat": 47,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 48,
+                "duration": 1,
+                "note": 53,
+                "velocity": 109
+              },
+              {
+                "beat": 49,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 50,
+                "duration": 1,
+                "note": 50,
+                "velocity": 90
+              },
+              {
+                "beat": 51,
+                "duration": 2,
+                "note": 55,
+                "velocity": 107
+              },
+              {
+                "beat": 53,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 54,
+                "duration": 1,
+                "note": 50
+              },
+              {
+                "beat": 55,
+                "duration": 3.5,
+                "note": 48
+              },
+              {
+                "beat": 59,
+                "duration": 1,
+                "note": 50
+              },
+              {
+                "beat": 60,
+                "duration": 2,
+                "note": 52,
+                "velocity": 106
+              },
+              {
+                "beat": 62,
+                "duration": 1,
+                "note": 48
+              },
+              {
+                "beat": 63,
+                "duration": 2,
+                "note": 45,
+                "velocity": 111
+              },
+              {
+                "beat": 65,
+                "duration": 1,
+                "note": 48,
+                "velocity": 93
+              },
+              {
+                "beat": 66,
+                "duration": 1,
+                "note": 45
+              },
+              {
+                "beat": 67,
+                "duration": 3.5,
+                "note": 43
+              },
+              {
+                "beat": 71,
+                "duration": 1,
+                "note": 47
+              },
+              {
+                "beat": 72,
+                "duration": 2,
+                "note": 48
+              },
+              {
+                "beat": 74,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 75,
+                "duration": 2,
+                "note": 50
+              },
+              {
+                "beat": 77,
+                "duration": 1,
+                "note": 43
+              },
+              {
+                "beat": 78,
+                "duration": 2,
+                "note": 48
+              },
+              {
+                "beat": 80,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 81,
+                "duration": 2,
+                "note": 50
+              },
+              {
+                "beat": 83,
+                "duration": 0.5,
+                "note": 52
+              },
+              {
+                "beat": 83.5,
+                "duration": 0.5,
+                "note": 53
+              },
+              {
+                "beat": 84,
+                "duration": 1,
+                "note": 55,
+                "velocity": 107
+              },
+              {
+                "beat": 85,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 86,
+                "duration": 1,
+                "note": 48
+              },
+              {
+                "beat": 87,
+                "duration": 2,
+                "note": 50
+              },
+              {
+                "beat": 89,
+                "duration": 1,
+                "note": 52
+              },
+              {
+                "beat": 90,
+                "duration": 5.5,
+                "note": 48,
+                "velocity": 102
+              },
+              {
+                "beat": 72,
+                "duration": 3,
+                "note": 43,
+                "velocity": 46
+              },
+              {
+                "beat": 75,
+                "duration": 3,
+                "note": 47,
+                "velocity": 43
+              },
+              {
+                "beat": 78,
+                "duration": 3,
+                "note": 43,
+                "velocity": 45
+              },
+              {
+                "beat": 81,
+                "duration": 3,
+                "note": 47,
+                "velocity": 42
+              },
+              {
+                "beat": 84,
+                "duration": 3,
+                "note": 43,
+                "velocity": 52
+              },
+              {
+                "beat": 87,
+                "duration": 3,
+                "note": 47,
+                "velocity": 45
+              },
+              {
+                "beat": 90,
+                "duration": 5.5,
+                "note": 52,
+                "velocity": 50
+              },
+              {
+                "beat": 90,
+                "duration": 5.5,
+                "note": 55,
+                "velocity": 39
+              }
+            ]
+          }
+        ],
+        "slots": [
+          "daisy"
+        ],
+        "clips": [
+          {
+            "id": "chorus",
+            "pattern": "daisy",
+            "beat": 0,
+            "length": 96,
+            "loop": false
+          }
+        ]
+      },
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            40,
+            100
+          ]
+        }
+      },
+      "incarnation": "3"
+    },
+    {
+      "parent": "root",
+      "id": "voice.unit",
+      "type": "instrument",
+      "name": "Formant voice",
+      "parameters": {
+        "level": [
+          0.72
+        ]
+      },
+      "data": {
+        "voices": 8,
+        "pitchBendRange": 2
+      },
+      "metadata": {
+        "org.example.editor": {
+          "sliders": {
+            "accent": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "voicing": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "breath": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "formants": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            },
+            "hiss": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            },
+            "level": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          },
+          "position": [
+            520,
+            100
+          ]
+        }
+      },
+      "incarnation": "4"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.key",
+      "type": "note",
+      "name": "Pitch and dynamics",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "5"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.bend",
+      "type": "crossfade",
+      "name": "Accent bend",
+      "parameters": {
+        "a": [
+          0.968
+        ],
+        "b": [
+          1.108
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "6"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.pitch",
+      "type": "multiply",
+      "name": "Inflection",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "7"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.control-accent",
+      "type": "group.input",
+      "name": "Inflection / vibrato",
+      "parameters": {
+        "default": [
+          0.22857142857142856
+        ]
+      },
+      "data": {
+        "port": "accent",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 0,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "8"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.saw",
+      "type": "oscillator",
+      "name": "Glottal source",
+      "parameters": {
+        "amplitude": [
+          0.65
+        ]
+      },
+      "data": {
+        "wave": "saw"
+      },
+      "metadata": {},
+      "incarnation": "9"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.voiced",
+      "type": "gain",
+      "name": "Vowel",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "10"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.control-voicing",
+      "type": "group.input",
+      "name": "Voicing",
+      "parameters": {
+        "default": [
+          1
+        ]
+      },
+      "data": {
+        "port": "voicing",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 1,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "11"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.air",
+      "type": "noise",
+      "name": "Air",
+      "parameters": {
+        "amplitude": [
+          1.05
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "12"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.aspirate",
+      "type": "gain",
+      "name": "Aspiration",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "13"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.control-breath",
+      "type": "group.input",
+      "name": "Breath",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "data": {
+        "port": "breath",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 2,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "14"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.edge",
+      "type": "dc.block",
+      "name": "Glottal tilt",
+      "parameters": {
+        "cutoff": [
+          540
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "15"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.tract",
+      "type": "filter.svf",
+      "name": "Vocal tract",
+      "parameters": {
+        "q": [
+          4.6,
+          8,
+          10
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "16"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.control-formants",
+      "type": "group.input",
+      "name": "F1 · F2 · F3",
+      "parameters": {
+        "default": [
+          520,
+          910,
+          2440
+        ]
+      },
+      "data": {
+        "port": "formants",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 3,
+          "sliders": {
+            "default": {
+              "min": 20,
+              "max": 18000,
+              "step": "any",
+              "scale": "logarithmic"
+            }
+          }
+        }
+      },
+      "incarnation": "17"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.weight",
+      "type": "gain",
+      "name": "Formant weights",
+      "parameters": {
+        "gain": [
+          1,
+          0.7,
+          0.36
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "18"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.sum",
+      "type": "channel.sum",
+      "name": "Combine bands",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "19"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.fundamental",
+      "type": "oscillator",
+      "name": "Fundamental",
+      "parameters": {
+        "amplitude": [
+          0.13
+        ]
+      },
+      "data": {
+        "wave": "sine"
+      },
+      "metadata": {},
+      "incarnation": "20"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.body",
+      "type": "gain",
+      "name": "Voiced fundamental",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "21"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.teeth",
+      "type": "filter.svf",
+      "name": "Sibilants",
+      "parameters": {
+        "cutoff": [
+          6270
+        ],
+        "q": [
+          1.53
+        ]
+      },
+      "data": {
+        "mode": "bandpass"
+      },
+      "metadata": {},
+      "incarnation": "22"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.sibilance",
+      "type": "gain",
+      "name": "Fricatives",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "23"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.control-hiss",
+      "type": "group.input",
+      "name": "Hiss",
+      "parameters": {
+        "default": [
+          0
+        ]
+      },
+      "data": {
+        "port": "hiss",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 4,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 1,
+              "step": "any",
+              "scale": "linear"
+            }
+          }
+        }
+      },
+      "incarnation": "24"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.radio",
+      "type": "saturator",
+      "name": "Soft saturation",
+      "parameters": {
+        "drive": [
+          3
+        ],
+        "trim": [
+          -3
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "25"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.env",
+      "type": "adsr",
+      "name": "De-click",
+      "parameters": {
+        "attack": [
+          0.002
+        ],
+        "decay": [
+          0.02
+        ],
+        "sustain": [
+          1
+        ],
+        "release": [
+          0.004
+        ]
+      },
+      "data": {},
+      "metadata": {},
+      "incarnation": "26"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.amp",
+      "type": "gain",
+      "name": "Vocal envelope",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "27"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.touch",
+      "type": "gain",
+      "name": "Dynamics",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "28"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.trim",
+      "type": "gain",
+      "name": "Output trim",
+      "parameters": {},
+      "data": {},
+      "metadata": {},
+      "incarnation": "29"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.control-level",
+      "type": "group.input",
+      "name": "Level",
+      "parameters": {
+        "default": [
+          0.17
+        ]
+      },
+      "data": {
+        "port": "level",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 5,
+          "sliders": {
+            "default": {
+              "min": 0,
+              "max": 2,
+              "step": "any",
+              "scale": "power"
+            }
+          }
+        }
+      },
+      "incarnation": "30"
+    },
+    {
+      "parent": "voice.unit",
+      "id": "voice.output-audio",
+      "type": "group.output",
+      "name": "audio output",
+      "parameters": {},
+      "data": {
+        "port": "audio",
+        "kind": "signal"
+      },
+      "metadata": {
+        "org.example.editor": {
+          "portOrder": 6
+        }
+      },
+      "incarnation": "31"
+    },
+    {
+      "parent": "root",
+      "id": "limit",
+      "type": "limiter",
+      "name": "Vocal limiter",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1000,
+            100
+          ]
+        }
+      },
+      "incarnation": "32"
+    },
+    {
+      "parent": "root",
+      "id": "channel",
+      "type": "mixer.channel",
+      "name": "Demo mix",
+      "data": {},
+      "parameters": {},
+      "metadata": {
+        "org.example.editor": {
+          "position": [
+            1450,
+            100
+          ]
+        }
+      },
+      "incarnation": "33"
+    }
+  ],
+  "connections": [
+    {
+      "id": "mixer-master",
+      "from": "mixer-sum",
+      "output": "out",
+      "to": "master",
+      "input": "audio"
+    },
+    {
+      "id": "voice.wire-1",
+      "from": "voice.control-accent",
+      "output": "out",
+      "to": "voice.bend",
+      "input": "mix"
+    },
+    {
+      "id": "voice.wire-2",
+      "from": "voice.key",
+      "output": "pitch",
+      "to": "voice.pitch",
+      "input": "a"
+    },
+    {
+      "id": "voice.wire-3",
+      "from": "voice.bend",
+      "output": "out",
+      "to": "voice.pitch",
+      "input": "b"
+    },
+    {
+      "id": "voice.wire-4",
+      "from": "voice.pitch",
+      "output": "out",
+      "to": "voice.saw",
+      "input": "frequency"
+    },
+    {
+      "id": "voice.wire-5",
+      "from": "voice.saw",
+      "output": "out",
+      "to": "voice.voiced",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-6",
+      "from": "voice.control-voicing",
+      "output": "out",
+      "to": "voice.voiced",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-7",
+      "from": "voice.air",
+      "output": "out",
+      "to": "voice.aspirate",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-8",
+      "from": "voice.control-breath",
+      "output": "out",
+      "to": "voice.aspirate",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-9",
+      "from": "voice.voiced",
+      "output": "out",
+      "to": "voice.edge",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-10",
+      "from": "voice.aspirate",
+      "output": "out",
+      "to": "voice.edge",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-11",
+      "from": "voice.edge",
+      "output": "out",
+      "to": "voice.tract",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-12",
+      "from": "voice.control-formants",
+      "output": "out",
+      "to": "voice.tract",
+      "input": "cutoff"
+    },
+    {
+      "id": "voice.wire-13",
+      "from": "voice.tract",
+      "output": "out",
+      "to": "voice.weight",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-14",
+      "from": "voice.weight",
+      "output": "out",
+      "to": "voice.sum",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-15",
+      "from": "voice.pitch",
+      "output": "out",
+      "to": "voice.fundamental",
+      "input": "frequency"
+    },
+    {
+      "id": "voice.wire-16",
+      "from": "voice.fundamental",
+      "output": "out",
+      "to": "voice.body",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-17",
+      "from": "voice.control-voicing",
+      "output": "out",
+      "to": "voice.body",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-18",
+      "from": "voice.air",
+      "output": "out",
+      "to": "voice.teeth",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-19",
+      "from": "voice.teeth",
+      "output": "out",
+      "to": "voice.sibilance",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-20",
+      "from": "voice.control-hiss",
+      "output": "out",
+      "to": "voice.sibilance",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-21",
+      "from": "voice.sum",
+      "output": "out",
+      "to": "voice.radio",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-22",
+      "from": "voice.body",
+      "output": "out",
+      "to": "voice.radio",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-23",
+      "from": "voice.sibilance",
+      "output": "out",
+      "to": "voice.radio",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-24",
+      "from": "voice.key",
+      "output": "gate",
+      "to": "voice.env",
+      "input": "gate"
+    },
+    {
+      "id": "voice.wire-25",
+      "from": "voice.radio",
+      "output": "out",
+      "to": "voice.amp",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-26",
+      "from": "voice.env",
+      "output": "out",
+      "to": "voice.amp",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-27",
+      "from": "voice.amp",
+      "output": "out",
+      "to": "voice.touch",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-28",
+      "from": "voice.key",
+      "output": "velocity",
+      "to": "voice.touch",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-29",
+      "from": "voice.touch",
+      "output": "out",
+      "to": "voice.trim",
+      "input": "in"
+    },
+    {
+      "id": "voice.wire-30",
+      "from": "voice.control-level",
+      "output": "out",
+      "to": "voice.trim",
+      "input": "gain"
+    },
+    {
+      "id": "voice.wire-31",
+      "from": "voice.trim",
+      "output": "out",
+      "to": "voice.output-audio",
+      "input": "in"
+    },
+    {
+      "id": "demo-62",
+      "from": "words",
+      "to": "voice.unit",
+      "input": "midi",
+      "output": "midi"
+    },
+    {
+      "id": "demo-63",
+      "from": "words",
+      "to": "voice.unit",
+      "input": "formants",
+      "output": "formants"
+    },
+    {
+      "id": "demo-64",
+      "from": "words",
+      "to": "voice.unit",
+      "input": "voicing",
+      "output": "voicing"
+    },
+    {
+      "id": "demo-65",
+      "from": "words",
+      "to": "voice.unit",
+      "input": "breath",
+      "output": "breath"
+    },
+    {
+      "id": "demo-66",
+      "from": "words",
+      "to": "voice.unit",
+      "input": "hiss",
+      "output": "hiss"
+    },
+    {
+      "id": "demo-67",
+      "from": "words",
+      "to": "voice.unit",
+      "input": "accent",
+      "output": "accent"
+    },
+    {
+      "id": "demo-70",
+      "from": "voice.unit",
+      "to": "limit",
+      "input": "in",
+      "output": "audio"
+    },
+    {
+      "id": "demo-72",
+      "from": "limit",
+      "to": "channel",
+      "input": "in",
+      "output": "out"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import type { EngineNode } from '../editor/types';
 import { useEditor } from '../editor/store';
 import { patternLoops, sequenceLength, sequenceNotes, type CurvePoint } from '../editor/patterns';
 import { AutomationPreview } from './AutomationPreview';
+import type { SpeechSyllable } from '../editor/speech';
 import { bankFor } from '../editor/sequencing';
 
 export function PatternPreview({ node }: { node: EngineNode }) {
@@ -12,6 +13,7 @@ export function PatternPreview({ node }: { node: EngineNode }) {
     onClick={e => { e.stopPropagation(); useEditor.getState().openPattern(node.id); }}>
     <span className="pattern-preview-caption">No patterns<strong>Open Live ↗</strong></span>
   </button>;
+  const syllables = data.syllables as SpeechSyllable[] | undefined;
   const notes = automation ? [] : sequenceNotes(data);
   const length = automation ? Number(data.length) : sequenceLength(data);
   const loop = patternLoops(node.type, data);
@@ -22,6 +24,6 @@ export function PatternPreview({ node }: { node: EngineNode }) {
       {notes.filter(n => n.beat < length).map((n, i) => <rect key={i} x={10 + n.beat / length * 280} y={76 - (n.note - low) / (high - low) * 66} width={Math.max(2, Math.min(n.duration, length - n.beat) / length * 280)} height={4} rx={1} fill="var(--midi)" opacity={.4 + .6 * n.velocity / 127} />)}
       {!notes.length && <text x="150" y="45" textAnchor="middle" fill="var(--text-dim)">Empty pattern</text>}
     </svg>}
-    <span className="pattern-preview-caption"><span>{length} beats · {loop ? 'Loop' : 'Once'}{automation ? '' : ` · ${notes.length} notes`}</span><strong>Edit ↗</strong></span>
+    <span className="pattern-preview-caption"><span>{length} beats · {loop ? 'Loop' : 'Once'}{automation ? '' : ` · ${notes.length} notes`}{syllables && ` · ${syllables.length} syllables`}</span><strong>Edit ↗</strong></span>
   </button>;
 }

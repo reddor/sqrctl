@@ -39,7 +39,7 @@ import { presetError, type Preset, type PresetCapture } from '../presets/model';
 import { discoverServerLibrary } from '../presets/server';
 import type { MonitorResponse } from './monitor';
 import { mixerChannels, setMixerSendOperations } from './mixer';
-import { bankFor, BEATS_PER_BAR, recordingOperations, type RecordingTarget, type LaneAction, type RecordedTake } from './sequencing';
+import { bankFor, BEATS_PER_BAR, isSequencingNode, recordingOperations, type RecordingTarget, type LaneAction, type RecordedTake } from './sequencing';
 import { songInfoOperations, type SongInfo } from './songInfo';
 
 export type TransportKind = 'local' | 'ws';
@@ -130,7 +130,7 @@ interface EditorState {
   recoveryError: string | null;
   recoveryConflict: boolean;
   audioPeak: number | null;
-  addStarterInstrument(): Promise<void>;
+  addStarterInstrument(kind?: 'midi' | 'speech'): Promise<void>;
   wrapSampler(id: string, pitched: boolean): Promise<string | null>;
   sendNote(nodeId: string, note: number, on: boolean, incarnation?: string): Promise<void>;
   undo(): Promise<void>;
@@ -721,7 +721,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     openPattern(id, patternId) {
       const node = get().document?.nodes.find(n => n.id === id);
-      if (!node || !['automation', 'sequencer', 'sequencer.wave'].includes(node.type)) return;
+      if (!node || !isSequencingNode(node)) return;
       get().select(id);
       if (node.type === 'sequencer') get().selectMidiTarget(id);
       const bank = bankFor(node);
@@ -840,13 +840,15 @@ export const useEditor = create<EditorState>((set, get) => {
       }, 'Make sampler instrument');
       return ok ? keys : null;
     },
-    async addStarterInstrument() {
-      let groupId = '';
+    async addStarterInstrument(kind = 'midi') {
+      let groupId = '', sequenceId = '';
       if (await sendTransaction(() => {
-        const result = starterInstrument(get().document!, get().types);
+        const result = starterInstrument(get().document!, get().types, kind);
+        sequenceId = result.ids.sequence;
         groupId = result.ids.group;
         return result.operations;
-      }, 'Add starter instrument')) {
+      }, kind === 'speech' ? 'Add speech' : 'Add starter instrument')) {
+        if (kind === 'speech') { get().openPattern(sequenceId); return; }
         get().navigateToGroup('root');
         get().select(groupId);
       }

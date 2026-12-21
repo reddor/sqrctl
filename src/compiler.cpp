@@ -41,9 +41,13 @@ struct Wiring {
     const Document& d;
     std::map<std::string, std::vector<const Edge*>> incoming;
     uint32_t remaining_ops{max_operations};
+    std::map<std::string, Speech> speech;
 
     explicit Wiring(const Document& doc) : d(doc) {
-        for (const auto& [id, n] : d.nodes) incoming.try_emplace(id);
+        for (const auto& [id, n] : d.nodes) {
+            incoming.try_emplace(id);
+            if (n.type == "sequencer.speech") speech.emplace(id, compile_speech(n));
+        }
         for (const auto& [id, e] : d.edges) incoming.at(e.to).push_back(&e);
     }
 
@@ -442,8 +446,9 @@ class Builder {
                 op.value = float(c);
                 result.push_back(emit(op));
             }
-        } else if (n.type == "automation") {
-            const auto lane = compile_automation(n);
+        } else if (n.type == "automation" || n.type == "sequencer.speech") {
+            const auto ordinary = n.type == "automation" ? compile_automation(n) : Automation{};
+            const auto& lane = n.type == "automation" ? ordinary : wiring.speech.at(n.id).controls.at(port);
             for (uint32_t c = 0; c < lane.targets.size(); ++c) {
                 Op op;
                 op.kernel = Kernel::parameter;
@@ -733,7 +738,7 @@ void trace_midi(const Wiring& wiring, const Edge& edge, Route initial, std::vect
         const auto& id = wire->from;
         const auto& n = d.nodes.at(id);
         std::string target = id, input = "in";
-        if (n.type == "midi.input" || n.type == "sequencer" || n.type == "midi.note" ||
+        if (n.type == "midi.input" || n.type == "sequencer" || n.type == "sequencer.speech" || n.type == "midi.note" ||
             n.type == "midi.chord" || n.type == "midi.arpeggiator") {
             auto source = route;
             source.source = stable_key(id + ":" + std::to_string(n.incarnation));
@@ -906,7 +911,12 @@ PlanSpec compile(const Document& source, float sr, bool optimize, const Assets& 
             instrument = instruments.at(id);
         else if (n.type == "midi.output")
             endpoint = stable_key(id + ":" + std::to_string(n.incarnation));
-        else if (n.type == "sequencer") {
+        else if (n.type == "sequencer.speech") {
+            auto& speech = wiring.speech.at(id);
+            p.sequences.push_back(std::move(speech.sequence));
+            for (auto& [port, lane] : speech.controls) p.automation.push_back(std::move(lane));
+            continue;
+        } else if (n.type == "sequencer") {
             p.sequences.push_back(compile_sequence(n));
             for (const auto* e : wiring.incoming.at(id))
                 if (e->input == "in")
