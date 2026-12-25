@@ -1,0 +1,1160 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-laserdisc",
+  "revision": "1",
+  "title": "’86 · Laserdisc Arp",
+  "description": "Press Play and hold a chord. A narrow pulse runs up and down two octaves in sixteenths. The left and right echoes fill in the gaps. Rate follows the transport, echo times are in seconds.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "arp",
+    "arpeggiator",
+    "pulse",
+    "synthwave",
+    "stereo"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "pulse": 1,
+      "group.input": 1,
+      "oscillator": 1,
+      "multiply": 1,
+      "adsr.curved": 1,
+      "gain": 1,
+      "filter.svf": 1,
+      "group.output": 1,
+      "midi.arpeggiator": 1,
+      "dc.block": 1,
+      "delay": 1,
+      "crossfade": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "’86 · Laserdisc Arp",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "rate": {
+                "min": 0.125,
+                "max": 1,
+                "step": 0.125,
+                "scale": "linear"
+              },
+              "gate": {
+                "min": 0.1,
+                "max": 0.95,
+                "step": "any",
+                "scale": "linear"
+              },
+              "width": {
+                "min": 0.12,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              },
+              "sweep": {
+                "min": 0,
+                "max": 10000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "cutoff": {
+                "min": 60,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "attack": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "time": {
+                "min": 0.045,
+                "max": 0.75,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "echo": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "’86 · Laserdisc Arp",
+        "parameters": {},
+        "data": {
+          "voices": 4,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "width": {
+                "min": 0.12,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              },
+              "sweep": {
+                "min": 0,
+                "max": 10000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "cutoff": {
+                "min": 60,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "attack": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-note",
+        "type": "note",
+        "parent": "voice-unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-pulse",
+        "type": "pulse",
+        "parent": "voice-unit",
+        "name": "pulse",
+        "parameters": {
+          "amplitude": [
+            0.128
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-width",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Pulse width",
+        "parameters": {
+          "default": [
+            0.24
+          ]
+        },
+        "data": {
+          "port": "width",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0.12,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-octave",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "saw oscillator",
+        "parameters": {
+          "amplitude": [
+            0.058
+          ]
+        },
+        "data": {
+          "wave": "saw"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-octave-tuning",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "octave-tuning",
+        "parameters": {
+          "b": [
+            2
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-contour",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "contour",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.14
+          ],
+          "sustain": [
+            0.02
+          ],
+          "release": [
+            0.42
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.56
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-excursion",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "excursion",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-sweep",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Filter sweep · Hz",
+        "parameters": {
+          "default": [
+            5400
+          ]
+        },
+        "data": {
+          "port": "sweep",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 10000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-accent",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "accent",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-tone",
+        "type": "filter.svf",
+        "parent": "voice-unit",
+        "name": "tone",
+        "parameters": {
+          "cutoff": [
+            820
+          ],
+          "q": [
+            1.4
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-cutoff",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Cutoff · Hz",
+        "parameters": {
+          "default": [
+            820
+          ]
+        },
+        "data": {
+          "port": "cutoff",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 60,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-env",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "env",
+        "parameters": {
+          "attack": [
+            0.002
+          ],
+          "decay": [
+            0.19
+          ],
+          "sustain": [
+            0.09
+          ],
+          "release": [
+            0.09
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-attack",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Attack · seconds",
+        "parameters": {
+          "default": [
+            0.002
+          ]
+        },
+        "data": {
+          "port": "attack",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-control-release",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Release · seconds",
+        "parameters": {
+          "default": [
+            0.09
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-amp",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-velocity",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-output-audio",
+        "type": "group.output",
+        "parent": "voice-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "arp",
+        "type": "midi.arpeggiator",
+        "parent": "unit",
+        "name": "Two octaves",
+        "parameters": {},
+        "data": {
+          "direction": "updown",
+          "octaves": 2
+        },
+        "metadata": {}
+      },
+      {
+        "id": "control-rate",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Beats per step",
+        "parameters": {
+          "default": [
+            0.25
+          ]
+        },
+        "data": {
+          "port": "rate",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.125,
+                "max": 1,
+                "step": 0.125,
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-gate",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Gate length",
+        "parameters": {
+          "default": [
+            0.56
+          ]
+        },
+        "data": {
+          "port": "gate",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0.1,
+                "max": 0.95,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-width",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Pulse width",
+        "parameters": {
+          "default": [
+            0.24
+          ]
+        },
+        "data": {
+          "port": "width",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0.12,
+                "max": 0.5,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-sweep",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Filter sweep · Hz",
+        "parameters": {
+          "default": [
+            5400
+          ]
+        },
+        "data": {
+          "port": "sweep",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 10000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-cutoff",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Cutoff · Hz",
+        "parameters": {
+          "default": [
+            820
+          ]
+        },
+        "data": {
+          "port": "cutoff",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 60,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-attack",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Attack · seconds",
+        "parameters": {
+          "default": [
+            0.002
+          ]
+        },
+        "data": {
+          "port": "attack",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-release",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Release · seconds",
+        "parameters": {
+          "default": [
+            0.09
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dry",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "Voice sum · DC removal",
+        "parameters": {
+          "cutoff": [
+            21
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "darken",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "darken",
+        "parameters": {
+          "cutoff": [
+            4200
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "repeats",
+        "type": "delay",
+        "parent": "unit",
+        "name": "repeats",
+        "parameters": {
+          "feedback": [
+            0.32
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-time",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "L/R echo · seconds",
+        "parameters": {
+          "default": [
+            0.1875,
+            0.375
+          ]
+        },
+        "data": {
+          "port": "time",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 8,
+            "sliders": {
+              "default": {
+                "min": 0.045,
+                "max": 0.75,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "echo-mix",
+        "type": "crossfade",
+        "parent": "unit",
+        "name": "echo-mix",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-echo",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Echo",
+        "parameters": {
+          "default": [
+            0.29
+          ]
+        },
+        "data": {
+          "port": "echo",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 9,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            1.18
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 10,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 11
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-pulse",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-2",
+        "from": "voice-control-width",
+        "output": "out",
+        "to": "voice-pulse",
+        "input": "width"
+      },
+      {
+        "id": "wire-3",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-octave-tuning",
+        "input": "a"
+      },
+      {
+        "id": "wire-4",
+        "from": "voice-octave-tuning",
+        "output": "out",
+        "to": "voice-octave",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-5",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-contour",
+        "input": "gate"
+      },
+      {
+        "id": "wire-6",
+        "from": "voice-contour",
+        "output": "out",
+        "to": "voice-excursion",
+        "input": "in"
+      },
+      {
+        "id": "wire-7",
+        "from": "voice-control-sweep",
+        "output": "out",
+        "to": "voice-excursion",
+        "input": "gain"
+      },
+      {
+        "id": "wire-8",
+        "from": "voice-excursion",
+        "output": "out",
+        "to": "voice-accent",
+        "input": "in"
+      },
+      {
+        "id": "wire-9",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-accent",
+        "input": "gain"
+      },
+      {
+        "id": "wire-10",
+        "from": "voice-pulse",
+        "output": "out",
+        "to": "voice-tone",
+        "input": "in"
+      },
+      {
+        "id": "wire-11",
+        "from": "voice-octave",
+        "output": "out",
+        "to": "voice-tone",
+        "input": "in"
+      },
+      {
+        "id": "wire-12",
+        "from": "voice-control-cutoff",
+        "output": "out",
+        "to": "voice-tone",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-13",
+        "from": "voice-accent",
+        "output": "out",
+        "to": "voice-tone",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-14",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-15",
+        "from": "voice-control-attack",
+        "output": "out",
+        "to": "voice-env",
+        "input": "attack"
+      },
+      {
+        "id": "wire-16",
+        "from": "voice-control-release",
+        "output": "out",
+        "to": "voice-env",
+        "input": "release"
+      },
+      {
+        "id": "wire-17",
+        "from": "voice-tone",
+        "output": "out",
+        "to": "voice-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "voice-env",
+        "output": "out",
+        "to": "voice-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-19",
+        "from": "voice-amp",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-20",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-21",
+        "from": "voice-velocity",
+        "output": "out",
+        "to": "voice-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-22",
+        "from": "input-midi",
+        "output": "out",
+        "to": "arp",
+        "input": "in"
+      },
+      {
+        "id": "wire-23",
+        "from": "control-rate",
+        "output": "out",
+        "to": "arp",
+        "input": "rate"
+      },
+      {
+        "id": "wire-24",
+        "from": "control-gate",
+        "output": "out",
+        "to": "arp",
+        "input": "gate"
+      },
+      {
+        "id": "wire-25",
+        "from": "arp",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-26",
+        "from": "control-width",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "width"
+      },
+      {
+        "id": "wire-27",
+        "from": "control-sweep",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "sweep"
+      },
+      {
+        "id": "wire-28",
+        "from": "control-cutoff",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-29",
+        "from": "control-attack",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "attack"
+      },
+      {
+        "id": "wire-30",
+        "from": "control-release",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "release"
+      },
+      {
+        "id": "wire-31",
+        "from": "voice-unit",
+        "output": "audio",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-32",
+        "from": "dry",
+        "output": "out",
+        "to": "darken",
+        "input": "in"
+      },
+      {
+        "id": "wire-33",
+        "from": "darken",
+        "output": "out",
+        "to": "repeats",
+        "input": "in"
+      },
+      {
+        "id": "wire-34",
+        "from": "control-time",
+        "output": "out",
+        "to": "repeats",
+        "input": "seconds"
+      },
+      {
+        "id": "wire-35",
+        "from": "dry",
+        "output": "out",
+        "to": "echo-mix",
+        "input": "a"
+      },
+      {
+        "id": "wire-36",
+        "from": "repeats",
+        "output": "out",
+        "to": "echo-mix",
+        "input": "b"
+      },
+      {
+        "id": "wire-37",
+        "from": "control-echo",
+        "output": "out",
+        "to": "echo-mix",
+        "input": "mix"
+      },
+      {
+        "id": "wire-38",
+        "from": "echo-mix",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-39",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-40",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

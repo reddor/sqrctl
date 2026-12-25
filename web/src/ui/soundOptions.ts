@@ -16,14 +16,16 @@ export type SoundItem = string | Preset;
 export interface SoundOption {
   key: string; item: SoundItem; name: string; category: string; color: string; detail: string; hint: string;
   source?: LibraryEntry['source'];
+  favorite?: boolean;
 }
 
-export interface SoundFilter { query: string; category: string }
-export function filterSounds(options: SoundOption[], { query, category }: SoundFilter) {
+export interface SoundFilter { query: string; category: string; favoritesOnly?: boolean }
+export function filterSounds(options: SoundOption[], { query, category, favoritesOnly }: SoundFilter) {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const groups = new Map<string, SoundOption[]>();
   const matches: SoundOption[] = [];
   for (const option of options) {
+    if (favoritesOnly && !option.favorite) continue;
     const text = [option.name, option.category, option.source, option.hint].join(' ').toLowerCase();
     const match = terms.every(t => text.includes(t));
     if (!match && option.category !== category) continue;
@@ -79,7 +81,7 @@ export function soundOptions(target: SoundTarget, parent: string, doc: EngineDoc
     capacity = { ...doc, nodes: doc.nodes.filter(n => !removed.has(n.id)),
       connections: doc.connections.filter(e => !removed.has(e.from) || !removed.has(e.to)) };
   }
-  return entries.flatMap(({ preset, source }): SoundOption[] => {
+  return entries.flatMap(({ preset, source, favorite }): SoundOption[] => {
     const reason = presetError(preset, capacity, parent, types, supported);
     // Replacement frees the old subgraph before checking capacity.
     if (reason && !(reason.includes('capacity') && (target.kind === 'presets' || target.kind === 'replace'))) return [];
@@ -95,7 +97,7 @@ export function soundOptions(target: SoundTarget, parent: string, doc: EngineDoc
     if (target.kind === 'wire' && !fitsWire(ports)) return [];
     if (target.kind === 'replace' && (target.id === 'root' || !current || replacementKind(ports) !== replacementKind(current) || !supportsPorts(current, ports, inputs, outputs))) return [];
     const detail = source === 'personal' ? 'My presets' : source === 'server' ? 'Server' : 'Built-in';
-    return [{ item: preset, source, key: source + '/' + preset.id, name: preset.title, category: presetCategory(preset),
+    return [{ item: preset, source, favorite, key: source + '/' + preset.id, name: preset.title, category: presetCategory(preset),
       color: role === 'instrument' ? 'var(--midi)' : role === 'effect' ? 'var(--signal)' : 'var(--accent)',
       detail, hint: [detail, preset.description, ...preset.tags].filter(Boolean).join(' · ') }];
   }).sort((a, b) => presetCategories.indexOf(a.category) - presetCategories.indexOf(b.category)

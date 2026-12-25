@@ -1,0 +1,783 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-hex-appeal",
+  "revision": "1",
+  "title": "’86 · Hex Appeal Toms",
+  "description": "Descending synth toms with a white noise slap. The keyboard tunes the drums. Run down C4, G3, C3 and G2 in sixteenths for the obligatory fill.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "percussion",
+    "tom",
+    "electronic",
+    "one-shot",
+    "stereo"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "envelope.percussive": 1,
+      "gain": 1,
+      "group.input": 1,
+      "add": 1,
+      "multiply": 1,
+      "oscillator.phase": 1,
+      "exciter.burst": 1,
+      "filter.svf": 1,
+      "group.output": 1,
+      "dc.block": 1,
+      "reverb": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "’86 · Hex Appeal Toms",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "sweep": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "linear"
+              },
+              "decay": {
+                "min": 0.15,
+                "max": 1.2,
+                "step": "any",
+                "scale": "linear"
+              },
+              "noise": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "space": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "’86 · Hex Appeal Toms",
+        "parameters": {},
+        "data": {
+          "voices": 3,
+          "pitchBendRange": 0
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "sweep": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "linear"
+              },
+              "decay": {
+                "min": 0.15,
+                "max": 1.2,
+                "step": "any",
+                "scale": "linear"
+              },
+              "noise": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-note",
+        "type": "note",
+        "parent": "voice-unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-dive",
+        "type": "envelope.percussive",
+        "parent": "voice-unit",
+        "name": "dive",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.21
+          ],
+          "decayCurve": [
+            -0.66
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-sweep",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "sweep",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-sweep",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Pitch dive",
+        "parameters": {
+          "default": [
+            1.3
+          ]
+        },
+        "data": {
+          "port": "sweep",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-ratio",
+        "type": "add",
+        "parent": "voice-unit",
+        "name": "ratio",
+        "parameters": {
+          "b": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-pitch",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "pitch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-skin",
+        "type": "oscillator.phase",
+        "parent": "voice-unit",
+        "name": "skin",
+        "parameters": {
+          "amplitude": [
+            0.38
+          ],
+          "feedback": [
+            0.045
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-tail",
+        "type": "envelope.percussive",
+        "parent": "voice-unit",
+        "name": "tail",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.54
+          ],
+          "decayCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-boom",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "boom",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-decay",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Decay · seconds",
+        "parameters": {
+          "default": [
+            0.54
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.15,
+                "max": 1.2,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-strike",
+        "type": "exciter.burst",
+        "parent": "voice-unit",
+        "name": "strike",
+        "parameters": {
+          "duration": [
+            0.066
+          ],
+          "amplitude": [
+            0.28
+          ],
+          "brightness": [
+            0.74
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-slap",
+        "type": "filter.svf",
+        "parent": "voice-unit",
+        "name": "slap",
+        "parameters": {
+          "cutoff": [
+            3250
+          ],
+          "q": [
+            1.1
+          ]
+        },
+        "data": {
+          "mode": "bandpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-noise",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Slap",
+        "parameters": {
+          "default": [
+            0.28
+          ]
+        },
+        "data": {
+          "port": "noise",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-velocity",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-output-audio",
+        "type": "group.output",
+        "parent": "voice-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "control-sweep",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Pitch dive",
+        "parameters": {
+          "default": [
+            1.3
+          ]
+        },
+        "data": {
+          "port": "sweep",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 3.5,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-decay",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Decay · seconds",
+        "parameters": {
+          "default": [
+            0.54
+          ]
+        },
+        "data": {
+          "port": "decay",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0.15,
+                "max": 1.2,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-noise",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Slap",
+        "parameters": {
+          "default": [
+            0.28
+          ]
+        },
+        "data": {
+          "port": "noise",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dry",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "Voice sum · DC removal",
+        "parameters": {
+          "cutoff": [
+            21
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "hall",
+        "type": "reverb",
+        "parent": "unit",
+        "name": "Digital hall",
+        "parameters": {
+          "decay": [
+            1.35
+          ],
+          "damping": [
+            0.43
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-space",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Hall mix",
+        "parameters": {
+          "default": [
+            0.22
+          ]
+        },
+        "data": {
+          "port": "space",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            0.92
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-dive",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-2",
+        "from": "voice-dive",
+        "output": "out",
+        "to": "voice-sweep",
+        "input": "in"
+      },
+      {
+        "id": "wire-3",
+        "from": "voice-control-sweep",
+        "output": "out",
+        "to": "voice-sweep",
+        "input": "gain"
+      },
+      {
+        "id": "wire-4",
+        "from": "voice-sweep",
+        "output": "out",
+        "to": "voice-ratio",
+        "input": "a"
+      },
+      {
+        "id": "wire-5",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-pitch",
+        "input": "a"
+      },
+      {
+        "id": "wire-6",
+        "from": "voice-ratio",
+        "output": "out",
+        "to": "voice-pitch",
+        "input": "b"
+      },
+      {
+        "id": "wire-7",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-skin",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-8",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-tail",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-9",
+        "from": "voice-skin",
+        "output": "out",
+        "to": "voice-boom",
+        "input": "in"
+      },
+      {
+        "id": "wire-10",
+        "from": "voice-tail",
+        "output": "out",
+        "to": "voice-boom",
+        "input": "gain"
+      },
+      {
+        "id": "wire-11",
+        "from": "voice-control-decay",
+        "output": "out",
+        "to": "voice-tail",
+        "input": "decay"
+      },
+      {
+        "id": "wire-12",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-strike",
+        "input": "gate"
+      },
+      {
+        "id": "wire-13",
+        "from": "voice-strike",
+        "output": "out",
+        "to": "voice-slap",
+        "input": "in"
+      },
+      {
+        "id": "wire-14",
+        "from": "voice-control-noise",
+        "output": "out",
+        "to": "voice-strike",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-15",
+        "from": "voice-boom",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-16",
+        "from": "voice-slap",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-17",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-18",
+        "from": "voice-velocity",
+        "output": "out",
+        "to": "voice-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-19",
+        "from": "input-midi",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-20",
+        "from": "control-sweep",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "sweep"
+      },
+      {
+        "id": "wire-21",
+        "from": "control-decay",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "decay"
+      },
+      {
+        "id": "wire-22",
+        "from": "control-noise",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "noise"
+      },
+      {
+        "id": "wire-23",
+        "from": "voice-unit",
+        "output": "audio",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "dry",
+        "output": "out",
+        "to": "hall",
+        "input": "in"
+      },
+      {
+        "id": "wire-25",
+        "from": "control-space",
+        "output": "out",
+        "to": "hall",
+        "input": "mix"
+      },
+      {
+        "id": "wire-26",
+        "from": "hall",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-28",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

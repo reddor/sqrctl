@@ -1,0 +1,78 @@
+.patch-start {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  margin: 20px 20px 0;
+  padding: 21px 24px;
+  border: 1px solid #405470;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #253349, #1d2738 56%, #1d2c3d);
+}
+.patch-start > svg { position: absolute; right: -2%; top: 5%; width: 49%; height: 90%; opacity: .8; }
+.patch-start > div { position: relative; }
+.patch-start h2 { font-size: 19px; line-height: 1.3; letter-spacing: -.025em; margin: 0; }
+.patch-start p { margin: 5px 0 16px; color: #b7c7df; line-height: 1.5; max-width: 54%; }
+.patch-start .primary { display: flex; align-items: center; gap: 8px; padding: 8px 13px; font-size: 13px; background: #89bfff; border: 0; }
+.patch-start .primary:hover { background: #acdaff; }
+.patch-start .primary svg { width: 17px; height: 17px; }
+.patch-start .dismiss-start, .finder-query button {
+  width: 30px; height: 30px; flex: none; font-size: 20px; color: #bcc7d6;
+  background: transparent; padding: 0; border: none;
+}
+.patch-start .dismiss-start { position: absolute; right: 6px; top: 6px; }
+.patch-start .dismiss-start:hover, .finder-query button:hover { color: white; background: #ffffff10; }
+@container stage (width < 660px) {
+  .patch-start { margin: 12px 12px 0; padding: 16px; }
+  .patch-start h2 { font-size: 16px; }
+  .patch-start > svg { width: 40%; top: 34%; height: 60%; }
+  .patch-start p { font-size: 12px; max-width: 62%; margin-bottom: 12px; }
+}
+@container stage (width < 350px) {
+  .patch-start > svg { display: none; }
+  .patch-start p { max-width: 98%; }
+}
+@container stage (height < 440px) {
+  .patch-start { display: none; }
+}
+.graph-breadcrumbs .patch-tool {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px;
+  border-color: var(--border); color: var(--text);
+}
+.patch-tool svg, .finder-query svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6;
+}
+@media (min-width: 1081px) {
+  .workspace-content .patch-workspace[data-expanded="true"] { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  .patch-workspace[data-expanded="true"] > aside { display: none; }
+}
+@media (max-width: 1080px) {
+  .graph-breadcrumbs .expand-canvas { display: none; }
+  .graph-breadcrumbs .patch-tool { height: 34px; }
+}
+@media (max-width: 540px) {
+  .graph-breadcrumbs .patch-tool span, .graph-breadcrumbs .patch-toggle span { display: none; }
+}
+
+.patch-finder {
+  padding: 0; margin: min(14dvh, 120px) auto auto;
+  width: min(540px, calc(100vw - 24px)); max-height: 80dvh;
+  border: 1px solid #4d5970; border-radius: 12px; color: var(--text);
+  background: var(--bg-panel); box-shadow: 0 20px 60px #0007;
+}
+.patch-finder::backdrop { background: #0c101b99; }
+.finder-query { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.finder-query svg { color: #9acaff; width: 20px; height: 20px; flex: none; }
+.finder-query input { min-width: 0; flex: 1; padding: 0; border: none; font-size: 15px; background: transparent; }
+.finder-query:focus-within { border-color: var(--accent); }
+.patch-finder [role=listbox] { max-height: 50dvh; overflow-y: auto; padding: 6px; scrollbar-width: thin; }
+.patch-finder [role=option] { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 6px; cursor: pointer; }
+.patch-finder [role=option]:hover { background: var(--bg-elevated); }
+.patch-finder [aria-selected=true] { background: #304662; }
+.patch-finder [role=option] > div { flex: 1; min-width: 0; }
+.patch-finder [role=option] > div:last-child { text-align: right; max-width: 38%; font-size: 12px; color: #c3d1e2; }
+.patch-finder [role=option] div > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.patch-finder small { font-size: 11px; color: #a4afbf; margin-top: 3px; direction: rtl; text-align: left; }
+.patch-finder [role=option] > div:last-child small { text-align: right; direction: ltr; }
+.patch-finder p { padding: 0 16px 16px; color: var(--text-dim); }
+.patch-finder footer { display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px; font-size: 11px; color: #afbcd1; border-top: 1px solid var(--border); }

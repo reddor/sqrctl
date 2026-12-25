@@ -1,6 +1,21 @@
 # Audio toolkit and factory presets
 
-The built-in preset browser includes 128 portable factory presets. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The song presets start at revision 1. Existing presets keep their IDs and revisions.
+The built-in preset browser includes 162 portable factory presets. They are embedded in the web frontend and instantiate as ordinary graph nodes on either a local WASM engine or a native WebSocket engine. No plugins, device bindings, downloads or sample assets are required. Each inserted copy is independently editable. The song presets start at revision 1. Existing presets keep their IDs and revisions.
+
+## False Memory
+
+Search **Presets** for `dx7` to find sixteen modern six-operator FM instruments.
+[The playing guide](../examples/false-memory.md) explains the velocity response,
+operator routing and controls. [Wish You Were Here in 2086](../examples/false-memory.json)
+uses all sixteen synths and four existing drum sounds at 100 BPM.
+
+## Prom Night ’86
+
+Search **Presets** for `prom-night-86` to find thirteen synth instruments and three
+electronic drums. [The playing guide](../examples/prom-night-86.md) covers
+the FM piano, stereo pads, keytar, gated snare and the rest of the bank.
+Open [One Last Lap](../examples/prom-night-86.json) in Arrange to hear all
+sixteen presets, or launch a section in Live. Laserdisc Arp requires Play.
 
 ## Sounds from the example tracks
 
@@ -168,6 +183,8 @@ not allocate. See [measured player sizes](tiny-export.md#wavetables-and-curved-e
 | Basics | Starter synth, Level control, Resonant lowpass, Soft tremolo |
 | Synths | Round bass, Wide pad, Bright lead, Glass bell, Velvet keys, PWM strings, Plucked string |
 | Electric piano | Amber tines (dry voice), Suitcase studio (shared effects), Amber suitcase (complete instrument) |
+| 1980s | [Prom Night ’86](../examples/prom-night-86.md) · 16 presets and a six-section demo |
+| Modern FM | [False Memory](../examples/false-memory.md) · 16 presets and a five-section demo |
 | New generators | Phase metal, Morph reed, Wooden modes, Struck alloy |
 | Wavetables | Spectral drift, Drawbar glass, Vowel current, Prism pluck |
 | Percussion | Deep kick, Noise snare, Crisp hi-hat, Punch kick, Brush snare, Dust shaker |
@@ -200,7 +217,9 @@ Antiderivative shaping reduces aliasing; it is not alias-free processing and doe
 ## Regeneration and checks
 
 - `node scripts/generate-presets.mjs` regenerates the library, showcases, electro packs and MIDI examples. The song presets read the three example JSON documents above. After editing a song generator, regenerate its example before rebuilding the library. [The catalog](../scripts/presets/song-catalog.mjs) sets tags, playing tips, output levels and control choices. [The extractor](../scripts/presets/song-presets.mjs) reads the synthesis graphs and effects directly from each track.
-- `node scripts/test-factory-presets.mjs --ranges` validates all 128 packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), compares song voices and wavetable banks with their sources, checks stereo output and renders every exposed audio control at both endpoints. It checks every drum pad, unmapped notes, velocity and hi-hat choking. It also renders all six showcases, feedback-delay and three MIDI examples. Add `--electro` to focus on the twelve electro voices and two grooves, including short-trigger tail checks. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale. Endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
+- `node scripts/test-factory-presets.mjs --ranges` validates all factory packages with the native engine, renders audio and MIDI presets through suitable harnesses, stresses polyphony (including instruments inside complete racks), compares song voices and wavetable banks with their sources, checks stereo output and renders every exposed audio control at both endpoints. It checks every drum pad, unmapped notes, velocity and hi-hat choking. It also renders the showcases, feedback-delay and three MIDI examples. Add `--electro` to focus on the twelve electro voices and two grooves, including short-trigger tail checks. Set `SQRCTL_NATIVE` to choose the native CLI (default `build/native/sqrctl[.exe]`). WAV previews and peak/RMS measurements go to `build/preset-renders`. Default and polyphonic renders must remain below full scale. Endpoint stress permits up to 4 linear amplitude, since user gain/resonance settings can exceed unity.
+- [False Memory](../scripts/presets/false-memory.mjs) and [its demo](../scripts/presets/false-memory-example.mjs) are generated together. Use `node scripts/test-factory-presets.mjs --fm --ranges` to check the operator graphs, portable files, velocity response, control ranges and demo audio. Run `node web/scripts/song-browser-test.cjs false-memory` for WASM playback and save/load.
+- `node scripts/generate-presets.mjs` also builds Prom Night ’86 from [the voices](../scripts/presets/prom-night.mjs) and [the demo](../scripts/presets/prom-night-example.mjs). Run `node scripts/test-factory-presets.mjs --prom --ranges` to verify the portable files and render this bank and its demo. Run `node web/scripts/song-browser-test.cjs prom-night-86` to check playback and save/load in WASM.
 - [Amber Hour](../examples/amber-hour.md) demonstrates the electric-piano collection in a complete 64-bar song. `node scripts/generate-amber-hour.mjs --render` writes its patch, portable suitcase preset and a metered 48 kHz stereo WAV; `node web/scripts/song-browser-test.cjs amber-hour` checks every section in WASM and verifies pattern/clip save-load.
 - `npm --prefix web run test:factory` tests insertion, undo, slider metadata and example playback/save/load using WASM. Pass a native server executable after `--` to test WebSocket mode; `SQRCTL_WEBROOT` overrides the default `build/native/web` bundle.
 - Native/WASM behavior tests cover harmonic synthesis, pitch filtering, frame interpolation, curved envelope timing, fractional timing, pitch bending, callback splitting, dynamics calibration, linked limiting, RMS, DC rejection, anti-aliasing, reverb decay, string tuning and state migration. Render callbacks use preallocated storage throughout.

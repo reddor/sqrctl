@@ -16,6 +16,7 @@ import { OscOutputProperties } from './OscOutputProperties';
 import { ConnectionInspector } from './ConnectionInspector';
 import { MixerRouting } from './Mixer';
 import { channelName, mixerControlIsMono, mixerName } from '../editor/mixer';
+import { graphNodeName } from '../editor/navigation';
 
 // Full editor for the selected node: name, signal parameters (per-channel), and
 // the raw `data` block for node types with operator settings.
@@ -52,7 +53,7 @@ export function Properties({ onLocate }: { onLocate: (id: string) => void }) {
 
   if (!node) {
     const siblings = document?.nodes.filter(n => n.parent === group && n.id !== group)
-      .map(item => ({ item, name: item.type.startsWith('mixer.') ? mixerName(document, item) : item.name || item.type }))
+      .map(item => ({ item, name: graphNodeName(document, item) }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) ?? [];
     return (
       <div key="overview" className="panel properties">

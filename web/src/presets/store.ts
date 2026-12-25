@@ -4,7 +4,24 @@ import { builtins } from './builtins';
 import { readPreset, type Preset, type PresetRepository } from './model';
 
 export type PresetSource = 'builtin' | 'personal' | 'server';
-export interface LibraryEntry { preset: Preset; source: PresetSource }
+export interface LibraryEntry { preset: Preset; source: PresetSource; favorite?: boolean }
+
+const storageKey = 'sqrctl.preset.favorites.v1';
+function readFavorites() {
+  if (typeof window === 'undefined') return new Set<string>();
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+    if (Array.isArray(data)) return new Set(data.filter((key): key is string => typeof key === 'string'));
+  } catch { /* Storage is optional. */ }
+  return new Set<string>();
+}
+const favorites = readFavorites();
+// A personal copy and its built-in original can share a preset ID.
+const favoriteKey = ({ source, preset }: LibraryEntry, serverId: string) =>
+  JSON.stringify([source, source === 'server' ? serverId : '', preset.id]);
+function withFavorites(entries: LibraryEntry[], serverId: string) {
+  return entries.map(entry => ({ ...entry, favorite: favorites.has(favoriteKey(entry, serverId)) }));
+}
 const personal = new BrowserPresetRepository();
 let refreshVersion = 0;
 interface LibraryState {
@@ -14,12 +31,26 @@ interface LibraryState {
   refresh(): Promise<void>;
   save(preset: Preset, source: 'personal' | 'server', expectedRevision?: string): Promise<void>;
   remove(entry: LibraryEntry): Promise<void>;
-  setServer(server: PresetRepository, name: string): void;
+  serverId: string;
+  setServer(server: PresetRepository, name: string, id: string): void;
+  toggleFavorite(entry: LibraryEntry): void;
 }
 export const usePresetLibrary = create<LibraryState>((set, get) => ({
-  open: false, entries: builtins.map((preset) => ({ preset, source: 'builtin' })), error: null, loading: false, server: null, serverName: null,
+  open: false, entries: withFavorites(builtins.map(preset => ({ preset, source: 'builtin' })), ''),
+  error: null, loading: false, server: null, serverName: null, serverId: '',
   setOpen(open) { set({ open }); },
-  setServer(server, serverName) { set({ server, serverName }); void get().refresh(); },
+  setServer(server, serverName, serverId) {
+    set({ server, serverName, serverId, entries: get().entries.filter(e => e.source !== 'server') });
+    void get().refresh();
+  },
+  toggleFavorite(entry) {
+    const { entries, serverId } = get();
+    const key = favoriteKey(entry, serverId);
+    if (favorites.has(key)) favorites.delete(key);
+    else favorites.add(key);
+    set({ entries: withFavorites(entries, serverId) });
+    try { localStorage.setItem(storageKey, JSON.stringify([...favorites])); } catch { /* Keep session favorites. */ }
+  },
   async refresh() {
     const version = ++refreshVersion;
     set({ loading: true });
@@ -33,7 +64,7 @@ export const usePresetLibrary = create<LibraryState>((set, get) => ({
       if (result.status === 'fulfilled') entries.push(...result.value.map((preset): LibraryEntry => ({ preset, source })));
       else { errors.push(`${i ? 'Server' : 'Personal'} library: ${String(result.reason)}`); entries.push(...get().entries.filter((entry) => entry.source === source)); }
     });
-    set({ entries, loading: false, error: errors.join(' · ') || null });
+    set({ entries: withFavorites(entries, get().serverId), loading: false, error: errors.join(' · ') || null });
   },
   async save(value, source, expectedRevision) {
     const repository = source === 'personal' ? personal : get().server;

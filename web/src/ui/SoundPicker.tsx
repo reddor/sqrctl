@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useEditor } from '../editor/store';
 import { presetRole } from '../editor/signalChain';
 import { usePresetLibrary } from '../presets/store';
-import { filterSounds, soundOptions, type SoundItem, type SoundTarget } from './soundOptions';
+import { filterSounds, soundOptions, type SoundFilter, type SoundItem, type SoundTarget } from './soundOptions';
 import { AuditionControls, PresetArrows } from './AuditionControls';
 import type { PresetAudition } from './usePresetAudition';
 import { useSoundPopup } from './useSoundPopup';
@@ -25,11 +25,11 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
   const entries = usePresetLibrary(s => s.entries), error = usePresetLibrary(s => s.error), loading = usePresetLibrary(s => s.loading);
   const types = useEditor(s => s.types), supported = useEditor(s => s.presetsSupported), doc = useEditor(s => s.document);
   const [presets, setPresets] = useState(target.kind !== 'insert');
-  const [filter, setFilter] = useState({ query: '', category: '' });
+  const [filter, setFilter] = useState<SoundFilter>({ query: '', category: '' });
   const session = audition?.enabled ? audition : undefined;
-  const { query, category } = session?.filter ?? filter;
-  const setQuery = (query: string) => (session?.setFilter ?? setFilter)({ query, category });
-  const setCategory = (category: string) => (session?.setFilter ?? setFilter)({ query, category });
+  const current = session?.filter ?? filter;
+  const { query, category, favoritesOnly } = current;
+  const update = (patch: Partial<SoundFilter>) => (session?.setFilter ?? setFilter)({ ...current, ...patch });
   const panel = useSoundPopup(anchor, trigger, close, !!session);
   const search = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
   const both = target.kind === 'insert' || target.kind === 'canvas' || target.kind === 'wire';
@@ -40,7 +40,7 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
   const { groups, active, count, visible } = session?.results ?? filterSounds(options, filter);
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
-  }, [query, active, presets, session?.target?.key]);
+  }, [query, active, presets, favoritesOnly, session?.target?.key]);
   useLayoutEffect(() => {
     list.current?.querySelector('.sound-option[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
   }, [session?.candidate, query, active]);
@@ -87,7 +87,7 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
       {presets && audition && <button className="audition-toggle" aria-pressed={!!session}
         title="Try presets without changing the patch" onClick={() => {
           if (session) session.cancel();
-          else audition.begin(query || category ? filter : undefined);
+          else audition.begin(query || category || favoritesOnly ? filter : undefined);
         }}>Audition</button>}
       {both && <div className="palette-tabs">
         <button aria-pressed={presets} onClick={() => changeTab(true)}>Presets</button>
@@ -99,17 +99,19 @@ export function SoundPicker({ title, target, parent, anchor, trigger, choose, cl
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="m12 12 5 5" /></svg>
       <input type="search" autoFocus={!touch} ref={search} aria-label={presets ? 'Search presets' : 'Search nodes'}
         placeholder={presets ? 'Search name, category or tag…' : 'Search nodes…'} autoComplete="off" spellCheck={false}
-        value={query} onChange={e => setQuery(e.target.value)} />
-      {query && <button aria-label="Clear search" onClick={() => { setQuery(''); search.current?.focus(); }}>×</button>}
+        value={query} onChange={e => update({ query: e.target.value })} />
+      {query && <button aria-label="Clear search" onClick={() => { update({ query: '' }); search.current?.focus(); }}>×</button>}
     </div>
     {presets && error && <small role="alert">{error}</small>}
     <div className="sound-browser">
       <div className="sound-categories" role="group" aria-label="Categories">
+        {presets && (favoritesOnly || entries.some(e => e.favorite)) && <button aria-pressed={!!favoritesOnly}
+          aria-label="Favorites only" onClick={() => update({ favoritesOnly: !favoritesOnly, category: '' })}>★ Favorites</button>}
         {['', ...groups.keys()].map(name => <button key={name} aria-label={name || 'All'} aria-pressed={active === name}
-          onClick={() => setCategory(name)}>{name || 'All'}<small>{name ? groups.get(name)!.length : count}</small></button>)}
+          onClick={() => update({ category: name })}>{name || 'All'}<small>{name ? groups.get(name)!.length : count}</small></button>)}
       </div>
       <div className="sound-results" ref={list}>
-        {!visible.length && <p role="status">{presets && loading ? 'Loading presets…' : query.trim() ? 'No matches' : 'No compatible sounds'}</p>}
+        {!visible.length && <p role="status">{presets && loading ? 'Loading presets…' : query.trim() ? 'No matches' : favoritesOnly ? 'No compatible favorites' : 'No compatible sounds'}</p>}
         {[...groups].map(([name, options]) => !!options.length && (!active || active === name) &&
           <section aria-label={name} key={name}>
             <h4>{name}</h4>

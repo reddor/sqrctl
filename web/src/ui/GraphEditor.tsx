@@ -28,7 +28,8 @@ const isEditing = (target: EventTarget | null) => target instanceof Element && !
 const focusedWire = (target: EventTarget | null) => target instanceof Element ? target.closest('.react-flow__edge')?.getAttribute('data-id') ?? undefined : undefined;
 
 type Menu = { x: number; y: number; position: [number, number]; canvas?: boolean; edgeId?: string; groupId?: string; choices?: string[]; insert?: (id: string) => void };
-type RevealProps = { reveal: string[]; onRevealed: () => void; layoutHost: HTMLDivElement | null };
+export type Reveal = { ids: string[]; focus?: 'graph' | 'keyboard' };
+type RevealProps = { reveal: Reveal | null; onRevealed: () => void; layoutHost: HTMLDivElement | null };
 const frame = { padding: 0.2, maxZoom: 1.25 };
 const snapGrid: SnapGrid = [GRID, GRID];
 
@@ -57,7 +58,7 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
   const connected = useEditor((s) => s.connected);
   const { screenToFlowPosition, getViewport, setViewport, fitView, getNodesBounds, getNodes, getInternalNode } = useReactFlow();
   const nodesInitialized = useNodesInitialized();
-  const revealReady = useStore(s => reveal.every(id => !!s.nodeLookup.get(id)?.measured.height));
+  const revealReady = useStore(s => !reveal || reveal.ids.every(id => !!s.nodeLookup.get(id)?.measured.height));
   const width = useStore(s => s.width), height = useStore(s => s.height);
   const previousWidth = useRef<number>();
   const touch = window.matchMedia('(pointer: coarse)').matches;
@@ -77,26 +78,34 @@ function GraphCanvas({ groupId, initialViewport, onViewportChange, reveal, onRev
     window.addEventListener('drop', clear);
     return () => { window.removeEventListener('dragend', clear); window.removeEventListener('drop', clear); };
   }, []);
+  const wrapper = useRef<HTMLDivElement>(null);
   // Wait for React Flow to measure new cards. Keep the surrounding graph in
   // view when it fits at a readable scale, otherwise frame just the addition.
   useEffect(() => {
+    if (reveal && !revealReady && reveal.ids.some(id => !document?.nodes.some(n => n.id === id && n.parent === groupId))) {
+      onRevealed();
+      return;
+    }
     if (!nodesInitialized || !revealReady || !width || !height) return;
     const resize = previousWidth.current !== undefined && previousWidth.current !== width;
     const first = previousWidth.current === undefined && !initialViewport;
     previousWidth.current = width;
-    if (!first && !resize && !reveal.length) return;
+    if (!first && !resize && !reveal) return;
     const fits = (ids: string[]) => {
       const bounds = getNodesBounds(ids);
       return bounds.width * 0.75 <= width && bounds.height * 0.75 <= height;
     };
     // On a phone prioritise the selection when framing all the new cards
     // would shrink their controls too far.
-    const targets = reveal.length && fits(reveal) ? reveal : selectedIds;
-    const overview = !targets.length || fits(getNodes().map(node => node.id));
+    const targets = reveal && fits(reveal.ids) ? reveal.ids : selectedIds;
+    const overview = !targets.length || (!reveal?.focus && fits(getNodes().map(node => node.id)));
     void fitView({ ...frame, nodes: overview ? undefined : targets.map(id => ({ id })) });
-    if (reveal.length) onRevealed();
-  }, [nodesInitialized, revealReady, width, height, reveal, selectedIds, onRevealed, initialViewport, getNodesBounds, getNodes, fitView]);
-  const wrapper = useRef<HTMLDivElement>(null);
+    if (reveal?.focus) {
+      const target = reveal.focus === 'keyboard' ? wrapper.current?.querySelector<HTMLElement>('.react-flow__node.selected .piano') : null;
+      (target ?? wrapper.current)?.focus({ preventScroll: true });
+    }
+    if (reveal) onRevealed();
+  }, [nodesInitialized, revealReady, width, height, reveal, selectedIds, onRevealed, initialViewport, getNodesBounds, getNodes, fitView, document, groupId]);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => { wrapper.current?.focus({ preventScroll: true }); }, []);
   const nodesRef = useRef(nodes);

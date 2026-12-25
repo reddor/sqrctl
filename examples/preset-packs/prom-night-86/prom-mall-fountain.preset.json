@@ -1,0 +1,949 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-mall-fountain",
+  "revision": "1",
+  "title": "’86 · Mall Fountain",
+  "description": "A crystalline bell gives way to a soft string cloud. Tap high notes for the chime or hold a chord until the pulse waves take over. Try open fifths above C4.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "keys",
+    "bell",
+    "pad",
+    "fantasia",
+    "digital",
+    "stereo"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "oscillator": 1,
+      "multiply": 1,
+      "adsr.curved": 1,
+      "gain": 1,
+      "oscillator.phase": 1,
+      "group.input": 1,
+      "pulse": 1,
+      "lfo": 1,
+      "filter.svf": 1,
+      "group.output": 1,
+      "dc.block": 1,
+      "reverb": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "’86 · Mall Fountain",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "ring": {
+                "min": 0.4,
+                "max": 6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "bloom": {
+                "min": 0,
+                "max": 2.5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "pad": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              },
+              "space": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "’86 · Mall Fountain",
+        "parameters": {},
+        "data": {
+          "voices": 10,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "ring": {
+                "min": 0.4,
+                "max": 6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "bloom": {
+                "min": 0,
+                "max": 2.5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "pad": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-note",
+        "type": "note",
+        "parent": "voice-unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-chime-mod",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "sine oscillator",
+        "parameters": {
+          "amplitude": [
+            1
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-chime-mod-tuning",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "chime-mod-tuning",
+        "parameters": {
+          "b": [
+            3.507
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-chime-env",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "chime-env",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.85
+          ],
+          "sustain": [
+            0.01
+          ],
+          "release": [
+            0.36
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.62
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-chime-index",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "chime-index",
+        "parameters": {
+          "gain": [
+            0.33
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-chime-touch",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "chime-touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-chime",
+        "type": "oscillator.phase",
+        "parent": "voice-unit",
+        "name": "chime",
+        "parameters": {
+          "amplitude": [
+            0.18
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-ring",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "ring",
+        "parameters": {
+          "attack": [
+            0.002
+          ],
+          "decay": [
+            2.4
+          ],
+          "sustain": [
+            0
+          ],
+          "release": [
+            1.28
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-bell",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "bell",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-ring",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Bell · seconds",
+        "parameters": {
+          "default": [
+            2.4
+          ]
+        },
+        "data": {
+          "port": "ring",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0.4,
+                "max": 6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-detune",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "detune",
+        "parameters": {
+          "b": [
+            0.997,
+            1.003
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-cloud",
+        "type": "pulse",
+        "parent": "voice-unit",
+        "name": "cloud",
+        "parameters": {
+          "amplitude": [
+            0.095
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-width",
+        "type": "lfo",
+        "parent": "voice-unit",
+        "name": "width",
+        "parameters": {
+          "frequency": [
+            0.17,
+            0.27
+          ],
+          "depth": [
+            0.18
+          ],
+          "offset": [
+            0.46
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-soft",
+        "type": "filter.svf",
+        "parent": "voice-unit",
+        "name": "soft",
+        "parameters": {
+          "cutoff": [
+            1800
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-rise",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "rise",
+        "parameters": {
+          "attack": [
+            0.69
+          ],
+          "decay": [
+            1.6
+          ],
+          "sustain": [
+            0.76
+          ],
+          "release": [
+            1.75
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-bloom",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "bloom",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-bloom",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Bloom · seconds",
+        "parameters": {
+          "default": [
+            0.69
+          ]
+        },
+        "data": {
+          "port": "bloom",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2.5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-control-pad",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "String layer",
+        "parameters": {
+          "default": [
+            0.095
+          ]
+        },
+        "data": {
+          "port": "pad",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-velocity",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-output-audio",
+        "type": "group.output",
+        "parent": "voice-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "control-ring",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Bell · seconds",
+        "parameters": {
+          "default": [
+            2.4
+          ]
+        },
+        "data": {
+          "port": "ring",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.4,
+                "max": 6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-bloom",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Bloom · seconds",
+        "parameters": {
+          "default": [
+            0.69
+          ]
+        },
+        "data": {
+          "port": "bloom",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2.5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-pad",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "String layer",
+        "parameters": {
+          "default": [
+            0.095
+          ]
+        },
+        "data": {
+          "port": "pad",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dry",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "Voice sum · DC removal",
+        "parameters": {
+          "cutoff": [
+            21
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "hall",
+        "type": "reverb",
+        "parent": "unit",
+        "name": "Digital hall",
+        "parameters": {
+          "decay": [
+            3.8
+          ],
+          "damping": [
+            0.43
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-space",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Hall mix",
+        "parameters": {
+          "default": [
+            0.32
+          ]
+        },
+        "data": {
+          "port": "space",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            1.04
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-chime-mod-tuning",
+        "input": "a"
+      },
+      {
+        "id": "wire-2",
+        "from": "voice-chime-mod-tuning",
+        "output": "out",
+        "to": "voice-chime-mod",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-3",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-chime-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-4",
+        "from": "voice-chime-env",
+        "output": "out",
+        "to": "voice-chime-index",
+        "input": "in"
+      },
+      {
+        "id": "wire-5",
+        "from": "voice-chime-index",
+        "output": "out",
+        "to": "voice-chime-touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-6",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-chime-touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-7",
+        "from": "voice-chime-touch",
+        "output": "out",
+        "to": "voice-chime-mod",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-8",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-chime",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-9",
+        "from": "voice-chime-mod",
+        "output": "out",
+        "to": "voice-chime",
+        "input": "phase"
+      },
+      {
+        "id": "wire-10",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-ring",
+        "input": "gate"
+      },
+      {
+        "id": "wire-11",
+        "from": "voice-chime",
+        "output": "out",
+        "to": "voice-bell",
+        "input": "in"
+      },
+      {
+        "id": "wire-12",
+        "from": "voice-ring",
+        "output": "out",
+        "to": "voice-bell",
+        "input": "gain"
+      },
+      {
+        "id": "wire-13",
+        "from": "voice-control-ring",
+        "output": "out",
+        "to": "voice-ring",
+        "input": "decay"
+      },
+      {
+        "id": "wire-14",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-detune",
+        "input": "a"
+      },
+      {
+        "id": "wire-15",
+        "from": "voice-detune",
+        "output": "out",
+        "to": "voice-cloud",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-16",
+        "from": "voice-width",
+        "output": "out",
+        "to": "voice-cloud",
+        "input": "width"
+      },
+      {
+        "id": "wire-17",
+        "from": "voice-cloud",
+        "output": "out",
+        "to": "voice-soft",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-rise",
+        "input": "gate"
+      },
+      {
+        "id": "wire-19",
+        "from": "voice-soft",
+        "output": "out",
+        "to": "voice-bloom",
+        "input": "in"
+      },
+      {
+        "id": "wire-20",
+        "from": "voice-rise",
+        "output": "out",
+        "to": "voice-bloom",
+        "input": "gain"
+      },
+      {
+        "id": "wire-21",
+        "from": "voice-control-bloom",
+        "output": "out",
+        "to": "voice-rise",
+        "input": "attack"
+      },
+      {
+        "id": "wire-22",
+        "from": "voice-control-pad",
+        "output": "out",
+        "to": "voice-cloud",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-23",
+        "from": "voice-bell",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "voice-bloom",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-25",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-26",
+        "from": "voice-velocity",
+        "output": "out",
+        "to": "voice-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "input-midi",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-28",
+        "from": "control-ring",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "ring"
+      },
+      {
+        "id": "wire-29",
+        "from": "control-bloom",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "bloom"
+      },
+      {
+        "id": "wire-30",
+        "from": "control-pad",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "pad"
+      },
+      {
+        "id": "wire-31",
+        "from": "voice-unit",
+        "output": "audio",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-32",
+        "from": "dry",
+        "output": "out",
+        "to": "hall",
+        "input": "in"
+      },
+      {
+        "id": "wire-33",
+        "from": "control-space",
+        "output": "out",
+        "to": "hall",
+        "input": "mix"
+      },
+      {
+        "id": "wire-34",
+        "from": "hall",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-35",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-36",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

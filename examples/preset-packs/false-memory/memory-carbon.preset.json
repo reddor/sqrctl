@@ -1,0 +1,1503 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.memory-carbon",
+  "revision": "1",
+  "title": "FM · Carbon Bass",
+  "description": "Rubber bass with a fast steel pop. Play short notes around E1–E2, ghost the sixteenths, then snap an octave up. Fret controls the clink without thinning the low end.",
+  "tags": [
+    "instrument",
+    "synth",
+    "false-memory",
+    "false memory",
+    "dx7",
+    "fm",
+    "six-operator",
+    "modern 80s",
+    "synthwave",
+    "bass",
+    "slap",
+    "funk",
+    "mono"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "crossfade": 1,
+      "group.input": 1,
+      "gain": 1,
+      "adsr.curved": 1,
+      "oscillator.phase": 1,
+      "group.output": 1,
+      "dc.block": 1,
+      "saturator": 1,
+      "filter.svf": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "FM · Carbon Bass",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "touch": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              },
+              "index": {
+                "min": 0,
+                "max": 1.8,
+                "step": "any",
+                "scale": "linear"
+              },
+              "release": {
+                "min": 0,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "accent": {
+                "min": 0,
+                "max": 0.56,
+                "step": "any",
+                "scale": "linear"
+              },
+              "feedback": {
+                "min": 0,
+                "max": 0.18,
+                "step": "any",
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 650,
+                "max": 15500,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "FM · Carbon Bass",
+        "parameters": {},
+        "data": {
+          "voices": 2,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "touch": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              },
+              "index": {
+                "min": 0,
+                "max": 1.8,
+                "step": "any",
+                "scale": "linear"
+              },
+              "release": {
+                "min": 0,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "accent": {
+                "min": 0,
+                "max": 0.56,
+                "step": "any",
+                "scale": "linear"
+              },
+              "feedback": {
+                "min": 0,
+                "max": 0.18,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-key",
+        "type": "note",
+        "parent": "fm-unit",
+        "name": "key",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-response",
+        "type": "crossfade",
+        "parent": "fm-unit",
+        "name": "Velocity to brightness",
+        "parameters": {
+          "a": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-control-touch",
+        "type": "group.input",
+        "parent": "fm-unit",
+        "name": "Touch sensitivity",
+        "parameters": {
+          "default": [
+            0.85
+          ]
+        },
+        "data": {
+          "port": "touch",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-depth",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "depth",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-control-index",
+        "type": "group.input",
+        "parent": "fm-unit",
+        "name": "FM index",
+        "parameters": {
+          "default": [
+            1
+          ]
+        },
+        "data": {
+          "port": "index",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1.8,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-control-release",
+        "type": "group.input",
+        "parent": "fm-unit",
+        "name": "Carrier release · seconds",
+        "parameters": {
+          "default": [
+            0.083
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-vca",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "Carrier mix",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op1-pitch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "1 · Ratio",
+        "parameters": {
+          "gain": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op1-env",
+        "type": "adsr.curved",
+        "parent": "fm-unit",
+        "name": "1 · Envelope",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.72
+          ],
+          "sustain": [
+            0.6
+          ],
+          "decayCurve": [
+            -0.54
+          ],
+          "releaseCurve": [
+            -0.56
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op1",
+        "type": "oscillator.phase",
+        "parent": "fm-unit",
+        "name": "1 · Carrier",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op1-level",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "1 · Level",
+        "parameters": {
+          "gain": [
+            0.151
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op2-pitch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "2 · Ratio",
+        "parameters": {
+          "gain": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op2-env",
+        "type": "adsr.curved",
+        "parent": "fm-unit",
+        "name": "2 · Envelope",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.44
+          ],
+          "sustain": [
+            0.145
+          ],
+          "decayCurve": [
+            -0.6
+          ],
+          "releaseCurve": [
+            -0.56
+          ],
+          "release": [
+            0.083
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op2",
+        "type": "oscillator.phase",
+        "parent": "fm-unit",
+        "name": "2 · Modulator → 1",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op2-level",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "2 · Depth",
+        "parameters": {
+          "gain": [
+            0.39
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op2-touch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "2 · Dynamic index",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op3-pitch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "3 · Ratio",
+        "parameters": {
+          "gain": [
+            2
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op3-env",
+        "type": "adsr.curved",
+        "parent": "fm-unit",
+        "name": "3 · Envelope",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.25
+          ],
+          "sustain": [
+            0.085
+          ],
+          "decayCurve": [
+            -0.6
+          ],
+          "releaseCurve": [
+            -0.56
+          ],
+          "release": [
+            0.083
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op3",
+        "type": "oscillator.phase",
+        "parent": "fm-unit",
+        "name": "3 · Modulator → 2",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op3-level",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "3 · Depth",
+        "parameters": {
+          "gain": [
+            0.26
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op3-touch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "3 · Dynamic index",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op4-pitch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "4 · Ratio",
+        "parameters": {
+          "gain": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op4-env",
+        "type": "adsr.curved",
+        "parent": "fm-unit",
+        "name": "4 · Envelope",
+        "parameters": {
+          "attack": [
+            0.004
+          ],
+          "decay": [
+            0.63
+          ],
+          "sustain": [
+            0.73
+          ],
+          "decayCurve": [
+            -0.54
+          ],
+          "releaseCurve": [
+            -0.56
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op4",
+        "type": "oscillator.phase",
+        "parent": "fm-unit",
+        "name": "4 · Carrier",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op4-level",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "4 · Level",
+        "parameters": {
+          "gain": [
+            0.102
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op5-pitch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "5 · Ratio",
+        "parameters": {
+          "gain": [
+            5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op5-env",
+        "type": "adsr.curved",
+        "parent": "fm-unit",
+        "name": "5 · Envelope",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.135
+          ],
+          "sustain": [
+            0.014
+          ],
+          "decayCurve": [
+            -0.6
+          ],
+          "releaseCurve": [
+            -0.56
+          ],
+          "release": [
+            0.083
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op5",
+        "type": "oscillator.phase",
+        "parent": "fm-unit",
+        "name": "5 · Modulator → 4",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op5-level",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "5 · Depth",
+        "parameters": {
+          "gain": [
+            0.28
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-control-accent",
+        "type": "group.input",
+        "parent": "fm-unit",
+        "name": "Fret",
+        "parameters": {
+          "default": [
+            0.28
+          ]
+        },
+        "data": {
+          "port": "accent",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.56,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-op5-touch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "5 · Dynamic index",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op6-pitch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "6 · Ratio",
+        "parameters": {
+          "gain": [
+            7.008
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op6-env",
+        "type": "adsr.curved",
+        "parent": "fm-unit",
+        "name": "6 · Envelope",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.068
+          ],
+          "sustain": [
+            0
+          ],
+          "decayCurve": [
+            -0.6
+          ],
+          "releaseCurve": [
+            -0.56
+          ],
+          "release": [
+            0.068
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op6",
+        "type": "oscillator.phase",
+        "parent": "fm-unit",
+        "name": "6 · Modulator → 5",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-op6-level",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "6 · Depth",
+        "parameters": {
+          "gain": [
+            0.22
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-control-feedback",
+        "type": "group.input",
+        "parent": "fm-unit",
+        "name": "Op 6 feedback · cycles",
+        "parameters": {
+          "default": [
+            0.108
+          ]
+        },
+        "data": {
+          "port": "feedback",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.18,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fm-op6-touch",
+        "type": "gain",
+        "parent": "fm-unit",
+        "name": "6 · Dynamic index",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "fm-output-audio",
+        "type": "group.output",
+        "parent": "fm-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "control-touch",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Touch sensitivity",
+        "parameters": {
+          "default": [
+            0.85
+          ]
+        },
+        "data": {
+          "port": "touch",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-index",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "FM index",
+        "parameters": {
+          "default": [
+            1
+          ]
+        },
+        "data": {
+          "port": "index",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 1.8,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-release",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Carrier release · seconds",
+        "parameters": {
+          "default": [
+            0.083
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 5,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-accent",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Fret",
+        "parameters": {
+          "default": [
+            0.28
+          ]
+        },
+        "data": {
+          "port": "accent",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.56,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-feedback",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Op 6 feedback · cycles",
+        "parameters": {
+          "default": [
+            0.108
+          ]
+        },
+        "data": {
+          "port": "feedback",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.18,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dc",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "DC removal",
+        "parameters": {
+          "cutoff": [
+            12
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "drive",
+        "type": "saturator",
+        "parent": "unit",
+        "name": "Soft drive",
+        "parameters": {
+          "drive": [
+            8
+          ],
+          "trim": [
+            -7
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "tone",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "Low pass",
+        "parameters": {
+          "q": [
+            0.64
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-tone",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tone · Hz",
+        "parameters": {
+          "default": [
+            7400
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 650,
+                "max": 15500,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Output",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Level",
+        "parameters": {
+          "default": [
+            1.17
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 8
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "fm-key",
+        "output": "velocity",
+        "to": "fm-response",
+        "input": "b"
+      },
+      {
+        "id": "wire-2",
+        "from": "fm-control-touch",
+        "output": "out",
+        "to": "fm-response",
+        "input": "mix"
+      },
+      {
+        "id": "wire-3",
+        "from": "fm-response",
+        "output": "out",
+        "to": "fm-depth",
+        "input": "in"
+      },
+      {
+        "id": "wire-4",
+        "from": "fm-control-index",
+        "output": "out",
+        "to": "fm-depth",
+        "input": "gain"
+      },
+      {
+        "id": "wire-5",
+        "from": "fm-key",
+        "output": "velocity",
+        "to": "fm-vca",
+        "input": "gain"
+      },
+      {
+        "id": "wire-6",
+        "from": "fm-key",
+        "output": "pitch",
+        "to": "fm-op1-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-7",
+        "from": "fm-key",
+        "output": "gate",
+        "to": "fm-op1-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-8",
+        "from": "fm-control-release",
+        "output": "out",
+        "to": "fm-op1-env",
+        "input": "release"
+      },
+      {
+        "id": "wire-9",
+        "from": "fm-op1-pitch",
+        "output": "out",
+        "to": "fm-op1",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-10",
+        "from": "fm-op1-env",
+        "output": "out",
+        "to": "fm-op1-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-11",
+        "from": "fm-op1-level",
+        "output": "out",
+        "to": "fm-op1",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-12",
+        "from": "fm-op1",
+        "output": "out",
+        "to": "fm-vca",
+        "input": "in"
+      },
+      {
+        "id": "wire-13",
+        "from": "fm-key",
+        "output": "pitch",
+        "to": "fm-op2-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-14",
+        "from": "fm-key",
+        "output": "gate",
+        "to": "fm-op2-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-15",
+        "from": "fm-op2-pitch",
+        "output": "out",
+        "to": "fm-op2",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-16",
+        "from": "fm-op2-env",
+        "output": "out",
+        "to": "fm-op2-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-17",
+        "from": "fm-op2-level",
+        "output": "out",
+        "to": "fm-op2-touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "fm-depth",
+        "output": "out",
+        "to": "fm-op2-touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-19",
+        "from": "fm-op2-touch",
+        "output": "out",
+        "to": "fm-op2",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-20",
+        "from": "fm-op2",
+        "output": "out",
+        "to": "fm-op1",
+        "input": "phase"
+      },
+      {
+        "id": "wire-21",
+        "from": "fm-key",
+        "output": "pitch",
+        "to": "fm-op3-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-22",
+        "from": "fm-key",
+        "output": "gate",
+        "to": "fm-op3-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-23",
+        "from": "fm-op3-pitch",
+        "output": "out",
+        "to": "fm-op3",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-24",
+        "from": "fm-op3-env",
+        "output": "out",
+        "to": "fm-op3-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-25",
+        "from": "fm-op3-level",
+        "output": "out",
+        "to": "fm-op3-touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-26",
+        "from": "fm-depth",
+        "output": "out",
+        "to": "fm-op3-touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-27",
+        "from": "fm-op3-touch",
+        "output": "out",
+        "to": "fm-op3",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-28",
+        "from": "fm-op3",
+        "output": "out",
+        "to": "fm-op2",
+        "input": "phase"
+      },
+      {
+        "id": "wire-29",
+        "from": "fm-key",
+        "output": "pitch",
+        "to": "fm-op4-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-30",
+        "from": "fm-key",
+        "output": "gate",
+        "to": "fm-op4-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-31",
+        "from": "fm-control-release",
+        "output": "out",
+        "to": "fm-op4-env",
+        "input": "release"
+      },
+      {
+        "id": "wire-32",
+        "from": "fm-op4-pitch",
+        "output": "out",
+        "to": "fm-op4",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-33",
+        "from": "fm-op4-env",
+        "output": "out",
+        "to": "fm-op4-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-34",
+        "from": "fm-op4-level",
+        "output": "out",
+        "to": "fm-op4",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-35",
+        "from": "fm-op4",
+        "output": "out",
+        "to": "fm-vca",
+        "input": "in"
+      },
+      {
+        "id": "wire-36",
+        "from": "fm-key",
+        "output": "pitch",
+        "to": "fm-op5-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-37",
+        "from": "fm-key",
+        "output": "gate",
+        "to": "fm-op5-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-38",
+        "from": "fm-op5-pitch",
+        "output": "out",
+        "to": "fm-op5",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-39",
+        "from": "fm-op5-env",
+        "output": "out",
+        "to": "fm-op5-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-40",
+        "from": "fm-control-accent",
+        "output": "out",
+        "to": "fm-op5-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-41",
+        "from": "fm-op5-level",
+        "output": "out",
+        "to": "fm-op5-touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-42",
+        "from": "fm-depth",
+        "output": "out",
+        "to": "fm-op5-touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-43",
+        "from": "fm-op5-touch",
+        "output": "out",
+        "to": "fm-op5",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-44",
+        "from": "fm-op5",
+        "output": "out",
+        "to": "fm-op4",
+        "input": "phase"
+      },
+      {
+        "id": "wire-45",
+        "from": "fm-key",
+        "output": "pitch",
+        "to": "fm-op6-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-46",
+        "from": "fm-key",
+        "output": "gate",
+        "to": "fm-op6-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-47",
+        "from": "fm-op6-pitch",
+        "output": "out",
+        "to": "fm-op6",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-48",
+        "from": "fm-op6-env",
+        "output": "out",
+        "to": "fm-op6-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-49",
+        "from": "fm-control-feedback",
+        "output": "out",
+        "to": "fm-op6",
+        "input": "feedback"
+      },
+      {
+        "id": "wire-50",
+        "from": "fm-op6-level",
+        "output": "out",
+        "to": "fm-op6-touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-51",
+        "from": "fm-depth",
+        "output": "out",
+        "to": "fm-op6-touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-52",
+        "from": "fm-op6-touch",
+        "output": "out",
+        "to": "fm-op6",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-53",
+        "from": "fm-op6",
+        "output": "out",
+        "to": "fm-op5",
+        "input": "phase"
+      },
+      {
+        "id": "wire-54",
+        "from": "fm-vca",
+        "output": "out",
+        "to": "fm-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-55",
+        "from": "input-midi",
+        "output": "out",
+        "to": "fm-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-56",
+        "from": "control-touch",
+        "output": "out",
+        "to": "fm-unit",
+        "input": "touch"
+      },
+      {
+        "id": "wire-57",
+        "from": "control-index",
+        "output": "out",
+        "to": "fm-unit",
+        "input": "index"
+      },
+      {
+        "id": "wire-58",
+        "from": "control-release",
+        "output": "out",
+        "to": "fm-unit",
+        "input": "release"
+      },
+      {
+        "id": "wire-59",
+        "from": "control-accent",
+        "output": "out",
+        "to": "fm-unit",
+        "input": "accent"
+      },
+      {
+        "id": "wire-60",
+        "from": "control-feedback",
+        "output": "out",
+        "to": "fm-unit",
+        "input": "feedback"
+      },
+      {
+        "id": "wire-61",
+        "from": "fm-unit",
+        "output": "audio",
+        "to": "dc",
+        "input": "in"
+      },
+      {
+        "id": "wire-62",
+        "from": "dc",
+        "output": "out",
+        "to": "drive",
+        "input": "in"
+      },
+      {
+        "id": "wire-63",
+        "from": "drive",
+        "output": "out",
+        "to": "tone",
+        "input": "in"
+      },
+      {
+        "id": "wire-64",
+        "from": "control-tone",
+        "output": "out",
+        "to": "tone",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-65",
+        "from": "tone",
+        "output": "out",
+        "to": "level",
+        "input": "in"
+      },
+      {
+        "id": "wire-66",
+        "from": "control-level",
+        "output": "out",
+        "to": "level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-67",
+        "from": "level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

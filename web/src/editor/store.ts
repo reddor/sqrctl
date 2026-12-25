@@ -130,7 +130,7 @@ interface EditorState {
   recoveryError: string | null;
   recoveryConflict: boolean;
   audioPeak: number | null;
-  addStarterInstrument(kind?: 'midi' | 'speech'): Promise<void>;
+  addStarterInstrument(kind?: 'midi' | 'speech'): Promise<string | null>;
   wrapSampler(id: string, pitched: boolean): Promise<string | null>;
   sendNote(nodeId: string, note: number, on: boolean, incarnation?: string): Promise<void>;
   undo(): Promise<void>;
@@ -511,7 +511,9 @@ export const useEditor = create<EditorState>((set, get) => {
     const midiTarget = get().document?.nodes.find(n => n.id === get().midiTarget);
     const currentGroup = survivingGroup(document, get().document, get().currentGroup);
     const selectedIds = get().selectedIds.filter((id) => document?.nodes.some((n) => n.id === id && n.parent === currentGroup));
-    set({ document, currentGroup, ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
+    // Only show a saved timestamp while it describes the displayed snapshot.
+    set({ document, currentGroup, ...(get().connected && document !== autosavedDocument ? { autosavedAt: null } : {}),
+      ...(selectedIds.length !== get().selectedIds.length ? { selectedIds, selected: selectedIds.at(-1) ?? null } : {}) });
     // A sticky destination survives navigation and edits, but never a replacement
     // node with the same ID (including document loads and undoing a deletion).
     if (midiTarget && !document?.nodes.some(n => n.id === midiTarget.id && n.incarnation === midiTarget.incarnation && n.type === midiTarget.type)) {
@@ -842,16 +844,20 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async addStarterInstrument(kind = 'midi') {
       let groupId = '', sequenceId = '';
+      let keyboardId: string | null = null;
       if (await sendTransaction(() => {
         const result = starterInstrument(get().document!, get().types, kind);
         sequenceId = result.ids.sequence;
         groupId = result.ids.group;
+        keyboardId = result.ids.keys;
         return result.operations;
       }, kind === 'speech' ? 'Add speech' : 'Add starter instrument')) {
-        if (kind === 'speech') { get().openPattern(sequenceId); return; }
+        if (kind === 'speech') { get().openPattern(sequenceId); return null; }
         get().navigateToGroup('root');
         get().select(groupId);
+        return keyboardId;
       }
+      return null;
     },
     async sendNote(nodeId, note, on, incarnation = get().document?.nodes.find((n) => n.id === nodeId)?.incarnation) {
       const target = client;

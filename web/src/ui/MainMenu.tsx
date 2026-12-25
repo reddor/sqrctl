@@ -3,13 +3,16 @@ import { createPortal } from 'react-dom';
 import type { SqrctlConfig } from '../core/config';
 import { createHostedDocument, type SavedDocument } from '../core/documentService';
 import { createSourceExport } from '../core/sourceExport';
-import { downloadDocument, emptyDocument } from '../editor/documents';
+import { emptyDocument } from '../editor/documents';
+import type { ProjectDownload } from './useProjectDownload';
 import { hasPendingRecording, useEditor } from '../editor/store';
 import { readSongInfo, songInfoFields, type SongInfo } from '../editor/songInfo';
 import packageInfo from '../../package.json';
 import './mainMenu.css';
 
-export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: SqrctlConfig; onOpenConnect: () => void; onProjectLoaded: () => void }) {
+export function MainMenu({ config, onOpenConnect, onProjectLoaded, projectDownload }: {
+  config: SqrctlConfig; onOpenConnect: () => void; onProjectLoaded: () => void; projectDownload: ProjectDownload;
+}) {
   const connected = useEditor(s => s.connected), hasDocument = useEditor(s => !!s.document);
   const hasSamples = useEditor(s => s.document?.nodes.some(n => n.type === 'sample' || n.type === 'sequencer.wave'));
   const sharingHint = hasSamples ? 'Sampler nodes and Wave lanes need audio files that sharing cannot include.' : undefined;
@@ -27,7 +30,7 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
   const lastItem = useRef(false);
-  const blocked = !connected || recording || editing || pending;
+  const blocked = !connected || recording || editing || pending || projectDownload.pending;
   const canConnect = config.menu?.connect ?? remote;
   useEffect(() => () => exportController.current?.abort(), []);
   const close = (focus = true) => { setOpen(false); if (focus) trigger.current?.focus(); };
@@ -74,16 +77,6 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
     } catch (cause) {
       useEditor.getState().reportError(`Cannot load patch “${selected.name}”. ${cause instanceof Error ? cause.message : String(cause)}`);
     }
-  };
-  const download = async () => {
-    close();
-    setPending(true);
-    try {
-      const document = await useEditor.getState().settledDocument();
-      downloadDocument(document);
-      useEditor.getState().markSaved(document);
-    } catch (cause) { useEditor.getState().reportError(cause); }
-    finally { setPending(false); }
   };
   const showHosted = (kind: 'snapshots' | 'projects') => {
     const title = readSongInfo(useEditor.getState().document?.data ?? {}).title;
@@ -144,7 +137,9 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
       onClick={() => { lastItem.current = false; setOpen(!open); }}
       onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); lastItem.current = event.key === 'ArrowUp'; setOpen(true); }
-      }}>SQRCTL <span aria-hidden="true">⌄</span></button>
+      }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 15h4V6h6v12h6V9h6" /></svg>
+      SQRCTL <span aria-hidden="true">⌄</span></button>
     <input ref={file} aria-label="Open project file" type="file" accept=".json,application/json" hidden onChange={event => void readFile(event.currentTarget)} />
     {open && <div ref={menu} className="main-menu-panel" id="sqrctl-main-menu" role="menu" aria-label="SQRCTL" onKeyDown={event => {
       const entries = items(), current = entries.indexOf(document.activeElement as HTMLElement);
@@ -164,7 +159,8 @@ export function MainMenu({ config, onOpenConnect, onProjectLoaded }: { config: S
         {config.menu?.newProject !== false && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={newProject}>{remote ? 'Clear shared project…' : 'New project…'}</button>}
         {config.menu?.openFile !== false && <button role="menuitem" tabIndex={-1} disabled={blocked} onClick={openFile}>{remote ? 'Load into shared engine…' : 'Open file…'}</button>}
         <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setSongInfo(true); }}>Song info…</button>
-        {config.menu?.download !== false && <button role="menuitem" tabIndex={-1} disabled={!hasDocument || editing || recording || pending} onClick={download}>Download project…</button>}
+        {projectDownload.allowed && <button role="menuitem" tabIndex={-1} aria-keyshortcuts="Control+s Meta+s"
+          disabled={projectDownload.disabled || pending} onClick={() => { close(); void projectDownload.download(); }}>Download project…</button>}
         {config.services?.sourceExport && <button role="menuitem" tabIndex={-1} disabled={blocked || !hasDocument} onClick={() => { close(); setError(''); setSourceExport(true); }}>Source export…</button>}
       </div>
       {(config.services?.snapshots || config.services?.projects || links?.projects || links?.collaboration || links?.account) && <div role="group" aria-label="Online services">

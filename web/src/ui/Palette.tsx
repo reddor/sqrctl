@@ -10,7 +10,7 @@ import { LibraryGroup } from './LibraryGroup';
 
 // The node library. Grouped by category; drag an item onto the canvas or click
 // to add it. Each row shows the category colour and the port signature.
-export function Palette({ insert, searchRef }: { insert: (action: Promise<void>) => void; searchRef: RefObject<HTMLInputElement> }) {
+export function Palette({ insert, searchRef }: { insert: (action: Promise<unknown>) => void; searchRef: RefObject<HTMLInputElement> }) {
   const presets = usePresetLibrary((s) => s.open);
   const connected = useEditor(s => s.connected);
   const types = useEditor((s) => s.types);

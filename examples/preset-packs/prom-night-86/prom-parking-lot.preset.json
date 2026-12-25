@@ -1,0 +1,1333 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-parking-lot",
+  "revision": "1",
+  "title": "’86 · Parking Lot Keytar",
+  "description": "A scooped saw and a screaming pulse in fifths through overdrive and stereo echo. Play high, hold the last note for vibrato, then pull the wheel down a whole octave.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "lead",
+    "keytar",
+    "rock",
+    "stereo"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "envelope.percussive": 1,
+      "gain": 1,
+      "group.input": 1,
+      "adsr.curved": 1,
+      "lfo": 1,
+      "add": 1,
+      "multiply": 1,
+      "oscillator": 1,
+      "pulse": 1,
+      "saturator": 1,
+      "filter.svf": 1,
+      "group.output": 1,
+      "dc.block": 1,
+      "delay": 1,
+      "crossfade": 1,
+      "reverb": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "’86 · Parking Lot Keytar",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "scoop": {
+                "min": 0,
+                "max": 0.24,
+                "step": "any",
+                "scale": "linear"
+              },
+              "vibrato": {
+                "min": 0,
+                "max": 0.022,
+                "step": "any",
+                "scale": "linear"
+              },
+              "fifth": {
+                "min": 0,
+                "max": 0.14,
+                "step": "any",
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 900,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "attack": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "time": {
+                "min": 0.045,
+                "max": 0.75,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "echo": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              },
+              "space": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "’86 · Parking Lot Keytar",
+        "parameters": {},
+        "data": {
+          "voices": 2,
+          "pitchBendRange": 12
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "scoop": {
+                "min": 0,
+                "max": 0.24,
+                "step": "any",
+                "scale": "linear"
+              },
+              "vibrato": {
+                "min": 0,
+                "max": 0.022,
+                "step": "any",
+                "scale": "linear"
+              },
+              "fifth": {
+                "min": 0,
+                "max": 0.14,
+                "step": "any",
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 900,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "attack": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-note",
+        "type": "note",
+        "parent": "voice-unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-scoop",
+        "type": "envelope.percussive",
+        "parent": "voice-unit",
+        "name": "scoop",
+        "parameters": {
+          "attack": [
+            0
+          ],
+          "decay": [
+            0.087
+          ],
+          "decayCurve": [
+            -0.39
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-dip",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "dip",
+        "parameters": {
+          "gain": [
+            -1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-bend",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "bend",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-scoop",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Scoop depth",
+        "parameters": {
+          "default": [
+            0.083
+          ]
+        },
+        "data": {
+          "port": "scoop",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.24,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-wait",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "wait",
+        "parameters": {
+          "attack": [
+            0.53
+          ],
+          "decay": [
+            0.1
+          ],
+          "sustain": [
+            1
+          ],
+          "release": [
+            0.32
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-vibrato",
+        "type": "lfo",
+        "parent": "voice-unit",
+        "name": "vibrato",
+        "parameters": {
+          "frequency": [
+            5.85
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-vibrato",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Vibrato depth",
+        "parameters": {
+          "default": [
+            0.009
+          ]
+        },
+        "data": {
+          "port": "vibrato",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.022,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-shake",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "shake",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-ratio",
+        "type": "add",
+        "parent": "voice-unit",
+        "name": "ratio",
+        "parameters": {
+          "b": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-pitch",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "pitch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-saw",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "saw",
+        "parameters": {
+          "amplitude": [
+            0.215
+          ]
+        },
+        "data": {
+          "wave": "saw"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-harmony",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "harmony",
+        "parameters": {
+          "gain": [
+            1.4983
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-fifth",
+        "type": "pulse",
+        "parent": "voice-unit",
+        "name": "fifth",
+        "parameters": {
+          "width": [
+            0.32
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-fifth",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Power fifth",
+        "parameters": {
+          "default": [
+            0.077
+          ]
+        },
+        "data": {
+          "port": "fifth",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.14,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-amp-stack",
+        "type": "saturator",
+        "parent": "voice-unit",
+        "name": "amp-stack",
+        "parameters": {
+          "drive": [
+            17
+          ],
+          "trim": [
+            -9
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-cabinet",
+        "type": "filter.svf",
+        "parent": "voice-unit",
+        "name": "cabinet",
+        "parameters": {
+          "cutoff": [
+            4100
+          ],
+          "q": [
+            0.85
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-tone",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Cabinet · Hz",
+        "parameters": {
+          "default": [
+            4100
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 900,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-env",
+        "type": "adsr.curved",
+        "parent": "voice-unit",
+        "name": "env",
+        "parameters": {
+          "attack": [
+            0.007
+          ],
+          "decay": [
+            0.42
+          ],
+          "sustain": [
+            0.78
+          ],
+          "release": [
+            0.17
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-attack",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Attack · seconds",
+        "parameters": {
+          "default": [
+            0.007
+          ]
+        },
+        "data": {
+          "port": "attack",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-control-release",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Release · seconds",
+        "parameters": {
+          "default": [
+            0.17
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-amp",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-velocity",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-output-audio",
+        "type": "group.output",
+        "parent": "voice-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "control-scoop",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Scoop depth",
+        "parameters": {
+          "default": [
+            0.083
+          ]
+        },
+        "data": {
+          "port": "scoop",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.24,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-vibrato",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Vibrato depth",
+        "parameters": {
+          "default": [
+            0.009
+          ]
+        },
+        "data": {
+          "port": "vibrato",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.022,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-fifth",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Power fifth",
+        "parameters": {
+          "default": [
+            0.077
+          ]
+        },
+        "data": {
+          "port": "fifth",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.14,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-tone",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Cabinet · Hz",
+        "parameters": {
+          "default": [
+            4100
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 900,
+                "max": 8500,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-attack",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Attack · seconds",
+        "parameters": {
+          "default": [
+            0.007
+          ]
+        },
+        "data": {
+          "port": "attack",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-release",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Release · seconds",
+        "parameters": {
+          "default": [
+            0.17
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dry",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "Voice sum · DC removal",
+        "parameters": {
+          "cutoff": [
+            21
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "darken",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "darken",
+        "parameters": {
+          "cutoff": [
+            4200
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "repeats",
+        "type": "delay",
+        "parent": "unit",
+        "name": "repeats",
+        "parameters": {
+          "feedback": [
+            0.31
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-time",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "L/R echo · seconds",
+        "parameters": {
+          "default": [
+            0.25,
+            0.375
+          ]
+        },
+        "data": {
+          "port": "time",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 7,
+            "sliders": {
+              "default": {
+                "min": 0.045,
+                "max": 0.75,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "echo-mix",
+        "type": "crossfade",
+        "parent": "unit",
+        "name": "echo-mix",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-echo",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Echo",
+        "parameters": {
+          "default": [
+            0.25
+          ]
+        },
+        "data": {
+          "port": "echo",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 8,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.6,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "hall",
+        "type": "reverb",
+        "parent": "unit",
+        "name": "Digital hall",
+        "parameters": {
+          "decay": [
+            1.9
+          ],
+          "damping": [
+            0.43
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-space",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Hall mix",
+        "parameters": {
+          "default": [
+            0.14
+          ]
+        },
+        "data": {
+          "port": "space",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 9,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            0.82
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 10,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 11
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-scoop",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-2",
+        "from": "voice-scoop",
+        "output": "out",
+        "to": "voice-dip",
+        "input": "in"
+      },
+      {
+        "id": "wire-3",
+        "from": "voice-dip",
+        "output": "out",
+        "to": "voice-bend",
+        "input": "in"
+      },
+      {
+        "id": "wire-4",
+        "from": "voice-control-scoop",
+        "output": "out",
+        "to": "voice-bend",
+        "input": "gain"
+      },
+      {
+        "id": "wire-5",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-wait",
+        "input": "gate"
+      },
+      {
+        "id": "wire-6",
+        "from": "voice-control-vibrato",
+        "output": "out",
+        "to": "voice-vibrato",
+        "input": "depth"
+      },
+      {
+        "id": "wire-7",
+        "from": "voice-vibrato",
+        "output": "out",
+        "to": "voice-shake",
+        "input": "in"
+      },
+      {
+        "id": "wire-8",
+        "from": "voice-wait",
+        "output": "out",
+        "to": "voice-shake",
+        "input": "gain"
+      },
+      {
+        "id": "wire-9",
+        "from": "voice-bend",
+        "output": "out",
+        "to": "voice-ratio",
+        "input": "a"
+      },
+      {
+        "id": "wire-10",
+        "from": "voice-shake",
+        "output": "out",
+        "to": "voice-ratio",
+        "input": "a"
+      },
+      {
+        "id": "wire-11",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-pitch",
+        "input": "a"
+      },
+      {
+        "id": "wire-12",
+        "from": "voice-ratio",
+        "output": "out",
+        "to": "voice-pitch",
+        "input": "b"
+      },
+      {
+        "id": "wire-13",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-saw",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-14",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-harmony",
+        "input": "in"
+      },
+      {
+        "id": "wire-15",
+        "from": "voice-harmony",
+        "output": "out",
+        "to": "voice-fifth",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-16",
+        "from": "voice-control-fifth",
+        "output": "out",
+        "to": "voice-fifth",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-17",
+        "from": "voice-saw",
+        "output": "out",
+        "to": "voice-amp-stack",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "voice-fifth",
+        "output": "out",
+        "to": "voice-amp-stack",
+        "input": "in"
+      },
+      {
+        "id": "wire-19",
+        "from": "voice-amp-stack",
+        "output": "out",
+        "to": "voice-cabinet",
+        "input": "in"
+      },
+      {
+        "id": "wire-20",
+        "from": "voice-control-tone",
+        "output": "out",
+        "to": "voice-cabinet",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-21",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-22",
+        "from": "voice-control-attack",
+        "output": "out",
+        "to": "voice-env",
+        "input": "attack"
+      },
+      {
+        "id": "wire-23",
+        "from": "voice-control-release",
+        "output": "out",
+        "to": "voice-env",
+        "input": "release"
+      },
+      {
+        "id": "wire-24",
+        "from": "voice-cabinet",
+        "output": "out",
+        "to": "voice-amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-25",
+        "from": "voice-env",
+        "output": "out",
+        "to": "voice-amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-26",
+        "from": "voice-amp",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-28",
+        "from": "voice-velocity",
+        "output": "out",
+        "to": "voice-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-29",
+        "from": "input-midi",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-30",
+        "from": "control-scoop",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "scoop"
+      },
+      {
+        "id": "wire-31",
+        "from": "control-vibrato",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "vibrato"
+      },
+      {
+        "id": "wire-32",
+        "from": "control-fifth",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "fifth"
+      },
+      {
+        "id": "wire-33",
+        "from": "control-tone",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "tone"
+      },
+      {
+        "id": "wire-34",
+        "from": "control-attack",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "attack"
+      },
+      {
+        "id": "wire-35",
+        "from": "control-release",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "release"
+      },
+      {
+        "id": "wire-36",
+        "from": "voice-unit",
+        "output": "audio",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-37",
+        "from": "dry",
+        "output": "out",
+        "to": "darken",
+        "input": "in"
+      },
+      {
+        "id": "wire-38",
+        "from": "darken",
+        "output": "out",
+        "to": "repeats",
+        "input": "in"
+      },
+      {
+        "id": "wire-39",
+        "from": "control-time",
+        "output": "out",
+        "to": "repeats",
+        "input": "seconds"
+      },
+      {
+        "id": "wire-40",
+        "from": "dry",
+        "output": "out",
+        "to": "echo-mix",
+        "input": "a"
+      },
+      {
+        "id": "wire-41",
+        "from": "repeats",
+        "output": "out",
+        "to": "echo-mix",
+        "input": "b"
+      },
+      {
+        "id": "wire-42",
+        "from": "control-echo",
+        "output": "out",
+        "to": "echo-mix",
+        "input": "mix"
+      },
+      {
+        "id": "wire-43",
+        "from": "echo-mix",
+        "output": "out",
+        "to": "hall",
+        "input": "in"
+      },
+      {
+        "id": "wire-44",
+        "from": "control-space",
+        "output": "out",
+        "to": "hall",
+        "input": "mix"
+      },
+      {
+        "id": "wire-45",
+        "from": "hall",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-46",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-47",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

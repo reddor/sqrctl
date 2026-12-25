@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useEditor } from '../editor/store';
 import { usePresetLibrary, type LibraryEntry } from '../presets/store';
 import { presetCategories, presetCategory, presetError, presetPorts, readPreset, type Preset, type PresetCapture } from '../presets/model';
@@ -14,12 +14,30 @@ const saveCopy = (preset: Preset, destination: 'personal' | 'server') => {
   return library.save(preset, destination, previous?.preset.revision);
 };
 
+function libraryGroups(entries: LibraryEntry[], search: string, source: string, favoritesOnly: boolean) {
+  const terms = search.trim().toLowerCase().split(/\s+/);
+  const groups = new Map(presetCategories.map(category => [category, [] as LibraryEntry[]]));
+  for (const entry of entries) {
+    if ((source !== 'all' && entry.source !== source) || (favoritesOnly && !entry.favorite)) continue;
+    const { preset } = entry;
+    const category = presetCategory(preset);
+    const text = [preset.title, preset.description, ...preset.tags, category].join(' ').toLowerCase();
+    if (terms.every(term => text.includes(term))) groups.get(category)?.push(entry);
+  }
+  for (const items of groups.values()) {
+    items.sort((a, b) => a.preset.title.localeCompare(b.preset.title) || a.source.localeCompare(b.source));
+  }
+  return [...groups];
+}
+
 export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) => void }) {
   const entries = usePresetLibrary((s) => s.entries), libraryError = usePresetLibrary((s) => s.error);
   const serverName = usePresetLibrary((s) => s.serverName);
   const connected = useEditor((s) => s.connected), supported = useEditor((s) => s.presetsSupported);
   const doc = useEditor((s) => s.document), parent = useEditor((s) => s.currentGroup), types = useEditor((s) => s.types);
   const [search, setSearch] = useState(''), [source, setSource] = useState('all');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<LibraryEntry | null>(null), [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false), [remove, setRemove] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -32,24 +50,77 @@ export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) 
   }, [entries]); // Preserve selection after a revision is saved.
   const act = async (action: () => Promise<void>) => { setPending(true); setError(null); try { await action(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); } };
   const insert = (preset: Preset) => { if (doc) onInsert(useEditor.getState().insertPreset(preset, defaultAddPosition(doc, parent, types))); };
-  const filtered = entries.filter((e) => (source === 'all' || e.source === source) && `${e.preset.title} ${e.preset.description} ${e.preset.tags.join(' ')} ${presetCategory(e.preset)}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const groups = useMemo(() => libraryGroups(entries, search, source, favoritesOnly), [entries, search, source, favoritesOnly]);
+  const count = groups.reduce((n, [, items]) => n + items.length, 0);
+  const filtering = !!search.trim() || favoritesOnly;
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+    setSelected(null); setRemove(false);
+  }, [search, source, favoritesOnly]);
+  const clear = () => { setSearch(''); input.current?.focus(); };
+  const navigate = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing || event.altKey) return;
+    if (event.key === 'Escape' && (selected || search || favoritesOnly)) {
+      event.preventDefault();
+      if (selected) setSelected(null);
+      else if (search) clear();
+      else setFavoritesOnly(false);
+      input.current?.focus();
+      return;
+    }
+    const fromSearch = event.target === input.current;
+    if (!fromSearch && !(event.target as Element).matches('.preset-title')) return;
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+    const titles = [...(list.current?.querySelectorAll<HTMLButtonElement>('.preset-title') ?? [])];
+    if (event.key === 'Enter') {
+      if (!fromSearch && !event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      if (event.repeat || (fromSearch && !filtering)) return;
+      const title = fromSearch ? titles.find(t => t.textContent?.toLowerCase() === search.trim().toLowerCase()) ?? titles[0]
+        : event.target as HTMLButtonElement;
+      if (event.ctrlKey || event.metaKey) title?.parentElement?.querySelector<HTMLButtonElement>('.preset-insert')?.click();
+      else { title?.focus(); title?.click(); }
+      return;
+    }
+    event.preventDefault();
+    const i = titles.indexOf(event.target as HTMLButtonElement);
+    (titles[event.key === 'ArrowDown' ? i + 1 : (fromSearch ? titles.length : i) - 1] ?? input.current)?.focus();
+  };
   const selectedReason = selected && (!connected ? 'Connect to an engine to insert.' : presetError(selected.preset, doc, parent, types, supported));
-  return <div className="preset-library">
-    <div className="preset-tools"><button className="tiny" onClick={() => file.current?.click()}>Import…</button><button className="tiny" disabled={pending} onClick={() => void usePresetLibrary.getState().refresh()}>Refresh</button></div>
+  return <div className="preset-library" onKeyDown={navigate}>
+    <div className="node-search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="m12 12 5 5" /></svg>
+      <input ref={input} aria-label="Search presets" placeholder="Search presets" autoComplete="off"
+        spellCheck={false} value={search} onChange={e => setSearch(e.target.value)} />
+      {search && <button aria-label="Clear preset search" onClick={clear}>×</button>}
+    </div>
+    <div className="preset-tools">
+      <button className="tiny" onClick={() => file.current?.click()}>Import…</button>
+      <button className="tiny" disabled={pending} onClick={() => void usePresetLibrary.getState().refresh()}>Refresh</button>
+      <button className="preset-star" aria-label="Favorites only" title="Show favorites only" aria-pressed={favoritesOnly}
+        onClick={() => setFavoritesOnly(!favoritesOnly)}>★</button>
+    </div>
     <input ref={file} type="file" accept=".json,.sqrpreset" aria-label="Import preset file" hidden onChange={(e) => {
       const item = e.target.files?.[0]; e.target.value = ''; if (!item) return;
       void act(async () => { if (item.size > 900000) throw new Error('Preset exceeds the 900 KB limit.'); const preset = readPreset(JSON.parse(await item.text())); await saveCopy(preset, 'personal'); setSelected({ preset, source: 'personal' }); });
     }} />
-    <input aria-label="Search presets" placeholder="Search presets…" value={search} onChange={(e) => setSearch(e.target.value)} />
     <select aria-label="Preset library" value={source} onChange={(e) => setSource(e.target.value)}><option value="all">All libraries</option><option value="builtin">Built-in</option><option value="personal">My presets</option>{serverName && <option value="server">{serverName}</option>}</select>
     {(error || libraryError) && <p className="prop-error" role="alert">{error || libraryError}</p>}
-    {!filtered.length && <p className="muted">No presets found. Save a group from its properties or import a preset file.</p>}
-    <div className="preset-groups">
-    {presetCategories.map(category => {
-      const group = filtered.filter(entry => presetCategory(entry.preset) === category).sort((a, b) => a.preset.title.localeCompare(b.preset.title) || a.source.localeCompare(b.source));
-      return group.length > 0 && <LibraryGroup key={category} title={category} count={group.length} reveal={!!search.trim()}>{group.map((entry) => {
+    {filtering && <div className="node-results" role="status">{count} {favoritesOnly ? 'starred' : count === 1 ? 'match' : 'matches'}
+      {!!count && <span>↑ ↓ · Enter for details</span>}</div>}
+    <div className="preset-groups" ref={list}>
+    {!count && <p className="muted">{favoritesOnly ? 'No matching favorites. Turn off the star filter to browse all presets.'
+      : search ? 'No matches. Try a name, category or tag.' : 'Save a group from Properties or import a preset file.'}</p>}
+    {groups.map(([category, group]) => {
+      return <LibraryGroup key={category} title={category} count={group.length} reveal={filtering}>{group.map((entry) => {
       const { preset } = entry, reason = !connected ? 'Connect to an engine to insert.' : presetError(preset, doc, parent, types, supported);
       return <div key={`${entry.source}/${preset.id}`} className={`preset-item ${selected?.source === entry.source && selected.preset.id === preset.id ? 'selected' : ''}`}>
+        <button className="preset-star" aria-label={`Favorite ${preset.title}`} aria-pressed={!!entry.favorite}
+          title={entry.favorite ? 'Remove from favorites' : 'Save to favorites in this browser'}
+          onClick={() => {
+            usePresetLibrary.getState().toggleFavorite(entry);
+            if (favoritesOnly) { setSelected(null); input.current?.focus(); }
+          }}>{entry.favorite ? '★' : '☆'}</button>
         <button className="preset-title" aria-pressed={selected?.source === entry.source && selected.preset.id === preset.id} title={`${preset.title} · ${entry.source === 'personal' ? 'My presets' : entry.source === 'server' ? 'Server presets' : 'Built-in'}\n${preset.description}${reason ? '\n' + reason : ''}`} draggable={!reason || reason.includes('capacity')} onDragStart={(e) => { if (reason && !reason.includes('capacity')) e.preventDefault(); else {
           e.dataTransfer.setData('application/sqrctl-preset', JSON.stringify(preset));
           e.dataTransfer.setData('application/sqrctl-preset-' + replacementKind(presetDescriptor(preset)), '');
@@ -73,7 +144,7 @@ export function PresetLibrary({ onInsert }: { onInsert: (action: Promise<void>) 
       </div>
       {remove && <div><p>Delete this library entry? Inserted groups keep their contents.</p><button className="tiny danger" disabled={pending} onClick={() => void act(async () => { await usePresetLibrary.getState().remove(selected); setRemove(false); })}>Delete preset</button><button className="tiny" onClick={() => setRemove(false)}>Cancel</button></div>}
     </div>}
-    <p className="preset-hint muted">Drag to add · Drop on a matching group or instrument to replace · Double-click or + to insert</p>
+    <p className="preset-hint muted">{filtering ? 'Ctrl/Cmd + Enter to insert · Esc to clear' : 'Drag to add or replace · Double-click or + to insert'}</p>
   </div>;
 }
 

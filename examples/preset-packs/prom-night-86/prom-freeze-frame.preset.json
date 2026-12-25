@@ -1,0 +1,1049 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-freeze-frame",
+  "revision": "1",
+  "title": "’86 · Freeze Frame Hit",
+  "description": "One key fires the whole orchestra. A falling octave stack, a fifth, a timpani thump and a splash of noise go straight into the hall. Try a single low C on the last offbeat.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "orchestra",
+    "stab",
+    "brass",
+    "one-shot",
+    "stereo"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "group": 1,
+      "instrument": 1,
+      "note": 1,
+      "envelope.percussive": 1,
+      "gain": 1,
+      "group.input": 1,
+      "add": 1,
+      "multiply": 1,
+      "oscillator": 1,
+      "filter.svf": 1,
+      "exciter.burst": 1,
+      "group.output": 1,
+      "dc.block": 1,
+      "reverb": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "group",
+        "parent": "",
+        "name": "’86 · Freeze Frame Hit",
+        "parameters": {},
+        "data": {},
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "drop": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 600,
+                "max": 11000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "length": {
+                "min": 0.12,
+                "max": 0.85,
+                "step": "any",
+                "scale": "linear"
+              },
+              "space": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-unit",
+        "type": "instrument",
+        "parent": "unit",
+        "name": "’86 · Freeze Frame Hit",
+        "parameters": {},
+        "data": {
+          "voices": 3,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "drop": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              },
+              "tone": {
+                "min": 600,
+                "max": 11000,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "length": {
+                "min": 0.12,
+                "max": 0.85,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-note",
+        "type": "note",
+        "parent": "voice-unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-fall",
+        "type": "envelope.percussive",
+        "parent": "voice-unit",
+        "name": "fall",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.34
+          ],
+          "decayCurve": [
+            0.18
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-sag",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "sag",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-drop",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Pitch drop",
+        "parameters": {
+          "default": [
+            0.064
+          ]
+        },
+        "data": {
+          "port": "drop",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-ratio",
+        "type": "add",
+        "parent": "voice-unit",
+        "name": "ratio",
+        "parameters": {
+          "b": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-pitch",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "pitch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-cellos-pitch",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "cellos-pitch",
+        "parameters": {
+          "gain": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-cellos",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "cellos",
+        "parameters": {
+          "amplitude": [
+            0.11
+          ]
+        },
+        "data": {
+          "wave": "saw"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-horns-pitch",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "horns-pitch",
+        "parameters": {
+          "gain": [
+            0.994,
+            1.006
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-horns",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "horns",
+        "parameters": {
+          "amplitude": [
+            0.125
+          ]
+        },
+        "data": {
+          "wave": "saw"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-fifth-pitch",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "fifth-pitch",
+        "parameters": {
+          "gain": [
+            1.498
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-fifth",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "fifth",
+        "parameters": {
+          "amplitude": [
+            0.06
+          ]
+        },
+        "data": {
+          "wave": "saw"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-violins-pitch",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "violins-pitch",
+        "parameters": {
+          "gain": [
+            2.015,
+            1.985
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-violins",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "violins",
+        "parameters": {
+          "amplitude": [
+            0.09
+          ]
+        },
+        "data": {
+          "wave": "saw"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-section",
+        "type": "filter.svf",
+        "parent": "voice-unit",
+        "name": "section",
+        "parameters": {
+          "cutoff": [
+            4800
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-tone",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Brilliance · Hz",
+        "parameters": {
+          "default": [
+            4800
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 600,
+                "max": 11000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-length",
+        "type": "envelope.percussive",
+        "parent": "voice-unit",
+        "name": "length",
+        "parameters": {
+          "attack": [
+            0.006
+          ],
+          "decay": [
+            0.39
+          ],
+          "decayCurve": [
+            -0.22
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-stab",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "stab",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-control-length",
+        "type": "group.input",
+        "parent": "voice-unit",
+        "name": "Hit · seconds",
+        "parameters": {
+          "default": [
+            0.39
+          ]
+        },
+        "data": {
+          "port": "length",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0.12,
+                "max": 0.85,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "voice-kettle",
+        "type": "oscillator",
+        "parent": "voice-unit",
+        "name": "sine oscillator",
+        "parameters": {
+          "amplitude": [
+            0.18
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "voice-kettle-tuning",
+        "type": "multiply",
+        "parent": "voice-unit",
+        "name": "kettle-tuning",
+        "parameters": {
+          "b": [
+            0.5
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-skin",
+        "type": "envelope.percussive",
+        "parent": "voice-unit",
+        "name": "skin",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.18
+          ],
+          "decayCurve": [
+            -0.65
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-drum",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "drum",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-strike",
+        "type": "exciter.burst",
+        "parent": "voice-unit",
+        "name": "strike",
+        "parameters": {
+          "duration": [
+            0.095
+          ],
+          "amplitude": [
+            0.18
+          ],
+          "brightness": [
+            0.67
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-velocity",
+        "type": "gain",
+        "parent": "voice-unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "voice-output-audio",
+        "type": "group.output",
+        "parent": "voice-unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3
+          }
+        }
+      },
+      {
+        "id": "input-midi",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Keyboard",
+        "parameters": {},
+        "data": {
+          "port": "midi",
+          "kind": "midi"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0
+          }
+        }
+      },
+      {
+        "id": "control-drop",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Pitch drop",
+        "parameters": {
+          "default": [
+            0.064
+          ]
+        },
+        "data": {
+          "port": "drop",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.16,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-tone",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Brilliance · Hz",
+        "parameters": {
+          "default": [
+            4800
+          ]
+        },
+        "data": {
+          "port": "tone",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 600,
+                "max": 11000,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-length",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Hit · seconds",
+        "parameters": {
+          "default": [
+            0.39
+          ]
+        },
+        "data": {
+          "port": "length",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0.12,
+                "max": 0.85,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dry",
+        "type": "dc.block",
+        "parent": "unit",
+        "name": "Voice sum · DC removal",
+        "parameters": {
+          "cutoff": [
+            21
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "hall",
+        "type": "reverb",
+        "parent": "unit",
+        "name": "Digital hall",
+        "parameters": {
+          "decay": [
+            2.4
+          ],
+          "damping": [
+            0.43
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-space",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Hall mix",
+        "parameters": {
+          "default": [
+            0.31
+          ]
+        },
+        "data": {
+          "port": "space",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.65,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            0.93
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-fall",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-2",
+        "from": "voice-fall",
+        "output": "out",
+        "to": "voice-sag",
+        "input": "in"
+      },
+      {
+        "id": "wire-3",
+        "from": "voice-control-drop",
+        "output": "out",
+        "to": "voice-sag",
+        "input": "gain"
+      },
+      {
+        "id": "wire-4",
+        "from": "voice-sag",
+        "output": "out",
+        "to": "voice-ratio",
+        "input": "a"
+      },
+      {
+        "id": "wire-5",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-pitch",
+        "input": "a"
+      },
+      {
+        "id": "wire-6",
+        "from": "voice-ratio",
+        "output": "out",
+        "to": "voice-pitch",
+        "input": "b"
+      },
+      {
+        "id": "wire-7",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-cellos-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-8",
+        "from": "voice-cellos-pitch",
+        "output": "out",
+        "to": "voice-cellos",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-9",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-horns-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-10",
+        "from": "voice-horns-pitch",
+        "output": "out",
+        "to": "voice-horns",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-11",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-fifth-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-12",
+        "from": "voice-fifth-pitch",
+        "output": "out",
+        "to": "voice-fifth",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-13",
+        "from": "voice-pitch",
+        "output": "out",
+        "to": "voice-violins-pitch",
+        "input": "in"
+      },
+      {
+        "id": "wire-14",
+        "from": "voice-violins-pitch",
+        "output": "out",
+        "to": "voice-violins",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-15",
+        "from": "voice-cellos",
+        "output": "out",
+        "to": "voice-section",
+        "input": "in"
+      },
+      {
+        "id": "wire-16",
+        "from": "voice-horns",
+        "output": "out",
+        "to": "voice-section",
+        "input": "in"
+      },
+      {
+        "id": "wire-17",
+        "from": "voice-fifth",
+        "output": "out",
+        "to": "voice-section",
+        "input": "in"
+      },
+      {
+        "id": "wire-18",
+        "from": "voice-violins",
+        "output": "out",
+        "to": "voice-section",
+        "input": "in"
+      },
+      {
+        "id": "wire-19",
+        "from": "voice-control-tone",
+        "output": "out",
+        "to": "voice-section",
+        "input": "cutoff"
+      },
+      {
+        "id": "wire-20",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-length",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-21",
+        "from": "voice-section",
+        "output": "out",
+        "to": "voice-stab",
+        "input": "in"
+      },
+      {
+        "id": "wire-22",
+        "from": "voice-length",
+        "output": "out",
+        "to": "voice-stab",
+        "input": "gain"
+      },
+      {
+        "id": "wire-23",
+        "from": "voice-control-length",
+        "output": "out",
+        "to": "voice-length",
+        "input": "decay"
+      },
+      {
+        "id": "wire-24",
+        "from": "voice-note",
+        "output": "pitch",
+        "to": "voice-kettle-tuning",
+        "input": "a"
+      },
+      {
+        "id": "wire-25",
+        "from": "voice-kettle-tuning",
+        "output": "out",
+        "to": "voice-kettle",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-26",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-skin",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-27",
+        "from": "voice-kettle",
+        "output": "out",
+        "to": "voice-drum",
+        "input": "in"
+      },
+      {
+        "id": "wire-28",
+        "from": "voice-skin",
+        "output": "out",
+        "to": "voice-drum",
+        "input": "gain"
+      },
+      {
+        "id": "wire-29",
+        "from": "voice-note",
+        "output": "gate",
+        "to": "voice-strike",
+        "input": "gate"
+      },
+      {
+        "id": "wire-30",
+        "from": "voice-stab",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-31",
+        "from": "voice-drum",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-32",
+        "from": "voice-strike",
+        "output": "out",
+        "to": "voice-velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-33",
+        "from": "voice-note",
+        "output": "velocity",
+        "to": "voice-velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-34",
+        "from": "voice-velocity",
+        "output": "out",
+        "to": "voice-output-audio",
+        "input": "in"
+      },
+      {
+        "id": "wire-35",
+        "from": "input-midi",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "midi"
+      },
+      {
+        "id": "wire-36",
+        "from": "control-drop",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "drop"
+      },
+      {
+        "id": "wire-37",
+        "from": "control-tone",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "tone"
+      },
+      {
+        "id": "wire-38",
+        "from": "control-length",
+        "output": "out",
+        "to": "voice-unit",
+        "input": "length"
+      },
+      {
+        "id": "wire-39",
+        "from": "voice-unit",
+        "output": "audio",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-40",
+        "from": "dry",
+        "output": "out",
+        "to": "hall",
+        "input": "in"
+      },
+      {
+        "id": "wire-41",
+        "from": "control-space",
+        "output": "out",
+        "to": "hall",
+        "input": "mix"
+      },
+      {
+        "id": "wire-42",
+        "from": "hall",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-43",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-44",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

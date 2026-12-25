@@ -21,5 +21,6 @@ let repository: ServerPresetRepository | undefined;
 export function discoverServerLibrary(url: string, descriptor: { id: string; name: string }) {
   if (repository?.url === url && repository.libraryId === descriptor.id) return;
   repository?.close(); repository = new ServerPresetRepository(url, descriptor.id);
-  usePresetLibrary.getState().setServer(repository, `${descriptor.name} (${new URL(url).host})`);
+  const { host, origin } = new URL(url);
+  usePresetLibrary.getState().setServer(repository, `${descriptor.name} (${host})`, origin + '/' + descriptor.id);
 }

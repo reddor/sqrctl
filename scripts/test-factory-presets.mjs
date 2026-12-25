@@ -8,8 +8,27 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const executable = process.env.SQRCTL_NATIVE || path.join(root, 'build/native', process.platform === 'win32' ? 'sqrctl.exe' : 'sqrctl');
 const presets = [...JSON.parse(fs.readFileSync(path.join(root, 'web/src/presets/library.json'))),
   JSON.parse(fs.readFileSync(path.join(root, 'web/src/presets/feedback-delay.json')))];
-const electroOnly = process.argv.includes('--electro');
-const selected = electroOnly ? presets.filter(p => p.tags.some(t => ['miami-pressure', 'bboy-voltage'].includes(t))) : presets;
+const packs = { electro: ['miami-pressure', 'bboy-voltage'], prom: ['prom-night-86'], fm: ['false-memory'] };
+const focus = Object.keys(packs).find(name => process.argv.includes('--' + name));
+const selected = focus ? presets.filter(p => p.tags.some(t => packs[focus].includes(t))) : presets;
+for (const slug of ['prom-night-86', 'false-memory']) {
+  if (focus && !packs[focus].includes(slug)) continue;
+  const pack = selected.filter(p => p.tags.includes(slug));
+  assert.equal(pack.length, 16);
+  for (const p of pack) {
+    const file = path.join(root, 'examples/preset-packs', slug, p.id.slice('sqrctl.'.length) + '.preset.json');
+    assert.deepEqual(JSON.parse(fs.readFileSync(file)), p, p.title);
+    if (slug === 'false-memory') {
+      const { nodes, connections } = p.graph;
+      const ops = nodes.filter(n => n.type === 'oscillator.phase');
+      assert.equal(ops.length, 6, p.title);
+      for (const op of ops) {
+        assert(connections.some(e => e.to === op.id && e.input === 'amplitude'), p.title);
+        assert(connections.some(e => e.from === op.id && ['phase', 'in'].includes(e.input)), p.title);
+      }
+    }
+  }
+}
 const destination = path.join(root, 'build/preset-renders');
 fs.mkdirSync(destination, { recursive: true });
 const key = 'org.example.editor', summary = [];
@@ -20,7 +39,7 @@ assert.equal(responses.length, selected.length);
 for (const response of responses) assert.equal(response.ok, true, JSON.stringify(response));
 
 // Each part and effects return should work independently of the song timeline.
-if (!electroOnly) for (const slug of ['race-condition', 'someone-else-is-here', 'night-ferry']) {
+if (!focus) for (const slug of ['race-condition', 'someone-else-is-here', 'night-ferry']) {
   const song = JSON.parse(fs.readFileSync(path.join(root, `examples/${slug}.json`)));
   const sources = song.nodes.filter(n => n.type === 'instrument' || n.type === 'mixer.sendto');
   const pack = selected.filter(p => p.tags.includes(slug));
@@ -91,7 +110,7 @@ function fixture(p, stress = false) {
   }
   return ops;
 }
-function render(slug, operations, seconds = 4, audible = true, maxPeak = 1) {
+function render(slug, operations, seconds = 4, audible = true, maxPeak = 1, capture = false) {
   const patch = path.join(destination, `${slug}.json`), wav = path.join(destination, `${slug}.wav`);
   fs.writeFileSync(patch, JSON.stringify(Array.isArray(operations) ? { operations } : operations));
   const result = spawnSync(executable, ['--patch', patch, '--render', wav, '--seconds', String(seconds)], { encoding: 'utf8', windowsHide: true });
@@ -114,13 +133,30 @@ function render(slug, operations, seconds = 4, audible = true, maxPeak = 1) {
   const rms = Math.sqrt(sum / (data.length / 4));
   assert(peak <= maxPeak, `${slug}: excessive peak ${peak}`);
   if (audible) assert(peak > 1e-5 && rms > 1e-6, `${slug}: silent ${peak}/${rms}`);
-  return { title: slug, peak, rms, stereoDifference: difference };
+  return { title: slug, peak, rms, stereoDifference: difference, ...(capture ? { audio: data } : {}) };
 }
 for (const p of selected) {
   const slug = p.id.replace('sqrctl.', ''), ops = fixture(p);
   const measured = render(slug, ops);
   if (p.tags.includes('stereo') || ['wide-pad', 'pwm-strings', 'morph-reed'].includes(slug)) assert(measured.stereoDifference > 1, `${slug}: collapsed stereo image`);
   summary.push(measured);
+  if (p.tags.includes('false-memory')) {
+    // Match RMS levels before comparing strikes so a plain velocity VCA
+    // cannot pass as a change in timbre.
+    const strike = velocity => {
+      const operations = fixture(p);
+      operations.find(op => op.id === 'test-source').data.notes = [{ beat: 0, duration: 3, note: p.tags.includes('bass') ? 36 : 60, velocity }];
+      const name = slug + '-velocity-' + velocity;
+      const { audio, ...stats } = render(name, operations, 2, true, 1, true);
+      summary.push(stats);
+      return { audio, rms: stats.rms };
+    };
+    const soft = strike(55), hard = strike(110);
+    let residual = 0;
+    for (let i = 0; i < hard.audio.length; i += 4)
+      residual += (hard.audio.readFloatLE(i) / hard.rms - soft.audio.readFloatLE(i) / soft.rms) ** 2;
+    assert(residual / (hard.audio.length / 4) > .0001, slug + ': velocity changes only the level');
+  }
   if (p.graph.nodes.some(n => n.type === 'instrument')) summary.push(render(`${slug}-eight-voices`, fixture(p, true)));
   if (p.tags.includes('drum machine')) {
     const pad = (note, beat = 0, velocity = 110) => ({ beat, duration: .02, note, velocity, channel: note % 16 });
@@ -144,7 +180,7 @@ for (const p of selected) {
       assert(choked.rms < .85 * pads.get(46).rms, `${slug}: ${note} did not choke the open hat`);
     }
   }
-  if (p.tags.includes('percussion') && (p.tags.includes('electro') || p.tags.includes('drum machine'))) {
+  if (p.tags.includes('one-shot') || (p.tags.includes('percussion') && (p.tags.includes('electro') || p.tags.includes('drum machine')))) {
     // A 10 ms trigger must retain the same complete hit as a held key.
     const oneHit = duration => {
       const operations = fixture(p);
@@ -167,10 +203,13 @@ for (const p of selected) {
     }
   }
 }
-const electroExamples = ['miami-pressure', 'bboy-voltage'];
-for (const name of [...(electroOnly ? [] : ['factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression', 'midi-signal-notes', 'feedback-delay', 'speech', 'daisy-bell', 'daisy-bell-jazz']), ...electroExamples]) {
+const examples = focus ? packs[focus] : [
+  'factory-showcase', 'generator-showcase', 'wavetable-showcase', 'percussion-strings-showcase', 'midi-chord-arp', 'midi-split-expression',
+  'midi-signal-notes', 'feedback-delay', 'speech', 'daisy-bell', 'daisy-bell-jazz', ...Object.values(packs).flat(),
+];
+for (const name of examples) {
   const patch = JSON.parse(fs.readFileSync(path.join(root, `examples/${name}.json`)));
   summary.push(render(`example-${name}`, patch, patch.data?.durationSeconds ?? (name === 'percussion-strings-showcase' ? 30 : name.endsWith('showcase') ? 20 : 12)));
 }
-fs.writeFileSync(path.join(destination, electroOnly ? 'electro-levels.json' : 'levels.json'), JSON.stringify(summary, null, 2) + '\n');
+fs.writeFileSync(path.join(destination, focus ? focus + '-levels.json' : 'levels.json'), JSON.stringify(summary, null, 2) + '\n');
 console.log(`Validated ${selected.length} presets; ${summary.length} renders are finite and bounded. WAV previews: ${destination}`);

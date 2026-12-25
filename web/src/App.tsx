@@ -5,6 +5,7 @@ import { PatchWorkspace } from './ui/PatchWorkspace';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Toolbar } from './ui/Toolbar';
 import { StatusBar } from './ui/StatusBar';
+import { useProjectDownload } from './ui/useProjectDownload';
 import { ConnectDialog } from './ui/ConnectDialog';
 import { resolveConfig, type SqrctlConfig } from './core/config';
 import { SavePresetDialog } from './ui/PresetLibrary';
@@ -19,6 +20,7 @@ import { registerPwa, reloadPwa, type UpdateStatus } from './core/pwa';
 export function App() {
   useLiveConnections();
   const [config, setConfig] = useState<SqrctlConfig>({});
+  const projectDownload = useProjectDownload(config.menu?.download !== false);
   const [update, setUpdate] = useState<UpdateStatus>();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
@@ -110,7 +112,7 @@ export function App() {
   return (
     <div className="app">
       <div>
-        <Toolbar config={config} onOpenConnect={() => setDialogOpen(true)} onProjectLoaded={() => setProjectKey(key => key + 1)}
+        <Toolbar config={config} projectDownload={projectDownload} onOpenConnect={() => setDialogOpen(true)} onProjectLoaded={() => setProjectKey(key => key + 1)}
           samplesOpen={!!libraryOpen && !pattern} onToggleSamples={() => setLibraryOpen(!libraryOpen)}
           onWorkspaceSelect={switchWorkspace} onRecord={toggleRecord} mixerOpen={pattern ? editorMixerOpen : mixerOpen}
           onToggleMixer={() => pattern ? setEditorMixerOpen(open => !open) : setMixerOpen(open => !open)} />
@@ -139,11 +141,11 @@ export function App() {
       <ErrorBoundary><Mixer open={pattern ? editorMixerOpen : mixerOpen} /></ErrorBoundary>
       <div className="workspace-content" data-samples={!!libraryOpen} hidden={!!pattern}>
       {libraryOpen !== undefined && <ErrorBoundary><SampleLibrary open={libraryOpen && !pattern} close={() => setLibraryOpen(false)} /></ErrorBoundary>}
-      {workspace === 'patch' ? <PatchWorkspace key={projectKey} /> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
+      {workspace === 'patch' ? <PatchWorkspace key={projectKey} closeSamples={() => setLibraryOpen(false)} /> : <ErrorBoundary><SequencingWorkspace /></ErrorBoundary>}
       </div>
       {pattern && <ErrorBoundary><PatternEditor ref={patternEditor} key={pattern.id + ':' + pattern.incarnation + ':' + patternId + ':' + Array.isArray(pattern.data.patterns)} initialNode={pattern} patternId={patternId} /></ErrorBoundary>}
       <ErrorBoundary><WaveEditor /></ErrorBoundary>
-      <StatusBar />
+      <StatusBar projectDownload={projectDownload} />
       {dialogOpen && <ConnectDialog onClose={() => setDialogOpen(false)} />}
       {presetToSave && <SavePresetDialog key={presetToSave} nodeId={presetToSave} />}
       {needsAudioActivation && <AudioActivation />}

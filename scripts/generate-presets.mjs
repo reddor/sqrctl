@@ -15,6 +15,8 @@ import { daisyExample, speechExample } from './presets/speech.mjs';
 import { daisyJazzExample } from './presets/daisy-jazz.mjs';
 import { examples } from './presets/examples.mjs';
 import { electroExamples } from './presets/electro-examples.mjs';
+import { promNightExample } from './presets/prom-night-example.mjs';
+import { falseMemoryExample } from './presets/false-memory-example.mjs';
 import './generate-feedback-delay.mjs';
 
 const write = (file, data) => {
@@ -28,4 +30,6 @@ write('examples/daisy-bell.json', daisyExample());
 write('examples/daisy-bell-jazz.json', daisyJazzExample());
 examples(write);
 electroExamples(write);
-console.log(`Generated ${library.length + 1} factory presets, two electro packs, six showcases, feedback delay, speech, two Daisy Bell arrangements and three MIDI examples.`);
+promNightExample(write);
+falseMemoryExample(write);
+console.log(`Generated ${library.length + 1} factory presets, two electro packs, Prom Night ’86, False Memory, six showcases, feedback delay, speech, two Daisy Bell arrangements and three MIDI examples.`);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { hasPendingRecording, transportRecordingNode, useEditor } from '../editor/store';
 import { MidiControl } from './MidiControl';
 import { MainMenu } from './MainMenu';
+import type { ProjectDownload } from './useProjectDownload';
 import type { SqrctlConfig } from '../core/config';
 import './toolbar.css';
 
@@ -23,7 +24,8 @@ function Icon({ name }: { name: 'undo' | 'redo' | 'start' | 'back' | 'play' | 's
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
-export function Toolbar({ config, onOpenConnect, onProjectLoaded, mixerOpen, onToggleMixer, samplesOpen, onToggleSamples, onWorkspaceSelect, onRecord }: {
+export function Toolbar({ config, projectDownload, onOpenConnect, onProjectLoaded, mixerOpen, onToggleMixer, samplesOpen, onToggleSamples, onWorkspaceSelect, onRecord }: {
+  projectDownload: ProjectDownload;
   samplesOpen: boolean; onToggleSamples: () => void;
   config: SqrctlConfig;
   onProjectLoaded: () => void;
@@ -41,18 +43,15 @@ export function Toolbar({ config, onOpenConnect, onProjectLoaded, mixerOpen, onT
   const transportKind = useEditor((s) => s.transportKind);
   const canUndo = useEditor((s) => s.canUndo), canRedo = useEditor((s) => s.canRedo);
   const undoLabel = useEditor((s) => s.undoLabel), redoLabel = useEditor((s) => s.redoLabel);
-  const dirty = useEditor((s) => s.dirty), autosavedAt = useEditor((s) => s.autosavedAt);
   const localAudio = useEditor((s) => s.localAudio), audible = useEditor((s) => s.audible);
-  const recoveryError = useEditor(s => s.recoveryError);
-  const saveHint = recoveryError ? recoveryError : transportKind === 'local' && autosavedAt ? `Saved in this browser at ${new Date(autosavedAt).toLocaleTimeString()}${dirty ? ' · Changes since last download' : ''}` : dirty ? 'Changes since last download' : 'No changes since opening or downloading';
   const engineLabel = transportKind === 'ws' ? localAudio ? 'Shared editing' : 'Audio server' : 'Local';
 
   return <header className="toolbar" aria-label="Application and transport">
-    <MainMenu config={config} onOpenConnect={onOpenConnect} onProjectLoaded={onProjectLoaded} />
+    <MainMenu config={config} projectDownload={projectDownload} onOpenConnect={onOpenConnect} onProjectLoaded={onProjectLoaded} />
     <div className="toolbar-navigation">
-      <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" />Mixer</button>
-      <button aria-pressed={samplesOpen} aria-expanded={samplesOpen} aria-controls="sample-library" title="Browse and audition samples" disabled={editing} onClick={onToggleSamples}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9v6m4-10v14m4-17v20m4-16v12m4-9v6m4-4v2" /></svg>Samples
+      <button className="mixer-visibility" aria-label="Mixer" aria-pressed={mixerOpen} aria-expanded={mixerOpen} aria-controls="global-mixer" title={mixerOpen ? 'Hide mixer' : 'Show mixer'} onClick={onToggleMixer}><Icon name="mixer" /><span>Mixer</span></button>
+      <button aria-label="Samples" aria-pressed={samplesOpen} aria-expanded={samplesOpen} aria-controls="sample-library" title="Browse and audition samples" disabled={editing} onClick={onToggleSamples}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9v6m4-10v14m4-17v20m4-16v12m4-9v6m4-4v2" /></svg><span>Samples</span>
       </button>
       <nav className="workspace-switch" aria-label="Workspace">{(['patch', 'arrange', 'live'] as const).map(view => <button key={view} title={editing ? 'Apply changes and return to ' + view : undefined} aria-pressed={!editing && workspace === view} onClick={() => void onWorkspaceSelect(view)} onDragEnter={() => { if (!editing) useEditor.getState().setWorkspace(view); }}>{view[0].toUpperCase() + view.slice(1)}</button>)}</nav>
     </div>
@@ -71,7 +70,6 @@ export function Toolbar({ config, onOpenConnect, onProjectLoaded, mixerOpen, onT
         <button className="toolbar-icon" aria-label="Undo" title={`Undo ${undoLabel} (Ctrl/Cmd Z)`} disabled={!connected || !canUndo || !!recording || editing} onClick={() => void useEditor.getState().undo()}><Icon name="undo" /></button>
         <button className="toolbar-icon" aria-label="Redo" title={`Redo ${redoLabel} (Ctrl/Cmd Shift Z)`} disabled={!connected || !canRedo || !!recording || editing} onClick={() => void useEditor.getState().redo()}><Icon name="redo" /></button>
       </div>
-      <span className={`patch-state ${dirty || recoveryError ? 'modified' : ''}`} title={saveHint} aria-label={saveHint} />
     </div>
 
     <div className="toolbar-views">

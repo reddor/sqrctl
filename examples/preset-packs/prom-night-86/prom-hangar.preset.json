@@ -1,0 +1,689 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-hangar",
+  "revision": "1",
+  "title": "’86 · Hangar Snare",
+  "description": "Two skin modes and a blast of wires in a stereo aircraft hangar. The room slams shut behind each hit. Put it on two and four and push Gate right up to the next beat.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "percussion",
+    "snare",
+    "gated",
+    "reverb",
+    "stereo",
+    "one-shot"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "instrument": 1,
+      "note": 1,
+      "oscillator": 1,
+      "group.input": 1,
+      "gain": 1,
+      "envelope.percussive": 1,
+      "noise": 1,
+      "filter.svf": 1,
+      "saturator": 1,
+      "reverb": 1,
+      "group.output": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "instrument",
+        "parent": "",
+        "name": "’86 · Hangar Snare",
+        "parameters": {},
+        "data": {
+          "voices": 2,
+          "pitchBendRange": 0
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "tune": {
+                "min": 130,
+                "max": 320,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "snap": {
+                "min": 0.1,
+                "max": 0.9,
+                "step": "any",
+                "scale": "linear"
+              },
+              "gate": {
+                "min": 0.08,
+                "max": 0.73,
+                "step": "any",
+                "scale": "linear"
+              },
+              "room": {
+                "min": 0,
+                "max": 2.2,
+                "step": "any",
+                "scale": "linear"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "parent": "unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "skin",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "skin",
+        "parameters": {
+          "amplitude": [
+            0.28
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-tune",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Tune · Hz",
+        "parameters": {
+          "default": [
+            191
+          ]
+        },
+        "data": {
+          "port": "tune",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 130,
+                "max": 320,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "overtone",
+        "type": "gain",
+        "parent": "unit",
+        "name": "overtone",
+        "parameters": {
+          "gain": [
+            1.58
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "rim",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "rim",
+        "parameters": {
+          "amplitude": [
+            0.13
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "knock",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "knock",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.156
+          ],
+          "decayCurve": [
+            -0.65
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "body",
+        "type": "gain",
+        "parent": "unit",
+        "name": "body",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "noise",
+        "type": "noise",
+        "parent": "unit",
+        "name": "noise",
+        "parameters": {
+          "amplitude": [
+            0.61
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "wires",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "wires",
+        "parameters": {
+          "cutoff": [
+            1950
+          ],
+          "q": [
+            0.78
+          ]
+        },
+        "data": {
+          "mode": "highpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "air",
+        "type": "filter.svf",
+        "parent": "unit",
+        "name": "air",
+        "parameters": {
+          "cutoff": [
+            11200
+          ],
+          "q": [
+            0.7
+          ]
+        },
+        "data": {
+          "mode": "lowpass"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "snap",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "snap",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.19
+          ],
+          "decayCurve": [
+            -0.46
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "crack",
+        "type": "gain",
+        "parent": "unit",
+        "name": "crack",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-snap",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Wires",
+        "parameters": {
+          "default": [
+            0.61
+          ]
+        },
+        "data": {
+          "port": "snap",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0.1,
+                "max": 0.9,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "dry",
+        "type": "saturator",
+        "parent": "unit",
+        "name": "dry",
+        "parameters": {
+          "drive": [
+            10
+          ],
+          "trim": [
+            -9
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "hangar",
+        "type": "reverb",
+        "parent": "unit",
+        "name": "hangar",
+        "parameters": {
+          "decay": [
+            3.6
+          ],
+          "damping": [
+            0.24
+          ],
+          "mix": [
+            1
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "shutter",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "shutter",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.32
+          ],
+          "decayCurve": [
+            0.99
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "gated",
+        "type": "gain",
+        "parent": "unit",
+        "name": "gated",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-gate",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Gate · seconds",
+        "parameters": {
+          "default": [
+            0.32
+          ]
+        },
+        "data": {
+          "port": "gate",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0.08,
+                "max": 0.73,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "wet",
+        "type": "gain",
+        "parent": "unit",
+        "name": "wet",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-room",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Room level",
+        "parameters": {
+          "default": [
+            1.42
+          ]
+        },
+        "data": {
+          "port": "room",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2.2,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "velocity",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            0.92
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "control-tune",
+        "output": "out",
+        "to": "skin",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-2",
+        "from": "control-tune",
+        "output": "out",
+        "to": "overtone",
+        "input": "in"
+      },
+      {
+        "id": "wire-3",
+        "from": "overtone",
+        "output": "out",
+        "to": "rim",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-4",
+        "from": "note",
+        "output": "gate",
+        "to": "knock",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-5",
+        "from": "skin",
+        "output": "out",
+        "to": "body",
+        "input": "in"
+      },
+      {
+        "id": "wire-6",
+        "from": "rim",
+        "output": "out",
+        "to": "body",
+        "input": "in"
+      },
+      {
+        "id": "wire-7",
+        "from": "knock",
+        "output": "out",
+        "to": "body",
+        "input": "gain"
+      },
+      {
+        "id": "wire-8",
+        "from": "noise",
+        "output": "out",
+        "to": "wires",
+        "input": "in"
+      },
+      {
+        "id": "wire-9",
+        "from": "wires",
+        "output": "out",
+        "to": "air",
+        "input": "in"
+      },
+      {
+        "id": "wire-10",
+        "from": "note",
+        "output": "gate",
+        "to": "snap",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-11",
+        "from": "air",
+        "output": "out",
+        "to": "crack",
+        "input": "in"
+      },
+      {
+        "id": "wire-12",
+        "from": "snap",
+        "output": "out",
+        "to": "crack",
+        "input": "gain"
+      },
+      {
+        "id": "wire-13",
+        "from": "control-snap",
+        "output": "out",
+        "to": "noise",
+        "input": "amplitude"
+      },
+      {
+        "id": "wire-14",
+        "from": "crack",
+        "output": "out",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-15",
+        "from": "body",
+        "output": "out",
+        "to": "dry",
+        "input": "in"
+      },
+      {
+        "id": "wire-16",
+        "from": "dry",
+        "output": "out",
+        "to": "hangar",
+        "input": "in"
+      },
+      {
+        "id": "wire-17",
+        "from": "note",
+        "output": "gate",
+        "to": "shutter",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-18",
+        "from": "hangar",
+        "output": "out",
+        "to": "gated",
+        "input": "in"
+      },
+      {
+        "id": "wire-19",
+        "from": "shutter",
+        "output": "out",
+        "to": "gated",
+        "input": "gain"
+      },
+      {
+        "id": "wire-20",
+        "from": "control-gate",
+        "output": "out",
+        "to": "shutter",
+        "input": "decay"
+      },
+      {
+        "id": "wire-21",
+        "from": "gated",
+        "output": "out",
+        "to": "wet",
+        "input": "in"
+      },
+      {
+        "id": "wire-22",
+        "from": "control-room",
+        "output": "out",
+        "to": "wet",
+        "input": "gain"
+      },
+      {
+        "id": "wire-23",
+        "from": "dry",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "wet",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-25",
+        "from": "note",
+        "output": "velocity",
+        "to": "velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-26",
+        "from": "velocity",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-28",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

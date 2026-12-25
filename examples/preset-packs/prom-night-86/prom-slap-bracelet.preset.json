@@ -1,0 +1,714 @@
+{
+  "format": "sqrctl.preset",
+  "version": 1,
+  "id": "sqrctl.prom-slap-bracelet",
+  "revision": "1",
+  "title": "’86 · Slap Bracelet Bass",
+  "description": "A rubbery FM bass with a separate high metallic pop. Play ghost notes softly, then smack the octave above for the slap.",
+  "tags": [
+    "instrument",
+    "synth",
+    "80s",
+    "1980s",
+    "prom-night-86",
+    "prom night",
+    "synthpop",
+    "bass",
+    "fm",
+    "funk"
+  ],
+  "assets": [],
+  "requirements": {
+    "context": "outside-instrument",
+    "nodeTypes": {
+      "instrument": 1,
+      "note": 1,
+      "oscillator": 1,
+      "multiply": 1,
+      "adsr.curved": 1,
+      "gain": 1,
+      "envelope.percussive": 1,
+      "group.input": 1,
+      "oscillator.phase": 1,
+      "group.output": 1
+    }
+  },
+  "graph": {
+    "root": "unit",
+    "nodes": [
+      {
+        "id": "unit",
+        "type": "instrument",
+        "parent": "",
+        "name": "’86 · Slap Bracelet Bass",
+        "parameters": {},
+        "data": {
+          "voices": 3,
+          "pitchBendRange": 2
+        },
+        "metadata": {
+          "org.example.editor": {
+            "sliders": {
+              "pop": {
+                "min": 0,
+                "max": 0.55,
+                "step": "any",
+                "scale": "linear"
+              },
+              "feedback": {
+                "min": 0,
+                "max": 0.15,
+                "step": "any",
+                "scale": "linear"
+              },
+              "bite": {
+                "min": 0.06,
+                "max": 0.95,
+                "step": "any",
+                "scale": "linear"
+              },
+              "attack": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "release": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              },
+              "level": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "note",
+        "type": "note",
+        "parent": "unit",
+        "name": "note",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "growl",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "sine oscillator",
+        "parameters": {
+          "amplitude": [
+            0.44
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "fret",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "sine oscillator",
+        "parameters": {
+          "amplitude": [
+            1
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "fret-tuning",
+        "type": "multiply",
+        "parent": "unit",
+        "name": "fret-tuning",
+        "parameters": {
+          "b": [
+            5.01
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "bite",
+        "type": "adsr.curved",
+        "parent": "unit",
+        "name": "bite",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.36
+          ],
+          "sustain": [
+            0.12
+          ],
+          "release": [
+            0.09
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "growl-depth",
+        "type": "gain",
+        "parent": "unit",
+        "name": "growl-depth",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "pluck",
+        "type": "envelope.percussive",
+        "parent": "unit",
+        "name": "pluck",
+        "parameters": {
+          "attack": [
+            0.0006
+          ],
+          "decay": [
+            0.092
+          ],
+          "decayCurve": [
+            -0.65
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "clank",
+        "type": "gain",
+        "parent": "unit",
+        "name": "clank",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "pop",
+        "type": "gain",
+        "parent": "unit",
+        "name": "pop",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-pop",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Slap",
+        "parameters": {
+          "default": [
+            0.24
+          ]
+        },
+        "data": {
+          "port": "pop",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 0,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.55,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "touch",
+        "type": "gain",
+        "parent": "unit",
+        "name": "touch",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "string",
+        "type": "oscillator.phase",
+        "parent": "unit",
+        "name": "string",
+        "parameters": {
+          "amplitude": [
+            0.23
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-feedback",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Edge · cycles",
+        "parameters": {
+          "default": [
+            0.054
+          ]
+        },
+        "data": {
+          "port": "feedback",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 1,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 0.15,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-bite",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Bite · seconds",
+        "parameters": {
+          "default": [
+            0.36
+          ]
+        },
+        "data": {
+          "port": "bite",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 2,
+            "sliders": {
+              "default": {
+                "min": 0.06,
+                "max": 0.95,
+                "step": "any",
+                "scale": "linear"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fundamental",
+        "type": "oscillator",
+        "parent": "unit",
+        "name": "sine oscillator",
+        "parameters": {
+          "amplitude": [
+            0.065
+          ]
+        },
+        "data": {
+          "wave": "sine"
+        },
+        "metadata": {}
+      },
+      {
+        "id": "env",
+        "type": "adsr.curved",
+        "parent": "unit",
+        "name": "env",
+        "parameters": {
+          "attack": [
+            0.001
+          ],
+          "decay": [
+            0.48
+          ],
+          "sustain": [
+            0.43
+          ],
+          "release": [
+            0.105
+          ],
+          "attackCurve": [
+            -0.24
+          ],
+          "decayCurve": [
+            -0.5
+          ],
+          "releaseCurve": [
+            -0.54
+          ]
+        },
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-attack",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Attack · seconds",
+        "parameters": {
+          "default": [
+            0.001
+          ]
+        },
+        "data": {
+          "port": "attack",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 3,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "control-release",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Release · seconds",
+        "parameters": {
+          "default": [
+            0.105
+          ]
+        },
+        "data": {
+          "port": "release",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 4,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 4,
+                "step": "any",
+                "scale": "logarithmic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "amp",
+        "type": "gain",
+        "parent": "unit",
+        "name": "amp",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "velocity",
+        "type": "gain",
+        "parent": "unit",
+        "name": "Playing dynamics",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "output-level",
+        "type": "gain",
+        "parent": "unit",
+        "name": "output-level",
+        "parameters": {},
+        "data": {},
+        "metadata": {}
+      },
+      {
+        "id": "control-level",
+        "type": "group.input",
+        "parent": "unit",
+        "name": "Output level",
+        "parameters": {
+          "default": [
+            1.05
+          ]
+        },
+        "data": {
+          "port": "level",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 5,
+            "sliders": {
+              "default": {
+                "min": 0,
+                "max": 2,
+                "step": "any",
+                "scale": "power"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "output-audio",
+        "type": "group.output",
+        "parent": "unit",
+        "name": "audio output",
+        "parameters": {},
+        "data": {
+          "port": "audio",
+          "kind": "signal"
+        },
+        "metadata": {
+          "org.example.editor": {
+            "portOrder": 6
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "wire-1",
+        "from": "note",
+        "output": "pitch",
+        "to": "growl",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-2",
+        "from": "note",
+        "output": "pitch",
+        "to": "fret-tuning",
+        "input": "a"
+      },
+      {
+        "id": "wire-3",
+        "from": "fret-tuning",
+        "output": "out",
+        "to": "fret",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-4",
+        "from": "note",
+        "output": "gate",
+        "to": "bite",
+        "input": "gate"
+      },
+      {
+        "id": "wire-5",
+        "from": "growl",
+        "output": "out",
+        "to": "growl-depth",
+        "input": "in"
+      },
+      {
+        "id": "wire-6",
+        "from": "bite",
+        "output": "out",
+        "to": "growl-depth",
+        "input": "gain"
+      },
+      {
+        "id": "wire-7",
+        "from": "note",
+        "output": "gate",
+        "to": "pluck",
+        "input": "trigger"
+      },
+      {
+        "id": "wire-8",
+        "from": "fret",
+        "output": "out",
+        "to": "clank",
+        "input": "in"
+      },
+      {
+        "id": "wire-9",
+        "from": "pluck",
+        "output": "out",
+        "to": "clank",
+        "input": "gain"
+      },
+      {
+        "id": "wire-10",
+        "from": "clank",
+        "output": "out",
+        "to": "pop",
+        "input": "in"
+      },
+      {
+        "id": "wire-11",
+        "from": "control-pop",
+        "output": "out",
+        "to": "pop",
+        "input": "gain"
+      },
+      {
+        "id": "wire-12",
+        "from": "growl-depth",
+        "output": "out",
+        "to": "touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-13",
+        "from": "pop",
+        "output": "out",
+        "to": "touch",
+        "input": "in"
+      },
+      {
+        "id": "wire-14",
+        "from": "note",
+        "output": "velocity",
+        "to": "touch",
+        "input": "gain"
+      },
+      {
+        "id": "wire-15",
+        "from": "note",
+        "output": "pitch",
+        "to": "string",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-16",
+        "from": "touch",
+        "output": "out",
+        "to": "string",
+        "input": "phase"
+      },
+      {
+        "id": "wire-17",
+        "from": "control-feedback",
+        "output": "out",
+        "to": "string",
+        "input": "feedback"
+      },
+      {
+        "id": "wire-18",
+        "from": "control-bite",
+        "output": "out",
+        "to": "bite",
+        "input": "decay"
+      },
+      {
+        "id": "wire-19",
+        "from": "note",
+        "output": "pitch",
+        "to": "fundamental",
+        "input": "frequency"
+      },
+      {
+        "id": "wire-20",
+        "from": "note",
+        "output": "gate",
+        "to": "env",
+        "input": "gate"
+      },
+      {
+        "id": "wire-21",
+        "from": "control-attack",
+        "output": "out",
+        "to": "env",
+        "input": "attack"
+      },
+      {
+        "id": "wire-22",
+        "from": "control-release",
+        "output": "out",
+        "to": "env",
+        "input": "release"
+      },
+      {
+        "id": "wire-23",
+        "from": "fundamental",
+        "output": "out",
+        "to": "amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-24",
+        "from": "string",
+        "output": "out",
+        "to": "amp",
+        "input": "in"
+      },
+      {
+        "id": "wire-25",
+        "from": "env",
+        "output": "out",
+        "to": "amp",
+        "input": "gain"
+      },
+      {
+        "id": "wire-26",
+        "from": "amp",
+        "output": "out",
+        "to": "velocity",
+        "input": "in"
+      },
+      {
+        "id": "wire-27",
+        "from": "note",
+        "output": "velocity",
+        "to": "velocity",
+        "input": "gain"
+      },
+      {
+        "id": "wire-28",
+        "from": "velocity",
+        "output": "out",
+        "to": "output-level",
+        "input": "in"
+      },
+      {
+        "id": "wire-29",
+        "from": "control-level",
+        "output": "out",
+        "to": "output-level",
+        "input": "gain"
+      },
+      {
+        "id": "wire-30",
+        "from": "output-level",
+        "output": "out",
+        "to": "output-audio",
+        "input": "in"
+      }
+    ]
+  }
+}

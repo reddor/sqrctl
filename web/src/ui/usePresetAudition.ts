@@ -11,7 +11,7 @@ interface Target {
   key: string; kind: 'replace' | 'insert'; index: number; role: Role; label: string; options: SoundOption[];
 }
 type Candidate = { key: string; title: string; edit: ChainEdit; operations: Operation[] };
-const all = { query: '', category: '' };
+const all: SoundFilter = { query: '', category: '' };
 
 export function usePresetAudition(chain: SignalChain, wire: number | undefined, locked: boolean,
   keep: (candidate: Candidate) => Promise<void>) {
@@ -81,7 +81,7 @@ export function usePresetAudition(chain: SignalChain, wire: number | undefined, 
   const begin = (initial?: SoundFilter) => {
     const name = initial?.query.trim().toLowerCase();
     const exact = name ? targets.find(t => t.options.some(o =>
-      (!initial?.category || initial.category === o.category) && o.name.toLowerCase() === name)) : undefined;
+      (!initial?.favoritesOnly || o.favorite) && (!initial?.category || initial.category === o.category) && o.name.toLowerCase() === name)) : undefined;
     const next = exact ?? (initial && targets.find(t => filterSounds(t.options, initial).visible.length)) ?? targets[0];
     if (!next) return;
     if (initial) setFilter(initial, next.role);
